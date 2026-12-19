@@ -1,5 +1,5 @@
+import type { Token } from '../token.ts';
 import { breaksOut } from './escapes.ts';
-import type { Token } from './token.ts';
 
 /** Index of the token that contains offset `at` (binary search). */
 export function tokenAt(tokens: readonly Token[], at: number): number {

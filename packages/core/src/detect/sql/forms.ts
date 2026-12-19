@@ -1,0 +1,37 @@
+// An application that builds a query by hand, and a query builder that
+// inlines values, both escape a value before writing it. The query then holds
+// the escaped text, not the value. These are the ways that is done; a sink
+// check looks for each of them, because escaping that is right for one kind
+// of string is a way out of another (`\'` leaves a standard string, `''`
+// after a backslash leaves an E string).
+
+const NEEDS_ESCAPING = /['"\\%_]/;
+const LIKE_SPECIAL = /[%_\\]/g;
+
+const doubled = (text: string, quote: string) => text.replaceAll(quote, quote + quote);
+const backslashesDoubled = (text: string) => text.replaceAll('\\', '\\\\');
+
+/**
+ * The texts a query may hold for the value `text`: the value itself first,
+ * then with quotes doubled, with quotes and backslashes doubled (what `pg`
+ * `escapeLiteral` writes), with a backslash before quotes and backslashes,
+ * and with a backslash before the LIKE wildcards. The last one matters when
+ * a search escapes `%` and `_` and nothing else: without it, one `%` in the
+ * payload would be enough to hide the rest of it from the check. Only forms
+ * that differ from the value are added.
+ */
+export function writtenForms(text: string): string[] {
+  if (!NEEDS_ESCAPING.test(text)) return [text];
+  const slashed = backslashesDoubled(text);
+  const forms = new Set([
+    text,
+    doubled(text, "'"),
+    doubled(slashed, "'"),
+    slashed.replaceAll("'", "\\'"),
+    slashed.replaceAll("'", "\\'").replaceAll('"', '\\"'),
+    doubled(text, '"'),
+    text.replace(LIKE_SPECIAL, '\\$&'),
+    doubled(text.replace(LIKE_SPECIAL, '\\$&'), "'"),
+  ]);
+  return [...forms];
+}
