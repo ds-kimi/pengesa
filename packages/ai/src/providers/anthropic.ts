@@ -1,0 +1,66 @@
+import { trimSlashes } from './send.ts';
+import type { HttpRequest, Prompt, Provider } from './types.ts';
+
+export const ANTHROPIC_DEFAULT_MODEL = 'claude-opus-5-5';
+const API_VERSION = '2026-10-21';
+
+// Attack payloads are what this tool sends, and a safety classifier may
+// decline them. On these models the API can re-run a declined request on a
+// fallback model inside the same call; others do not accept the parameter.
+const FALLBACK_MODELS = new Set([
+  'claude-opus-5-5',
+  'claude-opus-5',
+  'claude-sonnet-5-5',
+  'claude-fable-5-1',
+  'claude-fable-5-2',
+]);
+
+export interface AnthropicOptions {
+  model?: string | undefined;
+  /** Sent as `x-api-key` (`ANTHROPIC_API_KEY`). */
+  apiKey?: string | undefined;
+  /** Sent as a bearer token when there is no key (`ANTHROPIC_AUTH_TOKEN`). */
+  authToken?: string | undefined;
+  /** Default `https://api.anthropic.com`. */
+  baseUrl?: string | undefined;
+}
+
+function readText(response: unknown): string {
+  const message = response as {
+    stop_reason?: string;
+    content?: { type?: string; text?: string }[];
+  };
+  if (message.stop_reason === 'refusal') throw new Error('the model declined this request');
+  const text = (message.content ?? [])
+    .filter((block) => block.type === 'text' && typeof block.text === 'string')
+    .map((block) => block.text)
+    .join('');
+  if (!text) throw new Error('the model returned no text');
+  return text;
+}
+
+/** The Anthropic Messages API (`POST /v1/messages`). */
+export function anthropicProvider(options: AnthropicOptions): Provider {
+  const model = options.model ?? ANTHROPIC_DEFAULT_MODEL;
+  const base = trimSlashes(options.baseUrl ?? 'https://api.anthropic.com');
+  const build = (prompt: Prompt): HttpRequest => {
+    const headers: Record<string, string> = {
+      'content-type': 'application/json',
+      'anthropic-version': API_VERSION,
+    };
+    if (options.apiKey) headers['x-api-key'] = options.apiKey;
+    else if (options.authToken) headers.authorization = `Bearer ${options.authToken}`;
+    const body: Record<string, unknown> = {
+      model,
+      max_tokens: prompt.maxTokens,
+      system: prompt.system,
+      messages: [{ role: 'user', content: prompt.user }],
+    };
+    if (FALLBACK_MODELS.has(model)) {
+      headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+      body.fallbacks = 'default';
+    }
+    return { url: `${base}/v1/messages`, headers, body };
+  };
+  return { name: 'anthropic', model, build, read: readText };
+}
