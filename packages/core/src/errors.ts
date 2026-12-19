@@ -7,7 +7,9 @@ export type PengesaErrorCode =
   /** A guard's `auth` callback refused the caller. */
   | 'PENGESA_UNAUTHORIZED'
   /** A shared rate-limit store failed; the request it was counting was allowed. */
-  | 'PENGESA_STORE';
+  | 'PENGESA_STORE'
+  /** An event sink failed or dropped events; requests were not affected. */
+  | 'PENGESA_SINK';
 
 export class PengesaError extends Error {
   readonly code: PengesaErrorCode;
