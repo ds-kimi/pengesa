@@ -1,19 +1,11 @@
 import dns from 'node:dns';
-import { promisify } from 'node:util';
 import { currentContext, type RequestContext } from '../../../context/context.ts';
 import { type AnyMethod, isPatched, standIn } from '../../patched.ts';
 import { outboundOf, steeredBy } from '../steered.ts';
+import { addressesOf } from './lookup.ts';
 
 /** Addresses kept per request: more than any name answers with. */
 const MAX_RESOLVED = 64;
-
-/** The addresses in any answer of `lookup` or `resolve4`, in either API. */
-function addressesIn(answer: unknown): string[] {
-  const list = Array.isArray(answer) ? answer : [answer];
-  return list
-    .map((entry) => (typeof entry === 'string' ? entry : (entry as { address?: unknown })?.address))
-    .filter((address): address is string => typeof address === 'string');
-}
 
 /**
  * Remembers what a name the request chose resolved to. An application that
@@ -25,13 +17,13 @@ function note(context: RequestContext, hostname: string, answer: unknown): void 
   const source = steeredBy(context, hostname);
   const { resolved, checked } = outboundOf(context);
   if (!source || resolved.length >= MAX_RESOLVED) return;
-  for (const address of addressesIn(answer)) resolved.push({ ...source, text: address });
+  for (const address of addressesOf(answer)) resolved.push({ ...source, text: address });
   checked.clear();
 }
 
 /** Wraps a resolver function in its callback or its promise form. */
 function watched(original: AnyMethod): AnyMethod {
-  return function resolve(this: unknown, ...args: unknown[]) {
+  return function (this: unknown, ...args: unknown[]) {
     const context = currentContext();
     const hostname = args[0];
     if (!context || typeof hostname !== 'string') return original.apply(this, args);
@@ -54,14 +46,13 @@ function patch(target: object, name: string): void {
   const current = methods[name];
   if (typeof current !== 'function' || isPatched(current)) return;
   const wrapped = standIn(watched(current), current);
-  // `promisify(dns.lookup)` returns the version Node attached, not a wrapper
-  // around the callback form: it resolves with an object.
-  const custom = (current as { [promisify.custom]?: AnyMethod })[promisify.custom];
-  if (custom) {
-    Object.defineProperty(wrapped, promisify.custom, {
-      value: watched(custom),
-      configurable: true,
-    });
+  // Node keeps, under a symbol on `dns.lookup`, the names `util.promisify`
+  // gives the callback's arguments. Without it `promisify(dns.lookup)`
+  // would resolve with the address alone instead of `{ address, family }`.
+  for (const symbol of Object.getOwnPropertySymbols(current)) {
+    const descriptor = Object.getOwnPropertyDescriptor(current, symbol);
+    if (descriptor && !Object.hasOwn(wrapped, symbol))
+      Object.defineProperty(wrapped, symbol, descriptor);
   }
   methods[name] = wrapped;
 }

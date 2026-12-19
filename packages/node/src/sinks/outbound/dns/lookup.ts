@@ -6,8 +6,11 @@ import { checkOutbound } from '../check.ts';
 type Callback = (error: Error | null, address?: unknown, family?: number) => void;
 export type Lookup = (hostname: string, options: unknown, callback: Callback) => void;
 
-/** With `all: true`, which Happy Eyeballs asks for, the answer is a list. */
-function addressesOf(answer: unknown): string[] {
+/**
+ * The addresses in an answer of `lookup` or `resolve4`, in either API. With
+ * `all: true`, which Happy Eyeballs asks for, the answer is a list.
+ */
+export function addressesOf(answer: unknown): string[] {
   const list = Array.isArray(answer) ? answer : [answer];
   return list
     .map((entry) => (typeof entry === 'string' ? entry : (entry as { address?: unknown })?.address))
