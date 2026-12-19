@@ -1,15 +1,29 @@
 /** Error codes. Code is the contract; never test errors with `instanceof`. */
-export type PengesaErrorCode = 'PENGESA_BLOCKED' | 'PENGESA_CONFIG';
+export type PengesaErrorCode =
+  | 'PENGESA_BLOCKED'
+  | 'PENGESA_CONFIG'
+  /** A guard's schema refused the input; `issues` says why. */
+  | 'PENGESA_INVALID_INPUT'
+  /** A guard's `auth` callback refused the caller. */
+  | 'PENGESA_UNAUTHORIZED';
 
 export class PengesaError extends Error {
   readonly code: PengesaErrorCode;
   readonly ruleId: string | undefined;
+  /** Validation problems, for `PENGESA_INVALID_INPUT`. */
+  readonly issues: readonly unknown[] | undefined;
 
-  constructor(code: PengesaErrorCode, message: string, ruleId?: string) {
+  constructor(
+    code: PengesaErrorCode,
+    message: string,
+    ruleId?: string,
+    issues?: readonly unknown[],
+  ) {
     super(message);
     this.name = 'PengesaError';
     this.code = code;
     this.ruleId = ruleId;
+    this.issues = issues;
   }
 }
 

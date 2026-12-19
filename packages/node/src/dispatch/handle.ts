@@ -10,7 +10,8 @@ function inspectThenEmit(runtime: Runtime, context: RequestContext, emit: () => 
     runWithContext(context, emit);
   };
   runtime.engine.inspect(context.head, ['request']).then((decision) => {
-    if (decision.action !== 'block' || !respondBlocked(context.res)) proceed();
+    if (decision.action !== 'block' || !respondBlocked(context, decision.blockedBy?.ruleId))
+      proceed();
   }, proceed);
 }
 

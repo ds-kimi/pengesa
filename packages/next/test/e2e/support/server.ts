@@ -34,12 +34,30 @@ async function stopChild(child: ChildProcess): Promise<void> {
   clearTimeout(timer);
 }
 
+function parseEvents(log: string): Array<Record<string, unknown>> {
+  return log
+    .split('\n')
+    .filter((line) => line.startsWith('{"pengesa":'))
+    .map((line) => (JSON.parse(line) as { pengesa: Record<string, unknown> }).pengesa);
+}
+
+function fromSink(event: Record<string, unknown>): boolean {
+  const findings = (event.findings ?? []) as Array<{ ruleId?: string }>;
+  return findings.some((f) => f.ruleId?.endsWith('.sink') || f.ruleId === 'input.untracked');
+}
+
 export interface NextServer {
   url: string;
   /** Everything the server wrote to stdout and stderr so far. */
   output(): string;
   /** Security events the server logged, parsed. */
   events(): Array<Record<string, unknown>>;
+  /**
+   * Events raised at a sink, without the request layer's flags: the
+   * injection rules flag suspicious values at dispatch, and a test that
+   * counts what the sinks did should not count those.
+   */
+  sinkEvents(): Array<Record<string, unknown>>;
   stop(): Promise<void>;
 }
 
@@ -57,14 +75,12 @@ export async function startNext(dir: string, env: Record<string, string>): Promi
   child.stderr?.on('data', (chunk: Buffer) => (log += chunk.toString()));
   const url = `http://127.0.0.1:${port}`;
   await waitForHttp(url, child, () => log);
+  const events = () => parseEvents(log);
   return {
     url,
     output: () => log,
-    events: () =>
-      log
-        .split('\n')
-        .filter((line) => line.startsWith('{"pengesa":'))
-        .map((line) => (JSON.parse(line) as { pengesa: Record<string, unknown> }).pengesa),
+    events,
+    sinkEvents: () => events().filter(fromSink),
     stop: () => stopChild(child),
   };
 }

@@ -1,0 +1,38 @@
+import type { RequestLike } from '@pengesa/core';
+import type { RequestContext } from '@pengesa/node';
+import type { Runtime } from '@pengesa/node/internal';
+import { argsAsJson } from '../args.ts';
+import { actionHeaders } from '../headers.ts';
+
+/** A context for a request that was not seen at dispatch (no `res` to answer on). */
+export function contextOf(like: RequestLike): RequestContext {
+  const bytes = like.body === undefined ? undefined : Buffer.from(like.body);
+  return {
+    head: { ...like, body: undefined },
+    res: undefined,
+    body: {
+      chunks: bytes ? [bytes] : [],
+      bytes: bytes?.length ?? 0,
+      truncated: Boolean(like.bodyTruncated),
+    },
+  };
+}
+
+/**
+ * Starts the context the guard runs in when dispatch did not (a platform
+ * where the HTTP server cannot be hooked), after the request layer. Returns
+ * the rule id when the request layer blocks it.
+ */
+export async function enter(runtime: Runtime, like: RequestLike): Promise<RequestContext | string> {
+  const decision = runtime.inspectsRequests ? await runtime.engine.inspect(like) : undefined;
+  if (decision?.action === 'block') return decision.blockedBy?.ruleId ?? 'blocked';
+  return contextOf(like);
+}
+
+/** The values of a server action as a request: its headers and its arguments as a JSON body. */
+export async function actionRequest(args: readonly unknown[]): Promise<RequestLike> {
+  const headers = (await actionHeaders()) ?? new Headers();
+  const body = argsAsJson(args);
+  headers.set('content-type', 'application/json');
+  return { method: 'POST', url: '/', headers, body };
+}

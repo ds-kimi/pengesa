@@ -1,5 +1,6 @@
 import { syncBuiltinESMExports } from 'node:module';
 import {
+  type BlockResponder,
   compileAllow,
   createEngine,
   type EngineOptions,
@@ -22,9 +23,16 @@ export interface InstallOptions extends EngineOptions {
   log?: ((line: string) => void) | false;
   /**
    * Hooks on Node's own modules, all on by default. `fs` is a preview: set
-   * it to `false` to leave the file system untouched.
+   * it to `false` to leave the file system untouched. `dispatch: false`
+   * leaves HTTP servers alone; requests are then seen only where the app
+   * wraps a handler (`guardRoute`, `guardAction`, an adapter).
    */
-  hooks?: { childProcess?: boolean; outbound?: boolean; fs?: boolean };
+  hooks?: { dispatch?: boolean; childProcess?: boolean; outbound?: boolean; fs?: boolean };
+  /**
+   * Chooses the answer to a blocked request. Default: JSON for API clients,
+   * a short HTML page for browsers, both with status 403.
+   */
+  blockResponse?: BlockResponder;
 }
 
 /**
@@ -32,9 +40,9 @@ export interface InstallOptions extends EngineOptions {
  * cannot be installed is reported and the others still are.
  */
 function installHooks(runtime: Runtime, options: InstallOptions): void {
-  const { childProcess = true, outbound = true, fs = true } = options.hooks ?? {};
+  const { dispatch = true, childProcess = true, outbound = true, fs = true } = options.hooks ?? {};
   const steps: Array<[boolean, () => void]> = [
-    [true, hookDispatch],
+    [dispatch, hookDispatch],
     [true, () => hookDrivers(options.root)],
     [childProcess, hookChildProcess],
     [outbound, hookOutbound],
@@ -63,6 +71,7 @@ function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime 
     sinks,
     inspectsRequests: Boolean(options.rules?.length || rateLimits.length || denyIps.length),
     allow: (path, ip) => allow(path, ip === undefined ? null : parseIp(ip)),
+    blockResponse: options.blockResponse,
     onError: options.onError ?? ((error) => console.error('[pengesa]', error)),
   };
 }

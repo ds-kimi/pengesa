@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   dockerAvailable,
@@ -5,24 +7,22 @@ import {
   startPostgres,
 } from '../../../../tests/support/postgres.ts';
 import { type BuiltApp, buildApp } from './support/app.ts';
+import {
+  ALL_USERS,
+  ATTACK,
+  names,
+  postJson,
+  SEED,
+  status,
+  submitAction,
+  usersUrl,
+} from './support/requests.ts';
 import { type NextServer, startNext } from './support/server.ts';
 
 // The whole path on a real stack: Next 16 (`next start`, `cacheComponents`
 // on), the `pg` driver, a real Postgres, and the package installed from its
 // tarball. One build is run in block mode, in monitor mode and with the
 // `PENGESA_MODE=off` kill switch.
-
-const SEED = `
-  CREATE TABLE users (id serial PRIMARY KEY, name text NOT NULL);
-  INSERT INTO users (name) VALUES ('alice'), ('bob'), ('zz-secret-admin'), ('O''Brien');
-`;
-const ATTACK = "x' OR '1'='1";
-const ALL_USERS = ['alice', 'bob', 'zz-secret-admin', "O'Brien"];
-
-interface Status {
-  report: { hooks: Array<{ name: string; status: string }>; callsWithoutContext: number };
-  lastAction: number | null;
-}
 
 const hasDocker = dockerAvailable();
 if (!hasDocker) {
@@ -34,31 +34,15 @@ if (!hasDocker) {
 let app: BuiltApp | undefined;
 let db: Postgres | undefined;
 
-async function names(response: Response): Promise<string[]> {
-  return ((await response.json()) as Array<{ name: string }>).map((user) => user.name);
-}
+/** `x-middleware-subrequest` at the depth where a vulnerable Next skips its middleware. */
+const SKIP = Array(5).fill('middleware').join(':');
 
-function usersUrl(server: NextServer, name: string, extra = ''): string {
-  return `${server.url}/api/users?name=${encodeURIComponent(name)}${extra}`;
-}
-
-/** Posts the form of `/act` the way a browser without JavaScript does. */
-async function submitAction(server: NextServer, name: string): Promise<Response> {
-  const html = await (await fetch(`${server.url}/act`)).text();
-  const field = /\$ACTION_ID_[0-9a-f]+/.exec(html)?.[0];
-  if (!field) throw new Error('no server action field in the page');
-  const form = new FormData();
-  form.set(field, '');
-  form.set('name', name);
-  return fetch(`${server.url}/act`, {
-    method: 'POST',
-    body: form,
-    headers: { origin: server.url },
-  });
-}
-
-async function status(server: NextServer): Promise<Status> {
-  return (await (await fetch(`${server.url}/api/status`)).json()) as Status;
+/** Makes `next/package.json` of the built app say `version`; returns the undo. */
+function pretendNextVersion(dir: string, version: string): () => void {
+  const path = join(dir, 'node_modules', 'next', 'package.json');
+  const original = readFileSync(path, 'utf8');
+  writeFileSync(path, JSON.stringify({ ...JSON.parse(original), version }));
+  return () => writeFileSync(path, original);
 }
 
 function start(env: Record<string, string>): Promise<NextServer> {
@@ -122,12 +106,12 @@ describe.skipIf(!hasDocker)('Next 16 with pg', () => {
     it('blocks an injection in a server component: no row reaches the page', async () => {
       const benign = await (await fetch(`${server.url}/users?name=bob`)).text();
       expect(benign).toContain('user:bob');
-      const before = server.events().length;
+      const before = server.sinkEvents().length;
       const attacked = await (
         await fetch(`${server.url}/users?name=${encodeURIComponent(ATTACK)}`)
       ).text();
       expect(attacked).not.toContain('user:');
-      const event = server.events()[before] as { type: string; request: { path: string } };
+      const event = server.sinkEvents()[before] as { type: string; request: { path: string } };
       expect(event).toMatchObject({ type: 'block', request: { path: '/users' } });
     });
 
@@ -139,17 +123,17 @@ describe.skipIf(!hasDocker)('Next 16 with pg', () => {
     });
 
     it('lets awkward but harmless input through the vulnerable query', async () => {
-      const before = server.events().length;
+      const before = server.sinkEvents().length;
       for (const name of ['Anne Marie', 'DROP TABLE users; -- or 1=1', 'a /* b */ c', '100% "x"']) {
         const response = await fetch(usersUrl(server, name));
         expect(response.status).toBe(200);
         expect(await names(response)).toEqual([]);
       }
-      expect(server.events()).toHaveLength(before);
+      expect(server.sinkEvents()).toHaveLength(before);
     });
 
     it('logs each block as one event, with the rule and where the value came from', () => {
-      const blocks = server.events() as Array<{
+      const blocks = server.sinkEvents() as Array<{
         type: string;
         findings: Array<{ ruleId: string; source: string; key: string }>;
       }>;
@@ -184,6 +168,92 @@ describe.skipIf(!hasDocker)('Next 16 with pg', () => {
       const response = await fetch(usersUrl(server, 'zz-secret-admin', '&safe=1'));
       expect(await names(response)).toEqual(['zz-secret-admin']);
     });
+
+    it('lets the CVE-2025-29927 header through on a version that fixed it', async () => {
+      const response = await fetch(`${server.url}/`, {
+        headers: { 'x-middleware-subrequest': SKIP },
+      });
+      expect(response.status).toBe(200);
+    });
+
+    it('refuses an internal header of Next at dispatch, before any middleware', async () => {
+      const response = await fetch(`${server.url}/`, { headers: { 'x-middleware-invoke': '1' } });
+      expect(response.status).toBe(403);
+      const last = server.events().at(-1) as { findings: Array<{ ruleId: string }> };
+      expect(last.findings[0]?.ruleId).toBe('protocol.internal-header');
+    });
+
+    it('answers a blocked browser with a page and an API client with JSON', async () => {
+      const page = await fetch(`${server.url}/.env`, { headers: { accept: 'text/html' } });
+      expect(page.status).toBe(403);
+      expect(await page.text()).toContain('<h1>403 Forbidden</h1>');
+      const api = await fetch(usersUrl(server, ATTACK));
+      expect(await api.json()).toEqual({ error: 'forbidden', code: 'PENGESA_BLOCKED' });
+    });
+
+    it("composes the proxy with the app's own proxy logic", async () => {
+      expect(await (await fetch(`${server.url}/from-proxy`)).text()).toBe('from proxy');
+      expect((await fetch(`${server.url}/`)).status).toBe(200);
+    });
+
+    it('guardRoute: validates, then the sink check stops what fits the schema', async () => {
+      const send = (body: unknown) => postJson(server, '/api/guarded', body, '198.51.100.1');
+      expect(await names(await send({ name: 'bob' }))).toEqual(['bob']);
+      expect((await send({ name: 42 })).status).toBe(400);
+      expect((await send({ name: ATTACK })).status).toBe(403);
+    });
+
+    it('guardRoute: limits calls per client address', async () => {
+      const statuses: number[] = [];
+      for (let i = 0; i < 4; i++)
+        statuses.push(
+          (await postJson(server, '/api/guarded', { name: 'bob' }, '198.51.100.2')).status,
+        );
+      expect(statuses).toEqual([200, 200, 200, 403]);
+      const other = await postJson(server, '/api/guarded', { name: 'bob' }, '198.51.100.3');
+      expect(other.status).toBe(200);
+    });
+
+    it('guardAction: runs a valid form and stops an injection at the sink', async () => {
+      expect((await submitAction(server, 'alice', '/guarded')).status).toBe(200);
+      expect((await status(server)).lastAction).toBe(1);
+      expect((await submitAction(server, ATTACK, '/guarded')).status).toBe(403);
+      expect((await status(server)).lastAction).toBe(1);
+    });
+  });
+
+  describe('a version of Next vulnerable to CVE-2025-29927', () => {
+    // The installed version is what the CVE rules are chosen by. Rewriting
+    // it in the built app is the only way to run that choice against a real
+    // server without installing a vulnerable Next.
+    let server: NextServer;
+    let restore: () => void;
+    beforeAll(async () => {
+      restore = pretendNextVersion(app?.dir ?? '', '15.2.2');
+      server = await start({ FIXTURE_MODE: 'block' });
+    });
+    afterAll(async () => {
+      await server?.stop();
+      restore?.();
+    });
+
+    it('refuses the header at dispatch, before any middleware runs', async () => {
+      const response = await fetch(`${server.url}/`, {
+        headers: { 'x-middleware-subrequest': SKIP },
+      });
+      expect(response.status).toBe(403);
+      expect(server.events()[0]).toMatchObject({
+        type: 'block',
+        findings: [{ ruleId: 'cve.2025-29927', source: 'header' }],
+      });
+    });
+
+    it('lets the single level through that Next sends to itself', async () => {
+      const response = await fetch(`${server.url}/`, {
+        headers: { 'x-middleware-subrequest': 'middleware' },
+      });
+      expect(response.status).toBe(200);
+    });
   });
 
   describe('monitor mode', () => {
@@ -197,8 +267,8 @@ describe.skipIf(!hasDocker)('Next 16 with pg', () => {
       const response = await fetch(usersUrl(server, ATTACK));
       expect(response.status).toBe(200);
       expect(await names(response)).toEqual(ALL_USERS);
-      expect(server.events()).toHaveLength(1);
-      expect(server.events()[0]).toMatchObject({
+      expect(server.sinkEvents()).toHaveLength(1);
+      expect(server.sinkEvents()[0]).toMatchObject({
         type: 'flag',
         mode: 'monitor',
         findings: [{ ruleId: 'sqli.sink', level: 'preview', action: 'flag' }],

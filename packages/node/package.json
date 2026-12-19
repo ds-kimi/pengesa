@@ -5,7 +5,8 @@
   "description": "Sink layer for Node: builtins and database drivers.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./internal": "./src/internal.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."

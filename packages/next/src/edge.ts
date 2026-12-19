@@ -1,9 +1,21 @@
-// Entry for Edge runtimes (proxy/middleware). Must not import Node code.
+// Entry for Edge runtimes (proxy/middleware, Edge route handlers). Must not
+// import Node code: an Edge bundle that pulls in a Node builtin fails to build
+// or warns on every deploy.
 import type { PengesaConfig } from '@pengesa/core';
+import { createGuardAction, type GuardAction } from './guard/action.ts';
+import { createGuardRoute, type GuardRoute } from './guard/route.ts';
+import { createWithPengesa, type WithPengesa } from './proxy/with-pengesa.ts';
+import { edgeScope } from './scope/edge.ts';
 
-export type { PengesaConfig } from '@pengesa/core';
+export type { BlockedRequest, BlockedResponse, BlockResponder, PengesaConfig } from '@pengesa/core';
 export { isBlockedError } from '@pengesa/core';
+export type { ActionOptions, GuardAction } from './guard/action.ts';
+export type { GuardRateLimit } from './guard/caller/limit.ts';
+export type { Refusal } from './guard/refusal.ts';
+export type { GuardRoute, RouteOptions } from './guard/route.ts';
+export type { StandardSchema } from './guard/schema.ts';
 export { engineVersion, part } from './part.ts';
+export type { ProxyHandler, ProxyOptions, WithPengesa } from './proxy/with-pengesa.ts';
 
 /**
  * On the Edge runtime there is no HTTP server to stand in front of and no
@@ -16,3 +28,12 @@ export function register(_config: PengesaConfig = {}, _options: object = {}): vo
 export function guard<T extends object>(db: T): T {
   return db;
 }
+
+/** `guardAction` on Edge: schema and `auth` only, see `pengesa/next`. */
+export const guardAction: GuardAction = createGuardAction(edgeScope);
+
+/** `guardRoute` on Edge: schema and `auth` only, see `pengesa/next`. */
+export const guardRoute: GuardRoute = createGuardRoute(edgeScope);
+
+/** Runs the request layer in `proxy.ts` / `middleware.ts`, then your own handler. */
+export const withPengesa: WithPengesa = createWithPengesa(() => false);

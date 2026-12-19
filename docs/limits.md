@@ -175,7 +175,7 @@ No hook writes responses through this check yet; it is what a `guard` helper and
 These rules look at the request alone. All of them are `preview`.
 
 - **Body rules do not run on a live Node server yet.** The hook at HTTP dispatch runs the rules that need only the request line and headers. `cve.2025-55182` and the body half of the value rules run where something hands the engine a body: the replay suite today. The scanner for CVE-2025-55182 is built to be fed the body stream chunk by chunk (`flightScanner` in `packages/rules`), and that wiring is not done.
-- **Installed versions are not passed yet.** `rulesFor({ next, reactServerDom })` leaves out the rule of a vulnerability the installed version has fixed and widens two rules on a version known to be vulnerable. Nothing reads the versions yet, so the default pack runs as "unknown": every CVE rule is on and keeps to the shapes that are an attack on any version.
+- **Installed versions.** `rulesFor({ next, reactServerDom })` leaves out the rule of a vulnerability the installed version has fixed and widens two rules on a version known to be vulnerable. `register()` from `pengesa/next` reads the version of `next`; the version of React's server runtime is not readable (Next vendors it without one) and stays unknown. On Edge nothing is read: pass `versions` to `withPengesa`, or every CVE rule runs in its "any version" form. A version rewritten by hand in `node_modules` is believed.
 - **CVE-2025-55182 is matched by the shape of the public exploits**: a Flight reference (`"$1:..."`) with `__proto__`, `constructor` or `prototype` in its path. An exploit that reaches code without one of these names is not seen. JSON escapes, form encoding and UTF-16 parts are read as the decoder reads them; a part in another character set that busboy accepts is not.
 - **A reply too large to inspect.** The rule sees the body up to the inspection limit (`maxBodyBytes`). Past it, it reports the request only when the installed version is known to be vulnerable; padding the body is the known way around inspection limits, and on an unknown version every large upload would be reported. The stream scanner has no limit.
 - **CVE-2025-29927 without the version.** On Next 14 and 15 the header is an attack at five repeats of one name, and that is always reported. On Next 12 and 13 a single name is enough, and a single name is also what Next itself sends when middleware fetches its own origin. That case is reported only when the version is known to be 13 or older.
@@ -200,9 +200,19 @@ The check is built so that a value the application escaped correctly is never re
 - **A value with a line break written into a `--` comment.** It ends the comment, and is reported even when what follows happens to be a comment again.
 - **An application that lets users write SQL on purpose** (an admin console, a report builder). Add the route to the allow list for `sqli.sink`.
 
+## Next.js adapter
+
+- **Vercel is unverified.** No deployment was allowed. The wrappers are the path documented there; the support table says "unverified".
+- **Guards on Edge check the schema and `auth` only.** There is no installed runtime on Edge to read the mode, the allow list or the client address from, so origin and rate-limit findings are not acted on, and nothing is reported. `withPengesa` in the proxy or middleware is the request layer on Edge.
+- **Next 15 middleware on a Node server runs the request layer a second time.** The middleware runs in Next's Edge sandbox, which cannot see the context dispatch started, so a request is inspected at dispatch and again in the middleware: flags are reported twice. `init` writes a middleware only for apps deployed to an Edge runtime. On Next 16, `proxy.ts` runs in the server process and skips the second pass.
+- **A server action seen only through `guardAction`** is reported with the path `/`: an action receives its arguments, not its URL. Allow-list entries by path do not match it. Its values are the arguments serialised as JSON, keyed by position (`0.name`); a `File` counts by its name only.
+- **Rate limits in a guard need the client address.** Without dispatch it comes from `x-forwarded-for` under `trustProxy`, or from nothing: a guard that does not know the address counts nothing, as the engine's own rate limits do. The default store is memory, per instance.
+- **A refusal thrown from an action shows Next's error page.** Pass `onRefused` to return a value instead.
+- **The proxy reads a body up to `maxBytes`**, from a clone, only for textual types. Next itself truncates request bodies at 10 MB when a proxy or middleware exists.
+
 ## What blocking means
 
-In block mode the query is not sent, the command is not started, the file is not opened and the connection is not made. The response is a 403 when nothing has been written yet. Where the response has already started (a server component that streams, a handler that wrote its headers), the status cannot change; the dangerous call still does not happen.
+In block mode the query is not sent, the command is not started, the file is not opened and the connection is not made. The response is a 403 when nothing has been written yet: JSON for API clients (`/api` paths, `accept` with JSON, server action calls), a short HTML page for browsers, or what `blockResponse` returns. Where the response has already started (a server component that streams, a handler that wrote its headers), the status cannot change; the dangerous call still does not happen.
 
 The application sees an error with `code: 'PENGESA_BLOCKED'`, delivered the way the call reports its own failures:
 
