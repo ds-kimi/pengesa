@@ -1,7 +1,7 @@
-import { looksLikeSsrf } from '@pengesa/core';
+import { looksLikeSsrf, type Rule } from '@pengesa/core';
 import { valueRule } from '../value-rule.ts';
 
-export const ssrfRequest = valueRule({
+export const ssrfRequest: Rule[] = valueRule({
   id: 'ssrf.request',
   description: 'A request value that is a URL to a host inside the network.',
   looks: looksLikeSsrf,
