@@ -1,5 +1,5 @@
 import type { StatusSnapshot } from '@pengesa/node/internal';
-import type { Line } from '../report.ts';
+import type { Line } from '../output.ts';
 
 function modeLine(snapshot: StatusSnapshot): Line {
   if (snapshot.forcedByEnv)

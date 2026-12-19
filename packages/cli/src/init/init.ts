@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
+import type { Io } from '../output.ts';
 import { detectProject } from '../project/detect.ts';
-import type { Io } from '../report.ts';
 import { applyEntry } from './apply.ts';
 import { edgeReason } from './edge.ts';
 import { entryFiles } from './files.ts';
