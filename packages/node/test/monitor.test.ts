@@ -66,7 +66,9 @@ describe('a driver that is not on disk', () => {
     const pg = hookReport().hooks.find((h) => h.name === 'pg');
     expect(pg?.status).toBe('not-on-disk');
     expect(lines[0]).toContain('mode monitor');
-    expect(lines[0]).toContain('pg: not on disk: bundled or not installed; use guard()');
+    expect(lines[0]).toContain(
+      'pg, mysql2, better-sqlite3, postgres, mongodb: not on disk: bundled or not installed; use guard()',
+    );
   });
 
   it('shows guard() as active once a query went through it', () => {

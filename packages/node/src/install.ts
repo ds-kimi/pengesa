@@ -10,9 +10,9 @@ import {
 import { hookDispatch } from './dispatch/hook.ts';
 import { hookReport } from './runtime/hooks.ts';
 import { getRuntime, type Runtime, setRuntime } from './runtime/runtime.ts';
+import { hookDrivers } from './sinks/db/auto.ts';
 import { hookFs } from './sinks/fs/patch.ts';
 import { hookOutbound } from './sinks/outbound/index.ts';
-import { hookPg } from './sinks/pg/auto.ts';
 import { hookChildProcess } from './sinks/shell/patch.ts';
 
 export interface InstallOptions extends EngineOptions {
@@ -35,7 +35,7 @@ function installHooks(runtime: Runtime, options: InstallOptions): void {
   const { childProcess = true, outbound = true, fs = true } = options.hooks ?? {};
   const steps: Array<[boolean, () => void]> = [
     [true, hookDispatch],
-    [true, () => hookPg(options.root)],
+    [true, () => hookDrivers(options.root)],
     [childProcess, hookChildProcess],
     [outbound, hookOutbound],
     [fs, hookFs],
@@ -72,7 +72,13 @@ export function startupLine(runtime: Runtime): string {
   const { mode, forcedByEnv, warnings } = runtime.config;
   const parts = [`mode ${mode}${forcedByEnv ? ' (forced by PENGESA_MODE)' : ''}`];
   if (mode !== 'off') {
-    for (const hook of hookReport().hooks) parts.push(`${hook.name}: ${hook.text}`);
+    const { hooks } = hookReport();
+    const missing = hooks.filter((hook) => hook.status === 'not-on-disk');
+    for (const hook of hooks) {
+      if (hook.status !== 'not-on-disk') parts.push(`${hook.name}: ${hook.text}`);
+    }
+    // Most applications use one driver; the others share one entry.
+    if (missing[0]) parts.push(`${missing.map((h) => h.name).join(', ')}: ${missing[0].text}`);
   }
   return [`[pengesa] ${parts.join(' · ')}`, ...warnings.map((w) => `[pengesa] ${w}`)].join('\n');
 }

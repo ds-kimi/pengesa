@@ -1,6 +1,6 @@
 import { AsyncResource } from 'node:async_hooks';
-import { type AnyMethod, mark } from '../patched.ts';
-import { checkSql } from '../sql.ts';
+import { type AnyMethod, mark } from '../../patched.ts';
+import { checkSql } from '../../sql.ts';
 import { backslashEscapes } from './settings.ts';
 
 /** The SQL text of the first argument of `query()`: a string or `{ text }`. */
