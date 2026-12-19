@@ -14,7 +14,7 @@ export interface SqlInjection {
 }
 
 export interface SqlCheckOptions {
-  dialect?: SqlDialect;
+  dialect?: SqlDialect | undefined;
   /**
    * How the server reads a backslash in a plain `'...'` string: true when it
    * escapes the next character, false when it is an ordinary character.

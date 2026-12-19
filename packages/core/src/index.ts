@@ -6,6 +6,7 @@ export { blockedError, isBlockedError, PengesaError, type PengesaErrorCode } fro
 export * from './events/index.ts';
 export * from './ip/index.ts';
 export * from './ratelimit/index.ts';
+export * from './replay/index.ts';
 export * from './request/index.ts';
 export * from './rules/index.ts';
 export { count, type HookRecord, type HookStatus, type SharedState, sharedState } from './state.ts';

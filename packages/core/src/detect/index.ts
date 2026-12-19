@@ -1,4 +1,13 @@
 export { buildCandidates, type Candidate, MAX_CANDIDATES, pathSegments } from './candidates.ts';
+export * from './jndi/index.ts';
+export { firstMatch, isInert, offsetsOf, type SinkMatch } from './match.ts';
+export * from './nosql/index.ts';
+export * from './path/index.ts';
+export * from './proto/index.ts';
 export { SINK_RULES } from './rules.ts';
+export * from './shell/index.ts';
 export * from './sql/index.ts';
+export * from './ssrf/index.ts';
+export * from './template/index.ts';
 export { base64Text, jsonLeaves, MAX_TRANSFORM_LENGTH, transforms } from './transforms.ts';
+export * from './xss/index.ts';
