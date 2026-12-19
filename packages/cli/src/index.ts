@@ -1,35 +1,50 @@
 import { VERSION } from '@pengesa/core';
+import { DOCTOR_HELP, doctor } from './doctor/doctor.ts';
+import { HELP } from './help.ts';
+import { INIT_HELP, init } from './init/init.ts';
+import { REPLAY_HELP, replay } from './replay/replay.ts';
+import type { Io } from './report.ts';
 
-const HELP = `pengesa ${VERSION}
+export type { Io } from './report.ts';
 
-Usage: pengesa <command>
+type Command = (argv: readonly string[], io: Io, cwd: string) => number | Promise<number>;
 
-Commands:
-  help       Show this help
-  version    Print the version
-`;
+const COMMANDS: Record<string, [Command, string]> = {
+  init: [init, INIT_HELP],
+  doctor: [doctor, DOCTOR_HELP],
+  replay: [replay, REPLAY_HELP],
+};
 
-export interface Io {
-  out(text: string): void;
-  err(text: string): void;
+function help(topic: string | undefined, io: Io): number {
+  io.out(COMMANDS[topic ?? '']?.[1] ?? HELP);
+  return 0;
 }
 
-/** Runs the command line and returns the exit code. */
-export async function run(argv: readonly string[], io: Io): Promise<number> {
-  const command = argv[0] ?? 'help';
-  switch (command) {
-    case 'help':
-    case '--help':
-    case '-h':
-      io.out(HELP);
-      return 0;
-    case 'version':
-    case '--version':
-    case '-v':
-      io.out(`${VERSION}\n`);
-      return 0;
-    default:
-      io.err(`Unknown command: ${command}\n\n${HELP}`);
-      return 1;
+/**
+ * Runs the command line and returns the exit code. A command that fails
+ * prints its message, not a stack: the reader is setting up an app, and
+ * every message names what to change.
+ */
+export async function run(
+  argv: readonly string[],
+  io: Io,
+  cwd: string = process.cwd(),
+): Promise<number> {
+  const [name = 'help', ...rest] = argv;
+  if (name === 'help' || name === '--help' || name === '-h') return help(rest[0], io);
+  if (name === 'version' || name === '--version' || name === '-v') {
+    io.out(`${VERSION}\n`);
+    return 0;
+  }
+  const command = COMMANDS[name];
+  if (!command) {
+    io.err(`Unknown command: ${name}\n\n${HELP}`);
+    return 1;
+  }
+  try {
+    return await command[0](rest, io, cwd);
+  } catch (error) {
+    io.err(`pengesa ${name}: ${error instanceof Error ? error.message : String(error)}\n`);
+    return 1;
   }
 }
