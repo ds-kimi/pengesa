@@ -2,16 +2,24 @@
   "name": "@pengesa/hono",
   "version": "0.0.0",
   "private": true,
-  "description": "Hono adapter.",
+  "description": "Hono adapter: request layer on every runtime, sink layer on Node.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./edge": "./src/edge/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."
   },
   "dependencies": {
     "@pengesa/core": "workspace:*",
+    "@pengesa/fetch": "workspace:*",
+    "@pengesa/node": "workspace:*",
     "@pengesa/rules": "workspace:*"
+  },
+  "devDependencies": {
+    "@hono/node-server": "2.1.13",
+    "hono": "5.0.3",
+    "hono4": "npm:hono@4.13.27"
   }
 }

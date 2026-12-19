@@ -10,3 +10,10 @@ coverage/
 # local planning files, not part of the project
 docs/handoff/
 packages/pengesa/LICENSE
+# build output of the example apps
+examples/*/build/
+examples/*/.output/
+examples/*/.nuxt/
+examples/*/.svelte-kit/
+examples/*/.react-router/
+examples/*/.astro/

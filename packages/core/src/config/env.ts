@@ -2,10 +2,36 @@ import type { Mode } from './types.ts';
 
 export type Env = Readonly<Record<string, string | undefined>>;
 
+interface DenyingRuntime {
+  Deno?: { permissions?: { querySync?(d: { name: string; variable: string }): { state: string } } };
+  process?: { env?: Record<string, string | undefined> };
+}
+
+// Deno asks the user, or throws under `--no-prompt`, when a program reads a
+// variable it was not allowed to. Neither may happen at startup, so the
+// variable is read only when access is already granted; otherwise the kill
+// switch is unavailable, which is the state the user chose.
+function envReadable(runtime: DenyingRuntime): boolean {
+  const query = runtime.Deno?.permissions?.querySync;
+  if (!query) return true;
+  try {
+    const answer = query.call(runtime.Deno?.permissions, { name: 'env', variable: 'PENGESA_MODE' });
+    return answer.state === 'granted';
+  } catch {
+    return false;
+  }
+}
+
 function readEnvMode(env: Env | undefined): string | undefined {
   if (env) return env.PENGESA_MODE;
-  const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
-  return proc?.env?.PENGESA_MODE;
+  const runtime = globalThis as DenyingRuntime;
+  if (!envReadable(runtime)) return undefined;
+  try {
+    return runtime.process?.env?.PENGESA_MODE;
+  } catch {
+    // A runtime that guards its environment some other way: same as unset.
+    return undefined;
+  }
 }
 
 /**

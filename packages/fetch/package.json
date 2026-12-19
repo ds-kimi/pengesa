@@ -1,0 +1,17 @@
+{
+  "name": "@pengesa/fetch",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Request layer and outbound check for any framework that speaks the Fetch API.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p . && tsc -p test"
+  },
+  "dependencies": {
+    "@pengesa/core": "workspace:*",
+    "@pengesa/rules": "workspace:*"
+  }
+}

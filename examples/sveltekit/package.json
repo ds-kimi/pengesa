@@ -1,0 +1,21 @@
+{
+  "name": "pengesa-example-sveltekit",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "start": "node build"
+  },
+  "dependencies": {
+    "pengesa": "file:../../packages/pengesa"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "6.0.7",
+    "@sveltejs/kit": "3.5.3",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@types/node": "26.6.12",
+    "svelte": "5.62.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.4"
+  }
+}

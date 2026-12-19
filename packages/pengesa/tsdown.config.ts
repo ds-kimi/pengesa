@@ -11,7 +11,9 @@ export default defineConfig([
     entry: {
       index: 'src/index.ts',
       fetch: 'src/fetch.ts',
+      stores: 'src/stores.ts',
       hono: 'src/hono.ts',
+      'hono-edge': 'src/hono-edge.ts',
       'next-edge': 'src/next-edge.ts',
       next: 'src/next.ts',
       node: 'src/node.ts',

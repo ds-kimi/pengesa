@@ -1,7 +1,50 @@
-import { VERSION } from '@pengesa/core';
+// Entry for Node (`@hono/node-server`). Installing hooks the HTTP server and
+// the sinks, as for Express; the middleware covers what dispatch did not.
+import type { PengesaConfig } from '@pengesa/core';
+import { pengesa as createGuard, type Fetch } from '@pengesa/fetch';
+import { currentContext, type InstallOptions, install } from '@pengesa/node';
+import { serverRules } from '@pengesa/rules';
+import { createMiddleware, guardedFetchOf } from './middleware.ts';
+import { continueInContext } from './node/enter.ts';
+import type { HonoContext, HonoOptions, Middleware } from './shapes.ts';
 
-/** Name of this part of pengesa, as shown by `pengesa doctor`. */
-export const part: string = 'hono';
+export type { BlockResponder, PengesaConfig } from '@pengesa/core';
+export { isBlockedError } from '@pengesa/core';
+export type { ClientAddress, Fetch } from '@pengesa/fetch';
+export { guard, hookReport } from '@pengesa/node';
+export { type ErrorHandler, pengesaErrors } from './errors.ts';
+export { engineVersion, part } from './part.ts';
+export type { HonoContext, HonoOptions, Middleware, Next } from './shapes.ts';
 
-/** Version of the engine this part was built with. */
-export const engineVersion: string = VERSION;
+/** Options of the Node entry: those of the middleware and of the installation. */
+export type HonoNodeOptions = HonoOptions & Omit<InstallOptions, keyof HonoOptions>;
+
+/**
+ * Installs pengesa and returns the middleware to mount first:
+ *
+ *     app.use(pengesa({ mode: 'monitor' }));
+ *
+ * The request layer then runs at HTTP dispatch and the middleware only
+ * passes the request on. When dispatch is not hooked it runs the request
+ * layer itself and starts the context the sinks read. When pengesa was
+ * already installed, by a preload file for example, that installation is
+ * kept. Throws only for an invalid configuration.
+ */
+export function pengesa(config: PengesaConfig = {}, options: HonoNodeOptions = {}): Middleware {
+  const rules = options.rules ?? serverRules;
+  install(config, { ...options, rules });
+  const guard = createGuard(config, { ...options, rules });
+  return createMiddleware(guard, options, {
+    inspected: () => currentContext() !== undefined,
+    run: continueInContext(guard),
+  });
+}
+
+/**
+ * `fetch` for outbound calls a request value can steer. On Node the
+ * connect-level check covers every outbound call already, so inside a
+ * request seen at dispatch this is `fetcher` itself.
+ */
+export function safeFetch(c: HonoContext, fetcher: Fetch = globalThis.fetch): Fetch {
+  return guardedFetchOf(c, fetcher);
+}

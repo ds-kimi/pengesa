@@ -1,0 +1,14 @@
+{
+  "name": "pengesa-example-astro",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "astro build",
+    "start": "node dist/server/entry.mjs"
+  },
+  "dependencies": {
+    "@astrojs/node": "11.2.1",
+    "astro": "7.5.2",
+    "pengesa": "file:../../packages/pengesa"
+  }
+}

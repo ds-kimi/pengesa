@@ -1,8 +1,7 @@
 import { blockedError } from '@pengesa/core';
+import { blockedFetchResponse, requestLikeOf } from '@pengesa/fetch';
 import { currentContext, runWithContext } from '@pengesa/node';
 import { getRuntime } from '@pengesa/node/internal';
-import { requestLikeOf } from '../../proxy/read.ts';
-import { blockedFetchResponse } from '../../proxy/respond.ts';
 import { actionHeaders, NO_HEADERS } from '../headers.ts';
 import type { Scope } from '../types.ts';
 import { actionRequest, enter } from './enter.ts';

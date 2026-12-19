@@ -5,7 +5,9 @@ export type PengesaErrorCode =
   /** A guard's schema refused the input; `issues` says why. */
   | 'PENGESA_INVALID_INPUT'
   /** A guard's `auth` callback refused the caller. */
-  | 'PENGESA_UNAUTHORIZED';
+  | 'PENGESA_UNAUTHORIZED'
+  /** A shared rate-limit store failed; the request it was counting was allowed. */
+  | 'PENGESA_STORE';
 
 export class PengesaError extends Error {
   readonly code: PengesaErrorCode;
