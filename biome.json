@@ -13,7 +13,8 @@
       "!**/node_modules",
       "!**/coverage",
       "!docs",
-      "!corpus"
+      "!corpus",
+      "!templates/rule/*.json"
     ]
   },
   "formatter": {
