@@ -15,6 +15,8 @@ export interface RequestContext {
   /** Absent when the context was not started at HTTP dispatch. */
   readonly res: ServerResponse | undefined;
   readonly body: CapturedBody;
+  /** Where this server received the request; absent outside HTTP dispatch. */
+  readonly local?: { address: string | undefined; port: number | undefined };
   /** Values computed from the head and the body captured at that time. */
   cache?: {
     bytes: number;
@@ -30,6 +32,15 @@ export interface RequestContext {
    * text through several hooked methods; it is checked and reported once.
    */
   lastPassedSql?: string;
+  /** Outbound connections made for this request. */
+  outbound?: {
+    /** `host|address|port` already checked, so one connection is reported once. */
+    checked: Set<string>;
+    /** Hosts that a response from a host the request named redirected to. */
+    redirects: Candidate[];
+  };
+  /** File paths already checked: one open goes through several hooked functions. */
+  pathsChecked?: Set<string>;
 }
 
 /** Starts a context for a request received by a Node HTTP server. */
@@ -40,7 +51,8 @@ export function createContext(req: IncomingMessage, res: ServerResponse): Reques
     headers: req.headers,
     socketIp: req.socket?.remoteAddress,
   };
-  return { head, res, body: { chunks: [], bytes: 0, truncated: false } };
+  const local = { address: req.socket?.localAddress, port: req.socket?.localPort };
+  return { head, res, local, body: { chunks: [], bytes: 0, truncated: false } };
 }
 
 /** The context of the request being served, or undefined outside a request. */
