@@ -1,34 +1,59 @@
 import http from 'node:http';
+import http2 from 'node:http2';
 import https from 'node:https';
 import { markHook, markSeen } from '../runtime/hooks.ts';
-import { handleRequest } from './handle.ts';
+import { handleHandshake, handleRequest } from './handle.ts';
 
 const PATCHED: unique symbol = Symbol.for('pengesa.patched') as never;
 const HOOK = 'http.dispatch';
 
 type Emit = (this: unknown, event: string | symbol, ...args: unknown[]) => boolean;
 
+// `checkContinue` and `checkExpectation` replace `request` for a request
+// that carries an `Expect` header, on a server that listens for them.
+const REQUEST_EVENTS = new Set<unknown>(['request', 'checkContinue', 'checkExpectation']);
+const HANDSHAKE_EVENTS = new Set<unknown>(['upgrade', 'connect']);
+
 function wrapEmit(original: Emit): Emit {
   const emit: Emit = function emit(this: unknown, event, ...args) {
-    if (event !== 'request') return original.call(this, event, ...args);
-    markSeen(HOOK);
-    const [req, res] = args as [http.IncomingMessage, http.ServerResponse];
-    return handleRequest(req, res, () => original.call(this, event, ...args));
+    const forward = () => original.call(this, event, ...args);
+    if (REQUEST_EVENTS.has(event)) {
+      markSeen(HOOK);
+      const [req, res] = args as [http.IncomingMessage, http.ServerResponse];
+      return handleRequest(req, res, forward);
+    }
+    if (HANDSHAKE_EVENTS.has(event)) {
+      markSeen(HOOK);
+      return handleHandshake(args[0] as http.IncomingMessage, forward);
+    }
+    return forward();
   };
   Object.defineProperty(emit, PATCHED, { value: true });
   return emit;
 }
 
 /**
- * Puts pengesa in front of every HTTP and HTTPS server of the process, by
- * wrapping `emit` for the `request` event. It runs before any framework
- * code and cannot be skipped by a route matcher. Safe to call twice.
+ * The classes of the HTTP/2 servers. Node does not export them: they are
+ * read from a server of each kind, which opens nothing until it listens.
+ * Their `request` event carries the same two objects as HTTP/1.
+ */
+function http2Servers(): object[] {
+  return [http2.createServer(), http2.createSecureServer()].map(
+    (server) => Object.getPrototypeOf(server) as object,
+  );
+}
+
+/**
+ * Puts pengesa in front of every HTTP, HTTPS and HTTP/2 server of the
+ * process, by wrapping `emit` for the events that carry a request. It runs
+ * before any framework code and cannot be skipped by a route matcher. Safe
+ * to call twice.
  */
 export function hookDispatch(): void {
-  for (const proto of [http.Server.prototype, https.Server.prototype]) {
-    const current = proto.emit as Emit & { [PATCHED]?: boolean };
-    if (current[PATCHED]) continue;
-    proto.emit = wrapEmit(current) as typeof proto.emit;
+  const protos = [http.Server.prototype, https.Server.prototype, ...http2Servers()];
+  for (const proto of protos as Array<{ emit: Emit & { [PATCHED]?: boolean } }>) {
+    if (proto.emit[PATCHED]) continue;
+    proto.emit = wrapEmit(proto.emit);
   }
   markHook(HOOK, 'installed');
 }

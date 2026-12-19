@@ -43,8 +43,11 @@ export interface RequestContext {
   pathsChecked?: Set<string>;
 }
 
-/** Starts a context for a request received by a Node HTTP server. */
-export function createContext(req: IncomingMessage, res: ServerResponse): RequestContext {
+/**
+ * Starts a context for a request received by a Node HTTP server. There is
+ * no `res` for a request that asks for another protocol (`upgrade`).
+ */
+export function createContext(req: IncomingMessage, res?: ServerResponse): RequestContext {
   const head: RequestLike = {
     method: req.method ?? 'GET',
     url: req.url ?? '/',

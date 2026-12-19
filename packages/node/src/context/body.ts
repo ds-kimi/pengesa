@@ -2,6 +2,8 @@ import type { IncomingMessage } from 'node:http';
 import type { CapturedBody } from './context.ts';
 
 function hasBody(req: IncomingMessage): boolean {
+  // HTTP/2 frames a body without either header.
+  if (req.httpVersionMajor >= 2) return true;
   return (
     req.headers['content-length'] !== undefined || req.headers['transfer-encoding'] !== undefined
   );
