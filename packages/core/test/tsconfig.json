@@ -4,5 +4,5 @@
     "types": ["node"],
     "isolatedDeclarations": false
   },
-  "include": ["."]
+  "include": [".", "../bench"]
 }
