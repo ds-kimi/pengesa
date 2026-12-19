@@ -1,0 +1,34 @@
+# Fastify
+
+Fastify 4 and 5, on Node.
+
+```js
+import Fastify from 'fastify';
+import { pengesa } from 'pengesa/fastify';
+
+const app = Fastify();
+await app.register(pengesa({ mode: 'monitor' })); // before your routes
+```
+
+`pengesa(config, options)` installs the hooks when it is called and
+returns a plugin. The plugin applies to the whole app, as
+`fastify-plugin` would make it, without depending on it.
+
+What the plugin adds:
+
+- It keeps the request context through body parsing. Fastify reads the
+  body in stream callbacks that run outside the request's async context,
+  so without the plugin a POST handler would reach the database with no
+  request attached.
+- It wraps each route added after it, so a block that already answered
+  403 ends quietly instead of being logged as an error.
+
+Register it before your routes. Routes added earlier still block, but
+Fastify logs the block at error level.
+
+`npx pengesa init` on a Fastify app writes `pengesa.mjs` for
+`node --import ./pengesa.mjs server.js`. Register the plugin as well, for
+the context through body parsing.
+
+Bundled or not-yet-seen drivers: wrap the client with `guard()` from
+`pengesa/fastify`, as described for [Express](express.md#databases).

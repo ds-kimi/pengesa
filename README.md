@@ -1,0 +1,154 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/lockup-on-dark.svg">
+    <img src="brand/lockup-on-light.svg" alt="pengesa" width="320">
+  </picture>
+</p>
+
+<p align="center"><strong>Stops attacks at the dangerous call.</strong></p>
+
+pengesa is a security layer that runs inside your web app and stops attacks at the dangerous call, with no account and no external service.
+
+![A terminal sends a SQL injection to a demo shop with pengesa off, and the shop answers with two users' password hashes. npx pengesa init sets pengesa up. The same request in block mode gets a 403, and the shop log says pengesa blocked it at the SQLite query. The local dashboard lists the blocked events and opens the one for the search, showing the rule, the reason and the value. An end card shows four attacks exploited with pengesa off and safe in block mode, with normal traffic going through in both.](docs/media/demo.gif)
+
+*The same SQL injection against a Next.js demo shop, without pengesa and in block mode. The query never runs, and the event names the parameter, the value and the reason. A real run, rebuilt by `pnpm media`.*
+
+pengesa is a security layer that runs inside your web app and stops attacks at the dangerous call, with no account and no external service. It watches the calls an attack needs (SQL and NoSQL queries, shell commands, file paths, outbound requests) and blocks one only when a value from the request changes what the call does. It sets up with one command for Next.js, Express, Fastify and Hono, starts in monitor mode, and is open source under Apache-2.0.
+
+## Quick start
+
+In a Next.js app (15 or 16), on Node 22 or later:
+
+```sh
+npm install pengesa
+npx pengesa init
+npm run dev
+```
+
+`init` writes one file, `instrumentation.ts`:
+
+```ts
+import { register as pengesa } from 'pengesa/next';
+
+export function register() {
+  pengesa({ mode: 'monitor' });
+}
+```
+
+The server prints one line saying what is hooked:
+
+```
+[pengesa] mode monitor · http.dispatch: installed, not yet seen · child_process: installed, not yet seen · net.connect: installed, not yet seen · fs: installed, not yet seen · ...
+```
+
+Use the app, then ask which hooks have seen a real call:
+
+```sh
+npx pengesa doctor
+```
+
+Monitor mode blocks nothing. Each attack it sees is one JSON line on stdout:
+
+```json
+{"pengesa":{"schema":1,"type":"flag","mode":"monitor","request":{"method":"GET","path":"/api/file"},"findings":[{"ruleId":"path.sink","level":"preview","action":"flag","wouldBlock":false,"reason":"path traversal: path is where the \"..\" segments of a value lead (fs)","source":"query","key":"name","value":"../.secret"}]}}
+```
+
+When the reports look right, turn blocking on for the rules you have watched. Detection rules are new and ship as `preview`, so `mode: 'block'` alone blocks only rate limits, deny lists and cross-site actions; each preview rule is switched on by name:
+
+```ts
+pengesa({ mode: 'block', rules: { 'sqli.sink': 'block', 'path.sink': 'block' } });
+```
+
+A bad block is undone without a deploy: set `PENGESA_MODE=off` (or `monitor`) and restart.
+
+`init` also knows Express, Fastify, Hono and plain Node servers: there it writes `pengesa.mjs`, loaded with `node --import ./pengesa.mjs`. The [guides](docs/guides/README.md) cover each framework, and [going from monitor to block](docs/guides/monitor-to-block.md) step by step.
+
+## How it decides
+
+Three layers, and each one blocks only what it can be sure of ([`docs/design.md`](docs/design.md), D1).
+
+- **Request layer.** Runs on every request, on Node and on Edge. It blocks what is unambiguous: exploit shapes of known CVEs, scanner probes, protocol abuse, rate limits, deny lists. A request that only *looks* like an injection is flagged, never blocked here: `O'Brien` and a SQL tutorial are not attacks.
+- **Sink layer** (Node). Hooks the calls an attack needs: database drivers, `child_process`, `fs`, outbound connections. It blocks when a value from the current request is in the call **and changes its structure**: it closes a quoted string, adds a shell operator, walks out of a folder with `../`, makes the server connect to a private address. A parameterised query, or a value the app escaped, passes whatever it contains.
+- **Developer layer.** `guardAction` and `guardRoute` for Next.js server actions and route handlers: origin check, rate limit, an `auth` callback and input validation with any Standard Schema (zod, valibot, arktype). `guard(db)` protects a database client the automatic hooks cannot reach.
+
+Blocking at a sink means the dangerous call does not happen: the query is never sent, the command never runs. The request gets a 403.
+
+A hook is reported active only after a real call went through it. A bundler that inlines the database driver is the usual reason one never does; `doctor` says so, and `guard(db)` is the fix.
+
+## What works where
+
+| Framework | Runtime | Request layer | Sink layer | Developer layer | Entry |
+|---|---|---|---|---|---|
+| Next.js 16 and 15 | Node (`next start`, standalone, self-hosted) | yes | yes | yes | `pengesa/next` in `instrumentation.ts` |
+| Next.js 16 and 15 | Vercel functions (Node), **unverified** | yes, through `proxy.ts` / `middleware.ts` | `guardRoute`, `guardAction`, `guard(db)` | yes | `npx pengesa init --edge` |
+| Next.js 16 and 15 | Edge runtime | yes | no | no | `withPengesa` in `proxy.ts` / `middleware.ts` |
+| Express 4 and 5 | Node | yes | yes | `guard(db)` | `pengesa/express` |
+| Fastify 4 and 5 | Node | yes | yes | `guard(db)` | `pengesa/fastify` |
+| Hono 4 and 5 | Node (`@hono/node-server`) | yes | yes | `guard(db)` | `pengesa/hono` |
+| Hono 4 and 5 | Bun, Deno, Cloudflare Workers | yes | no (`safeFetch` for outbound calls) | no | `pengesa/hono` |
+| SvelteKit, React Router, Nuxt, Astro, any Fetch server | Node or Edge | yes | on Node, with `--import ./pengesa.mjs` | no | `pengesa/fetch` |
+| NestJS | Node, on Express | yes | yes | `guard(db)` | recipe in [`examples/nest`](examples/nest) |
+
+"Unverified" means built for and documented, never run there: no deployment was made. Node 22, 24 and 26. Database drivers: `pg`, `postgres`, `mysql2`, `better-sqlite3`, `node:sqlite`, `mongodb`. Rate-limit stores: memory (default), Redis, Upstash, Workers KV.
+
+## What it does not do
+
+From [`docs/limits.md`](docs/limits.md), which lists every limit with an example:
+
+- **Broken access control, IDOR, business logic.** A well-formed query for someone else's row looks like any other query.
+- **Volumetric DDoS.** The rate limiter runs inside the process it protects.
+- **Stored XSS output encoding, security headers, CSP, bots, CAPTCHA, IP reputation.** Out of scope on purpose ([`docs/roadmap.md`](docs/roadmap.md)).
+- **Supply-chain attacks and committed secrets.**
+- **Edge runtimes get the request layer only.** The sink layer needs Node.
+- **Transformed input.** The sink check looks for a request value inside the call. pengesa follows the common transforms (URL and base64 decoding, JSON, case, whitespace); an app that splits, reverses or rebuilds the value can hide it.
+- **Second-order injection.** A value stored today and used in a query tomorrow has no request attached.
+- **Code already running in the process** can unhook everything. pengesa is not a sandbox.
+
+Every bypass attempt made so far, including the ones that worked and how each was fixed or why it is a documented limit, is in [`docs/bypass-log.md`](docs/bypass-log.md).
+
+## Evidence
+
+A test suite written by the person who wrote the detector proves little, so each detector is held to evidence its author did not write ([`docs/benchmarks.md`](docs/benchmarks.md)):
+
+- The SQL check was run against **Postgres 17, MySQL 8.4 and SQLite themselves**: 911,085 / 867,680 / 694,128 cases where the engine's own parse decides whether the value changed the query. Injections the engine saw and the check missed: **0** in all three.
+- Three real applications (hackathon-starter, Umami, Payload) driven through their normal flows **in block mode with every sink rule on**: 1,186 requests, **0 blocked**, 0 answers different from a run with pengesa off.
+- Round 5 of the bypass log, against the finished product: 103 attempts, 48 caught, 48 fixed, 7 documented limits.
+- Cost on an Apple M5, Node 26: 0.031 ms for the request layer on a GET, 0.0014 ms added to a `better-sqlite3` `prepare`, 36 ms at start-up, 19.1 to 19.5 kB gzipped on Edge.
+
+## Compared with the alternatives
+
+From [`docs/research.md`](docs/research.md), where each line links to the source read.
+
+| | Licence | Decisions made in your process | Sees the query, command or call | Next.js App Router install |
+|---|---|---|---|---|
+| **pengesa** | Apache-2.0 | all of them | yes | `instrumentation.ts`, no custom server or start flag |
+| Aikido Zen | AGPL-3.0, or commercial for closed-source paid services | detection yes; rate limits and block lists come from the cloud | yes | standalone output and `node -r` only |
+| Arcjet | Apache-2.0 (SDK) | no: shield and rate-limit verdicts come from the hosted API | no | wrapper per route, account and key first |
+| coraza-node | Apache-2.0 | yes (OWASP CRS in WASM) | no | middleware; experimental |
+| ironwall | MIT | yes | yes | custom server only |
+
+What the others do that pengesa does not: Zen's IDOR protection and API discovery, Arcjet's bot reputation and email checks, coraza's Core Rule Set coverage. See [`docs/roadmap.md`](docs/roadmap.md).
+
+## Safe by default
+
+- **Monitor first.** Nothing blocks until you say so.
+- **Fails open.** An internal error in pengesa lets the request through and reports the error.
+- **Kill switch.** `PENGESA_MODE=off` or `monitor` overrides the config at start-up.
+- **Zero runtime dependencies.** No vendored code either: what `npm audit` sees is all there is.
+- **No telemetry.** No phone-home, no update check. The only outbound calls are the ones you configure (a webhook, an AI provider).
+- **Stable contracts.** Rule ids are permanent, the config is validated at start-up, events carry a schema version.
+
+## Documentation
+
+- [Guides](docs/guides/README.md): configuration, monitor to block, each framework, rate-limit stores, events and dashboard, AI tooling
+- [Limits](docs/limits.md) · [Threat model](docs/threat-model.md) · [Design](docs/design.md) · [Benchmarks](docs/benchmarks.md) · [Bypass log](docs/bypass-log.md) · [Roadmap](docs/roadmap.md)
+- [Demo shop](examples/demo/README.md): a vulnerable Next.js app to attack on your machine, `pnpm demo`
+- [Press kit](docs/press.md) and [brand](brand/README.md)
+
+## Contributing and security
+
+[`CONTRIBUTING.md`](CONTRIBUTING.md) explains the setup and how to add a rule, an adapter or a corpus case. Found a way past pengesa? That is a vulnerability: report it privately as [`SECURITY.md`](SECURITY.md) explains.
+
+## Licence
+
+Code: [Apache-2.0](LICENSE). Logo and media: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

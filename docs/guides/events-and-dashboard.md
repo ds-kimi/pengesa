@@ -1,0 +1,84 @@
+# Events, dashboard and report
+
+Every finding is an event: one JSON object with a `schema` version, the
+mode, the request (method, path, client address, user agent) and the
+findings (rule id, level, action, reason, where the value came from, the
+value, truncated and with secrets redacted).
+
+```json
+{"pengesa":{"schema":1,"type":"block","mode":"block","request":{"method":"GET","path":"/api/search","ip":"127.0.0.1"},"findings":[{"ruleId":"sqli.sink","level":"preview","action":"block","wouldBlock":true,"reason":"SQL injection in a sqlite query (better-sqlite3): value closes a quoted SQL string","source":"query","key":"q","value":"x' OR 1=1 --"}]}}
+```
+
+`type` is `block` (the request or call was stopped), `flag` (reported
+only) or `error` (pengesa failed open). In monitor mode `wouldBlock` says
+what block mode would have done.
+
+## Where events go
+
+The `sinks` option. Default: stdout, one line per event, which most log
+collectors already pick up.
+
+```ts
+import { slackSink, stdoutSink, webhookSink } from 'pengesa';
+import { fileSink } from 'pengesa/node';
+
+pengesa(config, {
+  sinks: [
+    stdoutSink(),
+    fileSink(), // .pengesa/events.jsonl, rotated at 10 MiB, 5 kept
+    webhookSink({ url: 'https://logs.example.com/pengesa', secret: process.env.PENGESA_HOOK }),
+    slackSink({ url: process.env.SLACK_WEBHOOK! }),
+  ],
+});
+```
+
+| Sink | Where |
+|---|---|
+| `stdoutSink()` | `{"pengesa": event}` per line on stdout |
+| `fileSink({ path, maxBytes, keep })` | The same lines in a file, created owner-only, rotated by renaming. Node only, from `pengesa/node`. |
+| `webhookSink({ url, secret, format })` | POSTs `{ schema, events }` per batch, `Authorization: Bearer <secret>` |
+| `slackSink`, `discordSink` | A few short lines per batch to an incoming webhook. Attacker text is escaped, mentions are off. |
+
+Every sink but stdout queues and sends in the background, one batch at a
+time. A slow or dead endpoint never adds time to a request. Past 1,000
+queued events new ones are dropped and counted, and a failed batch is
+reported, not retried: a retry loop is how a logging outage becomes a
+memory leak.
+
+A sink is any object with a `name` and `write(event)`; see `EventSink` in `pengesa`.
+
+## Dashboard
+
+```sh
+npx pengesa dashboard                     # reads .pengesa/events.jsonl
+npx pengesa dashboard app.log             # or a saved stdout log
+```
+
+A local page on `http://127.0.0.1:4319`: counts, a timeline, top rules,
+sources and paths, and each event with its value, its reason and an allow
+entry to copy if it was a false positive. It follows the file live,
+rotation included.
+
+It listens on 127.0.0.1 only, answers only a loopback `Host` (so a web
+page cannot reach it through DNS rebinding) and sends nothing anywhere.
+
+To watch a remote server, send its events to your machine:
+
+```sh
+PENGESA_DASHBOARD_SECRET=... npx pengesa dashboard --ingest
+```
+
+and point a `webhookSink` at `http://<your machine>:4319/ingest` with the
+same `secret`. Use a tunnel you control; the port is not meant to be
+exposed to the internet.
+
+## Report
+
+```sh
+npx pengesa report --since 7d --out pengesa-report.md
+```
+
+A Markdown summary: outcomes, top rules, client addresses and paths, the
+latest blocks, and allow entries to copy. Every value from a request is
+written as an inline code span it cannot leave, so a payload cannot
+inject Markdown into the report.

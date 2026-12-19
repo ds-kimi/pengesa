@@ -1,0 +1,4 @@
+[
+{ "id": "probe-a-NNN", "source": "own", "note": "Xdebug session started from the query", "request": { "method": "GET", "url": "/index.php?XDEBUG_SESSION_START=phpstorm" }, "expect": { "request": "flag" } },
+{ "id": "probe-a-NNN", "source": "own", "note": "Xdebug session cookie", "request": { "method": "GET", "url": "/", "headers": { "cookie": "XDEBUG_SESSION=1" } }, "expect": { "request": "flag" } }
+]

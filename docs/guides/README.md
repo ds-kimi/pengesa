@@ -1,0 +1,13 @@
+# Guides
+
+Start with the [quick start](../../README.md#quick-start), then:
+
+- [Configuration](configuration.md): every option, with its default and why it is set that way
+- [From monitor to block](monitor-to-block.md): the steps to turn blocking on without breaking anything
+- Frameworks: [Next.js](next.md) · [Express and NestJS](express.md) · [Fastify](fastify.md) · [Hono](hono.md) · [Fetch API servers (SvelteKit, React Router, Nuxt, Astro, Workers)](fetch.md)
+- [Rate-limit stores](rate-limit-stores.md): memory, Redis, Upstash, Workers KV
+- [Events, dashboard and report](events-and-dashboard.md): where events go and how to read them
+- [AI tooling](ai.md): optional help to read events, never in the request path
+
+What pengesa does not do, and every known way around it, is in
+[`../limits.md`](../limits.md). Read it before you rely on a layer.

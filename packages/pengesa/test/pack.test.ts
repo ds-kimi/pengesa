@@ -67,13 +67,14 @@ describe('published tarball', () => {
     }
   });
 
-  it('ships only the build output, the manifest and the licence', () => {
+  it('ships only the build output, the manifest, the licence and the README', () => {
     const shipped = files(unpacked).map((f) => relative(unpacked, f).split('\\').join('/'));
     const outside = shipped.filter(
       (f) => !f.startsWith('dist/') && !['package.json', 'LICENSE', 'README.md'].includes(f),
     );
     expect(outside).toEqual([]);
     expect(shipped).toContain('LICENSE');
+    expect(shipped).toContain('README.md');
     expect(manifest.license).toBe('Apache-2.0');
   });
 

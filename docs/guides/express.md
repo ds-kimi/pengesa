@@ -1,0 +1,73 @@
+# Express and NestJS
+
+Express 4 and 5, on Node.
+
+```sh
+npm install pengesa
+```
+
+## In the app
+
+```js
+import express from 'express';
+import { pengesa, pengesaErrors } from 'pengesa/express';
+
+const app = express();
+app.use(pengesa({ mode: 'monitor' })); // first
+app.use(express.json());
+// ... your routes ...
+app.use(pengesaErrors()); // last
+```
+
+`pengesa(config, options)` installs the hooks when it is called, so call
+it before the first query. It puts the request layer in front of the HTTP
+server and hooks the sinks; the middleware itself mostly passes requests
+on. `pengesaErrors()` is an error middleware: a block at a sink has
+already written the 403, and without it Express's final handler can cut
+that answer short.
+
+On Express 4, an `async` handler that rejects is not passed to error
+middleware. The block still happens and the 403 is written, but the
+rejection is unhandled unless the route calls `next(error)`. Express 5
+does this for you.
+
+## Or with a preload file
+
+```sh
+npx pengesa init
+```
+
+On an Express app `init` writes `pengesa.mjs`, to load before the app:
+
+```sh
+node --import ./pengesa.mjs server.js
+```
+
+It prints the new `start` script when yours is a plain `node` call. A
+preload installs before any of your imports, so even a driver imported at
+the top of the entry file is hooked. Keep `pengesaErrors()`.
+
+If both a preload and `pengesa(config)` run, the first installation wins
+and the second config is not read.
+
+## Databases
+
+Drivers are hooked when pengesa installs before they are loaded. If you
+bundle the server, or a hook shows as `installed, not yet seen` in
+`npx pengesa doctor`, wrap the client:
+
+```js
+import { guard } from 'pengesa/express';
+const pool = guard(new Pool());
+```
+
+## NestJS
+
+Nest on Express uses this adapter, with two differences: call `pengesa()`
+before `NestFactory.create`, and hand blocks to `pengesaErrors()` from a
+global exception filter, because Nest catches handler errors before
+Express sees them. [`examples/nest`](../../examples/nest/README.md) has both
+files.
+
+Nest on Fastify: register the plugin from `pengesa/fastify` and keep a
+similar filter. That variant is not covered by a test.

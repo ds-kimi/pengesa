@@ -1,0 +1,4 @@
+[
+{ "id": "probe-b-NNN", "source": "own", "note": "documentation page about Xdebug", "request": { "method": "GET", "url": "/docs/xdebug-setup" }, "expect": { "request": "allow" } },
+{ "id": "probe-b-NNN", "source": "own", "note": "the word as a search term, not a key", "request": { "method": "GET", "url": "/search?q=XDEBUG_SESSION_START" }, "expect": { "request": "allow" } }
+]

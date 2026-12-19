@@ -1,0 +1,117 @@
+# Configuration
+
+Every adapter takes the same config object as its first argument, and the
+same install options as its second:
+
+```ts
+pengesa(config, options);
+```
+
+The config is validated at start-up. An unknown key or a wrong type stops
+the app with a message that names the key: a typo in a security setting
+should not pass silently.
+
+## The config
+
+```ts
+import type { PengesaConfig } from 'pengesa/next'; // or any adapter
+
+const config: PengesaConfig = {
+  mode: 'monitor',
+  rules: { 'sqli.sink': 'block' },
+  allow: [{ path: '/admin/sql-console', rules: ['sqli.request'] }],
+  deny: { ips: ['203.0.113.0/24'] },
+  trustProxy: 1,
+  rateLimits: [{ id: 'login', path: '/api/login', methods: ['POST'], limit: 5, window: '1m' }],
+  body: { maxBytes: 1024 * 1024 },
+  timeBudgetMs: 20,
+};
+```
+
+| Key | Default | What it does |
+|---|---|---|
+| `mode` | `'monitor'` | `monitor` reports and blocks nothing. `block` blocks on **stable** rules, and on any rule set to `'block'` in `rules`. `off` does nothing. |
+| `rules` | `{}` | Per-rule setting by id: `'off'`, `'monitor'` or `'block'`. A rule set to `'block'` blocks in monitor mode too. |
+| `allow` | `[]` | Skip rules for matching requests. Each entry has `path`, `ip` and `rules`; every field given must match. Without `rules`, every rule is skipped there, so name them. |
+| `deny.ips` | `[]` | Addresses or CIDR ranges refused under the stable rule `ip.deny`. |
+| `trustProxy` | `false` | How many proxies in front of the app may set `X-Forwarded-For`: `false`, a count, `true` (any), or a list of proxy addresses. See below. |
+| `rateLimits` | `[]` | Fixed-window limits per client address, under the stable rule `ratelimit`. `window` is milliseconds or `'30s'`, `'1m'`, `'1h'`. |
+| `body.maxBytes` | 1 MiB | How much of a body is read for inspection. A request past it that then reaches a sink is reported under `input.untracked` (preview; set it to `'block'` to refuse those). |
+| `timeBudgetMs` | 20 | Inspection gives up after this long and allows. |
+
+### Rule levels
+
+Each rule is `stable` or `preview` ([design, D15](../design.md)). A new rule
+ships as preview: it reports, and blocks only once you set it to `'block'`
+by name. It is promoted in a later release, after it has run against the
+corpus and real traffic. So a patch release that adds a rule never starts
+blocking your traffic overnight.
+
+Stable today: `ip.deny`, `ratelimit`, `csrf.origin`. Every detection rule
+(`sqli.sink`, `shell.sink`, `path.sink`, `ssrf.sink`, `nosqli.sink`, the
+request rules, the CVE and probe rules) is preview.
+
+Rule ids are permanent and never reused, so an allow list written today
+keeps meaning the same thing.
+
+### Path patterns
+
+Used by `allow[].path` and `rateLimits[].path`:
+
+- `/login` matches that path (a trailing slash is ignored);
+- `*` matches one segment: `/users/*` matches `/users/42`;
+- a final `**` matches the rest: `/api/**` matches `/api`, `/api/` and `/api/a/b`.
+
+Matching ignores case and runs on the decoded, normalised path, so
+`/LOGIN` and `/a/../login` count as `/login`.
+
+### The client address
+
+pengesa never guesses it ([D6](../design.md)). By default it is the address
+of the TCP connection. Behind a load balancer that is the balancer, so
+every client shares one rate limit. Set `trustProxy` to the number of
+proxies you run, and only those: a client can write any
+`X-Forwarded-For` it likes, and trusting one hop too many lets it pick its
+own address. `npx pengesa doctor` warns when forwarded traffic arrives
+with `trustProxy` off.
+
+On Vercel and Cloudflare the platform's own header is used. Elsewhere on
+Edge, pass `clientIp` in the options.
+
+## Install options
+
+The second argument. On Node adapters (`pengesa/next` `register`,
+`pengesa/express`, `pengesa/fastify`, `pengesa/hono` on Node, and
+`install` from `pengesa/node`):
+
+| Option | Default | What it does |
+|---|---|---|
+| `sinks` | stdout | Where events go: `stdoutSink()`, `fileSink()`, `webhookSink()`, `slackSink()`, `discordSink()`, or your own. See [events](events-and-dashboard.md). |
+| `store` | memory | Rate-limit counters. See [stores](rate-limit-stores.md). |
+| `rules` | the default pack | Replaces the rule list. Rarely needed. |
+| `hooks` | all on | `{ dispatch, childProcess, outbound, fs }`, each `false` to leave that part of Node alone. |
+| `blockResponse` | JSON or HTML 403 | Chooses the answer to a blocked request. |
+| `log` | `console.log` | Where the start-up line goes; `false` for none. |
+| `status` | dev only | File `pengesa doctor` reads. In production set `PENGESA_STATUS_FILE` to opt in. |
+| `onError` | `console.error` | Internal errors (pengesa failed open) and sink failures. |
+
+## Environment
+
+| Variable | Effect |
+|---|---|
+| `PENGESA_MODE` | `off` or `monitor`: overrides the config at start-up. The kill switch. `block` is not accepted, so the variable can only make pengesa less strict. |
+| `PENGESA_STATUS_FILE` | Where the running app writes its status for `doctor`. |
+
+## Allow entries for false positives
+
+Each event in the dashboard and the report comes with an allow entry to
+copy. It is narrow on purpose: the path and the rules that matched,
+never a bare `{ path }` that would turn everything off there.
+
+```ts
+allow: [{ path: '/api/notes', rules: ['sqli.request'] }],
+```
+
+If a sink rule reports a call that is not an attack, that is a bug in
+pengesa: please open a "False positive" issue on the repository as well as
+allowing it.
