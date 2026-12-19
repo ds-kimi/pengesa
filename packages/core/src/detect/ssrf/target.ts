@@ -6,6 +6,12 @@ export interface Target {
   host: string;
 }
 
+/**
+ * Characters that URL parsing turns into a dot in a host name (UTS #46),
+ * so `127\u30020\u30020\u30021` is dialled as 127.0.0.1.
+ */
+const DOT_LIKE = /[\u3002\uFF0E\uFF61]/g;
+
 const URL_START = /^\s*(?:([A-Za-z][A-Za-z0-9+.-]*):)?[\\/]{2}/;
 
 /**
@@ -22,7 +28,10 @@ export function targetOf(url: string): Target | undefined {
   const bracket = hostPort.startsWith('[') ? hostPort.indexOf(']') : -1;
   const host = bracket > 0 ? hostPort.slice(1, bracket) : (hostPort.split(':', 1)[0] as string);
   if (!host) return undefined;
-  return { scheme: (start[1] ?? '').toLowerCase(), host: host.toLowerCase() };
+  return {
+    scheme: (start[1] ?? '').toLowerCase(),
+    host: host.replace(DOT_LIKE, '.').toLowerCase(),
+  };
 }
 
 /** The host a request value names: the host of a URL, or the value as a host. */

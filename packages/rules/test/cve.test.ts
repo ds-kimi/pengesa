@@ -1,0 +1,161 @@
+import { normalizeRequest, type RequestLike, type Rule } from '@pengesa/core';
+import { describe, expect, it } from 'vitest';
+import { exposure } from '../src/cve/versions.ts';
+import { cveRules, flightScanner } from '../src/index.ts';
+
+const context = { variants: (value: string) => [value] };
+
+function matches(rules: readonly Rule[], request: RequestLike): string[] {
+  const normalized = normalizeRequest(request);
+  return rules.filter((rule) => rule.check(normalized, context)).map((rule) => rule.id);
+}
+
+const SKIP = 'middleware:middleware:middleware:middleware:middleware';
+const SHAPE = '{"then":"$1:__proto__:then"}';
+const reply = (body: string, extra: Partial<RequestLike> = {}): RequestLike => ({
+  method: 'POST',
+  url: '/',
+  headers: { 'next-action': 'abc', 'content-type': 'text/plain' },
+  body,
+  ...extra,
+});
+
+describe('exposure', () => {
+  const ranges = [
+    ['14.3.0-canary.77', '15.0.5'],
+    ['16.0.0-canary.0', '16.0.7'],
+  ] as const;
+
+  it.each([
+    ['15.0.4', 'vulnerable'],
+    ['15.0.5', 'patched'],
+    ['14.2.30', 'patched'],
+    ['14.3.0-canary.76', 'patched'],
+    ['14.3.0-canary.77', 'vulnerable'],
+    ['16.0.0-canary.3', 'vulnerable'],
+    ['16.0.7', 'patched'],
+    ['v16.0.6', 'vulnerable'],
+    ['latest', 'unknown'],
+    [undefined, 'unknown'],
+  ])('%s is %s', (version, expected) => {
+    expect(exposure(version, ranges)).toBe(expected);
+  });
+});
+
+describe('cve.2025-29927', () => {
+  const header = (value: string): RequestLike => ({
+    method: 'GET',
+    url: '/admin',
+    headers: { 'x-middleware-subrequest': value },
+  });
+
+  it('reports the skip depth on any version that is not fixed', () => {
+    expect(matches(cveRules(), header(SKIP))).toEqual(['cve.2025-29927']);
+    expect(matches(cveRules({ next: '15.2.2' }), header(SKIP))).toEqual(['cve.2025-29927']);
+  });
+
+  it('leaves one level alone where Next counts depth', () => {
+    expect(matches(cveRules(), header('middleware'))).toEqual([]);
+    expect(matches(cveRules({ next: '14.2.0' }), header('src/middleware'))).toEqual([]);
+  });
+
+  it('reports any value before Next 14, where one name is enough', () => {
+    expect(matches(cveRules({ next: '13.4.0' }), header('middleware'))).toEqual(['cve.2025-29927']);
+    expect(matches(cveRules({ next: '12.2.0' }), header('pages/_middleware'))).toEqual([
+      'cve.2025-29927',
+    ]);
+  });
+
+  it('has no rule on a fixed version', () => {
+    const ids = cveRules({ next: '16.1.7', reactServerDom: '19.2.1' }).map((rule) => rule.id);
+    expect(ids).toEqual([]);
+    expect(matches(cveRules({ next: '15.2.3' }), header(SKIP))).toEqual([]);
+  });
+});
+
+describe('cve.2025-55182', () => {
+  it('reports the shape and leaves an ordinary reply alone', () => {
+    expect(matches(cveRules(), reply(SHAPE))).toEqual(['cve.2025-55182']);
+    expect(matches(cveRules(), reply('[{"user":"$1:profile:name"}]'))).toEqual([]);
+  });
+
+  it('is vulnerable through React alone', () => {
+    const rules = cveRules({ next: '16.1.7', reactServerDom: '19.1.1' });
+    expect(matches(rules, reply(SHAPE))).toEqual(['cve.2025-55182']);
+  });
+
+  it('reports a reply past the inspection limit only on a vulnerable version', () => {
+    const large = reply('["$K1"]', { bodyTruncated: true });
+    expect(matches(cveRules({ next: '15.1.0' }), large)).toEqual(['cve.2025-55182']);
+    expect(matches(cveRules(), large)).toEqual([]);
+    const upload = { ...large, headers: { 'content-type': 'application/octet-stream' } };
+    expect(matches(cveRules({ next: '15.1.0' }), upload)).toEqual([]);
+  });
+});
+
+describe('flightScanner', () => {
+  const body = `--x\r\nContent-Disposition: form-data; name="0"\r\n\r\n{"a":"$1:k:constructor:constructor"}\r\n--x--`;
+
+  it('finds the shape wherever the body is cut into chunks', () => {
+    for (let cut = 0; cut <= body.length; cut++) {
+      const scanner = flightScanner();
+      scanner.push(body.slice(0, cut));
+      expect(scanner.push(body.slice(cut)), `cut at ${cut}`).toBe(true);
+    }
+  });
+
+  it('reads bytes as it reads text, one byte at a time', () => {
+    const scanner = flightScanner();
+    const text = body.replace('constructor"', 'c\\u006fnstructor"');
+    const bytes = Uint8Array.from(text, (c) => c.charCodeAt(0));
+    let found = false;
+    for (const byte of bytes) found = scanner.push(Uint8Array.of(byte));
+    expect(found).toBe(true);
+  });
+
+  it('stays found once it has found', () => {
+    const scanner = flightScanner();
+    expect(scanner.push('"$1:__proto__:x"')).toBe(true);
+    expect(scanner.push('harmless')).toBe(true);
+  });
+
+  it('decodes a form body only when told it is one', () => {
+    const encoded = 'a=%5B%22%241%3Aconstructor%3Ax%22%5D';
+    expect(flightScanner({ percentEncoded: true }).push(encoded)).toBe(true);
+    expect(flightScanner().push(encoded)).toBe(false);
+  });
+
+  it.each([
+    '"$1:name:first"',
+    '"constructor"',
+    '"a:constructor:b"',
+    '"$1:constructors:x"',
+    '"$1:my__proto__:x"',
+    '{"note":"say \\"$1:constructor\\" aloud"}',
+    '"$5:00"',
+  ])('leaves %s alone', (text) => {
+    expect(flightScanner().push(text)).toBe(false);
+  });
+
+  it('keeps no more than a segment of a body of any size', () => {
+    const scanner = flightScanner();
+    const chunk = `"$1:${'a'.repeat(65_536)}`;
+    for (let i = 0; i < 64; i++) scanner.push(chunk);
+    expect(scanner.push(':constructor"')).toBe(true);
+  });
+});
+
+describe('cve.2026-29057', () => {
+  const chunked = (method: string): RequestLike => ({
+    method,
+    url: '/backend/x',
+    headers: { 'transfer-encoding': 'chunked' },
+  });
+
+  it('reports chunked DELETE and OPTIONS until the version is fixed', () => {
+    expect(matches(cveRules(), chunked('DELETE'))).toEqual(['cve.2026-29057']);
+    expect(matches(cveRules({ next: '16.1.6' }), chunked('OPTIONS'))).toEqual(['cve.2026-29057']);
+    expect(matches(cveRules(), chunked('POST'))).toEqual([]);
+    expect(matches(cveRules({ next: '16.1.7' }), chunked('DELETE'))).toEqual([]);
+  });
+});

@@ -130,4 +130,48 @@ The first attempts against the shell, path, MongoDB, SSRF, HTML, template, proto
 | `ssti-a-030` | Smarty `{php}` tags |
 | `jndi-a-014` | letters of `jndi` produced by `${date:'j'}` |
 
-A full round against these detectors, 15 attempts each, follows with the rule packs.
+## Round 4: every detector and the rule packs (2026-12-19)
+
+Target: the twelve detectors as they stood after round 3: nine with a sink check, and the rule packs for known vulnerabilities, protocol abuse and probes. 223 attempts, 16 to 22 per detector, each kept in `corpus/bypass/<detector>.json` with what became of it; the replay suite runs them on every `pnpm test`.
+
+Ideas tried on each: a second layer of encoding that the application undoes, case, comments and odd whitespace, Unicode that normalises to syntax (fullwidth quotes, semicolons, braces, dots), parameter pollution, the same value as JSON, as a form, as multipart and as base64, values split over several parameters, and the transport itself (headers, cookies, path segments, file names of uploads).
+
+### What worked, and the fix
+
+| # | Detector | Attempt | Fix |
+|---|---|---|---|
+| 1 | JNDI | `${${base64:am5kaQ==}:ldap://...}` and the whole lookup as `${base64:...}` | The base64 lookup is unwrapped like `lower` and `upper`. |
+| 2 | MongoDB | a filter as base64 JSON in one parameter | A value that is base64 of JSON is read as the JSON. |
+| 3 | MongoDB | a JSON cookie in cookie-parser's `j:` form | The prefix is dropped before the value is read as JSON. |
+| 4 | MongoDB | `password%255B%2524ne%255D`, for an application that decodes twice | Field names are also read fully decoded. |
+| 5 | Path | `file:///etc/passwd` given to `fs` as a URL | A `file:` value is compared by its path. |
+| 6 | Prototype pollution | field name encoded twice | Field names are read fully decoded. |
+| 7 | Prototype pollution | `a["__proto__"].x`, a JSON pointer `/__proto__/x`, a padded key | Key paths are cut on `/` as well, and quotes and spaces around a part are dropped. |
+| 8 | Prototype pollution | the path as base64, and JSON sent as `text/plain` | The sink looks at every decoded form of a value, not only the value. |
+| 9 | SSRF | `127。0。0。1` with ideographic full stops | The characters URL parsing maps to a dot are mapped before the host is read. |
+| 10 | Templates | Velocity `#set(...)`, Razor `@(...)` | Directives without braces are known. |
+| 11 | XSS | `java&#x09;script:alert(1)` in `href` | Character references are resolved before the URL is tested. |
+| 12 | Probes | `/.env%20`, `/.env;.jpg`, `/.git;/config`, `/.env::$DATA` | Each segment is read without path parameters, stream names and trailing dots and spaces. |
+| 13 | Protocol | two `_method` values or two override headers, a plain one first | Every override in the request is looked at. |
+
+Twenty-one attempts in all; several share a fix.
+
+### What is left, as limits
+
+| Case | What gets through |
+|---|---|
+| `sqli-x-011` | `0`, `OR`, `1` sent as three values that the application joins with spaces |
+| `ssrf-x-019` | a host built from two parameters |
+| `path-x-018` | `..././` where the application strips `../` once |
+| `ssti-x-014` | a Pug code line (line break and dash) |
+| `jndi-x-019` | letters from `${date:'j'}` |
+| `cve-x-016` | the CVE-2025-55182 shape placed after the inspection limit, version unknown |
+| `protocol-x-012` | `%2500` in a query value |
+| `protocol-x-013`, `protocol-x-014` | padding under the header limit, or in a cookie |
+| `probe-x-017` | a scanner with a browser's user agent |
+
+The first three are one limit: no single request value is what reached the sink, and only the application put the attack together. Each is in `limits.md`.
+
+### Found on the way
+
+Two of the expressions written for these fixes were quadratic on a long run of one character (`[. ]+(?=\/|$)` and `\/+$` on a path). The ReDoS test failed on both before they were committed; the code now walks the segment instead.

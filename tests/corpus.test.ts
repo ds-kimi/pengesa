@@ -1,5 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { formatReport, type ReplayReport, replay } from '../packages/core/src/index.ts';
+import {
+  type CorpusCase,
+  formatReport,
+  type ReplayReport,
+  replay,
+} from '../packages/core/src/index.ts';
 import { defaultRules } from '../packages/rules/src/index.ts';
 import { loadCorpus } from './support/corpus.ts';
 
@@ -8,8 +13,20 @@ import { loadCorpus } from './support/corpus.ts';
 // compared with what the case records. The numbers it prints are the ones
 // quoted in the docs.
 
-/** Cases each detector must have on each side (plan, lot D). */
+/** Cases each detector must have on each side. */
 const MINIMUM = 30;
+/** Bypass attempts each detector must have been put through. */
+const BYPASS_MINIMUM = 15;
+
+/**
+ * An attack that pengesa lets pass where it could have stopped it: at the
+ * sink when the case has one, else at the request layer, which is all a
+ * rule without a sink has.
+ */
+function gotThrough(entry: CorpusCase): boolean {
+  if (entry.label !== 'attack') return false;
+  return entry.sink ? entry.expect.sink === 'allow' : entry.expect.request === 'allow';
+}
 
 describe('corpus replay', () => {
   const cases = loadCorpus();
@@ -45,7 +62,22 @@ describe('corpus replay', () => {
   });
 
   it('gives a known miss a note that says why', () => {
-    const misses = cases.filter((c) => c.label === 'attack' && c.sink && c.expect.sink === 'allow');
-    for (const miss of misses) expect(miss.note, miss.id).toMatch(/Known miss/);
+    for (const miss of cases.filter(gotThrough)) expect(miss.note, miss.id).toMatch(/Known miss/);
+  });
+
+  // Stress rounds: attacks written to get around a detector that already
+  // exists (`corpus/bypass/`). Each one stays with what became of it.
+  it('holds the bypass attempts of every detector', () => {
+    const attempts = cases.filter((c) => c.id.includes('-x-'));
+    const lines: string[] = [];
+    for (const name of Object.keys(report.detectors)) {
+      const own = attempts.filter((c) => c.detector === name);
+      const through = own.filter(gotThrough).map((c) => c.id);
+      expect(own.length, `${name} bypass attempts`).toBeGreaterThanOrEqual(BYPASS_MINIMUM);
+      lines.push(
+        `${name.padEnd(10)} ${own.length} attempts, ${through.length} through ${through.join(' ')}`,
+      );
+    }
+    console.log(`bypass attempts\n${lines.join('\n')}`);
   });
 });

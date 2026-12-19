@@ -5,12 +5,13 @@ import type { CorpusCase } from '../../packages/core/src/index.ts';
 export const corpusDir: string = join(import.meta.dirname, '..', '..', 'corpus');
 
 type Stored = Omit<CorpusCase, 'detector' | 'label'>;
-const FOLDERS = { attacks: 'attack', benign: 'benign' } as const;
+const FOLDERS = { attacks: 'attack', bypass: 'attack', benign: 'benign' } as const;
 
 /**
- * Reads `corpus/attacks/*.json` and `corpus/benign/*.json`. The folder gives
- * a case its label and the file name its detector, so neither is repeated in
- * every case.
+ * Reads `corpus/attacks/*.json`, `corpus/bypass/*.json` and
+ * `corpus/benign/*.json`. The folder gives a case its label and the file
+ * name its detector, so neither is repeated in every case. A bypass attempt
+ * is an attack like any other; its id (`-x-`) says where it came from.
  */
 export function loadCorpus(dir: string = corpusDir): CorpusCase[] {
   const cases: CorpusCase[] = [];

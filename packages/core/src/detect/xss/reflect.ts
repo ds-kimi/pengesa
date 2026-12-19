@@ -1,3 +1,4 @@
+import { htmlEntityDecode } from '../../decode/entities.ts';
 import type { Candidate } from '../candidates.ts';
 import { firstMatch, type SinkMatch } from '../match.ts';
 import type { HtmlToken } from './token.ts';
@@ -26,7 +27,10 @@ const ACTIVE_CSS = /[:;(){}\\<]/;
  * `java\tscript:` runs; here every character up to the space is dropped
  * before the test. https://url.spec.whatwg.org/#url-parsing
  */
-function isActiveUrl(url: string): boolean {
+function isActiveUrl(written: string): boolean {
+  // The browser resolves character references in the attribute before it
+  // parses the URL, so `java&#x09;script:` is the same link.
+  const url = htmlEntityDecode(written);
   let compact = '';
   for (let i = 0; i < url.length && compact.length < 32; i++) {
     if (url.charCodeAt(i) > 32) compact += url[i];

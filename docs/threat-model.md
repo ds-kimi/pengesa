@@ -44,9 +44,9 @@ Eighty-seven advisories are published on `vercel/next.js`. Grouped by what an in
 |---|---|---|
 | CVE-2025-55182 ([GHSA-9qr9-h5gf-34mp](https://github.com/vercel/next.js/security/advisories/GHSA-9qr9-h5gf-34mp)) | RSC Flight deserialization RCE | `cve.2025-55182`, stream-scanned, never capped |
 | CVE-2025-29927 ([GHSA-f82v-jwr5-mffw](https://github.com/vercel/next.js/security/advisories/GHSA-f82v-jwr5-mffw)) | `x-middleware-subrequest` from outside | `cve.2025-29927` |
-| CVE-2025-55183 ([GHSA-w37m-7fhw-fmv9](https://github.com/vercel/next.js/security/advisories/GHSA-w37m-7fhw-fmv9)) | Server Function source disclosure by crafted request | candidate, preview |
+| CVE-2025-55183 ([GHSA-w37m-7fhw-fmv9](https://github.com/vercel/next.js/security/advisories/GHSA-w37m-7fhw-fmv9)) | Server Function source disclosure by crafted request | no rule: no shape found that legitimate server action calls lack; doctor warning |
 | CVE-2026-27978 ([GHSA-mq59-m269-xvcx](https://github.com/vercel/next.js/security/advisories/GHSA-mq59-m269-xvcx)) | `Origin: null` passes the Server Action CSRF check | `guardAction` treats `null` as cross-origin on every version |
-| CVE-2026-29057 ([GHSA-ggv3-7p47-pfv8](https://github.com/vercel/next.js/security/advisories/GHSA-ggv3-7p47-pfv8)) | request smuggling through rewrites (`DELETE`/`OPTIONS` with chunked body) | candidate, preview |
+| CVE-2026-29057 ([GHSA-ggv3-7p47-pfv8](https://github.com/vercel/next.js/security/advisories/GHSA-ggv3-7p47-pfv8)) | request smuggling through rewrites (`DELETE`/`OPTIONS` with chunked body) | `cve.2026-29057`, flags only |
 | CVE-2026-44573 ([GHSA-36qx-fr4f-26g5](https://github.com/vercel/next.js/security/advisories/GHSA-36qx-fr4f-26g5)), CVE-2026-44575, CVE-2026-45109, CVE-2026-44574, CVE-2026-64642, CVE-2026-154809 | middleware/proxy bypass through data routes, `.rsc` and segment-prefetch variants, route-parameter injection, i18n, duplicate query parameters | see "The middleware-bypass class" |
 | Framework-internal headers arriving from the network (`x-middleware-invoke`, `x-invoke-path`, `x-now-route-matches` and similar) | several of the bypasses above rely on them | `protocol.internal-header`, preview |
 

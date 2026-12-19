@@ -1,13 +1,22 @@
+import { percentDecodeDeep } from '../../decode/percent.ts';
 import type { UserValue } from '../../request/body/types.ts';
+import { transforms } from '../transforms.ts';
 
 // Prototype pollution: a key that makes a merge, a deep set or a query
 // string parser write to `Object.prototype` instead of the object in hand.
 
 const PROTO = '__proto__';
 
-/** A key cut into its parts: `a.b`, `a[b]` and `a[b][c]` all nest. */
+/**
+ * A key cut into its parts: `a.b`, `a[b]`, `a["b"]` and the JSON pointer
+ * `/a/b` all nest. Spaces around a part are dropped, as path helpers that
+ * trim would drop them.
+ */
 export function keyParts(key: string): string[] {
-  return key.split(/[.[\]]+/).filter((part) => part !== '');
+  return key
+    .split(/[.[\]/]+/)
+    .map((part) => part.trim().replace(/^["']|["']$/g, ''))
+    .filter((part) => part !== '');
 }
 
 /** Why a sequence of keys reaches a prototype; undefined when it does not. */
@@ -43,6 +52,10 @@ export function detectPrototypePollution(
   const reason = pollutingPath(path);
   if (!reason) return undefined;
   const reaches = (text: string) => pollutingPath(keyParts(text)) !== undefined;
-  const value = values.find((v) => reaches(v.key) || reaches(v.value));
+  // Only run for a path that already reaches a prototype, so the decoded
+  // forms of every value can be afforded here.
+  const value = values.find(
+    (v) => reaches(percentDecodeDeep(v.key)) || transforms(v.value).some(reaches),
+  );
   return value ? { reason, value } : undefined;
 }

@@ -1,3 +1,4 @@
+import { web } from '../../web.ts';
 import type { Candidate } from '../candidates.ts';
 import type { SinkMatch } from '../match.ts';
 
@@ -12,18 +13,28 @@ const MAX_ROUNDS = 8;
  * A lookup with no lookup inside it. `${lower:j}` and `${upper:j}` give
  * their argument; any other lookup with a default (`${env:X:-j}`, `${::-j}`)
  * gives the default when the key is missing, which the attacker arranges.
+ * `${base64:...}` gives the decoded text, which may be the whole lookup.
  * The lengths are bounded so that a long run of `:-` is not tried again
  * from every position.
  */
-const INNER = /\$\{(?:(?:lower|upper):([^${}]{0,256})|[^${}]{0,64}?:-([^${}]{0,256}))\}/gi;
+const INNER =
+  /\$\{(?:(?:lower|upper):([^${}]{0,256})|base64:([A-Za-z0-9+/=]{0,512})|[^${}]{0,64}?:-([^${}]{0,256}))\}/gi;
 const LOOKUP = /\$\{\s*jndi\s*:/i;
+
+function decoded(base64: string): string {
+  try {
+    return web.atob(base64);
+  } catch {
+    return '';
+  }
+}
 
 /** `value` with the lookups that only hide letters replaced by those letters. */
 function unwrap(value: string): string {
   let text = value;
   for (let round = 0; round < MAX_ROUNDS; round++) {
-    const next = text.replace(INNER, (_, argument?: string, fallback?: string) =>
-      String(argument ?? fallback ?? ''),
+    const next = text.replace(INNER, (_, argument?: string, encoded?: string, fallback?: string) =>
+      encoded === undefined ? String(argument ?? fallback ?? '') : decoded(encoded),
     );
     if (next === text) break;
     text = next;

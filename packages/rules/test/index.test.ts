@@ -6,9 +6,12 @@ const inspect = (
   request: Parameters<ReturnType<typeof createEngine>['inspect']>[0],
   mode = 'block',
 ) =>
-  createEngine({ mode: mode as 'block' }, { rules: defaultRules, sinks: [], env: {} }).inspect(
-    request,
-  );
+  // A long budget: these tests are about what the rules decide, and the
+  // ReDoS fuzz running beside them can starve a 57 ms request.
+  createEngine(
+    { mode: mode as 'block', timeBudgetMs: 60_000 },
+    { rules: defaultRules, sinks: [], env: {} },
+  ).inspect(request);
 
 describe('rules', () => {
   it('is built against the engine in this repo', () => {

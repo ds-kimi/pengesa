@@ -35,6 +35,14 @@ function replacesRoot(path: string, value: string): string | undefined {
 }
 
 /**
+ * `fs` accepts a `file:` URL object, so `new URL(value)` from a request
+ * names a file by its path part.
+ */
+function withoutFileScheme(value: string): string {
+  return value.replace(/^file:(?:\/\/[^/]*)?(?=\/)/i, '');
+}
+
+/**
  * Looks for a request value that decides where a file path points: it
  * climbs out of the directory the application put it in, or it is the
  * absolute path itself. `path` is the argument of the file system call.
@@ -43,10 +51,11 @@ export function detectPathTraversal(
   path: string,
   candidates: readonly Candidate[],
 ): SinkMatch | undefined {
+  const target = withoutFileScheme(path);
   for (const candidate of candidates) {
-    const value = candidate.text;
+    const value = withoutFileScheme(candidate.text);
     if (value.length < 2) continue;
-    const reason = climbs(path, value) ?? replacesRoot(path, value);
+    const reason = climbs(target, value) ?? replacesRoot(target, value);
     if (reason) return { reason, candidate };
   }
   return undefined;

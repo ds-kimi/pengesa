@@ -5,8 +5,12 @@ import { firstMatch, type SinkMatch } from '../match.ts';
 // dangerous when the value becomes part of a template source; a template
 // that prints the value as data never evaluates it.
 
-/** Delimiters that open or close code in the common template languages. */
-const DELIMITER = /\{\{|\}\}|\{%|%\}|<%|%>|\$\{|#\{|\*\{|@\{|\{#|#\}/;
+/**
+ * What opens or closes code in the common template languages, including the
+ * directives of Velocity and FreeMarker and Razor's `@(`, which have no braces.
+ */
+const DELIMITER =
+  /\{\{|\}\}|\{%|%\}|<%|%>|\$\{|#\{|\*\{|@\{|\{#|#\}|<#|@\(|#(?:set|if|foreach|parse|include|evaluate)\s*\(/;
 
 // An expression that computes or reaches into the runtime, between
 // delimiters. A bare placeholder such as `{{ name }}` is documentation far

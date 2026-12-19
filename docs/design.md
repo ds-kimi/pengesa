@@ -193,7 +193,7 @@ Reason: the promise "it will not break production" has to survive updates too. W
 
 **Clarified 2026-12-19 (core engine).** A user can still opt one preview rule into blocking by naming it: `rules: { 'protocol.internal-header': 'block' }`. That is a choice the user makes for one id, so it does not break the promise above; the global `mode: 'block'` never does it. The `PENGESA_MODE` kill switch overrides per-rule `block` too. Engine-level rules: `ip.deny` and `ratelimit` (both stable).
 
-Rule ids fixed so far: `sqli.sink`, `sqli.sink.unparsed`, `input.untracked`, `nosqli.sink`, `shell.sink`, `path.sink`, `ssrf.sink`, `cve.2025-55182`, `cve.2025-29927`, `protocol.internal-header`, `probe.*`, `sqli.request`, `shell.request`, `nosqli.request`, `ssti.request`, `jndi.request`, `xss.request`, `path.request`, `ssrf.request`, `xss.reflected`, `proto.pollution`. `cve.2025-66478` is never used: that CVE was rejected as a duplicate of CVE-2025-55182.
+Rule ids fixed so far: `sqli.sink`, `sqli.sink.unparsed`, `input.untracked`, `nosqli.sink`, `shell.sink`, `path.sink`, `ssrf.sink`, `cve.2025-55182`, `cve.2025-29927`, `cve.2026-29057`, `protocol.internal-header`, `protocol.method-override`, `protocol.null-byte`, `protocol.oversized-header`, `probe.dotenv`, `probe.vcs`, `probe.secrets`, `probe.cms`, `probe.server-tools`, `probe.scanner-agent`, `sqli.request`, `shell.request`, `nosqli.request`, `ssti.request`, `jndi.request`, `xss.request`, `path.request`, `ssrf.request`, `xss.reflected`, `proto.pollution`. `cve.2025-66478` is never used: that CVE was rejected as a duplicate of CVE-2025-55182.
 
 ## D16. Blocking at a sink means the dangerous call does not happen
 
@@ -329,3 +329,12 @@ Changes it forced:
 - **Corpus format.** `corpus/attacks/<detector>.json` and `corpus/benign/<detector>.json`; see `corpus/README.md`. A case records what pengesa does today, including misses, so the detection rates quoted anywhere come out of the replay and a change in either direction fails a test.
 - **Rule ids added**: the request rules listed under D15. `xss.reflected`, `ssti` and `jndi` have a sink check and no hook; they get a sink rule id when something calls them.
 - **Not promoted.** MySQL and SQLite have the differential test and the external payload sets of D18, and no false-positive run on real applications, which waits for their driver hooks. Everything added here is `preview`.
+
+### Rule packs (2026-12-19)
+
+- **The default pack is a function of the installed versions.** `rulesFor({ next, reactServerDom })` in `packages/rules` leaves out the rule of a fixed vulnerability (D10). The rules package imports no Node builtin, so it cannot read `package.json` itself: the adapter or `doctor` passes the versions. Without them a rule runs as "unknown" and keeps to shapes that are an attack on every version.
+- **D1's over-cap policy, as built.** "Block when the installed version is vulnerable, flag otherwise" needs a rule that can do two things, and a rule has one level. `cve.2025-55182` reports a reply past the inspection limit when the version is known to be vulnerable and says nothing otherwise; the stream scanner is what makes the case rare. A rule that could flag without blocking in block mode would need a change to `RuleMatch`.
+- **Stream scanning is a scanner, not a rule phase.** `flightScanner()` takes chunks and keeps a few bytes of state. A `Rule` sees a normalised request; a stream does not fit that interface, and the hook that owns the stream calls the scanner directly. The body rule uses the same scanner on the captured body.
+- **Every new rule is `preview`** (D15), including the CVE rules that D1 lists among the unambiguous shapes. They are promoted with the evidence of D18.
+- **CVE-2025-55183 gets no rule and CVE-2026-29057 gets a flag-only one**; reasons in `limits.md`.
+- **Bypass attempts live in `corpus/bypass/`**, replayed with everything else. `docs/bypass-log.md` is the summary.

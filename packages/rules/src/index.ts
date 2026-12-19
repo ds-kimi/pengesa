@@ -1,9 +1,12 @@
 import { type Rule, VERSION } from '@pengesa/core';
+import { cveRules, type Versions } from './cve/index.ts';
 import { jndiRequest } from './injection/jndi.ts';
 import { nosqliRequest } from './injection/nosqli.ts';
 import { shellRequest } from './injection/shell.ts';
 import { sqliRequest } from './injection/sqli.ts';
 import { sstiRequest } from './injection/ssti.ts';
+import { probeRules } from './probe/index.ts';
+import { protocolRules } from './protocol/index.ts';
 import { pathRequest } from './web/path.ts';
 import { protoPollution } from './web/proto.ts';
 import { ssrfRequest } from './web/ssrf.ts';
@@ -32,7 +35,25 @@ export const injectionRules: readonly Rule[] = [
   ...ssrfRequest,
 ];
 
-/** The rules a default installation runs. */
-export const defaultRules: readonly Rule[] = [...injectionRules];
+/**
+ * The default pack for an application whose framework versions are known:
+ * the rule for a vulnerability that the installed version has fixed is
+ * left out.
+ */
+export function rulesFor(versions: Versions = {}): Rule[] {
+  return [...cveRules(versions), ...protocolRules, ...probeRules, ...injectionRules];
+}
 
+/** The rules a default installation runs when it knows no versions. */
+export const defaultRules: readonly Rule[] = rulesFor();
+
+export {
+  cveRules,
+  type FlightScanner,
+  type FlightScanOptions,
+  flightScanner,
+  type Versions,
+} from './cve/index.ts';
+export { probeRules } from './probe/index.ts';
+export { protocolRules } from './protocol/index.ts';
 export { type ValueRuleSpec, valueRule } from './value-rule.ts';
