@@ -1,15 +1,12 @@
 import { markHook } from '../../runtime/hooks.ts';
 import { getRuntime } from '../../runtime/runtime.ts';
-import { type AnyMethod, PATCHED, wrapConnect, wrapQuery } from './patch.ts';
+import { type AnyMethod, isPatched } from '../patched.ts';
+import { wrapConnect, wrapQuery } from './patch.ts';
 import { watchSettings, wrapClientConnect } from './settings.ts';
 
 const HOOK = 'guard:pg';
 
 type Db = Record<string, unknown>;
-
-function isPatched(method: unknown): boolean {
-  return (method as { [PATCHED]?: boolean } | undefined)?.[PATCHED] === true;
-}
 
 /** A `pg` pool has `connect` and counts its clients; a client does not. */
 function isPool(db: Db): boolean {

@@ -7,11 +7,12 @@ import {
   type SqlDialect,
   type SqlInjection,
 } from '@pengesa/core';
-import { candidatesOf, isIncomplete } from '../context/candidates.ts';
+import { candidatesOf } from '../context/candidates.ts';
 import { currentContext, type RequestContext } from '../context/context.ts';
 import { countNoContext, markSeen } from '../runtime/hooks.ts';
 import { getRuntime, type Runtime } from '../runtime/runtime.ts';
 import { reportSinkMatch } from './report.ts';
+import { reportUntracked } from './untracked.ts';
 
 function inspectSql(sql: string, hook: string, options: SqlCheckOptions): Finding | undefined {
   markSeen(hook);
@@ -27,7 +28,7 @@ function inspectSql(sql: string, hook: string, options: SqlCheckOptions): Findin
   const dialect = options.dialect ?? 'postgres';
   const blocked = found
     ? reportMatch(runtime, context, found, hook, dialect)
-    : reportUntracked(runtime, context, hook);
+    : reportUntracked(runtime, context, `a query ran (${hook})`);
   if (!blocked) context.lastPassedSql = sql;
   return blocked;
 }
@@ -45,26 +46,6 @@ function reportMatch(
     source: candidate.source,
     key: candidate.key,
     value: candidate.original,
-  });
-}
-
-/**
- * Reports, once per request, a query that ran while part of the request was
- * out of sight. The query was compared with what was captured and nothing
- * matched; what was not captured could not be compared.
- */
-function reportUntracked(
-  runtime: Runtime,
-  context: RequestContext,
-  hook: string,
-): Finding | undefined {
-  if (context.untrackedReported || !isIncomplete(context)) return undefined;
-  context.untrackedReported = true;
-  return reportSinkMatch(runtime, context, SINK_RULES.untracked, {
-    reason: `a query ran (${hook}) for a request with more input than is tracked`,
-    source: 'body',
-    key: '',
-    value: '',
   });
 }
 

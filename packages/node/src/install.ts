@@ -1,3 +1,4 @@
+import { syncBuiltinESMExports } from 'node:module';
 import {
   compileAllow,
   createEngine,
@@ -9,13 +10,46 @@ import {
 import { hookDispatch } from './dispatch/hook.ts';
 import { hookReport } from './runtime/hooks.ts';
 import { getRuntime, type Runtime, setRuntime } from './runtime/runtime.ts';
+import { hookFs } from './sinks/fs/patch.ts';
+import { hookOutbound } from './sinks/outbound/index.ts';
 import { hookPg } from './sinks/pg/auto.ts';
+import { hookChildProcess } from './sinks/shell/patch.ts';
 
 export interface InstallOptions extends EngineOptions {
   /** Folder of the application, where its drivers are resolved. Default: the working directory. */
   root?: string;
   /** Where the startup line goes. Default: `console.log`. Pass `false` for silence. */
   log?: ((line: string) => void) | false;
+  /**
+   * Hooks on Node's own modules, all on by default. `fs` is a preview: set
+   * it to `false` to leave the file system untouched.
+   */
+  hooks?: { childProcess?: boolean; outbound?: boolean; fs?: boolean };
+}
+
+/**
+ * Puts every hook in place. Each one is tried on its own: a hook that
+ * cannot be installed is reported and the others still are.
+ */
+function installHooks(runtime: Runtime, options: InstallOptions): void {
+  const { childProcess = true, outbound = true, fs = true } = options.hooks ?? {};
+  const steps: Array<[boolean, () => void]> = [
+    [true, hookDispatch],
+    [true, () => hookPg(options.root)],
+    [childProcess, hookChildProcess],
+    [outbound, hookOutbound],
+    [fs, hookFs],
+    // `import { exec } from 'node:child_process'` reads a copy of the
+    // export taken when the module was first loaded.
+    [childProcess || fs, syncBuiltinESMExports],
+  ];
+  for (const [wanted, step] of steps) {
+    try {
+      if (wanted) step();
+    } catch (error) {
+      runtime.onError(error);
+    }
+  }
 }
 
 function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime {
@@ -55,14 +89,7 @@ export function install(config: PengesaConfig = {}, options: InstallOptions = {}
   if (existing) return existing;
   const runtime = createRuntime(config, options);
   setRuntime(runtime);
-  if (runtime.config.mode !== 'off') {
-    try {
-      hookDispatch();
-      hookPg(options.root);
-    } catch (error) {
-      runtime.onError(error);
-    }
-  }
+  if (runtime.config.mode !== 'off') installHooks(runtime, options);
   const log = options.log ?? ((line: string) => console.log(line));
   if (log) log(startupLine(runtime));
   return runtime;

@@ -2,7 +2,7 @@
 
 What pengesa does not do, and where the things it does stop working. Each limit of the SQL check below is pinned by a test, so a change in behaviour is noticed. The attempts that led to this list are in [`bypass-log.md`](bypass-log.md).
 
-This file covers what exists today: the request context on a Node server, the SQL check (Postgres through `pg`; MySQL and SQLite as detectors that no driver hook calls yet) and the detectors for shell commands, file paths, MongoDB filters, outbound hosts, HTML, templates, prototype pollution and JNDI lookups. It grows with every sink.
+This file covers what exists today: the request context on a Node server, the SQL check (Postgres through `pg`; MySQL and SQLite as detectors that no driver hook calls yet), the hooks on `child_process`, on outbound connections and on `fs`, and the detectors for MongoDB filters, HTML, templates, prototype pollution and JNDI lookups, which no hook calls yet. It grows with every sink.
 
 ## Out of scope
 
@@ -91,7 +91,10 @@ The tokenizers for both are tested against the engines the same way as the Postg
 
 A command line is reported when a request value is found in it and is more than one piece of text to the shell: it holds an operator, a quote, an expansion, a glob, or whitespace outside quotes.
 
-- **One plain word is allowed.** `--output=/etc/cron.d/x` is one word. An option smuggled in where a file name was expected, or a whole command name taken from the request, is not found. Pass arguments as an array (`execFile`, `spawn` without `shell`) and put `--` before values.
+- **One plain word is allowed in a command line.** `--output=/etc/cron.d/x` is one word to the shell. An option smuggled in where a file name was expected, or a whole command name taken from the request, is not found in a line run by a shell. Pass arguments as an array (`execFile`, `spawn` without `shell`) and put `--` before values.
+- **Arguments passed as an array** are checked for one thing: a request value that is a whole argument, starts with `-`, and has no `--` before it, which the program reads as an option (`git clone` with `--upload-pack=...`, `tar` with `--checkpoint-action=...`). A negative number is left alone. An option the application glued together itself (`'--depth=' + value`) is not the value and is not looked at, and neither is what a program does with an ordinary argument: `curl` given a `file://` URL, `ssh` given a host name, `find` given a path.
+- **A shell started by hand** (`spawn('sh', ['-c', line])`, also `bash`, `zsh`, `cmd /c`, `powershell -Command`) has its line checked like `exec`. Any other program that runs its argument as code (`node -e`, `python -c`, `awk`, `sed`, `env`, `xargs`) does not.
+- **What is hooked:** `exec`, `execSync`, `execFile`, `execFileSync`, `spawn`, `spawnSync` and the promise forms of `util.promisify`. `fork` starts a Node module and is not. A worker thread, `process.binding` and native add-ons are out of reach.
 - **POSIX `sh` only.** `cmd.exe` and PowerShell read `%VAR%`, `^` and `&` their own way; that syntax is not modelled.
 - **Here-documents and `eval`.** A value inside a here-document, or in a string that the command itself evaluates again (`sh -c "$x"`, `eval`, `xargs sh -c`), is read at the outer level only.
 - **A value of one character** is never matched, so `*` or `;` alone gets through, as it does for SQL.
@@ -103,6 +106,10 @@ A path is reported when a request value holds `..` segments that climb above the
 - **A value the application rewrote.** `....//` that becomes `../` after the application strips `../` once is not found: the value sent and the text in the path differ. This is the general limit on transformed input.
 - **Absolute directories.** A request value that names only a directory above the file (`/usr`) is ignored, so that a request for the URL `/usr` does not make every read under `/usr` suspect. An application that lists a directory the request names in full is seen only when the value reaches the last segment.
 - **Symbolic links and Windows short names** are resolved by the file system, after the check.
+- **What is hooked:** in `fs`, their `Sync` forms and `fs/promises`: `readFile`, `writeFile`, `appendFile`, `open` (and so every `FileHandle`), `readdir`, `opendir`, `unlink`, `rm`, `rmdir`, `mkdir`, `truncate`, `rename`, `copyFile`, `cp`, `symlink`, `link`, plus `createReadStream` and `createWriteStream`. Not hooked: `stat`, `lstat`, `access`, `exists`, `realpath`, `watch`, `chmod`, `chown`, `utimes`. Those are the calls a framework makes most, and what a traversal learns from them is whether a file exists.
+- **The path of the request URL does not count as an absolute path.** Every request has one, and it starts with `/`. A server that reads the file the URL path names from the root of the disk is not seen; a URL path with `..` in it is looked at like any other value.
+- **A module that kept its own reference.** `const { readFile } = require('fs')` evaluated before pengesa was installed holds the original function. Installing from `instrumentation.ts`, or first thing in the entry file, comes before application code. The same goes for `child_process`.
+- **The hook is a preview.** It can be left out: `install(config, { hooks: { fs: false } })`.
 
 ## MongoDB filters
 
@@ -116,10 +123,18 @@ A filter is reported when it holds an operator (`$ne`, `$gt`, `$where`...) that 
 
 A connection is reported when it goes to an address that is not public (loopback, private, link-local, a cloud metadata service, an internal name) and a request value names the host. Addresses are read in every spelling a resolver accepts: one decimal number, octal and hexadecimal parts, IPv4-mapped and NAT64 IPv6.
 
-- **Names are not resolved here.** A public name that resolves to a private address looks public until the connection is made; the connect-level hook passes the address it dials, and the check uses that. Until that hook exists (it is the next lot), the request layer sees such a URL as harmless.
-- **Redirects** are followed by the HTTP client, not by the check; each hop is a new connection and is checked as one.
-- **Internal hosts the request does not name** are never reported: an application talks to its own database and services all day.
-- **Internal names** are recognised by their suffix (`.internal`, `.local`, `.svc`, `.corp`...). A private zone under a public suffix is a public name to this check.
+The check runs where the connection is dialled, in `net.Socket.prototype.connect`, with the address the name resolved to. It covers `http`, `https`, `fetch`, and any client library built on Node sockets.
+
+- **Internal hosts the request does not name** are never reported: an application talks to its own database and services all day. Resolution is not touched for them either.
+- **A value that says its port names that port only.** `http://10.0.0.5:8080/` in a request has no say in a connection to `10.0.0.5:5432`. A URL with no port names the port of its scheme (80, 443); a bare host name names every port. Without this, the `Host` header of a request to `localhost:3000` would make the application's own connection to a database on `localhost` look chosen by the client.
+- **The application calling itself** is let through: a connection to the port the request came in on, on the same address or on loopback, when the only values that name it are the headers that name the site in every request (`Host`, `X-Forwarded-Host`, `Origin`, `Referer`). A forged `Host` that points at another port or another machine is reported like any other value, and so is a URL in the query or the body that points back at the application. What this lets through: a client that reaches the server directly can put the server's own address in `Host`, and an application that fetches a URL built from that header then calls itself, routes meant for local callers included.
+- **Headers that describe the client** are never taken to name a target: `X-Forwarded-For`, `X-Real-IP`, `Forwarded`, `CF-Connecting-IP`, `True-Client-IP` and their kin. A proxy on the same machine, and Next.js itself, write the client address there, and a client on loopback would otherwise claim every connection to loopback. An application that dials the address in one of these headers is not seen.
+- **Names** are checked on the address they resolve to for this connection, by wrapping the resolver of that one connection. A name that gives a public address to a validation step and a private one to the connection is refused at the connection. The request layer, which sees only text, still reads such a URL as harmless.
+- **Sockets that are already open.** A request sent on a kept-alive socket opens no connection. Requests made with `node:http`, `node:https` and `fetch` (undici, the bundled one or the package) are checked again when they are about to be written, through Node's diagnostics channels. On Node before 22.12 the check for `node:http` comes after the request is written: the response is never delivered, but the request has left. Other clients that keep sockets open (a database driver's HTTP mode, a gRPC channel, HTTP/2 sessions) are checked when they connect, not per request.
+- **Redirects** are followed hop by hop for the same two clients: when a host the request chose answers with a redirect, the host it points to counts as chosen by the request too, and so on down the chain. A redirect that a client follows without going through those channels (HTTP/2, a library with its own HTTP parser) is a new connection to a host no request value names, and is not seen. A redirect by other means (an HTML `meta` refresh, a URL inside a JSON reply that the application then fetches) is not a redirect to this check.
+- **Outbound proxies.** With `HTTP_PROXY` or a proxy agent, the connection that is dialled goes to the proxy, and the host the request named is resolved by the proxy. The check sees the proxy's address, not the target's. Not modelled.
+- **UDP, QUIC, Unix sockets and DNS lookups on their own** are not connections to this hook.
+- **Internal names** are recognised by their suffix (`.internal`, `.local`, `.svc`, `.corp`...). A private zone under a public suffix is a public name until it resolves; then its address decides.
 
 ## HTML responses
 
@@ -167,4 +182,11 @@ The check is built so that a value the application escaped correctly is never re
 
 ## What blocking means
 
-In block mode the query is not sent. The response is a 403 when nothing has been written yet. Where the response has already started (a server component that streams, a handler that wrote its headers), the status cannot change; the query still does not run.
+In block mode the query is not sent, the command is not started, the file is not opened and the connection is not made. The response is a 403 when nothing has been written yet. Where the response has already started (a server component that streams, a handler that wrote its headers), the status cannot change; the dangerous call still does not happen.
+
+The application sees an error with `code: 'PENGESA_BLOCKED'`, delivered the way the call reports its own failures:
+
+- a query: through the callback, or as a rejected promise;
+- `child_process`: thrown at the call, for the callback forms too, because they return a `ChildProcess` and there is none to return. Node throws from the same functions for an argument it refuses. The promise forms of `util.promisify` reject;
+- `fs`: through the callback, as a rejected promise from `fs/promises`, thrown by the `Sync` functions and by `createReadStream` and `createWriteStream`;
+- a connection: as the `error` event of the socket, which `http.request` passes on as the `error` of the request and `fetch` as `TypeError: fetch failed` with the error in `cause`. `isBlockedError()` looks at both.

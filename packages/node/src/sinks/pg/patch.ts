@@ -1,11 +1,7 @@
 import { AsyncResource } from 'node:async_hooks';
+import { type AnyMethod, mark } from '../patched.ts';
 import { checkSql } from '../sql.ts';
 import { backslashEscapes } from './settings.ts';
-
-export const PATCHED: unique symbol = Symbol.for('pengesa.patched') as never;
-
-/** A driver method, whatever its signature. */
-export type AnyMethod = (...args: unknown[]) => unknown;
 
 /** The SQL text of the first argument of `query()`: a string or `{ text }`. */
 export function queryText(first: unknown): string | undefined {
@@ -27,12 +23,6 @@ function refuse(error: Error, args: unknown[]): unknown {
   }
   if (typeof (args[0] as { submit?: unknown } | null)?.submit === 'function') throw error;
   return Promise.reject(error);
-}
-
-/** Marks a wrapper so the same method is never wrapped twice. */
-export function mark<T extends AnyMethod>(wrapped: T): T {
-  Object.defineProperty(wrapped, PATCHED, { value: true });
-  return wrapped;
 }
 
 /** Wraps a `query` method so the SQL is checked before the driver runs it. */

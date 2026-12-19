@@ -1,0 +1,133 @@
+import fs, { readFileSync as importedReadFileSync } from 'node:fs';
+import { readFile as importedReadFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { hookReport, isBlockedError } from '../src/index.ts';
+import { param, startApp, type TestApp } from './support/app.ts';
+import type { Handler } from './support/server.ts';
+
+const root = fs.mkdtempSync(join(tmpdir(), 'pengesa-fs-'));
+const pub = join(root, 'public');
+const secret = join(root, 'secret.txt');
+fs.mkdirSync(pub);
+fs.writeFileSync(join(pub, 'notes.txt'), 'notes');
+fs.writeFileSync(secret, 'SECRET');
+let app: TestApp;
+
+const text =
+  (run: (value: string) => unknown): Handler =>
+  async (req, res) => {
+    const out = await run(param(req.url, 'f'));
+    res.end(String(out));
+  };
+
+const routes: Record<string, Handler> = {
+  '/sync': text((f) => fs.readFileSync(join(pub, f))),
+  '/promise': text((f) => fs.promises.readFile(join(pub, f))),
+  '/imported': text((f) => importedReadFileSync(join(pub, f))),
+  '/imported-promise': text((f) => importedReadFile(join(pub, f))),
+  '/callback': text(
+    (f) =>
+      new Promise((resolve, reject) => {
+        fs.readFile(join(pub, f), (error, data) => (error ? reject(error) : resolve(data)));
+      }),
+  ),
+  '/stream': text(async (f) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of fs.createReadStream(join(pub, f))) chunks.push(chunk as Buffer);
+    return Buffer.concat(chunks);
+  }),
+  '/handle': text(async (f) => {
+    const handle = await fs.promises.open(join(pub, f));
+    try {
+      return await handle.readFile();
+    } finally {
+      await handle.close();
+    }
+  }),
+  '/absolute': text((f) => fs.readFileSync(f)),
+  '/url': text((f) => fs.readFileSync(new URL(f))),
+  '/write': text((f) => fs.writeFileSync(join(pub, f), 'written')),
+  '/copy': text((f) => fs.copyFileSync(join(pub, 'notes.txt'), join(pub, f))),
+  '/caught': text(async (f) => {
+    const outcome = await fs.promises.readFile(join(pub, f)).catch((error: unknown) => error);
+    return `blocked=${isBlockedError(outcome)}`;
+  }),
+};
+
+beforeAll(async () => {
+  app = await startApp({ mode: 'block', rules: { 'path.sink': 'block' } }, routes);
+});
+afterAll(async () => {
+  await app.server.close();
+  fs.rmSync(root, { recursive: true, force: true });
+});
+beforeEach(() => {
+  app.events.length = 0;
+});
+
+const get = (route: string, value: string) => app.get(`${route}?f=${encodeURIComponent(value)}`);
+const READS = [
+  '/sync',
+  '/promise',
+  '/imported',
+  '/imported-promise',
+  '/callback',
+  '/stream',
+  '/handle',
+];
+
+describe('fs: path traversal', () => {
+  it.each(READS)('blocks %s before the file is read', async (route) => {
+    const res = await get(route, '../secret.txt');
+    expect(res.status).toBe(403);
+    expect(await res.text()).not.toContain('SECRET');
+    expect(app.events).toHaveLength(1);
+    expect(JSON.stringify(app.events[0])).toContain('path.sink');
+  });
+
+  it.each(READS)('reads through %s for a file name', async (route) => {
+    const res = await get(route, 'notes.txt');
+    expect(await res.text()).toBe('notes');
+    expect(app.events).toEqual([]);
+  });
+
+  it('reads a path whose ".." stays inside the directory', async () => {
+    expect(await (await get('/sync', 'sub/../notes.txt')).text()).toBe('notes');
+    expect(app.events).toEqual([]);
+  });
+
+  it('blocks an absolute path and a file: URL taken from the request', async () => {
+    expect((await get('/absolute', secret)).status).toBe(403);
+    expect((await get('/url', `file://${secret}`)).status).toBe(403);
+  });
+
+  it('blocks a write and a copy that would land outside', async () => {
+    expect((await get('/write', '../written.txt')).status).toBe(403);
+    expect((await get('/copy', '../copied.txt')).status).toBe(403);
+    expect(fs.existsSync(join(root, 'written.txt'))).toBe(false);
+    expect(fs.existsSync(join(root, 'copied.txt'))).toBe(false);
+    expect((await get('/write', 'new.txt')).status).toBe(200);
+    expect(fs.readFileSync(join(pub, 'new.txt'), 'utf8')).toBe('written');
+  });
+
+  it('rejects with an error the application can recognise', async () => {
+    const res = await get('/caught', '../secret.txt');
+    expect(res.status).toBe(403);
+    expect(app.events).toHaveLength(1);
+  });
+});
+
+describe('fs outside a request', () => {
+  it('changes nothing', async () => {
+    expect(fs.readFileSync(join(pub, '../secret.txt'), 'utf8')).toBe('SECRET');
+    expect(await fs.promises.readFile(join(pub, '../secret.txt'), 'utf8')).toBe('SECRET');
+    expect(app.events).toEqual([]);
+  });
+
+  it('is reported active, with no internal error', () => {
+    expect(hookReport().hooks.find((h) => h.name === 'fs')?.status).toBe('active');
+    expect(app.errors).toEqual([]);
+  });
+});

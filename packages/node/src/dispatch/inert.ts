@@ -33,4 +33,9 @@ export function makeInert(res: ServerResponse): void {
     callLast(args);
     return res;
   };
+  // `res.end(await work())` reads `res.end` before the work runs, so the
+  // original method can still be called after this. Its write-after-end
+  // error is emitted on the response, and an error nobody listens for
+  // stops the process: one blocked request must not be able to do that.
+  res.on('error', () => {});
 }

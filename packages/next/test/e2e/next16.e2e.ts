@@ -170,7 +170,13 @@ describe.skipIf(!hasDocker)('Next 16 with pg', () => {
     it('reports hooks as active now that calls went through them', async () => {
       const { report } = await status(server);
       const byName = Object.fromEntries(report.hooks.map((hook) => [hook.name, hook.status]));
-      expect(byName).toEqual({ 'http.dispatch': 'active', pg: 'active', 'guard:pg': 'active' });
+      expect(byName).toMatchObject({
+        'http.dispatch': 'active',
+        pg: 'active',
+        'guard:pg': 'active',
+        'net.connect': 'active',
+        fs: 'active',
+      });
       expect(report.callsWithoutContext).toBe(0);
     });
 
