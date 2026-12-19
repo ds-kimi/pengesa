@@ -1,7 +1,8 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { markHook } from '../../runtime/hooks.ts';
-import { type AnyMethod, PATCHED, wrapConnect, wrapQuery } from './patch.ts';
+import { type AnyMethod, isPatched } from '../patched.ts';
+import { wrapConnect, wrapQuery } from './patch.ts';
 import { wrapClientConnect } from './settings.ts';
 
 const HOOK = 'pg';
@@ -19,8 +20,8 @@ function ownerOf(proto: Proto | undefined, method: string): Proto | undefined {
 
 function patch(proto: Proto | undefined, method: string, wrap: (m: AnyMethod) => AnyMethod): void {
   const owner = ownerOf(proto, method);
-  const current = owner?.[method] as (AnyMethod & { [PATCHED]?: boolean }) | undefined;
-  if (!owner || !current || current[PATCHED]) return;
+  const current = owner?.[method] as AnyMethod | undefined;
+  if (!owner || !current || isPatched(current)) return;
   owner[method] = wrap(current);
 }
 
