@@ -201,7 +201,7 @@ describe('outbound: the Host header of the request', () => {
       path: '/self',
       headers: { host: `127.0.0.1:${port}` },
     };
-    expect(await httpGet(forged)).toBe('403 Forbidden\n');
+    expect(await httpGet(forged)).toContain('<h1>403 Forbidden</h1>');
     expect(seen).toEqual([]);
     expect(app.events).toHaveLength(1);
   });

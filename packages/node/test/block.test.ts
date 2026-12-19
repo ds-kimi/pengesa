@@ -127,7 +127,7 @@ describe('pg sink in block mode', () => {
   it('blocks an injection through the automatic hook: the query never runs', async () => {
     const res = await get(`/auto?name=${attack}`);
     expect(res.status).toBe(403);
-    expect(await res.text()).toBe('403 Forbidden\n');
+    expect(await res.text()).toContain('<h1>403 Forbidden</h1>');
     expect(app.pg.Client.sent).toEqual([]);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
@@ -164,7 +164,7 @@ describe('pg sink in block mode', () => {
     const res = await get(`/caught?name=${attack}`);
     expect(res.status).toBe(403);
     expect(res.headers.get('x-app')).toBeNull();
-    expect(await res.text()).toBe('403 Forbidden\n');
+    expect(await res.text()).toContain('<h1>403 Forbidden</h1>');
     expect((await get('/context')).status).toBe(200);
   });
 

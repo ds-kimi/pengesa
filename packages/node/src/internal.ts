@@ -1,0 +1,6 @@
+// What the framework adapters of this repository need from the sink layer,
+// kept out of the public `pengesa/node` entry so it can change freely.
+export { requestOf } from './context/candidates.ts';
+export { respondBlocked } from './dispatch/respond.ts';
+export { getRuntime, type Runtime } from './runtime/runtime.ts';
+export { reportSinkMatch } from './sinks/report.ts';

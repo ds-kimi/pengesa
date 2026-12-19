@@ -1,4 +1,11 @@
 export { compileAllow, isSkipped, type Skips } from './allow.ts';
+export {
+  type BlockedRequest,
+  type BlockedResponse,
+  type BlockResponder,
+  blockedResponse,
+  defaultBlockedResponse,
+} from './blocked.ts';
 export { type Action, ALLOW, actionFor, type Decision, decide, type Finding } from './decision.ts';
 export { createRuleContext, type EvaluateOptions, evaluateRules, toFinding } from './evaluate.ts';
 export {

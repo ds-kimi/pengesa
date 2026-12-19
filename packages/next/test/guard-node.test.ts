@@ -1,0 +1,127 @@
+import type { SecurityEvent } from '@pengesa/core';
+import Database from 'better-sqlite3';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { guard, guardAction, guardRoute, isBlockedError, register } from '../src/index.ts';
+
+// The guards on a Node server whose HTTP dispatch is not hooked, as on a
+// platform that runs the handler without a server pengesa can see: the
+// guard starts the context itself, and a sink block inside it becomes a 403
+// rather than the framework's 500.
+
+const ATTACK = "x' OR '1'='1";
+const SINK_RULES = { 'sqli.sink': 'block', 'sqli.request': 'off' } as const;
+const events: SecurityEvent[] = [];
+let db: Database.Database;
+
+const findUnsafe = (name: string) =>
+  db.prepare(`SELECT name FROM users WHERE name = '${name}'`).all() as Array<{ name: string }>;
+
+function post(path: string, body: unknown, headers: Record<string, string> = {}): Request {
+  return new Request(`http://app.test${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', host: 'app.test', ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+beforeAll(() => {
+  register(
+    { mode: 'block', rules: SINK_RULES, trustProxy: true },
+    {
+      log: false,
+      hooks: { dispatch: false, childProcess: false, outbound: false, fs: false },
+      sinks: [{ name: 'test', write: (event) => void events.push(event) }],
+    },
+  );
+  db = guard(new Database(':memory:'));
+  db.exec("CREATE TABLE users (name TEXT); INSERT INTO users VALUES ('ada'), ('bob');");
+});
+
+beforeEach(() => {
+  events.length = 0;
+});
+
+describe('guardRoute without dispatch', () => {
+  const route = guardRoute(async (request: Request) => {
+    const { name } = (await request.json()) as { name: string };
+    return Response.json(findUnsafe(name));
+  });
+
+  it('serves ordinary requests', async () => {
+    const res = (await route(post('/api/users', { name: 'ada' }), {})) as Response;
+    expect(await res.json()).toEqual([{ name: 'ada' }]);
+  });
+
+  it('answers 403 when a sink blocks inside the handler, and the query never runs', async () => {
+    const res = (await route(post('/api/users', { name: ATTACK }), {})) as Response;
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'forbidden', code: 'PENGESA_BLOCKED' });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: 'block',
+      request: { method: 'POST', path: '/api/users' },
+      findings: [{ ruleId: 'sqli.sink', source: 'body', key: 'name' }],
+    });
+  });
+
+  it('refuses an unsafe method sent from another site', async () => {
+    const res = (await route(
+      post('/api/users', { name: 'ada' }, { origin: 'https://evil.test' }),
+      {},
+    )) as Response;
+    expect(res.status).toBe(403);
+    expect(events[0]?.findings[0]).toMatchObject({ ruleId: 'csrf.origin', key: 'origin' });
+  });
+
+  it('accepts the own origin of the app and the ones it lists', async () => {
+    const own = (await route(
+      post('/api/users', { name: 'ada' }, { origin: 'http://app.test' }),
+      {},
+    )) as Response;
+    expect(own.status).toBe(200);
+    const listed = guardRoute(async () => new Response('ok'), { allowedOrigins: ['admin.test'] });
+    const res = (await listed(post('/x', {}, { origin: 'https://admin.test' }), {})) as Response;
+    expect(res.status).toBe(200);
+    expect(events).toEqual([]);
+  });
+
+  it('limits calls per client address', async () => {
+    const limited = guardRoute(async () => new Response('ok'), {
+      rateLimit: { limit: 2, window: '1m' },
+    });
+    const from = (ip: string) => post('/limited', {}, { 'x-forwarded-for': ip });
+    const statuses: number[] = [];
+    for (const ip of ['192.0.2.1', '192.0.2.1', '192.0.2.1', '192.0.2.2'])
+      statuses.push(((await limited(from(ip), {})) as Response).status);
+    expect(statuses).toEqual([200, 200, 403, 200]);
+    expect(events.map((event) => event.findings[0]?.ruleId)).toEqual(['ratelimit']);
+  });
+});
+
+describe('guardAction without dispatch', () => {
+  const find = guardAction(async (input: unknown) => findUnsafe((input as { name: string }).name));
+
+  it('runs ordinary calls', async () => {
+    expect(await find({ name: 'bob' })).toEqual([{ name: 'bob' }]);
+  });
+
+  it('checks the sinks against the arguments: the injection never runs', async () => {
+    const error = await find({ name: ATTACK }).catch((caught: unknown) => caught);
+    expect(isBlockedError(error)).toBe(true);
+    expect(events[0]?.findings[0]).toMatchObject({
+      ruleId: 'sqli.sink',
+      source: 'body',
+      key: '0.name',
+    });
+  });
+
+  it('hands the block to onRefused when there is one', async () => {
+    const safe = guardAction(
+      async (input: unknown) => findUnsafe((input as { name: string }).name),
+      {
+        onRefused: (refusal) => ({ refused: refusal.ruleId }),
+      },
+    );
+    expect(await safe({ name: ATTACK })).toEqual({ refused: 'sqli.sink' });
+  });
+});

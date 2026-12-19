@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import {
+  type BlockResponder,
   type Engine,
   type EventSink,
   type ResolvedConfig,
@@ -18,6 +19,8 @@ export interface Runtime {
   /** True when the request layer has something to decide at dispatch. */
   readonly inspectsRequests: boolean;
   allow(path: string, ip: string | undefined): Skips;
+  /** Chooses the answer to a blocked request; the default is used without it. */
+  readonly blockResponse: BlockResponder | undefined;
   onError(error: unknown): void;
 }
 
