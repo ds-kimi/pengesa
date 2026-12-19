@@ -74,17 +74,20 @@ describe.skipIf(!hasDocker)('postgres tokenizer against the engine', () => {
     expect(wrong).toEqual([]);
   });
 
-  // A value that is also a piece of the query the developer wrote (`--` in
-  // a query with a comment, `' --` after `'a' --`) is found there too, and
-  // that place does span tokens. docs/limits.md lists it under false
-  // positives; here such cases are counted and set aside.
+  // Two kinds of block are right although the engine's fingerprint did not
+  // move, and are counted and set aside. A value that is also a piece of the
+  // query the developer wrote (`--` in a query with a comment) is found there
+  // too, and that place does span tokens; docs/limits.md lists it under false
+  // positives. A value with a line break in a `--` comment ends that comment;
+  // when it goes on with `--` the rest is a comment again and the tree is the
+  // same, but the value did leave the place it was written in.
   it('never blocks a value the engine reads as one literal', () => {
     const written = new Map(CONTEXTS.map((c) => [c.id, c.template(MARKER)]));
+    const explained = (c: Report['disagreements'][number]) =>
+      written.get(c.context)?.includes(c.value.trim()) ||
+      (c.context === 'line-comment' && /[\r\n]/.test(c.value));
     const overBlocked = report.disagreements.filter((c) => c.outcome === 'over-blocked');
-    const unexplained = overBlocked.filter(
-      (c) => !written.get(c.context)?.includes(c.value.trim()),
-    );
-    console.log(`over-blocked because the value equals query text: ${overBlocked.length}`);
-    expect(unexplained).toEqual([]);
+    console.log(`over-blocked, explained or not: ${overBlocked.length}`);
+    expect(overBlocked.filter((c) => !explained(c))).toEqual([]);
   });
 });
