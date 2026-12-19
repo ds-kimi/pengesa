@@ -1,5 +1,16 @@
-import { headerParam } from './content-type.ts';
-import { MAX_FIELDS } from './types.ts';
+import { headerParam } from '../content-type.ts';
+import { MAX_FIELDS } from '../types.ts';
+
+const BOUNDARY = /(?:^|;)\s*boundary\s*=\s*(?:"([^"]*)"|([^;]*))/gi;
+
+/**
+ * Every `boundary` parameter of the content type. Parsers disagree on which
+ * one counts when there are two, so a body is read with each.
+ */
+function boundariesOf(contentType: string): string[] {
+  const found = [...contentType.matchAll(BOUNDARY)].map((m) => (m[1] ?? m[2] ?? '').trim());
+  return [...new Set(found.filter(Boolean))];
+}
 
 function readPart(part: string): [string, string] | undefined {
   const crlf = part.indexOf('\r\n\r\n');
@@ -24,13 +35,13 @@ export function parseMultipart(
   contentType: string,
   limit: number = MAX_FIELDS,
 ): Array<[string, string]> {
-  const boundary = headerParam(contentType, 'boundary');
   const out: Array<[string, string]> = [];
-  if (!boundary || boundary.length > 200) return out;
-  for (const part of body.split(`--${boundary}`).slice(1)) {
-    if (out.length >= limit || part.startsWith('--')) break;
-    const field = readPart(part);
-    if (field) out.push(field);
+  for (const boundary of boundariesOf(contentType)) {
+    for (const part of body.split(`--${boundary}`).slice(1)) {
+      if (out.length >= limit || part.startsWith('--')) break;
+      const field = readPart(part);
+      if (field) out.push(field);
+    }
   }
   return out;
 }

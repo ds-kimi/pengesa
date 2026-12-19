@@ -74,7 +74,7 @@ const routes: Record<string, Handler> = {
       parentPort.postMessage(out);`;
     const worker = new Worker(source, { eval: true, workerData: param(req.url, 'v') });
     worker.once('message', (out: string) => res.end(out));
-    worker.once('error', (error) => res.end(`error: ${error.message}`));
+    worker.once('error', (error) => res.end(`error: ${String(error)}`));
   },
 };
 
@@ -148,7 +148,10 @@ describe('round 5: request context', () => {
 
   it('prod-x-013 HTTP/2: value in a body, which has no Content-Length', async () => {
     const server = http2.createServer((req, res) => {
-      onBody(req, (body) => (attempt(nameOf(body)), res.end('ok')));
+      onBody(req as unknown as http.IncomingMessage, (body) => {
+        attempt(nameOf(body));
+        res.end('ok');
+      });
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address() as AddressInfo;

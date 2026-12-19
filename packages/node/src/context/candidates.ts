@@ -6,35 +6,56 @@ import {
   type NormalizedRequest,
   normalizeRequest,
   pathSegments,
+  sniffText,
 } from '@pengesa/core';
 import { getRuntime } from '../runtime/runtime.ts';
+import { inflateBody } from './capture/inflate.ts';
+import { hiddenLines, hiddenValues } from './capture/repeated.ts';
 import type { RequestContext } from './context.ts';
-import { inflateBody } from './inflate.ts';
 
 type Cache = NonNullable<RequestContext['cache']>;
 
-/** Normalises the head with the body captured so far; cached until more arrives. */
-function refresh(context: RequestContext): Cache {
+/**
+ * The request with its body read both ways when it says it is encoded.
+ * `inflated` is what a body parser that honours `Content-Encoding` hands
+ * the application; `plain` is what reaches a handler that reads the bytes
+ * itself, as `request.json()` does. A client picks the header, so neither
+ * reading can be skipped. `unread` is true when the body is neither.
+ */
+function readBoth(context: RequestContext, max: number) {
   const { body, head } = context;
-  const cached = context.cache;
-  if (cached && cached.bytes === body.bytes) return cached;
-  const max = getRuntime()?.config.maxBodyBytes ?? body.bytes;
+  const raw = body.bytes ? Buffer.concat(body.chunks) : undefined;
   // A context started at dispatch holds Node's own header object.
   const encoding = (head.headers as Record<string, unknown> | undefined)?.['content-encoding'];
-  const read = body.bytes ? inflateBody(Buffer.concat(body.chunks), encoding, max) : undefined;
-  const unread = body.bytes > 0 && read === undefined;
-  const request = normalizeRequest({ ...head, body: read, bodyTruncated: body.truncated });
-  const values = [...request.values, ...pathSegments(request.rawPath)];
+  const read = raw && inflateBody(raw, encoding, max);
+  const inflated = normalizeRequest({ ...head, body: read, bodyTruncated: body.truncated });
+  if (!raw || read === raw) return { request: inflated, plain: [], unread: false };
+  const asSent = normalizeRequest({ ...head, body: raw });
+  const plain = asSent.values.filter((value) => value.source === 'body');
+  // Bytes that are not text were not what the handler parsed either.
+  return { request: inflated, plain, unread: read === undefined && sniffText(raw) === undefined };
+}
+
+/** Normalises the head with the body captured so far; cached until more arrives. */
+function refresh(context: RequestContext): Cache {
+  const { body, incoming } = context;
+  const cached = context.cache;
+  const hidden = incoming ? hiddenLines(incoming) : 0;
+  if (cached && cached.bytes === body.bytes && cached.hidden === hidden) return cached;
+  const max = getRuntime()?.config.maxBodyBytes ?? body.bytes;
+  const { request, plain, unread } = readBoth(context, max);
+  const more = incoming && hidden > 0 ? hiddenValues(incoming) : [];
+  const values = [...request.values, ...plain, ...more, ...pathSegments(request.rawPath)];
   const candidates = buildCandidates(values);
   // Each source stops at MAX_FIELDS values, so a request with that many may
   // have lost some. It is a sign, not a count: the cost of being wrong is
   // one report.
   const incomplete =
     unread ||
-    body.truncated ||
+    request.bodyTruncated ||
     request.values.length >= MAX_FIELDS ||
     candidates.length >= MAX_CANDIDATES;
-  context.cache = { bytes: body.bytes, request, candidates, incomplete };
+  context.cache = { bytes: body.bytes, hidden, request, candidates, incomplete };
   return context.cache;
 }
 

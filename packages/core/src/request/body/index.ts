@@ -1,46 +1,75 @@
 import { mediaType } from './content-type.ts';
-import { flattenJson } from './json.ts';
-import { parseMultipart } from './multipart.ts';
+import { graphqlValues, isGraphqlField } from './parse/graphql.ts';
+import { flattenJson } from './parse/json.ts';
+import { parseMultipart } from './parse/multipart.ts';
+import { parseUrlEncoded } from './parse/urlencoded.ts';
+import { xmlValues } from './parse/xml.ts';
 import type { UserValue } from './types.ts';
-import { parseUrlEncoded } from './urlencoded.ts';
 
 export { headerParam, isTextual, mediaType } from './content-type.ts';
-export { flattenJson } from './json.ts';
-export { parseMultipart } from './multipart.ts';
-export { MAX_DEPTH, MAX_FIELDS, type UserValue, type ValueSource } from './types.ts';
-export { parseUrlEncoded } from './urlencoded.ts';
+export { graphqlValues, isGraphqlField } from './parse/graphql.ts';
+export { flattenJson } from './parse/json.ts';
+export { parseMultipart } from './parse/multipart.ts';
+export { parseUrlEncoded } from './parse/urlencoded.ts';
+export { xmlValues } from './parse/xml.ts';
+export { decodeBody, sniffText } from './text/charset.ts';
+export { MAX_FIELDS, type UserValue, type ValueSource } from './types.ts';
 
-function parseJson(body: string): unknown {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return undefined;
+/** Fields and their names, each a value of its own. */
+function pairs(fields: Array<[string, string]>, out: UserValue[]): void {
+  for (const [key, value] of fields) {
+    out.push({ source: 'body', key, value: key, isKey: true }, { source: 'body', key, value });
   }
+}
+
+/** Reads `body` as JSON. False when it is not JSON. */
+function json(body: string, out: UserValue[]): boolean {
+  let parsed: unknown;
+  try {
+    // A byte order mark is not JSON, and every body parser drops it.
+    parsed = JSON.parse(body.charCodeAt(0) === 0xfeff ? body.slice(1) : body);
+  } catch {
+    return false;
+  }
+  const from = out.length;
+  flattenJson(parsed, out);
+  for (const { key, value } of out.slice(from)) {
+    if (isGraphqlField(key, value)) out.push(...graphqlValues(value, 'body'));
+  }
+  return true;
+}
+
+/**
+ * A body whose type does not say how to read it: `text/plain`, no type, or
+ * a type that names something else. The application may parse it as
+ * anything, so it is read every way it could be, next to the body as one
+ * value.
+ */
+function untyped(body: string, type: string, out: UserValue[]): void {
+  out.push({ source: 'body', key: '', value: body });
+  const first = body.trimStart()[0];
+  if (first === '{' || first === '[' || first === '"' || first === '\ufeff') json(body, out);
+  else if (first === '<' || type.endsWith('xml')) out.push(...xmlValues(body));
+  else if (type === 'application/graphql') out.push(...graphqlValues(body, 'body'));
+  else if (body.includes('=') && !/\s/.test(body)) pairs(parseUrlEncoded(body), out);
 }
 
 /**
  * Turns a body into user values according to its content type. A body that
- * does not parse as its declared type is inspected as one raw value.
+ * does not parse as its declared type is read as one without a type.
  */
 export function bodyValues(body: string, contentType: string): UserValue[] {
   const type = mediaType(contentType);
   const out: UserValue[] = [];
   if (type === 'application/json' || type.endsWith('+json')) {
-    const parsed = parseJson(body);
-    if (parsed !== undefined) {
-      flattenJson(parsed, out);
-      return out;
-    }
+    if (json(body, out)) return out;
   } else if (type === 'application/x-www-form-urlencoded') {
-    for (const [key, value] of parseUrlEncoded(body)) {
-      out.push({ source: 'body', key, value: key, isKey: true }, { source: 'body', key, value });
-    }
+    pairs(parseUrlEncoded(body), out);
     return out;
   } else if (type === 'multipart/form-data') {
-    for (const [key, value] of parseMultipart(body, contentType))
-      out.push({ source: 'body', key, value });
+    pairs(parseMultipart(body, contentType), out);
     return out;
   }
-  out.push({ source: 'body', key: '', value: body });
+  untyped(body, type, out);
   return out;
 }

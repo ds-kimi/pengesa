@@ -15,11 +15,15 @@ export interface RequestContext {
   /** Absent when the context was not started at HTTP dispatch. */
   readonly res: ServerResponse | undefined;
   readonly body: CapturedBody;
+  /** The request as Node received it; absent outside HTTP dispatch. */
+  readonly incoming?: IncomingMessage;
   /** Where this server received the request; absent outside HTTP dispatch. */
   readonly local?: { address: string | undefined; port: number | undefined };
   /** Values computed from the head and the body captured at that time. */
   cache?: {
     bytes: number;
+    /** Header lines beyond `req.headers` when the values were computed. */
+    hidden: number;
     request: NormalizedRequest;
     candidates: readonly Candidate[];
     /** True when the request holds input that is in none of the candidates. */
@@ -55,7 +59,7 @@ export function createContext(req: IncomingMessage, res?: ServerResponse): Reque
     socketIp: req.socket?.remoteAddress,
   };
   const local = { address: req.socket?.localAddress, port: req.socket?.localPort };
-  return { head, res, local, body: { chunks: [], bytes: 0, truncated: false } };
+  return { head, res, local, incoming: req, body: { chunks: [], bytes: 0, truncated: false } };
 }
 
 /** The context of the request being served, or undefined outside a request. */

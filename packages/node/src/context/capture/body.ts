@@ -1,5 +1,5 @@
 import type { IncomingMessage } from 'node:http';
-import type { CapturedBody } from './context.ts';
+import type { CapturedBody } from '../context.ts';
 
 function hasBody(req: IncomingMessage): boolean {
   // HTTP/2 frames a body without either header.

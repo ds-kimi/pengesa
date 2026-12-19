@@ -1,5 +1,5 @@
 import { percentDecodeDeep } from '../../decode/percent.ts';
-import { flattenJson } from '../../request/body/json.ts';
+import { flattenJson } from '../../request/body/parse/json.ts';
 import type { UserValue } from '../../request/body/types.ts';
 import { base64Text } from '../transforms.ts';
 

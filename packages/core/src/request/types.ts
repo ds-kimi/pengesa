@@ -35,8 +35,9 @@ export interface NormalizedRequest {
   headers: ReadonlyMap<string, string>;
   cookies: ReadonlyArray<readonly [string, string]>;
   contentType: string;
-  /** Undefined when there is no body or its type is not textual. */
+  /** Undefined when there is no body or it is not text. */
   body: string | undefined;
+  /** True when part of the body is out of sight: cut by the adapter, or in a charset that is not decoded. */
   bodyTruncated: boolean;
   socketIp: string | undefined;
   platformIp: string | undefined;

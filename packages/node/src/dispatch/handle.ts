@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { bindEvents } from '../context/bind.ts';
-import { tapBody } from '../context/body.ts';
+import { tapBody } from '../context/capture/body.ts';
 import { createContext, type RequestContext, runWithContext } from '../context/context.ts';
 import { getRuntime, type Runtime } from '../runtime/runtime.ts';
 import { noteRequest } from '../runtime/traffic.ts';

@@ -1,3 +1,4 @@
+import { lenientForms } from '../decode/lenient.ts';
 import { percentDecode } from '../decode/percent.ts';
 import { MAX_FIELDS } from './body/types.ts';
 
@@ -51,7 +52,9 @@ export function parseCookies(header: string | undefined): Array<[string, string]
     let value = part.slice(eq + 1).trim();
     if (value.startsWith('"') && value.endsWith('"') && value.length >= 2)
       value = value.slice(1, -1);
-    if (name) out.push([name, percentDecode(value)]);
+    if (!name) continue;
+    out.push([name, percentDecode(value)]);
+    for (const form of lenientForms(value)) out.push([name, form]);
   }
   return out;
 }
