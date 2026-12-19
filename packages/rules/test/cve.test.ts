@@ -1,7 +1,7 @@
 import { normalizeRequest, type RequestLike, type Rule } from '@pengesa/core';
 import { describe, expect, it } from 'vitest';
 import { exposure } from '../src/cve/versions.ts';
-import { cveRules, flightScanner } from '../src/index.ts';
+import { cveRules, flightScanner, knownVulnerabilities } from '../src/index.ts';
 
 const context = { variants: (value: string) => [value] };
 
@@ -157,5 +157,24 @@ describe('cve.2026-29057', () => {
     expect(matches(cveRules({ next: '16.1.6' }), chunked('OPTIONS'))).toEqual(['cve.2026-29057']);
     expect(matches(cveRules(), chunked('POST'))).toEqual([]);
     expect(matches(cveRules({ next: '16.1.7' }), chunked('DELETE'))).toEqual([]);
+  });
+});
+
+describe('knownVulnerabilities', () => {
+  it('names each advisory an installed version is open to, with the fixing release', () => {
+    const found = knownVulnerabilities({ next: '15.2.2' });
+    expect(found.map((v) => [v.cve, v.fixedIn])).toEqual([
+      ['CVE-2025-29927', '15.2.3'],
+      ['CVE-2025-55182', '15.2.6'],
+      ['CVE-2026-29057', '15.5.13'],
+    ]);
+  });
+
+  it('finds nothing for a patched or unknown version', () => {
+    expect(knownVulnerabilities({ next: '16.5.3' })).toEqual([]);
+    expect(knownVulnerabilities({})).toEqual([]);
+    expect(knownVulnerabilities({ reactServerDom: '19.1.1' }).map((v) => v.package)).toEqual([
+      'reactServerDom',
+    ]);
   });
 });

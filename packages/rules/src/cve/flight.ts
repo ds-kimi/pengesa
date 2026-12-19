@@ -1,24 +1,7 @@
 import type { NormalizedRequest, Rule, RuleMatch } from '@pengesa/core';
 import { flightScanner } from './flight-scan.ts';
-import { type Exposure, exposure, type Range, type Versions } from './versions.ts';
-
-// https://github.com/vercel/next.js/security/advisories/GHSA-9qr9-h5gf-34mp
-const NEXT: readonly Range[] = [
-  ['14.3.0-canary.77', '15.0.5'],
-  ['15.1.0-canary.0', '15.1.9'],
-  ['15.2.0-canary.0', '15.2.6'],
-  ['15.3.0-canary.0', '15.3.6'],
-  ['15.4.0-canary.0', '15.4.8'],
-  ['15.5.0-canary.0', '15.5.7'],
-  ['16.0.0-canary.0', '16.0.7'],
-];
-
-// https://react.dev/blog/2025/12/03/critical-security-vulnerability-in-react-server-components
-const REACT: readonly Range[] = [
-  ['19.0.0', '19.0.1'],
-  ['19.1.0', '19.1.2'],
-  ['19.2.0', '19.2.1'],
-];
+import { NEXT_FLIGHT as NEXT, REACT_FLIGHT as REACT } from './ranges.ts';
+import { type Exposure, exposure, type Versions } from './versions.ts';
 
 const FORM = 'application/x-www-form-urlencoded';
 

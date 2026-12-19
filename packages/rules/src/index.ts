@@ -52,7 +52,9 @@ export {
   type FlightScanner,
   type FlightScanOptions,
   flightScanner,
+  knownVulnerabilities,
   type Versions,
+  type Vulnerability,
 } from './cve/index.ts';
 export { probeRules } from './probe/index.ts';
 export { protocolRules } from './protocol/index.ts';

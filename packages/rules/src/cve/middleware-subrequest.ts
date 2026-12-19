@@ -1,14 +1,6 @@
 import type { NormalizedRequest, Rule, RuleMatch } from '@pengesa/core';
-import { exposure, type Range, type Versions } from './versions.ts';
-
-// https://github.com/vercel/next.js/security/advisories/GHSA-f82v-jwr5-mffw
-// 11.1.4 to 11.x is affected and has no fixed release.
-const RANGES: readonly Range[] = [
-  ['11.1.4', '12.3.5'],
-  ['13.0.0', '13.5.9'],
-  ['14.0.0', '14.2.25'],
-  ['15.0.0', '15.2.3'],
-];
+import { NEXT_MIDDLEWARE_SUBREQUEST as RANGES } from './ranges.ts';
+import { exposure, type Versions } from './versions.ts';
 
 const HEADER = 'x-middleware-subrequest';
 

@@ -1,3 +1,5 @@
+import type { Advisory } from './ranges.ts';
+
 /** Versions of the packages a CVE rule depends on, as installed. */
 export interface Versions {
   next?: string | undefined;
@@ -54,4 +56,33 @@ export function exposure(version: string | undefined, ranges: readonly Range[]):
       return 'vulnerable';
   }
   return 'patched';
+}
+
+/** An advisory the installed version is open to, with the release that fixes it. */
+export interface Vulnerability {
+  cve: string;
+  url: string;
+  package: keyof Versions;
+  installed: string;
+  fixedIn: string;
+  summary: string;
+}
+
+/**
+ * The advisories with a rule in this pack that the installed versions are
+ * open to. A version that is unknown is open to nothing here; the caller
+ * says it could not be read.
+ */
+export function vulnerabilities(
+  versions: Versions,
+  advisories: readonly Advisory[],
+): Vulnerability[] {
+  const found: Vulnerability[] = [];
+  for (const { cve, url, package: name, ranges, summary } of advisories) {
+    const installed = versions[name];
+    if (installed === undefined || exposure(installed, ranges) !== 'vulnerable') continue;
+    const range = ranges.find((r) => exposure(installed, [r]) === 'vulnerable');
+    found.push({ cve, url, package: name, installed, fixedIn: range?.[1] ?? '', summary });
+  }
+  return found;
 }
