@@ -210,6 +210,13 @@ The check is built so that a value the application escaped correctly is never re
 - **A refusal thrown from an action shows Next's error page.** Pass `onRefused` to return a value instead.
 - **The proxy reads a body up to `maxBytes`**, from a clone, only for textual types. Next itself truncates request bodies at 10 MB when a proxy or middleware exists.
 
+## Command line
+
+- **`doctor` knows only what the running app wrote.** With no status file it checks versions only. The file is written by default in development; in production it needs `PENGESA_STATUS_FILE`, and on a host with a read-only or per-instance disk (Vercel, Workers) there is none to read. Several instances each write their own.
+- **Advisories without a rule are not checked by `doctor`.** It warns only for the ones the rule pack covers (CVE-2025-29927, CVE-2025-55182, CVE-2026-29057). `npm audit` covers the rest. The React server runtime vendored inside `next` has no version of its own and is not checked.
+- **`init` guesses the host from files.** An app deployed to Vercel or Cloudflare without `vercel.json`, `.vercel/` or a wrangler config gets no proxy file unless `--edge` is passed.
+- **`replay` cannot see what the app does with a value.** A case without a `sink` is judged by the request layer only, which flags and never blocks injections. Sink calls of kinds with no hook in a running app (`html`, `template`, `log`, `assign`) are reported, never blocked.
+
 ## What blocking means
 
 In block mode the query is not sent, the command is not started, the file is not opened and the connection is not made. The response is a 403 when nothing has been written yet: JSON for API clients (`/api` paths, `accept` with JSON, server action calls), a short HTML page for browsers, or what `blockResponse` returns. Where the response has already started (a server component that streams, a handler that wrote its headers), the status cannot change; the dangerous call still does not happen.

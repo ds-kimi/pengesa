@@ -11,6 +11,7 @@ import {
 import { hookDispatch } from './dispatch/hook.ts';
 import { hookReport } from './runtime/hooks.ts';
 import { getRuntime, type Runtime, setRuntime } from './runtime/runtime.ts';
+import { keepStatus } from './runtime/status.ts';
 import { hookDrivers } from './sinks/db/auto.ts';
 import { hookFs } from './sinks/fs/patch.ts';
 import { hookOutbound } from './sinks/outbound/index.ts';
@@ -33,6 +34,13 @@ export interface InstallOptions extends EngineOptions {
    * a short HTML page for browsers, both with status 403.
    */
   blockResponse?: BlockResponder;
+  /**
+   * File where the running state (hooks seen, calls without a context,
+   * mode) is kept for `pengesa doctor`. Default: a file in the temporary
+   * folder named after `root`, except in production and under a test runner;
+   * `PENGESA_STATUS_FILE` sets it anywhere. `false` writes nothing.
+   */
+  status?: string | false;
 }
 
 /**
@@ -105,6 +113,7 @@ export function install(config: PengesaConfig = {}, options: InstallOptions = {}
   const runtime = createRuntime(config, options);
   setRuntime(runtime);
   if (runtime.config.mode !== 'off') installHooks(runtime, options);
+  keepStatus(runtime, config, options);
   const log = options.log ?? ((line: string) => console.log(line));
   if (log) log(startupLine(runtime));
   return runtime;

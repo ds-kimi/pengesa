@@ -1,8 +1,9 @@
 import type { Rule } from '@pengesa/core';
 import { flightReply } from './flight.ts';
 import { middlewareSubrequest } from './middleware-subrequest.ts';
+import { ADVISORIES } from './ranges.ts';
 import { rewriteSmuggling } from './rewrite-smuggling.ts';
-import type { Versions } from './versions.ts';
+import { type Versions, type Vulnerability, vulnerabilities } from './versions.ts';
 
 /**
  * Rules for published Next.js and React vulnerabilities whose exploit has a
@@ -18,5 +19,13 @@ export function cveRules(versions: Versions = {}): Rule[] {
   ];
 }
 
+/**
+ * The advisories covered by this pack that the installed versions are open
+ * to. A rule buys time against each; the fix is the release in `fixedIn`.
+ */
+export function knownVulnerabilities(versions: Versions): Vulnerability[] {
+  return vulnerabilities(versions, ADVISORIES);
+}
+
 export { type FlightScanner, type FlightScanOptions, flightScanner } from './flight-scan.ts';
-export type { Versions } from './versions.ts';
+export type { Versions, Vulnerability } from './versions.ts';

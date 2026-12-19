@@ -1,11 +1,6 @@
 import type { NormalizedRequest, Rule, RuleMatch } from '@pengesa/core';
-import { exposure, type Range, type Versions } from './versions.ts';
-
-// https://github.com/vercel/next.js/security/advisories/GHSA-ggv3-7p47-pfv8
-const RANGES: readonly Range[] = [
-  ['9.5.0', '15.5.13'],
-  ['16.0.0-beta.0', '16.1.7'],
-];
+import { NEXT_REWRITE_SMUGGLING as RANGES } from './ranges.ts';
+import { exposure, type Versions } from './versions.ts';
 
 const METHODS = ['DELETE', 'OPTIONS'];
 

@@ -1,0 +1,63 @@
+import type { Project } from '../project/detect.ts';
+import { commandsOf } from '../project/manager.ts';
+import type { Outcome } from './apply.ts';
+import type { EntryFile } from './files.ts';
+
+const LABELS: Record<string, string> = {
+  next: 'Next.js',
+  express: 'Express',
+  fastify: 'Fastify',
+  hono: 'Hono',
+  node: 'Node',
+};
+
+/** First line: what `init` takes the project to be, so a wrong guess shows. */
+export function headline(project: Project, edge: string | undefined): string {
+  const version = project.frameworkVersion ? ` ${project.frameworkVersion}` : '';
+  const language = project.typescript ? 'TypeScript' : 'JavaScript';
+  const parts = [`${LABELS[project.framework]}${version}`, project.packageManager, language];
+  const where = edge ? `\nEdge or function host: ${edge}` : '';
+  return `pengesa init: ${parts.join(', ')}${where}\n`;
+}
+
+const indent = (text: string) => text.replace(/^(?=.)/gm, '    ');
+
+/** One block per file: created, already set up, or the lines to add by hand. */
+export function describeOutcome(outcome: Outcome, entry: EntryFile): string {
+  switch (outcome.kind) {
+    case 'created':
+      return `  created    ${outcome.path}: ${entry.purpose}`;
+    case 'would-create':
+      return `  would create ${outcome.path}: ${entry.purpose}\n\n${indent(entry.content)}`;
+    case 'set-up':
+      return `  unchanged  ${outcome.path} already uses pengesa`;
+    case 'add-lines':
+      return `  exists     ${outcome.path}: not edited. Add these lines:\n\n${indent(entry.lines)}\n`;
+  }
+}
+
+/**
+ * How to load the preload file. When the start script is a plain `node`
+ * call, the exact new script is printed; anything else gets the flag.
+ */
+function preloadStep(project: Project): string {
+  const start = project.manifest.scripts?.start;
+  if (start?.startsWith('node '))
+    return `Load pengesa first. In package.json:\n       "start": "node --import ./pengesa.mjs ${start.slice(5)}"`;
+  return 'Start the app with node --import ./pengesa.mjs <your entry file>';
+}
+
+/** The steps after `init`, numbered, in the project's package manager. */
+export function nextSteps(project: Project): string {
+  const commands = commandsOf(project.packageManager);
+  const dev = project.manifest.scripts?.dev ? commands.run('dev') : commands.run('start');
+  const steps = [
+    ...(project.hasPengesa ? [] : [commands.add]),
+    ...(project.framework !== 'next' ? [preloadStep(project)] : []),
+    `Run the app (${dev}) and use it. Attacks are reported on stdout as JSON lines.`,
+    `${commands.exec} doctor: what is hooked, and what has seen a real call.`,
+    `${commands.exec} replay <recorded requests>, then set mode: 'block'.`,
+  ];
+  const list = steps.map((step, i) => `  ${i + 1}. ${step}`).join('\n');
+  return `\nMode is monitor: attacks are reported, nothing is blocked.\n\nNext steps:\n${list}\n`;
+}

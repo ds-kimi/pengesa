@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { tapBody } from '../context/body.ts';
 import { createContext, type RequestContext, runWithContext } from '../context/context.ts';
 import { getRuntime, type Runtime } from '../runtime/runtime.ts';
+import { noteRequest } from '../runtime/traffic.ts';
 import { respondBlocked } from './respond.ts';
 
 /** Runs the request layer, then hands the request to the server or answers 403. */
@@ -30,6 +31,7 @@ export function handleRequest(
   try {
     if (runtime && runtime.config.mode !== 'off') {
       context = createContext(req, res);
+      noteRequest(req.headers);
       tapBody(req, context.body, runtime.config.maxBodyBytes);
     }
   } catch (error) {
