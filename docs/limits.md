@@ -2,7 +2,7 @@
 
 What pengesa does not do, and where the things it does stop working. Each limit of the SQL check below is pinned by a test, so a change in behaviour is noticed. The attempts that led to this list are in [`bypass-log.md`](bypass-log.md).
 
-This file covers what exists today: the request context on a Node server, the SQL check (Postgres through `pg`; MySQL and SQLite as detectors that no driver hook calls yet), the hooks on `child_process`, on outbound connections and on `fs`, and the detectors for MongoDB filters, HTML, templates, prototype pollution and JNDI lookups, which no hook calls yet. It grows with every sink.
+This file covers what exists today: the request context on a Node server, the SQL check (Postgres through `pg` and postgres.js, MySQL through `mysql2`, SQLite through `better-sqlite3` and `node:sqlite`), the check of MongoDB filters through `mongodb`, the hooks on `child_process`, on outbound connections and on `fs`, and the detectors for HTML, templates, prototype pollution and JNDI lookups, which no hook calls yet. It grows with every sink.
 
 ## Out of scope
 
@@ -76,11 +76,31 @@ Two tokens are enough to be reported: `1 OR`, `id--`, `1)`.
 
 - **`standard_conforming_strings`.** How a backslash in a plain `'...'` string is read depends on this setting. The automatic `pg` hook and `guard()` learn it from the connection (the server announces it at start and on every change). Until it is known, a query holding a backslash is read both ways and either reading is enough to report.
 - **Multi-byte encodings.** The check works on the text of the query as JavaScript holds it. A client encoding in which a byte of a multi-byte character can be `'` or `\` (`SJIS`, `BIG5`, `GBK`: the classic `0xbf27` trick) is not modelled. `pg` always talks `UTF8`, where this cannot happen.
-- **Other drivers.** Only `pg` (`Client`, `Pool`, and whatever is built on them: Prisma's `pg` adapter, Drizzle, Kysely, Knex, Payload). A driver bundled into the server build is not hooked automatically; the startup line shows `pg: installed, not yet seen` and the fix is `guard()`.
+- **postgres.js.** Every query is checked where it starts, whatever built it: `sql.unsafe()`, a fragment placed in a tagged template, a transaction, a reserved connection. The text of `sql.file()` is read by the driver later and is not checked. The backslash setting is not read from this driver, so a query holding a backslash is always read both ways. Version 4 is hooked automatically on Node 22.12 or later (the driver is an ES module, and its query class is loaded with `require`); on an older Node the startup line says `not on disk` and `guard(sql)` is the way. Version 3 was run through `guard()` only.
+
+## Database drivers
+
+| Driver | Automatic hook | `guard()` takes | Checked |
+|---|---|---|---|
+| `pg` | `Client`, `Pool` | a `Pool` or a `Client` | `query` |
+| postgres.js 3 and 4 | the query class | the `sql` function | every query |
+| `mysql2` | `Connection`, `Pool`, `PoolCluster` | a connection or a pool, callback or promise API | `query`, `execute`, `prepare` |
+| `better-sqlite3` | `Database` | the database | `prepare`, `exec`, `pragma` |
+| `node:sqlite` | none | the `DatabaseSync` | `prepare`, `exec` |
+| `mongodb` | `Collection` | a `MongoClient`, a `Db` or a `Collection` | the filter, pipeline and update of the read, update and delete methods |
+
+- **Only the text is read.** A value passed as a parameter (`$1`, `?`, a tagged template value, a bound value) is never looked at, whatever it holds. For `mysql2`, `query(sql, values)` fills the `?` on the client; the check reads the text before that. Version 3.27 writes an object value as a string. Older versions expanded it to `key = value` pairs, which let a JSON body rewrite a comparison: that expansion is not seen by the check.
+- **ORMs are covered through their driver.** Run against real engines: Drizzle on `better-sqlite3` and on postgres.js (builder queries pass, `sql.raw()` with a request value is blocked), and Prisma 7 with its `pg` adapter (`$queryRawUnsafe` and `$executeRawUnsafe` blocked; `$queryRaw`, model queries and positional parameters pass). `guard(drizzleDb)` guards the client Drizzle holds. Prisma's other adapters, Kysely, Knex, TypeORM, Sequelize and Mongoose were not run; they reach the same driver methods, and the hook report says whether a call was seen.
+- **`guard()` patches the class, not the object** (except for `pg`, where it patches the pool or client it is given and each client the pool hands out). One call covers every connection of that copy of the driver, which is what a bundled copy needs.
+- **A driver bundled into the server build** is not hooked automatically: the copy on disk is patched and never called. The startup line then shows it as `installed, not yet seen`, and the fix is `guard()`. Drivers that are not on disk share one entry in that line.
+- **SQLite statements are checked when they are compiled.** A statement prepared at startup and run during a request is not checked again; its text cannot change and bound values never become SQL. `db.function()`, `loadExtension()` and `backup()` are not hooked.
+- **MySQL modes per driver.** A `mysql2` connection knows `NO_BACKSLASH_ESCAPES` from the server status and the check follows it. A pool query is checked before a connection is chosen, with what the pool's configuration says. `ANSI_QUOTES` is not reported by the server to the driver and is taken as off.
+- **MongoDB.** Inserted documents and the replacement of `replaceOne` are not checked. `bulkWrite` operations are walked as one filter. Commands sent with `db.command()` and `runCommand` are not hooked.
+- **Not hooked at all:** `mysql`, `mariadb`, `sqlite3`, `@libsql/client`, `@neondatabase/serverless`, `@vercel/postgres`, `oracledb`, `tedious`, Redis clients, and any database reached over HTTP.
 
 ## MySQL and SQLite specifics
 
-The tokenizers for both are tested against the engines the same way as the Postgres one (see [`benchmarks.md`](benchmarks.md)). No driver hook calls them yet, so both dialects stay `preview`.
+The tokenizers for both are tested against the engines the same way as the Postgres one (see [`benchmarks.md`](benchmarks.md)). The `mysql2` and `better-sqlite3` hooks call them; `sqli.sink` is one rule for all three dialects and stays `preview`.
 
 - **MySQL SQL modes.** Two modes change how a query reads. With `NO_BACKSLASH_ESCAPES` a backslash in a string is an ordinary character; with `ANSI_QUOTES`, `"..."` is a name and not a string. The check takes both from its caller. When it is not told, it assumes the server defaults (backslash escapes, `"` is a string). It does not read the query both ways as it does for Postgres: MySQL drivers escape an apostrophe as `\'`, and the other reading would report every one of them. An application that runs with `NO_BACKSLASH_ESCAPES` and escapes with backslashes is open, and is only seen as such when the mode is passed.
 - **Conditional comments.** `/*!50000 ... */` and MariaDB's `/*M! ... */` are read as code whatever the version number says, because the check does not know the server version. A value that turns a comment the developer wrote into one of these is reported even where the server would skip it.
@@ -186,7 +206,7 @@ In block mode the query is not sent, the command is not started, the file is not
 
 The application sees an error with `code: 'PENGESA_BLOCKED'`, delivered the way the call reports its own failures:
 
-- a query: through the callback, or as a rejected promise;
+- a query: through the callback, or as a rejected promise. `mysql2` without a callback throws at the call, as do `better-sqlite3` and `node:sqlite`, which are synchronous. A postgres.js query rejects where it is awaited. MongoDB methods reject, except `find`, `aggregate` and `watch`, which return a cursor and throw instead;
 - `child_process`: thrown at the call, for the callback forms too, because they return a `ChildProcess` and there is none to return. Node throws from the same functions for an argument it refuses. The promise forms of `util.promisify` reject;
 - `fs`: through the callback, as a rejected promise from `fs/promises`, thrown by the `Sync` functions and by `createReadStream` and `createWriteStream`;
 - a connection: as the `error` event of the socket, which `http.request` passes on as the `error` of the request and `fetch` as `TypeError: fetch failed` with the error in `cause`. `isBlockedError()` looks at both.
