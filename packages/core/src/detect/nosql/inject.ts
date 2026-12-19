@@ -1,6 +1,7 @@
 import type { UserValue } from '../../request/body/types.ts';
 import { isInert } from '../match.ts';
 import { CODE_OPERATORS, isOperator, operatorsIn } from './operators.ts';
+import { withParsedJson } from './values.ts';
 
 export interface NoSqlInjection {
   reason: string;
@@ -48,6 +49,22 @@ function inCode(operand: unknown, values: readonly UserValue[]): NoSqlInjection 
   return value && { reason: 'request value inside the JavaScript of an operator', value };
 }
 
+function walk(
+  filter: unknown,
+  values: readonly UserValue[],
+  depth: number,
+): NoSqlInjection | undefined {
+  if (!filter || typeof filter !== 'object' || depth > MAX_DEPTH) return undefined;
+  for (const [key, operand] of Object.entries(filter)) {
+    const found =
+      (isOperator(key) && suppliedBy(key, operand, values)) ||
+      (CODE_OPERATORS.has(key) && inCode(operand, values)) ||
+      walk(operand, values, depth + 1);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 /**
  * Looks, in a filter, pipeline or update about to be sent to MongoDB, for
  * an operator the request supplied: `{ password: { $ne: null } }` where the
@@ -58,15 +75,7 @@ function inCode(operand: unknown, values: readonly UserValue[]): NoSqlInjection 
 export function detectNoSqlInjection(
   filter: unknown,
   values: readonly UserValue[],
-  depth = 0,
 ): NoSqlInjection | undefined {
-  if (!filter || typeof filter !== 'object' || depth > MAX_DEPTH) return undefined;
-  for (const [key, operand] of Object.entries(filter)) {
-    const found =
-      (isOperator(key) && suppliedBy(key, operand, values)) ||
-      (CODE_OPERATORS.has(key) && inCode(operand, values)) ||
-      detectNoSqlInjection(operand, values, depth + 1);
-    if (found) return found;
-  }
-  return undefined;
+  if (!filter || typeof filter !== 'object') return undefined;
+  return walk(filter, withParsedJson(values), 0);
 }

@@ -13,9 +13,12 @@ const URL_ATTRIBUTES = new Set([
   'xlink:href',
   'poster',
 ]);
-/** Attributes whose value is markup or style in its own right. */
-const CODE_ATTRIBUTES = new Set(['srcdoc', 'style']);
-const ACTIVE_URL = /^(?:javascript|vbscript|data):/i;
+// A data: URL is a document of its own unless it is one of the raster
+// image types, which every `<img src>` inlined by a build tool uses.
+const ACTIVE_URL =
+  /^(?:javascript:|vbscript:|data:(?!image\/(?:png|jpe?g|gif|webp|avif|bmp)[;,]))/i;
+// What a value needs to do more in CSS than name a colour or a size.
+const ACTIVE_CSS = /[:;(){}\\<]/;
 
 /**
  * True when a URL starts with a scheme the browser runs. Its URL parser
@@ -25,7 +28,7 @@ const ACTIVE_URL = /^(?:javascript|vbscript|data):/i;
  */
 function isActiveUrl(url: string): boolean {
   let compact = '';
-  for (let i = 0; i < url.length && compact.length < 16; i++) {
+  for (let i = 0; i < url.length && compact.length < 32; i++) {
     if (url.charCodeAt(i) > 32) compact += url[i];
   }
   return ACTIVE_URL.test(compact);
@@ -44,10 +47,20 @@ function tokenAt(tokens: readonly HtmlToken[], at: number): number {
 }
 
 /** Why a value inside one attribute value is still dangerous there. */
-function inAttribute(html: string, token: HtmlToken, start: number): string | undefined {
+function inAttribute(
+  html: string,
+  token: HtmlToken,
+  start: number,
+  end: number,
+): string | undefined {
   const name = token.attribute ?? '';
   if (name.startsWith('on')) return 'value inside an event handler attribute';
-  if (CODE_ATTRIBUTES.has(name)) return `value inside a ${name} attribute`;
+  if (name === 'srcdoc') return 'value inside a srcdoc attribute';
+  if (name === 'style') {
+    return ACTIVE_CSS.test(html.slice(start, end))
+      ? 'value writes CSS in a style attribute'
+      : undefined;
+  }
   const leads = start === token.start && URL_ATTRIBUTES.has(name);
   return leads && isActiveUrl(html.slice(start, token.end))
     ? `value sets a script URL in ${name}`
@@ -63,7 +76,7 @@ function structureChange(
   const token = tokens[tokenAt(tokens, start)];
   if (!token) return undefined;
   if (end > token.end || token.kind === 'markup') return 'value adds HTML markup';
-  return token.kind === 'value' ? inAttribute(html, token, start) : undefined;
+  return token.kind === 'value' ? inAttribute(html, token, start, end) : undefined;
 }
 
 /**

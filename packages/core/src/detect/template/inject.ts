@@ -13,12 +13,15 @@ const DELIMITER = /\{\{|\}\}|\{%|%\}|<%|%>|\$\{|#\{|\*\{|@\{|\{#|#\}/;
 // more often than an attack and is left alone at the request layer.
 const INNER = '[^{}<>%]{0,200}';
 const ACTIVE =
-  '(?:\\d\\s*[*+-]\\s*\\d|\\(|\\[|__\\w+__|\\bconstructor\\b|\\bprocess\\b|\\brequire\\b|\\bglobal\\b|\\bself\\b|\\bconfig\\b|\\bpayload\\b|\\|\\s*\\w+)';
+  '(?:\\d\\s*[*+-]\\s*[\'"]?\\d|\\(|\\[|__\\w+__|\\bconstructor\\b|\\bprocess\\b|\\brequire\\b|\\bglobal\\b|\\bself\\b|\\bconfig\\b|\\bpayload\\b|\\|\\s*\\w+)';
+// The closing delimiter is not asked for: an expression may hold braces of
+// its own (`#{function(){...}()}`), and what opens it is what matters.
 const SIGNATURES: ReadonlyArray<readonly [RegExp, string]> = [
-  [new RegExp(`\\{\\{${INNER}${ACTIVE}${INNER}\\}\\}`), 'expression in {{ }}'],
-  [new RegExp(`[$#*@]\\{${INNER}${ACTIVE}${INNER}\\}`), 'expression in an interpolation brace'],
+  [new RegExp(`\\{\\{${INNER}${ACTIVE}`), 'expression in {{ }}'],
+  [new RegExp(`[$#*@]\\{${INNER}${ACTIVE}`), 'expression in an interpolation brace'],
   [new RegExp(`<%[=-]?${INNER}${ACTIVE}${INNER}%>`), 'expression in <% %>'],
-  [/\{%\s*(?:import|include|extends|set|for|if|debug|raw)\b/, 'statement in {% %}'],
+  [/\{%\s*(?:import|include|extends|set|for|if|debug)\b/, 'statement in {% %}'],
+  [/<#(?:assign|import|include)\b|#set\s*\(\s*\$/, 'Freemarker or Velocity directive'],
 ];
 
 /**

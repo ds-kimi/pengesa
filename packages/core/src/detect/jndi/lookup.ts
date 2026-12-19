@@ -12,8 +12,10 @@ const MAX_ROUNDS = 8;
  * A lookup with no lookup inside it. `${lower:j}` and `${upper:j}` give
  * their argument; any other lookup with a default (`${env:X:-j}`, `${::-j}`)
  * gives the default when the key is missing, which the attacker arranges.
+ * The lengths are bounded so that a long run of `:-` is not tried again
+ * from every position.
  */
-const INNER = /\$\{(?:(?:lower|upper):([^${}]*)|[^${}]*?:-([^${}]*))\}/gi;
+const INNER = /\$\{(?:(?:lower|upper):([^${}]{0,256})|[^${}]{0,64}?:-([^${}]{0,256}))\}/gi;
 const LOOKUP = /\$\{\s*jndi\s*:/i;
 
 /** `value` with the lookups that only hide letters replaced by those letters. */

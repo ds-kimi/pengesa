@@ -6,7 +6,12 @@ const COMMANDS =
   '(?:cat|ls|id|whoami|uname|pwd|wget|curl|nc|ncat|netcat|bash|sh|zsh|dash|python[23]?|perl|ruby|php|node|rm|ping|sleep|nslookup|dig|ifconfig|env|printenv|chmod|chown|base64|powershell|cmd)';
 
 const SIGNATURES: ReadonlyArray<readonly [RegExp, string]> = [
-  [new RegExp(`(?:;|\\||&&?|\\n)\\s*${COMMANDS}(?:\\s|$|;|\\|)`, 'i'), 'command after a separator'],
+  // Blanks only after the separator: a line break is a separator itself, and
+  // `\s*` would make a run of line breaks quadratic.
+  [
+    new RegExp(`(?:;|\\||&&?|\\n)[ \\t]*${COMMANDS}(?:\\s|$|;|\\|)`, 'i'),
+    'command after a separator',
+  ],
   [new RegExp(`\\$\\(\\s*${COMMANDS}\\b`, 'i'), 'command substitution'],
   [new RegExp(`\`\\s*${COMMANDS}\\b[^\`]{0,200}\``, 'i'), 'backtick command substitution'],
   [/\$\{IFS\}|\$IFS\b/, 'IFS used as a separator'],
