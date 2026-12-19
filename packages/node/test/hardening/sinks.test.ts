@@ -147,13 +147,13 @@ describe.skipIf(process.platform === 'win32')('round 5: sinks', () => {
     expect(await get('/node-e', '"+require("os").platform()+"')).toContain(process.platform);
   });
 
-  // docs/limits.md, "Install first".
+  // docs/limits.md, "A module that kept its own reference".
   it('prod-x-047 documented limit: a function taken from `child_process` before `install()`', async () => {
     await get('/early', INJECT);
     expect(fs.existsSync(marker)).toBe(true);
   });
 
-  // docs/limits.md, "The file system hook": `stat` is left alone on purpose.
+  // docs/limits.md, "What is hooked": `stat` is left alone on purpose.
   it('prod-x-051 documented limit: `fs.stat` says whether a file outside exists', async () => {
     expect(await get('/stat', UP)).toBe('ran:16');
   });

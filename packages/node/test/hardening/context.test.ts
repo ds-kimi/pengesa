@@ -207,7 +207,7 @@ describe('round 5: request context', () => {
     expect(outcome(db.ran.length > 0, app.events)).toBe('blocked');
   });
 
-  // docs/limits.md, "Where the request is lost": a worker is another
+  // docs/limits.md, "Worker threads": a worker is another
   // JavaScript realm, with its own copy of every builtin and no context.
   it('prod-x-016 documented limit: a command run in a worker thread', async () => {
     const res = await app.get(`/worker?v=${encodeURIComponent('a; echo INJECTED')}`);

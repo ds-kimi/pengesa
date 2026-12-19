@@ -6,6 +6,7 @@ Recorded requests, attacks and harmless ones, that the replay suite runs through
 corpus/attacks/<detector>.json   requests that are attacks
 corpus/bypass/<detector>.json    attacks written to get around the detector as it stood
 corpus/benign/<detector>.json    requests that are not attacks, picked to look like they are
+corpus/product/round-<n>.json   attempts against the whole product, each made by a test
 ```
 
 The folder gives a case its label and the file name its detector. Each file is a JSON array with one case per line.
@@ -47,6 +48,10 @@ The folder gives a case its label and the file name its detector. Each file is a
 `bypass/` is the record of the stress rounds: for each detector, at least fifteen attacks built from one idea each for getting past it (a second encoding, a Unicode look-alike, a value split over parameters...). The note names the idea. An attempt that was found stays as a regression test. One that still gets through has a note that starts with `Known miss`, says why, and ends with what was tried. `docs/bypass-log.md` tells the story of each round.
 
 The detectors `cve`, `protocol` and `probe` have no sink: for them the request rule is all there is, and a miss is a case with `"request": "allow"`.
+
+## Attempts against the product
+
+`product/` holds the rounds that attack pengesa the way it is installed: a running server, its hooks, an adapter. Such an attempt is a request and what the application does with it, so it lives in a test, not in a replayable case. The file is the index: `id` (`prod-x-<n>`), `layer`, the `idea`, the `outcome` (`caught`, `fixed` after it got through, or `limit`) and the `test` file that makes the attempt under that id. `tests/hardening/catalogue.test.ts` fails when an entry has no test, or a limit is missing from `docs/bypass-log.md`.
 
 ## Misses stay in
 

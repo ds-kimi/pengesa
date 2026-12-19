@@ -154,13 +154,13 @@ describe('round 5: outbound', () => {
     expect(dns.lookup.name).toBe('lookup');
   });
 
-  // docs/limits.md, "Outbound connections": only TCP is watched.
+  // docs/limits.md, "Outbound requests": only TCP is watched.
   it('prod-x-066 documented limit: a UDP datagram to a host the request named', async () => {
     await get('/udp', '127.0.0.1');
     expect(seen).toEqual(['datagram']);
   });
 
-  // docs/limits.md, "Outbound connections": the proxy dials, not this process.
+  // docs/limits.md, "Outbound proxies": the proxy dials, not this process.
   it('prod-x-067 documented limit: an internal URL fetched through a forward proxy', async () => {
     await get('/proxy', 'http://127.0.0.1:PORT/admin');
     expect(seen).toEqual(['/admin']);
