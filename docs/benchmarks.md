@@ -115,7 +115,7 @@ The test sets these aside with a rule per kind and fails on any report outside t
 
 ## What do the detectors find in the corpus?
 
-`corpus/` holds recorded requests for nine detectors, attacks and harmless ones, most with the call the application would make (a query, a command line, a path, a filter, an outbound host, an HTML response, a template source, a log line). The replay runs each through the request rules and through the sink check.
+`corpus/` holds 1,023 recorded requests for twelve detectors: attacks, attempts to get around a detector that already existed (`corpus/bypass/`, 223 of them), and harmless requests chosen to look suspicious. Most come with the call the application would make (a query, a command line, a path, a filter, an outbound host, an HTML response, a template source, a log line). The replay runs each through the request rules and through the sink check.
 
 ```
 pnpm vitest run tests/corpus.test.ts
@@ -123,23 +123,28 @@ pnpm vitest run tests/corpus.test.ts
 
 | Detector | Attacks | Benign | Request layer: attacks flagged | Request layer: benign flagged | Sink: attacks reported | Sink: benign reported |
 |---|---|---|---|---|---|---|
-| sqli | 32 | 32 | 96.9% | 3.1% | 100% | 0% |
-| shell | 31 | 32 | 67.7% | 0% | 93.5% | 0% |
-| path | 31 | 30 | 93.5% | 3.3% | 96.8% | 0% |
-| nosqli | 31 | 31 | 100% | 3.2% | 100% | 0% |
-| ssrf | 35 | 31 | 94.3% | 0% | 100% | 0% |
-| xss | 32 | 31 | 93.8% | 9.7% | 96.9% | 0% |
-| proto | 31 | 30 | 93.5% | 0% | 100% | 0% |
-| ssti | 31 | 31 | 96.8% | 6.5% | 96.8% | 0% |
-| jndi | 31 | 30 | 96.8% | 6.7% | 96.8% | 3.3% |
+| sqli | 53 | 32 | 88.7% | 3.1% | 98.1% | 0% |
+| shell | 51 | 32 | 56.9% | 0% | 96.1% | 0% |
+| path | 49 | 30 | 89.8% | 3.3% | 95.9% | 0% |
+| nosqli | 48 | 31 | 95.8% | 3.2% | 100% | 0% |
+| ssrf | 57 | 31 | 87.7% | 0% | 98.2% | 0% |
+| xss | 52 | 31 | 92.3% | 9.7% | 98.1% | 0% |
+| proto | 48 | 30 | 77.1% | 0% | 100% | 0% |
+| ssti | 49 | 31 | 87.8% | 6.5% | 95.9% | 0% |
+| jndi | 50 | 30 | 96.0% | 6.7% | 96.0% | 3.3% |
+| cve | 51 | 32 | 94.1% | 0% | no sink | no sink |
+| protocol | 48 | 31 | 93.8% | 0% | no sink | no sink |
+| probe | 76 | 50 | 97.4% | 2.0% | no sink | no sink |
 
-The sink rates are over the cases that record a sink call.
+The attack column counts the bypass attempts. The sink rates are over the cases that record a sink call.
 
 How to read it:
 
 - **The corpus is written by the people who wrote the detectors**, apart from the SQL payloads taken verbatim from PayloadsAllTheThings. It is a regression suite and a record of known misses, not evidence in the sense of D18. The differential tests are that for SQL; the other detectors do not have it yet and stay `preview`.
+- **The bypass attempts pull the request-layer rates down, as they should**: they are written to be unrecognisable in the request (encoded twice, base64, split over parameters), and nearly all of them are found at the sink, where the decoded value is.
+- **The last three rows have no sink.** For `cve`, `protocol` and `probe` the request rule is the whole detector. Their misses are in round 4, and the one flagged benign case under `probe` is an article address that the path rule flags.
 - **The request layer is signatures.** Its misses are attacks with nothing to recognise in the request (a base64 value, an option, a redirection); its false positives are posts that quote an attack. Both are expected and are why it only flags.
-- **The sink column is what would be blocked.** The misses are the six cases listed in round 3 of [`bypass-log.md`](bypass-log.md). The one benign report is an article that quotes a working Log4Shell lookup, which is the attack text whoever wrote it.
+- **The sink column is what would be blocked.** The misses are the cases listed in rounds 3 and 4 of [`bypass-log.md`](bypass-log.md). The one benign report is an article that quotes a working Log4Shell lookup, which is the attack text whoever wrote it.
 - **A flag counts whichever rule raised it**, so a case filed under one detector can be flagged by the rule of another.
 
 **Regular expressions.** `tests/redos.test.ts` runs every expression in the sources (literals, and the ones built from strings at load time) against 20,000-character inputs made of the characters and words each one mentions. The test fails when one takes over 250 ms.

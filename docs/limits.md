@@ -131,13 +131,31 @@ No hook writes responses through this check yet; it is what a `guard` helper and
 
 ## Templates, prototype pollution, JNDI
 
-- **Templates.** A template source is reported when a request value brings one of the common delimiters into it (`{{`, `{%`, `<%`, `${`, `#{`...). Smarty's `{php}` and other engines with single-brace or word delimiters are not known. A value passed to a template as data is never reported, whatever it holds: only a value that becomes part of the source is.
-- **Prototype pollution.** The request layer reads field names; `__proto__` in the content of a field is text. A path handed to a deep set from the content of a field (`?path=__proto__.x`) is found at the sink only.
-- **JNDI.** Lookups hidden in `${lower:}`, `${upper:}` and default values (`${env:X:-j}`) are unwrapped, eight levels deep. Letters produced another way (`${date:'j'}`) are not.
+- **Templates.** A template source is reported when a request value brings one of the common delimiters into it (`{{`, `{%`, `<%`, `${`, `#{`...), a Velocity or FreeMarker directive (`#set(`, `<#assign`) or Razor's `@(`. Smarty's `{php}` and other engines with single-brace or word delimiters are not known, and neither is Pug's line syntax, where a line break followed by `-` is code. A value passed to a template as data is never reported, whatever it holds: only a value that becomes part of the source is.
+- **Prototype pollution.** The request layer reads field names; `__proto__` in the content of a field is text. A path handed to a deep set from the content of a field (`?path=__proto__.x`, a JSON pointer, a base64 or twice-encoded path) is found at the sink only.
+- **JNDI.** Lookups hidden in `${lower:}`, `${upper:}`, `${base64:}` and default values (`${env:X:-j}`) are unwrapped, eight levels deep. Letters produced another way (`${date:'j'}`) are not.
+
+## Rules for known vulnerabilities, protocol abuse and probes
+
+These rules look at the request alone. All of them are `preview`.
+
+- **Body rules do not run on a live Node server yet.** The hook at HTTP dispatch runs the rules that need only the request line and headers. `cve.2025-55182` and the body half of the value rules run where something hands the engine a body: the replay suite today. The scanner for CVE-2025-55182 is built to be fed the body stream chunk by chunk (`flightScanner` in `packages/rules`), and that wiring is not done.
+- **Installed versions are not passed yet.** `rulesFor({ next, reactServerDom })` leaves out the rule of a vulnerability the installed version has fixed and widens two rules on a version known to be vulnerable. Nothing reads the versions yet, so the default pack runs as "unknown": every CVE rule is on and keeps to the shapes that are an attack on any version.
+- **CVE-2025-55182 is matched by the shape of the public exploits**: a Flight reference (`"$1:..."`) with `__proto__`, `constructor` or `prototype` in its path. An exploit that reaches code without one of these names is not seen. JSON escapes, form encoding and UTF-16 parts are read as the decoder reads them; a part in another character set that busboy accepts is not.
+- **A reply too large to inspect.** The rule sees the body up to the inspection limit (`maxBodyBytes`). Past it, it reports the request only when the installed version is known to be vulnerable; padding the body is the known way around inspection limits, and on an unknown version every large upload would be reported. The stream scanner has no limit.
+- **CVE-2025-29927 without the version.** On Next 14 and 15 the header is an attack at five repeats of one name, and that is always reported. On Next 12 and 13 a single name is enough, and a single name is also what Next itself sends when middleware fetches its own origin. That case is reported only when the version is known to be 13 or older.
+- **CVE-2026-29057** is flagged by the advisory's own workaround, a chunked `DELETE` or `OPTIONS`. That is legal HTTP, and the bug needs a rewrite to an external server, so this rule is a signal and not a candidate for blocking.
+- **CVE-2025-55183** (source disclosure) has no rule: its public request has not been reduced to a shape that legitimate server action calls do not also have.
+- **Framework-internal headers.** A platform that sets `x-invoke-*` or `x-matched-path` on its own hop to the application will see `protocol.internal-header` on every request; that is why it stays `preview` until measured.
+- **Method overrides** are reported when they are not on a `POST` or ask for an odd method. An override on a `POST` to a plain method is what form libraries send and is never reported, whatever it does to the application's own checks. A `_method` field in a body is not looked at.
+- **NUL characters.** Query values are decoded once, as a server decodes them: `%2500` in a query is found only when it is in the path. Text that mentions `%00` would be reported otherwise.
+- **Oversized headers.** One header over 4,096 characters, or over 100 different headers. `cookie`, `authorization`, `referer` and Next's router state are exempt because honest ones are long, so padding hidden there is not seen; Node's own limit of 16 kB for all headers is the backstop.
+- **Probe paths are lists.** A scanner that asks for a file not on them is not seen, and a path under a headless CMS that the application really serves (`/wp-json/`, `/wp-content/uploads/`) is left out on purpose. Any `.php` address is not a probe by itself.
+- **Scanner user agents** are what the client says. A tool told to send a browser's user agent is not seen.
 
 ## The request layer only flags
 
-The nine rules that look at request values (`sqli.request`, `shell.request`, `nosqli.request`, `ssti.request`, `jndi.request`, `xss.request`, `path.request`, `proto.pollution`, `ssrf.request`) are `preview` and never block, in any mode, unless a rule is set to `block` by name. They are signatures: a post that quotes an attack is flagged like the attack, and an attack written to avoid the signatures is not flagged. The corpus shows both (see `corpus/` and the replay numbers in [`benchmarks.md`](benchmarks.md)). Do not set them to `block` on routes that accept prose or code.
+The rules that look at request values (`sqli.request`, `shell.request`, `nosqli.request`, `ssti.request`, `jndi.request`, `xss.request`, `path.request`, `proto.pollution`, `ssrf.request`) are `preview` and never block, in any mode, unless a rule is set to `block` by name. They are signatures: a post that quotes an attack is flagged like the attack, and an attack written to avoid the signatures is not flagged. The corpus shows both (see `corpus/` and the replay numbers in [`benchmarks.md`](benchmarks.md)). Do not set them to `block` on routes that accept prose or code.
 
 ## False positives
 

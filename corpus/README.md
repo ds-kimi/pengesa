@@ -4,7 +4,8 @@ Recorded requests, attacks and harmless ones, that the replay suite runs through
 
 ```
 corpus/attacks/<detector>.json   requests that are attacks
-corpus/benign/<detector>.json    requests that are not, picked to look like they are
+corpus/bypass/<detector>.json    attacks written to get around the detector as it stood
+corpus/benign/<detector>.json    requests that are not attacks, picked to look like they are
 ```
 
 The folder gives a case its label and the file name its detector. Each file is a JSON array with one case per line.
@@ -22,7 +23,7 @@ The folder gives a case its label and the file name its detector. Each file is a
 }
 ```
 
-- **`id`** is permanent: `<detector>-a-<n>` for an attack, `<detector>-b-<n>` for a benign case. New cases go at the end of the file.
+- **`id`** is permanent: `<detector>-a-<n>` for an attack, `<detector>-x-<n>` for a bypass attempt, `<detector>-b-<n>` for a benign case. New cases go at the end of the file.
 - **`source`** says where the payload comes from: `own`, or the project and its licence. A payload is only attributed to a project when it is in it verbatim.
 - **`request`** is what the client sends: `method`, `url` as received (encoded), and optionally `headers` and `body`.
 - **`sink`** is the dangerous call the application would make while serving the request, with its argument written out in full, the way the application built it, escaping included. A benign case with a quote in the value shows the argument correctly escaped, or a parameterised query.
@@ -40,6 +41,12 @@ The folder gives a case its label and the file name its detector. Each file is a
   | `assign` | the key path of a deep set or merge, as an array |
 
 - **`expect`** is what pengesa does today. `request` is `flag` or `allow`: the request layer never blocks. `sink` is `block` when the sink check reports the call, which is a block once its rule blocks, else `allow`.
+
+## Bypass attempts
+
+`bypass/` is the record of the stress rounds: for each detector, at least fifteen attacks built from one idea each for getting past it (a second encoding, a Unicode look-alike, a value split over parameters...). The note names the idea. An attempt that was found stays as a regression test. One that still gets through has a note that starts with `Known miss`, says why, and ends with what was tried. `docs/bypass-log.md` tells the story of each round.
+
+The detectors `cve`, `protocol` and `probe` have no sink: for them the request rule is all there is, and a miss is a case with `"request": "allow"`.
 
 ## Misses stay in
 
