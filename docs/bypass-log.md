@@ -12,7 +12,7 @@ Three kinds of attempt:
 
 - **Against the tokenizer.** 112 hand-written values, each written into 21 query contexts and judged by Postgres 17 itself, next to the external payload sets (libinjection, PayloadsAllTheThings, sqlmap tamper output). The method and the numbers are in [`benchmarks.md`](benchmarks.md). Values: `packages/core/test/differential/attempts.ts`.
 - **Against the matching.** 30 attempts that change the value between the request and the query. `packages/core/test/bypass/transformed.test.ts`.
-- **Against the capture and the context.** 18 attempts against a real HTTP server. `packages/node/test/bypass.test.ts`.
+- **Against the capture and the context.** 20 attempts against a real HTTP server. `packages/node/test/bypass.test.ts`.
 
 ### What worked, and the fix
 
