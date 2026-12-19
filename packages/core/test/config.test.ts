@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_MAX_BODY_BYTES,
+  type PengesaConfig,
+  parseDuration,
+  resolveConfig,
+} from '../src/index.ts';
+
+const env = {};
+
+function problems(config: unknown): string {
+  try {
+    resolveConfig(config as PengesaConfig, env);
+  } catch (error) {
+    expect((error as { code?: string }).code).toBe('PENGESA_CONFIG');
+    return (error as Error).message;
+  }
+  throw new Error('expected a config error');
+}
+
+describe('resolveConfig', () => {
+  it('has safe defaults', () => {
+    const c = resolveConfig({}, env);
+    expect(c.mode).toBe('monitor');
+    expect(c.trustProxy).toBe(false);
+    expect(c.maxBodyBytes).toBe(DEFAULT_MAX_BODY_BYTES);
+    expect(c.forcedByEnv).toBe(false);
+  });
+
+  it('accepts a full config', () => {
+    const c = resolveConfig(
+      {
+        mode: 'block',
+        rules: { 'probe.dotenv': 'off' },
+        allow: [{ path: '/health' }, { ip: '10.0.0.0/8', rules: ['ratelimit'] }],
+        deny: { ips: ['6.6.6.0/24'] },
+        trustProxy: 1,
+        rateLimits: [{ id: 'login', path: '/login', methods: ['post'], limit: 5, window: '1m' }],
+        body: { maxBytes: 0 },
+        timeBudgetMs: 5,
+      },
+      env,
+    );
+    expect(c.rateLimits).toEqual([
+      { id: 'login', path: '/login', methods: ['POST'], limit: 5, windowMs: 60_000 },
+    ]);
+    expect(c.maxBodyBytes).toBe(0);
+  });
+
+  it('lists every problem at once', () => {
+    const message = problems({
+      mode: 'on',
+      extra: 1,
+      rules: { a: 'yes' },
+      allow: [{}, { path: 'x' }, { ip: 'nope' }, { rules: 'a' }, 3],
+      deny: { ips: ['x'] },
+      trustProxy: 'yes',
+      rateLimits: [
+        { id: 'a b', limit: 0, window: 'soon' },
+        { id: 'a', limit: 1, window: 1 },
+        { id: 'a', limit: 1, window: 1 },
+        2,
+      ],
+      body: { maxBytes: -1 },
+      timeBudgetMs: 0,
+    });
+    for (const part of [
+      'unknown option "extra"',
+      'mode must be',
+      'rules["a"]',
+      'allow[0] is empty',
+      'allow[1].path must start',
+      'allow[2].ip',
+      'allow[3].rules',
+      'allow[4] must be an object',
+      'deny.ips[0]',
+      'trustProxy must be',
+      'rateLimits[0].id',
+      'rateLimits[0].limit',
+      'rateLimits[0].window',
+      'rateLimits[2].id "a" is used twice',
+      'rateLimits[3] must be an object',
+      'body.maxBytes',
+      'timeBudgetMs',
+    ]) {
+      expect(message).toContain(part);
+    }
+  });
+
+  it('rejects wrong section types', () => {
+    expect(problems(null)).toContain('must be an object');
+    const message = problems({
+      rules: [],
+      allow: {},
+      deny: [],
+      rateLimits: {},
+      body: 1,
+      trustProxy: ['x'],
+    });
+    for (const part of [
+      'rules must be',
+      'allow must be a list',
+      'deny must be',
+      'rateLimits must be a list',
+      'body must be',
+      'trustProxy has entries',
+    ]) {
+      expect(message).toContain(part);
+    }
+    expect(problems({ deny: { ips: 'x' } })).toContain('deny.ips must be a list');
+  });
+});
+
+describe('PENGESA_MODE kill switch', () => {
+  it('lowers block to monitor or off', () => {
+    expect(resolveConfig({ mode: 'block' }, { PENGESA_MODE: 'monitor' })).toMatchObject({
+      mode: 'monitor',
+      forcedByEnv: true,
+    });
+    expect(resolveConfig({ mode: 'block' }, { PENGESA_MODE: ' OFF ' })).toMatchObject({
+      mode: 'off',
+      forcedByEnv: true,
+    });
+    expect(resolveConfig({ mode: 'off' }, { PENGESA_MODE: 'monitor' })).toMatchObject({
+      mode: 'off',
+      forcedByEnv: true,
+    });
+  });
+
+  it('never raises protection', () => {
+    const c = resolveConfig({}, { PENGESA_MODE: 'block' });
+    expect(c.mode).toBe('monitor');
+    expect(c.forcedByEnv).toBe(false);
+    expect(c.warnings[0]).toContain('ignored');
+  });
+
+  it('reads no environment where there is none', () => {
+    expect(resolveConfig({ mode: 'block' }).forcedByEnv).toBe(false);
+  });
+
+  it.skipIf(typeof process === 'undefined')('reads process.env when no env is given', () => {
+    process.env.PENGESA_MODE = 'off';
+    try {
+      expect(resolveConfig({ mode: 'block' }).mode).toBe('off');
+    } finally {
+      delete process.env.PENGESA_MODE;
+    }
+  });
+});
+
+describe('parseDuration', () => {
+  it('parses units', () => {
+    expect([250, '500ms', '30s', '1m', '1.5h'].map((v) => parseDuration(v))).toEqual([
+      250, 500, 30_000, 60_000, 5_400_000,
+    ]);
+    expect([0, -1, Number.NaN, '1d', '', '0s'].map((v) => parseDuration(v))).toEqual(
+      Array(6).fill(undefined),
+    );
+  });
+});

@@ -10,12 +10,15 @@ describe('structure limits', () => {
     expect(checkFile('a.ts', named).problems).toEqual(['a.ts: 6 functions (max 5)']);
     const callbacks = `${fn('a')}${fn('b')}[1].map((x) => x);\n[2].forEach(function () {});\n`;
     expect(checkFile('b.ts', callbacks).problems).toEqual([]);
-    const cls = 'class A {\n  a() {}\n  b() {}\n  get c() { return 1; }\n  d = () => 1;\n  e() {}\n  f() {}\n}\n';
+    const cls =
+      'class A {\n  a() {}\n  b() {}\n  get c() { return 1; }\n  d = () => 1;\n  e() {}\n  f() {}\n}\n';
     expect(checkFile('c.ts', cls).problems).toEqual(['c.ts: 6 functions (max 5)']);
   });
 
   it('limits function and file length', () => {
-    expect(checkFile('a.ts', fn('long', 29)).problems).toEqual(['a.ts:1: function of 31 lines (max 30)']);
+    expect(checkFile('a.ts', fn('long', 29)).problems).toEqual([
+      'a.ts:1: function of 31 lines (max 30)',
+    ]);
     expect(checkFile('a.ts', fn('ok', 28)).problems).toEqual([]);
     const big = `${fn('a')}${'const x = 1;\n'.repeat(150)}`;
     expect(checkFile('a.ts', big).problems).toEqual(['a.ts: 153 lines (max 150)']);
