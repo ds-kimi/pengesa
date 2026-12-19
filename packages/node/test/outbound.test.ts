@@ -173,6 +173,26 @@ describe('outbound: the Host header of the request', () => {
     expect(app.events).toEqual([]);
   });
 
+  it('lets it call itself when the browser also sent Origin and Referer', async () => {
+    const { hostname, port: appPort, host } = new URL(app.server.url);
+    const headers = { origin: `http://${host}`, referer: `http://${host}/page` };
+    expect(await httpGet({ host: hostname, port: appPort, path: '/self', headers })).toBe('pong');
+    expect(app.events).toEqual([]);
+  });
+
+  it('blocks a URL in the query that points back at the application', async () => {
+    const res = await get('/fetch', `${app.server.url}/ping`);
+    expect(res.status).toBe(403);
+  });
+
+  it('does not take the client address a proxy wrote for a target', async () => {
+    const { hostname, port: appPort } = new URL(app.server.url);
+    const headers = { 'x-forwarded-for': '127.0.0.1', 'x-real-ip': '127.0.0.1' };
+    const path = '/own?v=7';
+    expect(await httpGet({ host: hostname, port: appPort, path, headers })).toBe('INTERNAL');
+    expect(app.events).toEqual([]);
+  });
+
   it('blocks a forged Host that points at another service', async () => {
     const { hostname, port: appPort } = new URL(app.server.url);
     const forged = {

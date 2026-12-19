@@ -109,6 +109,15 @@ describe('SSRF targets', () => {
     expect(detectSsrf({ host: '::1', port: 9000 }, candidates('[::1]:9000'))).toBeDefined();
     expect(detectSsrf({ host: '10.0.0.5', port: 5432 }, candidates('10.0.0.5'))).toBeDefined();
   });
+
+  it('does not take a header that describes the client for a target', () => {
+    const peer = [
+      { text: '127.0.0.1', source: 'header', key: 'x-forwarded-for', original: '127.0.0.1' },
+    ];
+    expect(detectSsrf({ host: '127.0.0.1', port: 5432 }, peer as never)).toBeUndefined();
+    const chosen = [{ ...peer[0], key: 'x-callback-host' }];
+    expect(detectSsrf({ host: '127.0.0.1', port: 5432 }, chosen as never)).toBeDefined();
+  });
 });
 
 describe('reflected XSS', () => {

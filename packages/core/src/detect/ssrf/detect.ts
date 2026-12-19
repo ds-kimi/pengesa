@@ -66,6 +66,25 @@ export function detectSsrf(
   return candidate && { reason: `request value names a ${kind} host`, candidate };
 }
 
+// Headers that say who the client is, written by proxies and by frameworks
+// (Next adds `x-forwarded-for` to every request). They hold an address and
+// no application dials it. Counting them would make a request from this
+// machine, or through a proxy on it, claim every connection to loopback,
+// the application's own database included.
+const PEER_HEADERS = new Set([
+  'forwarded',
+  'x-forwarded-for',
+  'x-forwarded-port',
+  'x-forwarded-proto',
+  'x-real-ip',
+  'x-client-ip',
+  'x-cluster-client-ip',
+  'cf-connecting-ip',
+  'true-client-ip',
+  'fastly-client-ip',
+  'fly-client-ip',
+]);
+
 /**
  * The first candidate that names `host`, as a URL or as a bare host, in any
  * spelling of an address. A value that says which port it means
@@ -73,7 +92,8 @@ export function detectSsrf(
  * names that port only: it has no say in a connection to another one, such
  * as the application's database on the same machine. Used on its own to
  * follow a redirect: the host a request value led to is as much the
- * client's choice as the value itself.
+ * client's choice as the value itself. Headers that only describe the client
+ * are never taken to name a host.
  */
 export function namedBy(
   host: string,
@@ -82,6 +102,7 @@ export function namedBy(
 ): Candidate | undefined {
   const wanted = canonical(host);
   return candidates.find((candidate) => {
+    if (candidate.source === 'header' && PEER_HEADERS.has(candidate.key)) return false;
     const named = namedIn(candidate.text);
     if (!named || canonical(named.host) !== wanted) return false;
     return port === undefined || named.port === undefined || named.port === port;

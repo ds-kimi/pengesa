@@ -79,7 +79,27 @@ A query is tokenized only when a request value is found in its text. The benchma
 
 About 0.2 ms, or 3 to 4%, on a route that queries the database, and nothing measurable on one that does not. The isolated numbers above account for a small part of the 0.2 ms; the rest is most likely the cost of carrying a request context through the asynchronous steps of the driver, which Node charges for any use of `AsyncLocalStorage`. That split has not been measured.
 
-Not measured yet: throughput under concurrent load, memory, cold start, Node 22 and 24, Linux.
+**The `fs` hook.** `fs` is the module a framework calls most, so its hook is measured on its own. Per call to a hooked function, in isolation (2,000,000 calls, Node 26, Apple silicon):
+
+| Case | Per call |
+|---|---|
+| Outside a request | 0.11 µs |
+| In a request with no value that could move a path | 0.13 µs |
+| In a request with such a value, path already checked | 0.13 µs |
+| In a request with such a value, new path | 0.96 µs |
+
+The first hooked call of a request also pays for turning the request values into the forms that are looked for, once for all sinks: 0.010 ms for a small request.
+
+On a page: Next 16.5.3, production build, `next start`, a dynamic page that reads one file and renders 200 rows. 3,000 sequential requests after 300 to warm up, hook on and hook off (`hooks: { fs: false }`), two alternating rounds (`pnpm test:e2e` prints these):
+
+| | Round 1, p50 | Round 2, p50 | Round 1, p99 | Round 2, p99 |
+|---|---|---|---|---|
+| `fs` hook on | 3.99 ms | 4.19 ms | 6.93 ms | 6.75 ms |
+| `fs` hook off | 4.19 ms | 4.06 ms | 6.52 ms | 6.78 ms |
+
+The two rounds disagree on which is faster: the cost is below what this method resolves, about 0.1 ms. The hook stays in the defaults.
+
+Not measured yet: throughput under concurrent load, memory, cold start, Node 22 and 24, Linux, the `child_process` and connect hooks on their own.
 
 ## Do the MySQL and SQLite tokenizers agree with their engines?
 
