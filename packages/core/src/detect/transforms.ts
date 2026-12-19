@@ -5,7 +5,8 @@ import { web } from '../web.ts';
 
 // An application rarely passes a request value to a sink untouched. These are
 // the common things it does on the way: decode, trim, change case, parse
-// JSON, decode base64. A sink check looks for every one of these forms.
+// JSON, decode base64, normalise Unicode, collapse whitespace. A sink check
+// looks for every one of these forms.
 
 const BASE64 = /^[A-Za-z0-9+/_-]{8,}={0,2}$/;
 const utf8 = new web.TextDecoder('utf-8', { fatal: true });
@@ -50,7 +51,8 @@ export function jsonLeaves(value: string): string[] {
 
 /**
  * Every form of `value` a sink should look for: the value, its decoded
- * variants, what it holds when it is base64 or JSON, and each of those
+ * variants, what it holds when it is base64 or JSON, each of those in
+ * Unicode normal form and with whitespace runs collapsed, and all of them
  * trimmed, lowercased and uppercased. The value itself comes first.
  */
 export function transforms(value: string): string[] {
@@ -60,6 +62,13 @@ export function transforms(value: string): string[] {
     const decoded = base64Text(form);
     if (decoded !== undefined) forms.add(decoded);
     for (const leaf of jsonLeaves(form)) forms.add(leaf);
+  }
+  for (const form of [...forms]) {
+    // NFKC turns a fullwidth quote (U+FF07) into a real one; an application
+    // that normalises names before a query hands the attacker that quote.
+    forms.add(form.normalize('NFKC'));
+    forms.add(form.normalize('NFC'));
+    forms.add(form.replace(/\s+/g, ' '));
   }
   for (const form of [...forms]) {
     forms.add(form.trim());
