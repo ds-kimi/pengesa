@@ -19,6 +19,9 @@ describe('install with hooks turned off', () => {
     expect(fs.promises.readFile).toBe(before.promiseReadFile);
     expect(childProcess.exec).toBe(before.exec);
     expect(net.Socket.prototype.connect).toBe(before.connect);
-    expect(hookReport().hooks.map((hook) => hook.name)).toEqual(['http.dispatch', 'pg']);
+    const builtins = ['child_process', 'net.connect', 'dns.lookup', 'fs'];
+    const names = hookReport().hooks.map((hook) => hook.name);
+    expect(names).toContain('http.dispatch');
+    expect(names.filter((name) => builtins.includes(name))).toEqual([]);
   });
 });

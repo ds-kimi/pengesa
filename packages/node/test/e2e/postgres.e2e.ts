@@ -1,0 +1,107 @@
+import { sql as dsql } from 'drizzle-orm';
+import { pgTable, text } from 'drizzle-orm/pg-core';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
+import postgres3 from 'postgres3';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { dockerAvailable, startPostgres } from '../../../../tests/support/postgres.ts';
+import { guard, hookReport } from '../../src/index.ts';
+import { param, startApp, type TestApp } from '../support/app.ts';
+import { ATTACK, AWKWARD, expectAllowed, expectBlocked, send } from '../support/probe.ts';
+import type { Handler } from '../support/server.ts';
+
+const SEED = `
+  CREATE TABLE users (name text, secret text);
+  INSERT INTO users VALUES ('ada', 's1'), ('O''Brien', 's2'), ('select', 's3');
+`;
+const where = (name: string) => `name = '${name}'`;
+const unsafe = (name: string) => `SELECT name FROM users WHERE ${where(name)}`;
+const quoted = (name: string) => unsafe(name.replaceAll("'", "''"));
+const users = pgTable('users', { name: text('name') });
+
+let app: TestApp;
+let stop = () => {};
+let sql: postgres.Sql;
+let old: postgres3.Sql;
+
+const rows =
+  (run: (value: string) => PromiseLike<unknown>): Handler =>
+  async (req, res) => {
+    res.end(JSON.stringify(await run(param(req.url, 'v'))));
+  };
+
+const routes: Record<string, Handler> = {
+  '/unsafe': rows((v) => sql.unsafe(unsafe(v))),
+  '/fragment': rows((v) => sql`SELECT name FROM users WHERE ${sql.unsafe(where(v))}`),
+  '/begin': rows((v) => sql.begin((tx) => tx.unsafe(unsafe(v)))),
+  '/cursor': rows(async (v) => {
+    const out: unknown[] = [];
+    for await (const chunk of sql.unsafe(unsafe(v)).cursor(10)) out.push(...chunk);
+    return out;
+  }),
+  '/drizzle-raw': rows((v) => drizzle(sql).execute(dsql.raw(unsafe(v)))),
+  '/tagged': rows((v) => sql`SELECT name FROM users WHERE name = ${v}`),
+  '/unsafe-bound': rows((v) => sql.unsafe('SELECT name FROM users WHERE name = $1', [v])),
+  '/drizzle': rows((v) => drizzle(sql).select().from(users).where(dsql`name = ${v}`)),
+  '/quoted': rows((v) => sql.unsafe(quoted(v))),
+  '/v3-unsafe': rows((v) => old.unsafe(unsafe(v))),
+  '/v3-fragment': rows((v) => old`SELECT name FROM users WHERE ${old.unsafe(where(v))}`),
+  '/v3-tagged': rows((v) => old`SELECT name FROM users WHERE name = ${v}`),
+  '/v3-quoted': rows((v) => old.unsafe(quoted(v))),
+};
+
+describe.skipIf(!dockerAvailable())('postgres.js against a real Postgres', () => {
+  beforeAll(async () => {
+    const db = await startPostgres(SEED);
+    stop = db.stop;
+    app = await startApp({ mode: 'block', rules: { 'sqli.sink': 'block' } }, routes);
+    sql = postgres(db.url, { max: 2, onnotice: () => {} });
+    old = guard(postgres3(db.url, { max: 2, onnotice: () => {} }));
+  });
+
+  afterAll(async () => {
+    await app?.server.close();
+    await sql?.end({ timeout: 1 });
+    await old?.end({ timeout: 1 });
+    stop();
+  });
+
+  const UNSAFE = ['/unsafe', '/fragment', '/begin', '/cursor', '/drizzle-raw'];
+
+  it.each(UNSAFE)('version 4, automatic hook: blocks an injection through %s', async (path) => {
+    await expectBlocked(app, path, 'sqli.sink');
+  });
+
+  it.each(['/v3-unsafe', '/v3-fragment'])('version 3, guard(): blocks %s', async (path) => {
+    await expectBlocked(app, path, 'sqli.sink');
+  });
+
+  it('really was an injection: outside a request every row comes back', async () => {
+    expect(await sql.unsafe(unsafe(ATTACK))).toHaveLength(3);
+    expect(await old.unsafe(unsafe(ATTACK))).toHaveLength(3);
+  });
+
+  it.each(['/tagged', '/unsafe-bound', '/drizzle', '/v3-tagged'])(
+    'lets the same input through as a parameter in %s',
+    async (path) => {
+      await expectAllowed(app, path, [ATTACK, ...AWKWARD]);
+    },
+  );
+
+  it.each(['/quoted', '/v3-quoted'])('lets awkward input through %s', async (path) => {
+    await expectAllowed(app, path, AWKWARD);
+    expect(await (await send(app, path, "O'Brien")).json()).toEqual([{ name: "O'Brien" }]);
+  });
+
+  it('keeps serving after blocks', async () => {
+    for (let i = 0; i < 6; i++) await send(app, '/begin', ATTACK);
+    expect(await (await send(app, '/begin', 'ada')).json()).toEqual([{ name: 'ada' }]);
+  });
+
+  it('reports both hooks as active, with no internal error', () => {
+    const byName = Object.fromEntries(hookReport().hooks.map((h) => [h.name, h.status]));
+    expect(byName.postgres).toBe('active');
+    expect(byName['guard:postgres']).toBe('active');
+    expect(app.errors).toEqual([]);
+  });
+});

@@ -1,0 +1,23 @@
+import { getRuntime } from '../../runtime/runtime.ts';
+import { hookMongodb } from './mongodb/classes.ts';
+import { hookMysql2 } from './mysql2/classes.ts';
+import { hookPg } from './pg/auto.ts';
+import { hookPostgres } from './postgres/classes.ts';
+import { hookSqlite } from './sqlite/classes.ts';
+
+const DRIVERS = [hookPg, hookMysql2, hookSqlite, hookPostgres, hookMongodb];
+
+/**
+ * Hooks every supported database driver the application at `root` has on
+ * disk. Each driver is tried on its own: one that cannot be hooked is
+ * reported and the others still are.
+ */
+export function hookDrivers(root: string = process.cwd()): void {
+  for (const hook of DRIVERS) {
+    try {
+      hook(root);
+    } catch (error) {
+      getRuntime()?.onError(error);
+    }
+  }
+}

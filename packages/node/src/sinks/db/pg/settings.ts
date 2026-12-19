@@ -1,5 +1,5 @@
-import { state } from '../../runtime/runtime.ts';
-import { type AnyMethod, mark } from '../patched.ts';
+import { state } from '../../../runtime/runtime.ts';
+import { type AnyMethod, mark } from '../../patched.ts';
 
 // Postgres reads a backslash in a plain string in one of two ways, and which
 // one is a server setting (`standard_conforming_strings`). The server reports

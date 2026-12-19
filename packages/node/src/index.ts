@@ -10,7 +10,7 @@ export {
 export { type InstallOptions, install, startupLine } from './install.ts';
 export { describeHook, type HookReport, hookReport } from './runtime/hooks.ts';
 export type { Runtime } from './runtime/runtime.ts';
-export { guard } from './sinks/pg/guard.ts';
+export { guard } from './sinks/db/guard.ts';
 
 /** Name of this part of pengesa, as shown by `pengesa doctor`. */
 export const part: string = 'node';

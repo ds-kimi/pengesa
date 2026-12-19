@@ -1,0 +1,58 @@
+import { getRuntime } from '../../runtime/runtime.ts';
+import { guardMongodb, isMongodb } from './mongodb/classes.ts';
+import { guardMysql2 } from './mysql2/classes.ts';
+import { isMysql2 } from './mysql2/shape.ts';
+import { guardPg, isPg } from './pg/guard.ts';
+import { guardPostgres, isPostgres } from './postgres/classes.ts';
+import { guardSqlite, isSqlite } from './sqlite/classes.ts';
+
+// Tried in this order: each test is true only for its own driver as long as
+// the ones before it said no (`pg` and `mysql2` both have `query`).
+const KINDS: ReadonlyArray<[(db: object) => boolean, (db: object) => void]> = [
+  [isPostgres, guardPostgres],
+  [isMongodb, guardMongodb],
+  [isSqlite, guardSqlite],
+  [isMysql2, guardMysql2],
+  [isPg, guardPg],
+];
+
+const UNSUPPORTED =
+  'guard(): unsupported object. Expected a client, pool or database of pg, mysql2, ' +
+  'better-sqlite3, postgres or mongodb; with an ORM, guard the client you give it.';
+
+function guardOne(db: object): void {
+  // Drizzle keeps the client it was built on in `$client`.
+  for (const target of [(db as { $client?: unknown }).$client, db]) {
+    if (!target || (typeof target !== 'object' && typeof target !== 'function')) continue;
+    const kind = KINDS.find(([is]) => is(target));
+    if (kind) {
+      kind[1](target);
+      return;
+    }
+  }
+  throw new Error(UNSUPPORTED);
+}
+
+/**
+ * Protects a database client: `const db = guard(new Pool(...))`. Every
+ * query sent through it, or through any object of the same driver class, is
+ * checked first. It works whatever the bundler did with the driver, which
+ * the automatic hooks cannot promise, and returns the same object so types
+ * are unchanged. With mode `off` the object is left untouched. Never
+ * throws: an object it does not know is reported and returned as it is.
+ *
+ * Supported: `pg` (`Pool`, `Client`), `mysql2` (connection, pool, either
+ * API), `better-sqlite3` and `node:sqlite`, postgres.js (`sql`), `mongodb`
+ * (`MongoClient`, `Db`, `Collection`).
+ */
+export function guard<T extends object>(db: T): T {
+  const runtime = getRuntime();
+  if (runtime?.config.mode === 'off') return db;
+  try {
+    guardOne(db);
+  } catch (error) {
+    const report = runtime?.onError ?? ((e: unknown) => console.error('[pengesa]', e));
+    report(error);
+  }
+  return db;
+}
