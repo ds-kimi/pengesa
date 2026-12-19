@@ -27,7 +27,8 @@ function wrapCompile(original: AnyMethod, prefix: string): AnyMethod {
   }, original);
 }
 
-function patchClass(proto: Proto | undefined, hook: string): void {
+/** Checks the SQL every object of the class `proto` compiles; `hook` names it in reports. */
+export function patchClass(proto: Proto | undefined, hook: string): void {
   if (!proto) return;
   for (const [method, prefix] of Object.entries(PREFIXES)) {
     patchMethod(proto, method, (m) => wrapCompile(m, prefix));

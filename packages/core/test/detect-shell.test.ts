@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildCandidates, detectShellInjection, tokenizeShell } from '../src/index.ts';
+import {
+  buildCandidates,
+  detectArgumentInjection,
+  detectShellInjection,
+  shellLineOf,
+  tokenizeShell,
+} from '../src/index.ts';
 
 const read = (command: string) =>
   tokenizeShell(command)
@@ -75,5 +81,26 @@ describe('detectShellInjection', () => {
     expect(check("grep 'a;b|c' f", 'a;b|c')).toBeUndefined();
     expect(check('echo "it\'s a #1 hit"', "it's a #1 hit")).toBeUndefined();
     expect(check('echo hello', 'no such value; id')).toBeUndefined();
+  });
+});
+
+describe('arguments of a program started without a shell', () => {
+  const found = (args: string[], value: string) =>
+    detectArgumentInjection(args, buildCandidates([{ source: 'query', key: 'v', value }]))?.reason;
+
+  it('finds a value the application split into arguments', () => {
+    expect(found(['/srv', '-name', 'x', '-exec', 'rm', ';'], '-name x -exec rm ;')).toBeDefined();
+    expect(found(['-o', '/tmp/x', 'in.png'], ' -o   /tmp/x ')).toBeDefined();
+  });
+
+  it('leaves alone text that mentions an option the developer wrote', () => {
+    expect(found(['-n', '5', 'notes.txt'], 'use head -n to see the top')).toBeUndefined();
+    expect(found(['-n', '5', 'notes.txt'], 'notes.txt')).toBeUndefined();
+  });
+
+  it('finds the line of a shell started through another program', () => {
+    expect(shellLineOf('/usr/bin/env', ['sh', '-c', 'echo a'])).toBe('echo a');
+    expect(shellLineOf('docker', ['exec', 'web', 'bash', '-lc', 'echo a'])).toBe('echo a');
+    expect(shellLineOf('git', ['commit', '-c', 'HEAD'])).toBeUndefined();
   });
 });

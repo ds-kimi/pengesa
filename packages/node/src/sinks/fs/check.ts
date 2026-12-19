@@ -10,11 +10,15 @@ const HOOK = 'fs';
 /** Paths remembered per request; past that, a path may be checked again. */
 const MAX_REMEMBERED = 512;
 
-/** A path argument as text; undefined for a file descriptor. */
+/**
+ * A path argument as text; undefined for a file descriptor. `fs` takes a
+ * path as bytes in any typed array, not only in a `Buffer`.
+ */
 function textOf(path: unknown): string | undefined {
   if (typeof path === 'string') return path;
   if (path instanceof URL) return path.href;
-  return Buffer.isBuffer(path) ? path.toString('utf8') : undefined;
+  if (!ArrayBuffer.isView(path)) return undefined;
+  return Buffer.from(path.buffer, path.byteOffset, path.byteLength).toString('utf8');
 }
 
 function inspect(context: RequestContext, path: string): Error | undefined {

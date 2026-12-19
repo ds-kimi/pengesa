@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { markHook } from '../../runtime/hooks.ts';
 import { type AnyMethod, isPatched, standIn } from '../patched.ts';
 import { checkPaths } from './check.ts';
-import { ONE_PATH, STREAMS, TWO_PATHS } from './methods.ts';
+import { ONE_PATH, PROMISE_ONLY, STREAMS, TWO_PATHS } from './methods.ts';
 
 /** How a function reports a failure, which is how a block is reported too. */
 type Style = 'throw' | 'callback' | 'reject';
@@ -51,5 +51,6 @@ export function hookFs(): void {
     }
   }
   for (const name of STREAMS) patch(fs, name, 1, 'throw');
+  for (const name of PROMISE_ONLY) patch(fs, name, 1, 'reject');
   markHook('fs', 'installed');
 }
