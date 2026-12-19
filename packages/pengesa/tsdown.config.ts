@@ -12,6 +12,7 @@ export default defineConfig([
       index: 'src/index.ts',
       fetch: 'src/fetch.ts',
       hono: 'src/hono.ts',
+      'hono-edge': 'src/hono-edge.ts',
       'next-edge': 'src/next-edge.ts',
       next: 'src/next.ts',
       node: 'src/node.ts',

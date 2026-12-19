@@ -9,5 +9,9 @@
   },
   "scripts": {
     "typecheck": "tsc -p . && tsc -p test"
+  },
+  "devDependencies": {
+    "ioredis": "6.2.0",
+    "redis": "6.4.0"
   }
 }

@@ -1,4 +1,4 @@
-import { blockedFetchResponse } from '../proxy/respond.ts';
+import { blockedFetchResponse } from '@pengesa/fetch';
 import { actionHeaders, NO_HEADERS } from './headers.ts';
 import type { GuardSession, HeaderReader, Scope } from './types.ts';
 

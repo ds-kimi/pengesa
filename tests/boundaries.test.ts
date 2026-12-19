@@ -13,18 +13,19 @@ const allowed: Record<string, readonly string[]> = {
   core: [],
   rules: ['core'],
   node: ['core'],
-  next: ['core', 'node', 'rules'],
+  fetch: ['core', 'rules'],
+  next: ['core', 'fetch', 'node', 'rules'],
   express: ['core', 'node', 'rules'],
   fastify: ['core', 'node', 'rules'],
-  hono: ['core', 'rules'],
+  hono: ['core', 'fetch', 'node', 'rules'],
   ai: ['core'],
   cli: ['core', 'node', 'rules', 'ai'],
-  pengesa: ['core', 'node', 'rules', 'next', 'express', 'fastify', 'hono', 'ai', 'cli'],
+  pengesa: ['core', 'fetch', 'node', 'rules', 'next', 'express', 'fastify', 'hono', 'ai', 'cli'],
 };
 
 // Packages that must run on Edge runtimes: no Node builtin, with or without
 // the `node:` prefix.
-const edgeSafe = ['core', 'rules'];
+const edgeSafe = ['core', 'rules', 'fetch'];
 
 const builtins = new Set(builtinModules.flatMap((m) => [m, `node:${m}`]));
 

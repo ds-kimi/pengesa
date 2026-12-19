@@ -4,9 +4,8 @@ import {
   type EngineOptions,
   type PengesaConfig,
 } from '@pengesa/core';
+import { blockedFetchResponse, requestLikeOf } from '@pengesa/fetch';
 import { rulesFor, type Versions } from '@pengesa/rules';
-import { requestLikeOf } from './read.ts';
-import { blockedFetchResponse } from './respond.ts';
 
 export interface ProxyOptions extends Omit<EngineOptions, 'env' | 'now'> {
   /**

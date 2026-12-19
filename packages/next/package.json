@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@pengesa/core": "workspace:*",
+    "@pengesa/fetch": "workspace:*",
     "@pengesa/node": "workspace:*",
     "@pengesa/rules": "workspace:*"
   },
