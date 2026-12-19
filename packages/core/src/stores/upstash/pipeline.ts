@@ -18,6 +18,14 @@ export interface UpstashStoreOptions {
   fetch?: UpstashFetch;
 }
 
+// A loop rather than `/\/+$/`, which backtracks quadratically on a long run
+// of slashes followed by anything else.
+function trimSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === '/') end--;
+  return url.slice(0, end);
+}
+
 type Command = (string | number)[];
 
 /** Sends commands in one `/pipeline` request and returns their results in order. */
@@ -26,7 +34,7 @@ export async function pipeline(
   commands: Command[],
 ): Promise<unknown[]> {
   const send = options.fetch ?? (web.fetch as UpstashFetch);
-  const res = await send(`${options.url.replace(/\/+$/, '')}/pipeline`, {
+  const res = await send(`${trimSlashes(options.url)}/pipeline`, {
     method: 'POST',
     headers: { authorization: `Bearer ${options.token}`, 'content-type': 'application/json' },
     body: JSON.stringify(commands),
