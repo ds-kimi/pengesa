@@ -75,7 +75,11 @@ describe('SSRF targets', () => {
 
   it('reads the host a browser would dial', () => {
     expect(targetOf('http://a@b@127.0.0.1:80/x')?.host).toBe('127.0.0.1');
-    expect(targetOf('HTTP:\\\\Example.com\\x')).toEqual({ scheme: 'http', host: 'example.com' });
+    expect(targetOf('HTTP:\\\\Example.com\\x')).toEqual({
+      scheme: 'http',
+      host: 'example.com',
+      port: 80,
+    });
     expect(targetOf('http://[::1]:8080/')?.host).toBe('::1');
     expect(targetOf('not a url')).toBeUndefined();
   });
@@ -89,6 +93,21 @@ describe('SSRF targets', () => {
     expect(
       detectSsrf({ host: 'a.example', address: '93.184.215.14' }, candidates('http://a.example/')),
     ).toBeUndefined();
+  });
+
+  it('takes a value that says its port to name that port only', () => {
+    const redis = candidates('http://127.0.0.1:6379/');
+    expect(detectSsrf({ host: '127.0.0.1', port: 6379 }, redis)).toBeDefined();
+    expect(detectSsrf({ host: '127.0.0.1', port: 5432 }, redis)).toBeUndefined();
+    expect(detectSsrf({ host: '127.0.0.1' }, redis)).toBeDefined();
+    expect(
+      detectSsrf({ host: '127.0.0.1', port: 443 }, candidates('https://127.0.0.1/')),
+    ).toBeDefined();
+    expect(
+      detectSsrf({ host: '127.0.0.1', port: 80 }, candidates('https://127.0.0.1/')),
+    ).toBeUndefined();
+    expect(detectSsrf({ host: '::1', port: 9000 }, candidates('[::1]:9000'))).toBeDefined();
+    expect(detectSsrf({ host: '10.0.0.5', port: 5432 }, candidates('10.0.0.5'))).toBeDefined();
   });
 });
 

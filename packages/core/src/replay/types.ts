@@ -14,6 +14,8 @@ export type SinkCall =
   /** A MongoDB filter, pipeline or update. */
   | { kind: 'nosql'; argument: unknown }
   | { kind: 'outbound'; argument: OutboundTarget }
+  /** The argument list of a program started without a shell. */
+  | { kind: 'argv'; argument: readonly string[] }
   /** The key path of a deep set or merge. */
   | { kind: 'assign'; argument: readonly string[] };
 

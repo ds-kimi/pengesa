@@ -4,6 +4,17 @@ export interface Target {
   scheme: string;
   /** Lowercase, without brackets, user info or port. */
   host: string;
+  /**
+   * The port the URL leads to: the one written, else the one its scheme
+   * implies. Undefined when neither says, as for a bare host name.
+   */
+  port?: number | undefined;
+}
+
+const DEFAULT_PORTS: Readonly<Record<string, number>> = { http: 80, ws: 80, https: 443, wss: 443 };
+
+function portOf(scheme: string, written: string | undefined): number | undefined {
+  return written && /^\d{1,5}$/.test(written) ? Number(written) : DEFAULT_PORTS[scheme];
 }
 
 /**
@@ -28,14 +39,22 @@ export function targetOf(url: string): Target | undefined {
   const bracket = hostPort.startsWith('[') ? hostPort.indexOf(']') : -1;
   const host = bracket > 0 ? hostPort.slice(1, bracket) : (hostPort.split(':', 1)[0] as string);
   if (!host) return undefined;
+  const scheme = (start[1] ?? '').toLowerCase();
+  const rest = bracket > 0 ? hostPort.slice(bracket + 1) : hostPort.slice(host.length);
   return {
-    scheme: (start[1] ?? '').toLowerCase(),
+    scheme,
     host: host.replace(DOT_LIKE, '.').toLowerCase(),
+    port: portOf(scheme, rest.startsWith(':') ? rest.slice(1) : undefined),
   };
+}
+
+/** What a request value names when it is read as a URL, or else as `host:port`. */
+export function namedIn(value: string): Target | undefined {
+  const text = value.trim();
+  return targetOf(text) ?? targetOf(`//${text}`);
 }
 
 /** The host a request value names: the host of a URL, or the value as a host. */
 export function hostIn(value: string): string | undefined {
-  const text = value.trim();
-  return targetOf(text)?.host ?? targetOf(`//${text}`)?.host;
+  return namedIn(value)?.host;
 }

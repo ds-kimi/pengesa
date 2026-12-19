@@ -3,6 +3,7 @@ import { detectJndiLookup } from '../detect/jndi/lookup.ts';
 import { detectNoSqlInjection } from '../detect/nosql/inject.ts';
 import { detectPathTraversal } from '../detect/path/traversal.ts';
 import { detectPrototypePollution } from '../detect/proto/pollution.ts';
+import { detectArgumentInjection } from '../detect/shell/argv/option.ts';
 import { detectShellInjection } from '../detect/shell/inject.ts';
 import { detectSqlInjection } from '../detect/sql/inject.ts';
 import { detectSsrf } from '../detect/ssrf/detect.ts';
@@ -39,6 +40,7 @@ export function checkSinkCall(call: SinkCall, request: NormalizedRequest): strin
     return detectPrototypePollution(call.argument, request.values)?.reason;
   const candidates = candidatesOf(request);
   if (call.kind === 'outbound') return detectSsrf(call.argument, candidates)?.reason;
+  if (call.kind === 'argv') return detectArgumentInjection(call.argument, candidates)?.reason;
   if (call.kind !== 'sql') return TEXT_SINKS[call.kind](call.argument, candidates)?.reason;
   const { dialect, backslashEscapes } = call;
   return detectSqlInjection(call.argument, candidates, { dialect, backslashEscapes })?.reason;

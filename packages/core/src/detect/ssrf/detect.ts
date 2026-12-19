@@ -3,7 +3,7 @@ import type { Candidate } from '../candidates.ts';
 import type { SinkMatch } from '../match.ts';
 import { classifyHost } from './classify.ts';
 import { addressOf } from './host.ts';
-import { hostIn, targetOf } from './target.ts';
+import { namedIn, targetOf } from './target.ts';
 
 // Schemes that reach something other than a web server through a URL
 // fetcher: local files, raw TCP payloads, directory services.
@@ -46,6 +46,8 @@ export interface OutboundTarget {
   host: string;
   /** Address being dialled, when the caller knows it (connect level). */
   address?: string | undefined;
+  /** Port being dialled, when the caller knows it. */
+  port?: number | undefined;
 }
 
 /**
@@ -60,12 +62,28 @@ export function detectSsrf(
 ): SinkMatch | undefined {
   const kind = classifyHost(target.address ?? target.host);
   if (kind === 'public') return undefined;
-  const wanted = canonical(target.host);
-  for (const candidate of candidates) {
-    const host = hostIn(candidate.text);
-    if (host && canonical(host) === wanted) {
-      return { reason: `request value names a ${kind} host`, candidate };
-    }
-  }
-  return undefined;
+  const candidate = namedBy(target.host, candidates, target.port);
+  return candidate && { reason: `request value names a ${kind} host`, candidate };
+}
+
+/**
+ * The first candidate that names `host`, as a URL or as a bare host, in any
+ * spelling of an address. A value that says which port it means
+ * (`http://10.0.0.5:8080/`, or the `Host` header of the request itself)
+ * names that port only: it has no say in a connection to another one, such
+ * as the application's database on the same machine. Used on its own to
+ * follow a redirect: the host a request value led to is as much the
+ * client's choice as the value itself.
+ */
+export function namedBy(
+  host: string,
+  candidates: readonly Candidate[],
+  port?: number,
+): Candidate | undefined {
+  const wanted = canonical(host);
+  return candidates.find((candidate) => {
+    const named = namedIn(candidate.text);
+    if (!named || canonical(named.host) !== wanted) return false;
+    return port === undefined || named.port === undefined || named.port === port;
+  });
 }
