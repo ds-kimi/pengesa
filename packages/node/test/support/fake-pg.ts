@@ -5,9 +5,17 @@ import { join } from 'node:path';
 
 // A stand-in for the `pg` driver with the same shape: `Client.query`, and a
 // `Pool` whose `query` is defined on a parent class and goes through
-// `connect`, as in pg-pool. Queries are recorded instead of sent.
+// `connect`, as in pg-pool. Queries are recorded instead of sent. A client
+// reports `standard_conforming_strings` when it connects, as the server does.
 const SOURCE = `
+const { EventEmitter } = require('node:events');
 class Client {
+  constructor() { this.connection = new EventEmitter(); }
+  connect() {
+    const status = { parameterName: 'standard_conforming_strings', parameterValue: Client.strings };
+    this.connection.emit('parameterStatus', status);
+    return Promise.resolve(this);
+  }
   query(text, values, cb) {
     if (typeof values === 'function') cb = values;
     const sql = typeof text === 'string' ? text : text.text;
@@ -18,8 +26,9 @@ class Client {
   }
 }
 Client.sent = [];
+Client.strings = 'on';
 class BasePool {
-  constructor() { this.totalCount = 0; this.client = new Client(); }
+  constructor() { this.totalCount = 0; this.client = new Client(); this.client.connect(); }
   connect(cb) {
     if (cb) return void setImmediate(cb, null, this.client, () => {});
     return Promise.resolve(this.client);
@@ -39,6 +48,7 @@ export interface FakeResult {
 }
 
 export interface FakeClient {
+  connect(): Promise<FakeClient>;
   query(text: string | { text: string }, values?: unknown[]): Promise<FakeResult>;
   query(text: string, cb: (error: Error | null, result?: FakeResult) => void): void;
 }
@@ -49,7 +59,7 @@ export interface FakePool extends FakeClient {
 }
 
 export interface FakePg {
-  Client: { new (): FakeClient; sent: string[] };
+  Client: { new (): FakeClient; sent: string[]; strings: 'on' | 'off' };
   Pool: { new (): FakePool };
 }
 

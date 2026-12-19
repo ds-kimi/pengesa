@@ -1,5 +1,6 @@
 import { AsyncResource } from 'node:async_hooks';
 import { checkSql } from '../sql.ts';
+import { backslashEscapes } from './settings.ts';
 
 export const PATCHED: unique symbol = Symbol.for('pengesa.patched') as never;
 
@@ -28,7 +29,8 @@ function refuse(error: Error, args: unknown[]): unknown {
   return Promise.reject(error);
 }
 
-function mark<T extends AnyMethod>(wrapped: T): T {
+/** Marks a wrapper so the same method is never wrapped twice. */
+export function mark<T extends AnyMethod>(wrapped: T): T {
   Object.defineProperty(wrapped, PATCHED, { value: true });
   return wrapped;
 }
@@ -37,7 +39,9 @@ function mark<T extends AnyMethod>(wrapped: T): T {
 export function wrapQuery(original: AnyMethod, hook: string): AnyMethod {
   return mark(function query(this: unknown, ...args: unknown[]) {
     const text = queryText(args[0]);
-    const blocked = text === undefined ? undefined : checkSql(text, hook, 'postgres');
+    if (text === undefined) return original.apply(this, args);
+    const options = { dialect: 'postgres', backslashEscapes: backslashEscapes(this) } as const;
+    const blocked = checkSql(text, hook, options);
     return blocked ? refuse(blocked, args) : original.apply(this, args);
   });
 }
