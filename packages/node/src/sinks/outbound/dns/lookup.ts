@@ -1,7 +1,7 @@
 import dns from 'node:dns';
 import { classifyHost } from '@pengesa/core';
-import type { RequestContext } from '../../context/context.ts';
-import { checkOutbound } from './check.ts';
+import type { RequestContext } from '../../../context/context.ts';
+import { checkOutbound } from '../check.ts';
 
 type Callback = (error: Error | null, address?: unknown, family?: number) => void;
 export type Lookup = (hostname: string, options: unknown, callback: Callback) => void;

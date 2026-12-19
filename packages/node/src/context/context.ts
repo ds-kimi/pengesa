@@ -42,6 +42,8 @@ export interface RequestContext {
     checked: Set<string>;
     /** Hosts that a response from a host the request named redirected to. */
     redirects: Candidate[];
+    /** Addresses that a name the request chose was resolved to by the application. */
+    resolved: Candidate[];
   };
   /** File paths already checked: one open goes through several hooked functions. */
   pathsChecked?: Set<string>;

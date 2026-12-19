@@ -3,7 +3,7 @@ import { currentContext } from '../../context/context.ts';
 import { markSeen } from '../../runtime/hooks.ts';
 import { type AnyMethod, isPatched, standIn } from '../patched.ts';
 import { checkOutbound } from './check.ts';
-import { checkedLookup, type Lookup } from './lookup.ts';
+import { checkedLookup, type Lookup } from './dns/lookup.ts';
 import { steeredBy } from './steered.ts';
 
 const HOOK = 'net.connect';

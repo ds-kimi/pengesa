@@ -6,7 +6,7 @@ type Outbound = NonNullable<RequestContext['outbound']>;
 
 /** What is remembered about the outbound connections of one request. */
 export function outboundOf(context: RequestContext): Outbound {
-  context.outbound ??= { checked: new Set(), redirects: [] };
+  context.outbound ??= { checked: new Set(), redirects: [], resolved: [] };
   return context.outbound;
 }
 

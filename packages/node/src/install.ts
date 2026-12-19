@@ -57,7 +57,7 @@ function installHooks(runtime: Runtime, options: InstallOptions): void {
     [fs, hookFs],
     // `import { exec } from 'node:child_process'` reads a copy of the
     // export taken when the module was first loaded.
-    [childProcess || fs, syncBuiltinESMExports],
+    [childProcess || fs || outbound, syncBuiltinESMExports],
   ];
   for (const [wanted, step] of steps) {
     try {
