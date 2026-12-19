@@ -10,6 +10,7 @@ Commands:
   replay     Replay recorded requests and show what would be blocked
   dashboard  Watch events live on a local page
   report     Write a Markdown summary of a period
+  ai         Optional model help: explain, triage, suggest, report
   help       Show this help, or the help of a command: pengesa help init
   version    Print the version
 
