@@ -1,0 +1,76 @@
+import type { Mode } from '../config/types.ts';
+import type { NormalizedRequest } from '../request/types.ts';
+import type { Decision, Finding } from '../rules/decision.ts';
+import { VERSION } from '../version.ts';
+import { maskSecrets, redactValue, truncate } from './redact.ts';
+
+/** Version of the event JSON. Changes follow semver (D15). */
+export const EVENT_SCHEMA = 1;
+
+export interface EventFinding {
+  ruleId: string;
+  level: Finding['level'];
+  action: Finding['action'];
+  wouldBlock: boolean;
+  reason: string;
+  source?: string;
+  key?: string;
+  /** Redacted and truncated. */
+  value?: string;
+}
+
+export interface SecurityEvent {
+  schema: typeof EVENT_SCHEMA;
+  engine: string;
+  time: string;
+  type: 'block' | 'flag' | 'error';
+  mode: Mode;
+  request: { method: string; path: string; ip?: string; userAgent?: string };
+  findings: EventFinding[];
+  timedOut?: true;
+  error?: string;
+}
+
+function eventFinding(finding: Finding): EventFinding {
+  const out: EventFinding = {
+    ruleId: finding.ruleId,
+    level: finding.level,
+    action: finding.action,
+    wouldBlock: finding.wouldBlock,
+    reason: truncate(finding.reason),
+  };
+  if (finding.source !== undefined) out.source = finding.source;
+  if (finding.key !== undefined) out.key = truncate(finding.key, 100);
+  if (finding.value !== undefined)
+    out.value = redactValue(finding.source, finding.key, finding.value);
+  return out;
+}
+
+/** Builds the event for a decision; only call it for `flag`, `block` or an error. */
+export function createEvent(
+  decision: Decision,
+  request: Pick<NormalizedRequest, 'method' | 'rawPath' | 'headers'>,
+  mode: Mode,
+  now: Date = new Date(),
+): SecurityEvent {
+  const type = decision.error ? 'error' : decision.action === 'block' ? 'block' : 'flag';
+  const info: SecurityEvent['request'] = {
+    method: request.method,
+    path: truncate(maskSecrets(request.rawPath)),
+  };
+  if (decision.ip) info.ip = decision.ip;
+  const ua = request.headers.get('user-agent');
+  if (ua) info.userAgent = truncate(ua);
+  const event: SecurityEvent = {
+    schema: EVENT_SCHEMA,
+    engine: VERSION,
+    time: now.toISOString(),
+    type,
+    mode,
+    request: info,
+    findings: decision.findings.map(eventFinding),
+  };
+  if (decision.timedOut) event.timedOut = true;
+  if (decision.error) event.error = truncate(decision.error);
+  return event;
+}
