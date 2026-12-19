@@ -14,13 +14,15 @@ export interface SinkVerdict {
 export interface SinkCheck {
   /** Name of the hook, as shown in the hook report. */
   hook: string;
+  /** Set when the hook has already counted this call itself. */
+  counted?: boolean;
   /** The call in a few words, for the event: "a command ran (child_process)". */
   what: string;
   detect(context: RequestContext): SinkVerdict | undefined;
 }
 
 function inspect(check: SinkCheck, context: RequestContext | undefined): Finding | undefined {
-  markSeen(check.hook);
+  if (!check.counted) markSeen(check.hook);
   const runtime = getRuntime();
   if (!runtime || runtime.config.mode === 'off') return undefined;
   if (!context) {

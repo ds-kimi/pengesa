@@ -1,9 +1,12 @@
 import net from 'node:net';
 import { currentContext } from '../../context/context.ts';
+import { markSeen } from '../../runtime/hooks.ts';
 import { type AnyMethod, isPatched, standIn } from '../patched.ts';
 import { checkOutbound } from './check.ts';
 import { checkedLookup, type Lookup } from './lookup.ts';
 import { steeredBy } from './steered.ts';
+
+const HOOK = 'net.connect';
 
 interface ConnectOptions {
   host?: unknown;
@@ -41,6 +44,9 @@ function wrapConnect(original: AnyMethod): AnyMethod {
   return function connect(this: net.Socket, ...args: unknown[]) {
     const context = currentContext();
     const options = context && optionsOf(args);
+    // Counted here because most connections stop here: a hook is reported
+    // active for the calls that passed through it, checked or not.
+    markSeen(HOOK);
     if (!context || !options) return original.apply(this, args);
     const host = typeof options.host === 'string' ? options.host : 'localhost';
     const port = Number(options.port) || undefined;

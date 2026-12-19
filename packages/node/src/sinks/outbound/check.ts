@@ -54,6 +54,7 @@ export function checkOutbound(
   if (context?.outbound?.checked.has(keyOf(target))) return undefined;
   return checkSinkIn(context, {
     hook: HOOK,
+    counted: true,
     what: 'an outbound connection was made (net.connect)',
     detect(current) {
       const checked = outboundOf(current).checked;
