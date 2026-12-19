@@ -1,0 +1,157 @@
+{
+  "name": "pengesa",
+  "version": "0.0.0",
+  "description": "A security layer that lives inside your web app: it detects attacks as they happen and stops them at the dangerous call. No account, no external service.",
+  "keywords": [
+    "security",
+    "waf",
+    "rasp",
+    "nextjs",
+    "express",
+    "fastify",
+    "hono",
+    "sql-injection",
+    "ssrf"
+  ],
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "pengesa": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "edge-light": "./dist/index.js",
+      "workerd": "./dist/index.js",
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./fetch": {
+      "edge-light": "./dist/fetch.js",
+      "workerd": "./dist/fetch.js",
+      "import": {
+        "types": "./dist/fetch.d.ts",
+        "default": "./dist/fetch.js"
+      },
+      "require": {
+        "types": "./dist/fetch.d.cts",
+        "default": "./dist/fetch.cjs"
+      }
+    },
+    "./hono": {
+      "edge-light": "./dist/hono.js",
+      "workerd": "./dist/hono.js",
+      "import": {
+        "types": "./dist/hono.d.ts",
+        "default": "./dist/hono.js"
+      },
+      "require": {
+        "types": "./dist/hono.d.cts",
+        "default": "./dist/hono.cjs"
+      }
+    },
+    "./next": {
+      "edge-light": "./dist/next-edge.js",
+      "workerd": "./dist/next-edge.js",
+      "import": {
+        "types": "./dist/next.d.ts",
+        "default": "./dist/next.js"
+      },
+      "require": {
+        "types": "./dist/next.d.cts",
+        "default": "./dist/next.cjs"
+      }
+    },
+    "./node": {
+      "import": {
+        "types": "./dist/node.d.ts",
+        "default": "./dist/node.js"
+      },
+      "require": {
+        "types": "./dist/node.d.cts",
+        "default": "./dist/node.cjs"
+      }
+    },
+    "./express": {
+      "import": {
+        "types": "./dist/express.d.ts",
+        "default": "./dist/express.js"
+      },
+      "require": {
+        "types": "./dist/express.d.cts",
+        "default": "./dist/express.cjs"
+      }
+    },
+    "./fastify": {
+      "import": {
+        "types": "./dist/fastify.d.ts",
+        "default": "./dist/fastify.js"
+      },
+      "require": {
+        "types": "./dist/fastify.d.cts",
+        "default": "./dist/fastify.cjs"
+      }
+    },
+    "./ai": {
+      "import": {
+        "types": "./dist/ai.d.ts",
+        "default": "./dist/ai.js"
+      },
+      "require": {
+        "types": "./dist/ai.d.cts",
+        "default": "./dist/ai.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p .",
+    "prepack": "node -e \"require('node:fs').copyFileSync('../../LICENSE','LICENSE')\" && pnpm run build"
+  },
+  "peerDependencies": {
+    "next": ">=15.0.0",
+    "express": ">=4.0.0",
+    "fastify": ">=4.0.0",
+    "hono": ">=4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "next": {
+      "optional": true
+    },
+    "express": {
+      "optional": true
+    },
+    "fastify": {
+      "optional": true
+    },
+    "hono": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@pengesa/core": "workspace:*",
+    "@pengesa/rules": "workspace:*",
+    "@pengesa/node": "workspace:*",
+    "@pengesa/next": "workspace:*",
+    "@pengesa/express": "workspace:*",
+    "@pengesa/fastify": "workspace:*",
+    "@pengesa/hono": "workspace:*",
+    "@pengesa/ai": "workspace:*",
+    "@pengesa/cli": "workspace:*",
+    "tsdown": "0.23.11"
+  }
+}

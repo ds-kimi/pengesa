@@ -1,0 +1,15 @@
+name: Feature or rule request
+description: A new rule, detector, adapter or option.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The attack or the problem
+      description: What should pengesa catch or do that it does not today? Link a CVE or write-up if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose

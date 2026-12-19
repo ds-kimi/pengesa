@@ -1,0 +1,13 @@
+{
+  "name": "@pengesa/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Engine, detectors, rate limit and events. Web-standard APIs only.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  }
+}

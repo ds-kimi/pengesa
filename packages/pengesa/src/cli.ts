@@ -1,0 +1,1 @@
+import '@pengesa/cli/bin';
