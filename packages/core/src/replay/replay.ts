@@ -10,6 +10,8 @@ export interface ReplayOptions {
   rules: readonly Rule[];
 }
 
+const REPLAY_BUDGET_MS = 60_000;
+
 async function replayCase(engine: Engine, entry: CorpusCase): Promise<CaseResult> {
   const decision = await engine.inspect(entry.request);
   const rules = [...new Set(decision.findings.map((finding) => finding.ruleId))];
@@ -38,7 +40,10 @@ export async function replay(
   cases: readonly CorpusCase[],
   options: ReplayOptions,
 ): Promise<ReplayReport> {
-  const engine = createEngine({ mode: 'monitor' }, { rules: options.rules, sinks: [], env: {} });
+  // A replay is offline: its report must say what the rules do, not how busy
+  // the machine was, so the per-request time budget is taken out of play.
+  const config = { mode: 'monitor', timeBudgetMs: REPLAY_BUDGET_MS } as const;
+  const engine = createEngine(config, { rules: options.rules, sinks: [], env: {} });
   const results: CaseResult[] = [];
   for (const entry of cases) results.push(await replayCase(engine, entry));
   return summarise(results);

@@ -1,22 +1,38 @@
+import { percentDecodeDeep } from '../../decode/percent.ts';
 import { flattenJson } from '../../request/body/json.ts';
 import type { UserValue } from '../../request/body/types.ts';
+import { base64Text } from '../transforms.ts';
 
 /** Fields read from one request value that is itself JSON. */
 const MAX_PARSED_FIELDS = 64;
 
 /**
+ * The JSON a value holds, in the forms an application unpacks without
+ * thinking of it as decoding: as it is, after the `j:` that cookie-parser
+ * strips from a JSON cookie, or as base64.
+ */
+function jsonIn(value: string): string | undefined {
+  const forms = [value, value.startsWith('j:') ? value.slice(2) : undefined, base64Text(value)];
+  return forms.find((form) => form !== undefined && (form[0] === '{' || form[0] === '['));
+}
+
+/**
  * The request values, plus the fields of every value that is a JSON object:
  * `?filter={"role":{"$ne":"x"}}` reaches the driver through `JSON.parse`,
- * and its operator is in the content of a field, not in a name.
+ * and its operator is in the content of a field, not in a name. A field
+ * name that is still percent-encoded is added decoded as well, for the
+ * application that decodes a second time.
  */
 export function withParsedJson(values: readonly UserValue[]): UserValue[] {
   const out = [...values];
-  for (const { value, source } of values) {
-    if (value[0] !== '{' && value[0] !== '[') continue;
+  for (const entry of values) {
+    if (entry.key.includes('%')) out.push({ ...entry, key: percentDecodeDeep(entry.key) });
+    const json = jsonIn(entry.value);
+    if (json === undefined) continue;
     try {
       const parsed: UserValue[] = [];
-      flattenJson(JSON.parse(value), parsed, MAX_PARSED_FIELDS);
-      out.push(...parsed.map((field) => ({ ...field, source })));
+      flattenJson(JSON.parse(json), parsed, MAX_PARSED_FIELDS);
+      out.push(...parsed.map((field) => ({ ...field, source: entry.source })));
     } catch {
       // Not JSON after all.
     }
