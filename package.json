@@ -9,7 +9,7 @@
   "scripts": {
     "build": "pnpm -r --filter pengesa build",
     "typecheck": "pnpm -r typecheck && tsc -p tests",
-    "lint": "biome check .",
+    "lint": "biome check . && node scripts/check-structure.mjs",
     "format": "biome format --write .",
     "test": "vitest run",
     "bench": "vitest bench --run",
@@ -18,7 +18,12 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@changesets/cli": "3.2.0",
+    "@edge-runtime/vm": "5.0.0",
     "@types/node": "26.6.12",
+    "@vitest/expect": "5.1.2",
+    "miniflare": "5.20261216.0",
+    "oxc-parser": "0.163.0",
+    "rolldown": "1.5.1",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   }

@@ -1,0 +1,37 @@
+/** Error codes. Code is the contract; never test errors with `instanceof`. */
+export type PengesaErrorCode = 'PENGESA_BLOCKED' | 'PENGESA_CONFIG';
+
+export class PengesaError extends Error {
+  readonly code: PengesaErrorCode;
+  readonly ruleId: string | undefined;
+
+  constructor(code: PengesaErrorCode, message: string, ruleId?: string) {
+    super(message);
+    this.name = 'PengesaError';
+    this.code = code;
+    this.ruleId = ruleId;
+  }
+}
+
+function codeOf(value: unknown): unknown {
+  return value !== null && typeof value === 'object'
+    ? (value as { code?: unknown }).code
+    : undefined;
+}
+
+/**
+ * True when `error` is a block raised by any copy of pengesa. Also looks at
+ * `error.cause`, because a blocked `fetch` rejects with `TypeError: fetch
+ * failed` whose cause carries the code.
+ */
+export function isBlockedError(error: unknown): boolean {
+  if (codeOf(error) === 'PENGESA_BLOCKED') return true;
+  const cause =
+    error !== null && typeof error === 'object' ? (error as { cause?: unknown }).cause : undefined;
+  return codeOf(cause) === 'PENGESA_BLOCKED';
+}
+
+/** Creates the error thrown by a sink in block mode. */
+export function blockedError(ruleId: string, reason: string): PengesaError {
+  return new PengesaError('PENGESA_BLOCKED', `Blocked by pengesa (${ruleId}): ${reason}`, ruleId);
+}

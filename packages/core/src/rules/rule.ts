@@ -1,0 +1,55 @@
+import type { ValueSource } from '../request/body/types.ts';
+import type { NormalizedRequest } from '../request/types.ts';
+
+/**
+ * `stable` rules block in block mode. `preview` rules only flag until they
+ * are promoted in a later release (D15).
+ */
+export type Level = 'stable' | 'preview';
+
+/** When a rule runs: on the request line and headers, or once the body is known. */
+export type Phase = 'request' | 'body';
+
+export interface RuleMatch {
+  /** Short reason, safe to log. */
+  reason: string;
+  source?: ValueSource | undefined;
+  key?: string | undefined;
+  /** The offending value; truncated and redacted before it is logged. */
+  value?: string | undefined;
+}
+
+export interface RuleContext {
+  /** Decoded variants of a value (see `variants`), cached for the request. */
+  variants(value: string): readonly string[];
+}
+
+export interface Rule {
+  /** Permanent id. Never renamed or reused. */
+  readonly id: string;
+  readonly level: Level;
+  readonly phase: Phase;
+  readonly description: string;
+  check(request: NormalizedRequest, context: RuleContext): RuleMatch | null | undefined;
+}
+
+/** Rule ids that belong to the engine itself. */
+export const ENGINE_RULES: Readonly<Record<'ipDeny' | 'rateLimit', { id: string; level: Level }>> =
+  {
+    ipDeny: { id: 'ip.deny', level: 'stable' },
+    rateLimit: { id: 'ratelimit', level: 'stable' },
+  };
+
+const RULE_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
+
+/** Problem with a rule definition, or undefined when it is valid. */
+export function checkRule(rule: Rule): string | undefined {
+  if (!RULE_ID.test(rule.id))
+    return `rule id "${rule.id}" must be lowercase words joined by "." or "-"`;
+  if (rule.level !== 'stable' && rule.level !== 'preview')
+    return `rule "${rule.id}" has an unknown level`;
+  if (rule.phase !== 'request' && rule.phase !== 'body')
+    return `rule "${rule.id}" has an unknown phase`;
+  if (typeof rule.check !== 'function') return `rule "${rule.id}" has no check function`;
+  return undefined;
+}

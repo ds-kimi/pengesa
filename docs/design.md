@@ -191,6 +191,8 @@ It also states the limits of the technique itself:
 
 Reason: the promise "it will not break production" has to survive updates too. Without levels, a patch release that adds a rule could start blocking a user's legitimate traffic overnight.
 
+**Clarified 2026-12-19 (core engine).** A user can still opt one preview rule into blocking by naming it: `rules: { 'protocol.internal-header': 'block' }`. That is a choice the user makes for one id, so it does not break the promise above; the global `mode: 'block'` never does it. The `PENGESA_MODE` kill switch overrides per-rule `block` too. Engine-level rules: `ip.deny` and `ratelimit` (both stable).
+
 Rule ids fixed so far: `sqli.sink`, `sqli.sink.unparsed`, `nosqli.sink`, `shell.sink`, `path.sink`, `ssrf.sink`, `cve.2025-55182`, `cve.2025-29927`, `protocol.internal-header`, `probe.*`, `sqli.request`, `shell.request`, `xss.reflected`, `proto.pollution`. `cve.2025-66478` is never used: that CVE was rejected as a duplicate of CVE-2025-55182.
 
 ## D16. Blocking at a sink means the dangerous call does not happen
