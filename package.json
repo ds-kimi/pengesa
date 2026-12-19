@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:e2e": "vitest run -c vitest.e2e.config.ts",
     "bench": "vitest bench --run",
-    "changeset": "changeset"
+    "changeset": "changeset",
+    "demo": "node examples/demo/scripts/prepare.mjs && node examples/demo/attack.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
