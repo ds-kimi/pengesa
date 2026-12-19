@@ -44,6 +44,18 @@ export function rulesFor(versions: Versions = {}): Rule[] {
   return [...cveRules(versions), ...protocolRules, ...probeRules, ...injectionRules];
 }
 
+/**
+ * The default pack for a server that is not Next.js (Express, Fastify,
+ * Hono): the Next and React CVE rules and the rule on Next's internal
+ * headers are left out. Those headers and exploit shapes are instructions
+ * only to Next; elsewhere they would be flags about nothing.
+ */
+export const serverRules: readonly Rule[] = [
+  ...protocolRules.filter((rule) => rule.id !== 'protocol.internal-header'),
+  ...probeRules,
+  ...injectionRules,
+];
+
 /** The rules a default installation runs when it knows no versions. */
 export const defaultRules: readonly Rule[] = rulesFor();
 

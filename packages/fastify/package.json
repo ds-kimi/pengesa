@@ -14,5 +14,9 @@
     "@pengesa/core": "workspace:*",
     "@pengesa/node": "workspace:*",
     "@pengesa/rules": "workspace:*"
+  },
+  "devDependencies": {
+    "fastify": "5.12.10",
+    "fastify4": "npm:fastify@4.29.1"
   }
 }
