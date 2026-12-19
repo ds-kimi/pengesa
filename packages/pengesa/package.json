@@ -14,6 +14,13 @@
     "ssrf"
   ],
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ds-kimi/pengesa.git",
+    "directory": "packages/pengesa"
+  },
+  "homepage": "https://github.com/ds-kimi/pengesa#readme",
+  "bugs": "https://github.com/ds-kimi/pengesa/issues",
   "type": "module",
   "sideEffects": false,
   "engines": {
@@ -129,12 +136,16 @@
   },
   "files": [
     "dist",
-    "LICENSE"
+    "LICENSE",
+    "README.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc -p .",
-    "prepack": "node -e \"require('node:fs').copyFileSync('../../LICENSE','LICENSE')\" && pnpm run build"
+    "prepack": "node -e \"for (const f of ['LICENSE','README.md']) require('node:fs').copyFileSync('../../'+f,f)\" && pnpm run build"
   },
   "peerDependencies": {
     "next": ">=15.0.0",
