@@ -15,11 +15,15 @@ export interface RequestContext {
   /** Absent when the context was not started at HTTP dispatch. */
   readonly res: ServerResponse | undefined;
   readonly body: CapturedBody;
+  /** The request as Node received it; absent outside HTTP dispatch. */
+  readonly incoming?: IncomingMessage;
   /** Where this server received the request; absent outside HTTP dispatch. */
   readonly local?: { address: string | undefined; port: number | undefined };
   /** Values computed from the head and the body captured at that time. */
   cache?: {
     bytes: number;
+    /** Header lines beyond `req.headers` when the values were computed. */
+    hidden: number;
     request: NormalizedRequest;
     candidates: readonly Candidate[];
     /** True when the request holds input that is in none of the candidates. */
@@ -38,13 +42,18 @@ export interface RequestContext {
     checked: Set<string>;
     /** Hosts that a response from a host the request named redirected to. */
     redirects: Candidate[];
+    /** Addresses that a name the request chose was resolved to by the application. */
+    resolved: Candidate[];
   };
   /** File paths already checked: one open goes through several hooked functions. */
   pathsChecked?: Set<string>;
 }
 
-/** Starts a context for a request received by a Node HTTP server. */
-export function createContext(req: IncomingMessage, res: ServerResponse): RequestContext {
+/**
+ * Starts a context for a request received by a Node HTTP server. There is
+ * no `res` for a request that asks for another protocol (`upgrade`).
+ */
+export function createContext(req: IncomingMessage, res?: ServerResponse): RequestContext {
   const head: RequestLike = {
     method: req.method ?? 'GET',
     url: req.url ?? '/',
@@ -52,7 +61,7 @@ export function createContext(req: IncomingMessage, res: ServerResponse): Reques
     socketIp: req.socket?.remoteAddress,
   };
   const local = { address: req.socket?.localAddress, port: req.socket?.localPort };
-  return { head, res, local, body: { chunks: [], bytes: 0, truncated: false } };
+  return { head, res, local, incoming: req, body: { chunks: [], bytes: 0, truncated: false } };
 }
 
 /** The context of the request being served, or undefined outside a request. */

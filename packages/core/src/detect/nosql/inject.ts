@@ -1,5 +1,6 @@
 import type { UserValue } from '../../request/body/types.ts';
 import { isInert } from '../match.ts';
+import { leaves } from './leaves.ts';
 import { CODE_OPERATORS, isOperator, operatorsIn } from './operators.ts';
 import { withParsedJson } from './values.ts';
 
@@ -10,17 +11,6 @@ export interface NoSqlInjection {
 
 /** Filters are walked this deep; a filter is not a document. */
 const MAX_DEPTH = 16;
-
-/** Constants below `operand`, as the strings a request would hold them as. */
-function leaves(operand: unknown, out: string[] = [], depth = 0): string[] {
-  if (typeof operand === 'string') out.push(operand);
-  else if (typeof operand === 'number' || typeof operand === 'boolean') out.push(String(operand));
-  else if (operand instanceof RegExp) out.push(operand.source);
-  else if (operand && typeof operand === 'object' && depth < MAX_DEPTH) {
-    for (const child of Object.values(operand)) leaves(child, out, depth + 1);
-  }
-  return out;
-}
 
 /**
  * The request value that supplied this operator: a field whose name holds
@@ -36,7 +26,7 @@ function suppliedBy(
   const named = values.filter((v) => operatorsIn(v).includes(operator));
   if (!named.length) return undefined;
   const sent = new Set(named.map((v) => v.value));
-  if (!leaves(operand).every((leaf) => sent.has(leaf))) return undefined;
+  if (!leaves(operand).every((leaf) => leaf !== undefined && sent.has(leaf))) return undefined;
   return { reason: `operator ${operator} came from the request`, value: named[0] as UserValue };
 }
 

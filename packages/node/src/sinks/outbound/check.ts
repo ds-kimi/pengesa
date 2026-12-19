@@ -38,8 +38,11 @@ function isSelfCall(context: RequestContext, target: OutboundTarget): boolean {
 function detect(context: RequestContext, target: OutboundTarget): SinkMatch | undefined {
   const direct = detectSsrf(target, candidatesOf(context));
   if (direct) return isSelfCall(context, target) ? undefined : direct;
-  const redirected = detectSsrf(target, outboundOf(context).redirects);
-  return redirected && { ...redirected, reason: `${redirected.reason} through a redirect` };
+  const { redirects, resolved } = outboundOf(context);
+  const redirected = detectSsrf(target, redirects);
+  if (redirected) return { ...redirected, reason: `${redirected.reason} through a redirect` };
+  const dialled = detectSsrf(target, resolved);
+  return dialled && { ...dialled, reason: `${dialled.reason}, resolved by the application` };
 }
 
 function keyOf(target: OutboundTarget, address = target.address): string {

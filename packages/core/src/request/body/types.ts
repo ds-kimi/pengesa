@@ -12,4 +12,3 @@ export interface UserValue {
 
 /** Limits that keep parsing cheap whatever the client sends. */
 export const MAX_FIELDS = 1_000;
-export const MAX_DEPTH = 32;

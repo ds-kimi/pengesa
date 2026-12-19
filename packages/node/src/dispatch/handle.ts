@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { tapBody } from '../context/body.ts';
+import { bindEvents } from '../context/bind.ts';
+import { tapBody } from '../context/capture/body.ts';
 import { createContext, type RequestContext, runWithContext } from '../context/context.ts';
 import { getRuntime, type Runtime } from '../runtime/runtime.ts';
 import { noteRequest } from '../runtime/traffic.ts';
@@ -42,6 +43,8 @@ export function handleRequest(
       context = createContext(req, res);
       noteRequest(req.headers);
       tapBody(req, context.body, runtime.config.maxBodyBytes);
+      bindEvents(req, context);
+      bindEvents(res, context);
     }
   } catch (error) {
     runtime?.onError(error);
@@ -51,4 +54,26 @@ export function handleRequest(
   if (!runtime.inspectsRequests) return runWithContext(context, emit);
   inspectThenEmit(runtime, context, emit, onBlocked);
   return true;
+}
+
+/**
+ * Called when a client asks an HTTP server for another protocol (`upgrade`,
+ * which is how a WebSocket starts) or for a tunnel (`connect`). There is no
+ * response to answer with, so nothing is blocked here: the listener runs
+ * inside a context made from the handshake, and the sinks decide. Messages
+ * sent on the socket afterwards are not part of any request.
+ */
+export function handleHandshake(req: IncomingMessage, emit: () => boolean): boolean {
+  let context: RequestContext | undefined;
+  const runtime = getRuntime();
+  try {
+    if (runtime && runtime.config.mode !== 'off') {
+      context = createContext(req);
+      noteRequest(req.headers);
+    }
+  } catch (error) {
+    runtime?.onError(error);
+    context = undefined;
+  }
+  return context ? runWithContext(context, emit) : emit();
 }

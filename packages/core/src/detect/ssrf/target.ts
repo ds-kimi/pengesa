@@ -23,7 +23,17 @@ function portOf(scheme: string, written: string | undefined): number | undefined
  */
 const DOT_LIKE = /[\u3002\uFF0E\uFF61]/g;
 
-const URL_START = /^\s*(?:([A-Za-z][A-Za-z0-9+.-]*):)?[\\/]{2}/;
+const URL_START = /^(?:([A-Za-z][A-Za-z0-9+.-]*):)?[\\/]{2}/;
+
+/**
+ * What URL parsing removes before it reads anything: tabs and line breaks
+ * anywhere, control characters and spaces at either end. `127.0.\t0.1` is
+ * dialled as 127.0.0.1. https://url.spec.whatwg.org/#concept-basic-url-parser
+ */
+function stripped(url: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters are the point.
+  return url.replace(/[\t\n\r]/g, '').replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '');
+}
 
 /**
  * Reads the scheme and host of a URL the way a browser does, so that what
@@ -31,7 +41,8 @@ const URL_START = /^\s*(?:([A-Za-z][A-Za-z0-9+.-]*):)?[\\/]{2}/;
  * the last `@` of the authority is user info (`http://example.com@127.0.0.1/`
  * goes to 127.0.0.1). Undefined for text that is not an absolute URL.
  */
-export function targetOf(url: string): Target | undefined {
+export function targetOf(input: string): Target | undefined {
+  const url = stripped(input);
   const start = URL_START.exec(url);
   if (!start) return undefined;
   const authority = url.slice(start[0].length).split(/[\\/?#]/, 1)[0] as string;

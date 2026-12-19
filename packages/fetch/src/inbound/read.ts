@@ -1,4 +1,4 @@
-import { isTextual, type RequestLike } from '@pengesa/core';
+import type { RequestLike } from '@pengesa/core';
 
 /** The body as far as `max` bytes, and whether there was more. */
 async function readCapped(
@@ -30,8 +30,9 @@ async function readCapped(
 
 /**
  * A Fetch `Request` as the engine reads it. The body is read from a clone,
- * so the handler that runs next still gets the whole of it, and only when
- * its type is textual: an upload is left alone. Reading stops at `max`.
+ * so the handler that runs next still gets the whole of it. Reading stops
+ * at `max` whatever the content type says: the type is the client's claim,
+ * and the engine decides from the bytes whether they are text.
  */
 export async function requestLikeOf(
   request: Request,
@@ -44,8 +45,7 @@ export async function requestLikeOf(
     headers: request.headers,
     platformIp,
   };
-  const type = request.headers.get('content-type') ?? '';
-  if (!request.body || request.bodyUsed || !isTextual(type)) return head;
+  if (!request.body || request.bodyUsed) return head;
   const { bytes, truncated } = await readCapped(request.clone().body as ReadableStream, max);
   return { ...head, body: bytes, bodyTruncated: truncated };
 }

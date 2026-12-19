@@ -18,7 +18,10 @@ export function readSpawn(args: unknown[]): Started {
   const file = args[0];
   if (typeof file !== 'string') return undefined;
   const list = Array.isArray(args[1]) ? args[1].map(String) : [];
-  const options = (Array.isArray(args[1]) ? args[2] : args[1]) as { shell?: unknown } | undefined;
+  // Node takes the options from the third place when the second is a list
+  // or is left out as `null`: `spawn(line, null, { shell: true })`.
+  const second = Array.isArray(args[1]) || args[1] == null ? args[2] : args[1];
+  const options = second as { shell?: unknown } | undefined;
   const shell = typeof options === 'object' && options !== null && Boolean(options.shell);
   if (shell) return { line: [file, ...list].join(' ') };
   const line = shellLineOf(file, list);

@@ -27,14 +27,17 @@ export function canonicalPath(rawPath: string): string {
  * - `*` matches one segment: `/users/*` matches `/users/42`;
  * - a final `**` matches the rest, including nothing: `/api/**` matches
  *   `/api`, `/api/` and `/api/a/b`.
- * Matching is case-sensitive and runs on `canonicalPath`.
+ * Matching runs on `canonicalPath` and ignores case. Express routes
+ * `/LOGIN` to the handler of `/login`, so a limit or a rule that told them
+ * apart could be walked around; on a router that does tell them apart the
+ * other spelling is a 404, and counting it costs nothing.
  */
 export function compilePathPattern(pattern: string): (path: string) => boolean {
-  const segments = pattern.split('/').filter(Boolean);
+  const segments = pattern.toLowerCase().split('/').filter(Boolean);
   const deep = segments[segments.length - 1] === '**';
   if (deep) segments.pop();
   return (path: string) => {
-    const parts = path.split('/').filter(Boolean);
+    const parts = path.toLowerCase().split('/').filter(Boolean);
     if (deep ? parts.length < segments.length : parts.length !== segments.length) return false;
     for (let i = 0; i < segments.length; i++) {
       const s = segments[i] as string;

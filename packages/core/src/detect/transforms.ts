@@ -1,5 +1,5 @@
 import { variants } from '../decode/variants.ts';
-import { flattenJson } from '../request/body/json.ts';
+import { flattenJson } from '../request/body/parse/json.ts';
 import type { UserValue } from '../request/body/types.ts';
 import { web } from '../web.ts';
 

@@ -175,6 +175,23 @@ describe('NoSQL operators', () => {
     const json: UserValue = { source: 'query', key: 'f', value: '{"a":{"$in":["x"]}}' };
     expect(detectNoSqlInjection({ a: { $in: ['x'] } }, [json])).toBeDefined();
   });
+
+  // Found on hackathon-starter: connect-mongo looks a session up with
+  // `expires: { $gt: new Date() }` on every request, and a profile field
+  // that held JSON text with a `$gt` key was taken for its source.
+  it('leaves alone an operand only the application can have built', () => {
+    const note: UserValue = { source: 'body', key: 'name', value: '{"$gt": "a note"}' };
+    const session = {
+      _id: 's1',
+      $or: [{ expires: { $exists: false } }, { expires: { $gt: new Date() } }],
+    };
+    expect(detectNoSqlInjection(session, [note])).toBeUndefined();
+    class ObjectId {}
+    expect(detectNoSqlInjection({ _id: { $gt: new ObjectId() } }, [note])).toBeUndefined();
+    expect(detectNoSqlInjection({ pin: { $gt: 'a note' } }, [note])).toBeDefined();
+    const none: UserValue = { source: 'body', key: 'password.$ne', value: '$ne', isKey: true };
+    expect(detectNoSqlInjection({ password: { $ne: null } }, [none])).toBeDefined();
+  });
 });
 
 describe('prototype pollution, templates, JNDI', () => {

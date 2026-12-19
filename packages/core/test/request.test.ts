@@ -116,10 +116,37 @@ describe('bodies', () => {
     expect(parseMultipart(body, 'multipart/form-data')).toEqual([]);
   });
 
-  it('bounds deep JSON', () => {
+  it('finds a value however deep the JSON is nested', () => {
     let deep: unknown = 'x';
-    for (let i = 0; i < 100; i++) deep = [deep];
-    expect(bodyValues(JSON.stringify(deep), 'application/json')).toEqual([]);
+    for (let i = 0; i < 5000; i++) deep = [deep];
+    expect(bodyValues(JSON.stringify(deep), 'application/json').map((v) => v.value)).toEqual(['x']);
+  });
+
+  it('reads a body without a telling type every way it could be parsed', () => {
+    const values = (body: string, type: string) => bodyValues(body, type).map((v) => v.value);
+    expect(values('{"a":"b"}', 'text/plain')).toEqual(['{"a":"b"}', 'a', 'b']);
+    expect(values('a=b%27', 'text/plain')).toEqual(['a=b%27', 'a', "b'"]);
+    expect(values('<u id="7"><n>O&apos;Brien</n><![CDATA[<raw>]]></u>', 'application/xml')).toEqual(
+      expect.arrayContaining(['7', "O'Brien", '<raw>']),
+    );
+    expect(values('\uFEFF{"a":"b"}', 'application/json')).toEqual(['a', 'b']);
+  });
+
+  it('reads the string literals of a GraphQL document', () => {
+    const query = '{ user(name: "O\\u0027Brien", bio: """two\nlines""") { id } }';
+    const values = bodyValues(JSON.stringify({ query }), 'application/json').map((v) => v.value);
+    expect(values).toEqual(expect.arrayContaining(["O'Brien", 'two\nlines']));
+  });
+
+  it('reads multipart with any boundary, and field names as values', () => {
+    const body = (b: string) =>
+      `--${b}\r\nContent-Disposition: form-data; name="n"\r\n\r\nv\r\n--${b}--`;
+    const long = 'b'.repeat(300);
+    expect(
+      bodyValues(body(long), `multipart/form-data; boundary=${long}`).map((v) => v.value),
+    ).toEqual(['n', 'v']);
+    const two = 'multipart/form-data; boundary=x; boundary=y';
+    expect(bodyValues(body('y'), two).map((v) => v.value)).toEqual(['n', 'v']);
   });
 });
 
@@ -155,15 +182,37 @@ describe('normalizeRequest', () => {
     expect(req.values).toBe(req.values);
   });
 
-  it('ignores binary and empty bodies', () => {
-    expect(
+  it('ignores binary and empty bodies, and reads text under any type', () => {
+    const png = { 'content-type': 'image/png' };
+    const read = (body: Uint8Array | string, headers: Record<string, string> = png) =>
+      normalizeRequest({ method: 'POST', url: '/', headers, body });
+    expect(read(Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0, 1)).body).toBeUndefined();
+    expect(read(new TextEncoder().encode('{"a":1}')).body).toBe('{"a":1}');
+    expect(normalizeRequest({ method: 'POST', url: '/', body: '' }).body).toBeUndefined();
+  });
+
+  it('decodes a body in the charset its type names', () => {
+    const read = (bytes: Uint8Array, charset: string) =>
       normalizeRequest({
         method: 'POST',
         url: '/',
-        headers: { 'content-type': 'image/png' },
-        body: 'x',
-      }).body,
-    ).toBeUndefined();
-    expect(normalizeRequest({ method: 'POST', url: '/', body: '' }).body).toBeUndefined();
+        headers: { 'content-type': `application/json; charset=${charset}` },
+        body: bytes,
+      });
+    expect(read(new TextEncoder().encode('{"a":"+ACc-"}'), 'utf-7').body).toBe('{"a":"\'"}');
+    expect(read(Uint8Array.of(0x27, 0, 0x61, 0), 'utf-16le').body).toBe("'a");
+    expect(read(Uint8Array.of(0, 0, 0, 0x27), 'utf-32be').body).toBe("'");
+    const unknown = read(Uint8Array.of(0x7d), 'x-made-up');
+    expect([unknown.body, unknown.bodyTruncated]).toEqual([undefined, true]);
+  });
+
+  it('lists a value with a broken escape in the forms lenient decoders give it', () => {
+    const req = normalizeRequest({
+      method: 'GET',
+      url: "/?a=%ff'+x&b=%41",
+      headers: { cookie: "c=%ff'" },
+    });
+    expect(req.query.map(([, v]) => v)).toEqual(["\ufffd' x", "%ff' x", 'A']);
+    expect(req.cookies.map(([, v]) => v)).toEqual(["\ufffd'", "%ff'"]);
   });
 });

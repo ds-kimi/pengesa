@@ -175,3 +175,78 @@ The first three are one limit: no single request value is what reached the sink,
 ### Found on the way
 
 Two of the expressions written for these fixes were quadratic on a long run of one character (`[. ]+(?=\/|$)` and `\/+$` on a path). The ReDoS test failed on both before they were committed; the code now walks the segment instead.
+
+## Round 5: the finished product (2026-12-19)
+
+Target: pengesa as a user runs it, not its parts. A real `node:http` server with the dispatch hook and every sink installed, the Express, Fastify and Hono adapters over their own body parsers, and the demo shop. 103 attempts, each a test that sends a request and looks at what the dangerous call did: 48 were caught as they came, 48 got through and were fixed, 7 are limits. The record is `corpus/product/round-5.json`; each entry names the test file that makes the attempt, and `tests/hardening/catalogue.test.ts` keeps the two together.
+
+| Where | Attempts | Caught | Fixed | Limit |
+|---|---|---|---|---|
+| Request context (`prod-x-001` to `016`) | 16 | 7 | 8 | 1 |
+| Reading the request (`017` to `042`) | 26 | 7 | 18 | 1 |
+| Sinks (`043` to `067`) | 25 | 10 | 10 | 5 |
+| Request layer: rate limits, lists, time budget (`068` to `083`) | 16 | 14 | 2 | 0 |
+| Adapters (`084` to `099`) | 16 | 7 | 9 | 0 |
+| Demo shop (`100` to `103`) | 4 | 3 | 1 | 0 |
+
+### What worked, and the fix
+
+| # | Where | Attempt | Fix |
+|---|---|---|---|
+| 1 | Context | a query run from `req.on('end')`, from a microtask queued there, or after reading the body with `readable` and `read()` | The listeners of the request and the response run in the context of their request. Node emits these events from the socket, which belongs to no request. |
+| 2 | Context | the second request on a kept-alive socket | Follows from 1: each request's events run in its own context, not the first one's. |
+| 3 | Context | an `http2` server, and a body on it (HTTP/2 has no `Content-Length`) | `http2` servers are hooked like `http` ones, and a body is captured whether or not its length is announced. |
+| 4 | Context | a query from the `upgrade` listener of a WebSocket handshake, or from `checkContinue` | `upgrade`, `connect`, `checkContinue` and `checkExpectation` start a context like `request`. |
+| 5 | Reading | JSON sent as `text/plain`, `application/octet-stream` or an image type, to a parser that takes any type | A body is read by what it is, not only by what its header says. |
+| 6 | Reading | plain JSON under `Content-Encoding: gzip`, to a handler that ignores the header | A body with an encoding is read inflated and as sent. |
+| 7 | Reading | JSON in UTF-7, where the quote is `+ACc-` | UTF-7 and UTF-32 are decoded like UTF-16. |
+| 8 | Reading | JSON nested 40 levels deep | The walk went 32 levels; it now goes as deep as the field budget allows. |
+| 9 | Reading | `%27%zz` in the query, a cookie or a form: one broken escape made the strict decoder give the whole value back raw, while `qs` and others decode what they can | Values are also read the lenient way. |
+| 10 | Reading | multipart with a 250-character boundary, with two `boundary` parameters, or with the payload as a field name | Long boundaries are accepted, every boundary named is tried, field names are values. |
+| 11 | Reading | the text of an XML element, and a quote written `&apos;` | XML bodies are scanned for element text and attribute values, references resolved. |
+| 12 | Reading | a GraphQL argument written in the query text, with the quote as `\u0027` | String arguments in a GraphQL document are values, escapes resolved. |
+| 13 | Reading | a header sent twice (Node keeps the first of some, joins others), and a value in a trailer | Every line of a repeated header and every trailer is a value. |
+| 14 | Shell | `spawn(line, null, { shell: true })` | A `null` argument list is read as none. |
+| 15 | Shell | `spawn('env', ['sh', '-c', line])` | A shell is looked for among the arguments too. |
+| 16 | Shell | `spawn('convert', value.split(' '))` with an option in the value | The words of a value are matched as a run of arguments. |
+| 17 | Files | `fs.openAsBlob`, `chmod` on a climbing path, a path given as bytes | Hooked; a `Buffer` or typed array is read as its text. |
+| 18 | SQL | `node:sqlite` used without `guard()` | Hooked automatically on Node 26 and later, where loading it prints no warning. |
+| 19 | Outbound | a tab inside the host, a control character before the scheme: URL parsing drops both | The host is read after the same clean-up. |
+| 20 | Outbound | the application resolves the name with `dns.lookup` and dials the address | What a name from the request resolved to counts as chosen by the request. |
+| 21 | Rate limit | `/LOGIN` on a router that ignores case | Path patterns ignore case. |
+| 22 | Rate limit | a client that sends each request from a new address in its IPv6 /64 | IPv6 clients are counted by /64. |
+| 23 | Adapters | the same reading gaps through real parsers: busboy, body-parser with UTF-7, `qs` and Fastify's query parser with a broken escape, parsers that take any type, `c.req.json()` under another type | Fixed by 5, 7, 9 and 10; the tests stay per adapter because each parser fails its own way. |
+| 24 | Demo | a tab inside the address of the internal service | Fixed by 19. |
+
+Forty-eight attempts in all; most fixes close several.
+
+The largest single finding is the first. A handler that reads its body with `req.on('data')` and `req.on('end')`, which is every hand-written Node server and several body parsers, ran its query outside the request context: the sink saw no request and did nothing. Nothing in the earlier rounds could find it, because they called the detectors with the value in hand.
+
+### What did not work
+
+- **Context:** `stream.pipeline` and `stream.finished` callbacks, `events.once`, response `finish` and `close`, `then` on a promise made at startup.
+- **Reading:** UTF-16 by charset or by byte order mark, a payload spread over path segments or percent-encoded in one, an absolute-form request target, a gzip body of two members, the same JSON key twice.
+- **Sinks:** `require()` of a request path, Drizzle `sql.raw` over a guarded driver, JavaScript in `$where`, a pipeline with `$lookup`; for outbound, fullwidth digits, circled letters that spell `localhost`, a percent-encoded host, backslashes for slashes, the host `0`, a raw TCP connection.
+- **Rate limits and lists:** a trailing or doubled slash, a dot segment, a percent-encoded letter, a new query each time; forged `X-Forwarded-For`, `X-Real-IP`, `Forwarded`, `CF-Connecting-IP` and `True-Client-IP`, with no proxy trusted and with one; a denied address as IPv4-mapped IPv6; `/public/..%2f.env`, `/public/%2e%2e/.env`, backslashes and double encoding against an allow list of `/public/**`.
+- **Time budget:** a request padded to the largest head Node accepts still meets every rule.
+- **Demo:** a line break for `;`, the server action called in React's reply format, password guesses that alternate a forged address and a trailing slash.
+
+### What is left, as limits
+
+| Case | What gets through |
+|---|---|
+| `prod-x-016` | a command run in a worker thread, which has its own unhooked builtins |
+| `prod-x-042` | a line of an uploaded file used in a query |
+| `prod-x-046` | a value inside code given to `node -e` |
+| `prod-x-047` | a function taken from `child_process` before `install()` ran |
+| `prod-x-051` | `fs.stat` on a climbing path, which tells whether a file exists |
+| `prod-x-066` | a UDP datagram to a host the request named |
+| `prod-x-067` | an internal URL fetched through a forward proxy |
+
+Each is in `limits.md` with the reason, and each has a test that pins it, so the day one stops being true the test says so.
+
+### Found on the way
+
+The false-positive run that followed the round found one: `nosqli.sink` blocked a session lookup of connect-mongo, `expires: { $gt: new Date() }`, for any request that held JSON text with a `$gt` key. The story and the numbers are in [`benchmarks.md`](benchmarks.md); the fix is that an operand holding a `Date` or another instance belongs to the application.
+
+Wrapping `dns.lookup` lost the custom form `util.promisify` gives it: `promisify(dns.lookup)` answered with the address alone instead of `{ address, family }`. The wrapper now carries the original's promisified form.
