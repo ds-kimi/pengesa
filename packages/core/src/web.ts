@@ -10,6 +10,8 @@ interface WebGlobals {
   ) => { decode(input?: Uint8Array): string };
   performance?: { now(): number };
   atob(data: string): string;
+  /** Used only by stores that speak HTTP (Upstash), and only when called. */
+  fetch?: unknown;
   console: {
     log(...data: unknown[]): void;
     error(...data: unknown[]): void;
