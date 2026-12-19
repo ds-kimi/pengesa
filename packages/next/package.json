@@ -1,0 +1,19 @@
+{
+  "name": "@pengesa/next",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Next.js adapter.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./edge": "./src/edge.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@pengesa/core": "workspace:*",
+    "@pengesa/node": "workspace:*",
+    "@pengesa/rules": "workspace:*"
+  }
+}

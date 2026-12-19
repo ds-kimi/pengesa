@@ -1,0 +1,16 @@
+{
+  "name": "@pengesa/ai",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Optional offline AI tooling, used through the CLI only.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@pengesa/core": "workspace:*"
+  }
+}

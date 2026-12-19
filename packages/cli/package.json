@@ -1,0 +1,20 @@
+{
+  "name": "@pengesa/cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Command line: init, doctor, dashboard, report, replay, ai.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./bin": "./src/bin.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@pengesa/core": "workspace:*",
+    "@pengesa/node": "workspace:*",
+    "@pengesa/rules": "workspace:*",
+    "@pengesa/ai": "workspace:*"
+  }
+}

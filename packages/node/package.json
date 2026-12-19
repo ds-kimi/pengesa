@@ -1,0 +1,16 @@
+{
+  "name": "@pengesa/node",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Sink layer for Node: builtins and database drivers.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@pengesa/core": "workspace:*"
+  }
+}

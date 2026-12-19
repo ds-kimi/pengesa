@@ -4,7 +4,9 @@ dist/
 .next/
 coverage/
 *.log
+*.tgz
 .env*
 .DS_Store
 # local planning files, not part of the project
 docs/handoff/
+packages/pengesa/LICENSE
