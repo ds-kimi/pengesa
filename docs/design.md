@@ -273,6 +273,30 @@ Notes:
 
 - On Next 15 the middleware runs in the Edge sandbox even on a Node server: it sees neither the registry nor the context. Nothing needs it to, because the request layer is at dispatch. On Next 16 `proxy.ts` runs in the server process and sees both.
 - Vercel stays unproven (note 2). The wrappers are the documented path there until the owner allows a test deployment.
-- A sink block inside a route handler reaches the client as the framework's own 500 unless something converts it. Since the dispatch layer owns the response object, the adapter can turn a recorded sink block into a 403 when headers are not yet sent. Not yet measured; lot V does it.
+- A sink block inside a route handler reaches the client as the framework's own 500 unless something converts it. Since the dispatch layer owns the response object, a sink block answers 403 itself when headers are not yet sent, and the response object is then made inert so the framework's error page is discarded. Measured in the vertical slice (below).
+
+### The vertical slice (2026-12-19)
+
+One attack carried through every layer on Next 16.5.3 (`next start`, Turbopack build, `cacheComponents` on), `pg` 8.23.1 and Postgres 17 in Docker, with the package installed from its tarball. The end-to-end test (`pnpm test:e2e`) runs the same build in block mode, in monitor mode and under `PENGESA_MODE=off`.
+
+| Where the injection arrives | Block mode | Notes |
+|---|---|---|
+| Route handler, query string, automatic hook | 403, query not run | |
+| Route handler, query string, `guard()` | 403, query not run | the route bundle carries its own copy of the library and shares the registry |
+| Route handler, JSON body | 403, query not run | body captured as the handler reads it |
+| Server action (form post) | 403, action result unchanged | multipart body |
+| Server component under `cacheComponents` | 200, no row rendered, query not run | the static shell is sent before the query, so the status cannot change (D16) |
+
+The same input through a parameterised query passes; quoted input that stays inside its string (`DROP TABLE users; -- or 1=1`) passes through the vulnerable query; monitor mode logs one event and lets the query run; `PENGESA_MODE=off` hooks nothing.
+
+Decisions taken while building it:
+
+- **`sqli.sink` ships as `preview`.** Block mode alone does not make it block; the slice sets `rules: { 'sqli.sink': 'block' }`. It is promoted to `stable` only when the Postgres tokenizer has passed D18.
+- **A sink block answers at once.** The sink writes the 403 and then raises the error (or rejects, or calls the driver callback with it, whichever way the driver reports its own errors). An application that catches the error cannot turn the response back into a 200. When the response has already started, nothing is written and only the dangerous call is prevented.
+- **Dispatch stays synchronous unless the request layer has work.** With no request rule, rate limit or deny list, the `request` event is emitted in the same tick, inside the context. Otherwise it is emitted after the engine has decided, which is asynchronous because rate-limit stores are.
+- **A query is checked once per request.** `pg` passes the same text through `Pool.query` and `Client.query`, and `guard()` can sit on top of the automatic hook; the second sight of the text last allowed is skipped, so monitor mode logs one event per query.
+- **`Pool.connect` callbacks are bound to the request that asked.** A callback that waited in the pool's queue otherwise runs in the context of the request that released the client.
+- **Structure check.** A request value found in the query is harmless when it stays inside one token: inside a string, quoted name or comment without touching the delimiters, or as one word or number (a sign and a number count as one). Anything else is reported, including a value that swallows the developer's closing quote through an escape pair (`\'` in an `E''` string, or a trailing `'` that pairs with the closing one) and a value that opens a nested block comment. When a present value contains a backslash, the query is also read as Postgres reads it with `standard_conforming_strings = off`. Values of one character and values made only of letters, digits and `_` are not examined.
+- **Value forms looked for** (D14): as sent, percent-decoded (repeatedly), unicode- and entity-decoded, base64-decoded when the result is text, the leaves of a value that is JSON, each of those trimmed, lowercased and uppercased, and each path segment. At most 4,000 forms per request; values over 8 KB are matched as sent only.
 
 Not covered by these measurements: Node 22 and 24, Linux and Windows, Vercel, Workers, HTTP/2 servers, and `worker_threads`.
