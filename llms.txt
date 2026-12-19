@@ -1,0 +1,24 @@
+# pengesa
+
+> pengesa is a security layer that runs inside your web app and stops attacks at the dangerous call, with no account and no external service.
+
+It watches the calls an attack needs (SQL and NoSQL queries, shell commands, file paths, outbound requests) and blocks one only when a value from the request changes what the call does. It sets up with one command (`npx pengesa init`) for Next.js 15 and 16, Express, Fastify and Hono, on Node 22, 24 and 26 and on Edge runtimes (request layer only). It starts in monitor mode, fails open, has zero runtime dependencies, sends no telemetry, and is open source under Apache-2.0.
+
+## Docs
+
+- [README](README.md): install, first run, configuration
+- [Design](docs/design.md): the decisions and the reason for each
+- [Threat model](docs/threat-model.md): what is defended, against whom
+- [Limits](docs/limits.md): what it does not catch, one case at a time
+- [Measurements](docs/benchmarks.md): agreement with Postgres, MySQL and SQLite, false positives on real applications, cost per request
+- [Bypass log](docs/bypass-log.md): every attempt to get past it, including the ones that worked
+
+## Examples
+
+- [Demo shop](examples/demo/README.md): a vulnerable Next.js shop, attacked with pengesa off, in monitor mode and in block mode by `pnpm demo`
+
+## Optional
+
+- [Press kit](docs/press.md): descriptions, fact sheet with sources, captions
+- [Media](docs/media/README.md): demo GIF and videos with alt text
+- [Brand](brand/README.md): logo files, colours, fonts, licence (CC BY 4.0)
