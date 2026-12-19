@@ -248,6 +248,9 @@ Where each build has been run:
 - **Advisories without a rule are not checked by `doctor`.** It warns only for the ones the rule pack covers (CVE-2025-29927, CVE-2025-55182, CVE-2026-29057). `npm audit` covers the rest. The React server runtime vendored inside `next` has no version of its own and is not checked.
 - **`init` guesses the host from files.** An app deployed to Vercel or Cloudflare without `vercel.json`, `.vercel/` or a wrangler config gets no proxy file unless `--edge` is passed.
 - **`replay` cannot see what the app does with a value.** A case without a `sink` is judged by the request layer only, which flags and never blocks injections. Sink calls of kinds with no hook in a running app (`html`, `template`, `log`, `assign`) are reported, never blocked.
+- **Events can be lost on the way out.** Sinks other than stdout send in the background. Past 1000 queued events new ones are dropped and counted; a batch the endpoint refuses is reported and not sent again; a process that exits, or a serverless instance that freezes, before the next flush loses its queue unless the app calls `flush()` (with `waitUntil` on serverless). stdout is written at once and stays the record.
+- **The dashboard shows one machine.** It reads files on the machine it runs on and events posted to its loopback port. Instances elsewhere need their own file or a webhook to a collector the user runs. It keeps the latest 5000 events in memory and shows the latest 300 rows; the file keeps the rest.
+- **Allow snippets are proposals.** The dashboard and the report propose an `allow` entry for a path and the rules that matched; whether the event was a false positive is the reader's call.
 
 ## What blocking means
 
