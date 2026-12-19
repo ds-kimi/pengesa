@@ -4,7 +4,7 @@ import type { Mode } from '@pengesa/core';
 import { rulesFor } from '@pengesa/rules';
 import { readStatus } from '../doctor/status.ts';
 import { installedVersions } from '../doctor/versions.ts';
-import type { Io } from '../report.ts';
+import type { Io } from '../output.ts';
 import { loadConfig } from './config.ts';
 import { judge } from './judge.ts';
 import { loadCases } from './load.ts';

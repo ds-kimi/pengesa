@@ -8,3 +8,4 @@ export {
   truncate,
 } from './redact.ts';
 export { type EventSink, emitEvent, stdoutSink } from './sink.ts';
+export * from './sinks/index.ts';

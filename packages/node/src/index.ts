@@ -7,6 +7,7 @@ export {
   type RequestContext,
   runWithContext,
 } from './context/context.ts';
+export { DEFAULT_EVENTS_FILE, type FileSinkOptions, fileSink } from './events/file.ts';
 export { type InstallOptions, install, startupLine } from './install.ts';
 export { describeHook, type HookReport, hookReport } from './runtime/hooks.ts';
 export type { Runtime } from './runtime/runtime.ts';

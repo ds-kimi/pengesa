@@ -1,7 +1,7 @@
 import { knownVulnerabilities, type Versions } from '@pengesa/rules';
+import type { Line } from '../output.ts';
 import type { Project } from '../project/detect.ts';
 import { installedVersion } from '../project/manifest.ts';
-import type { Line } from '../report.ts';
 
 const SERVER_DOM = [
   'react-server-dom-webpack',

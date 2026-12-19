@@ -1,11 +1,13 @@
 import { VERSION } from '@pengesa/core';
+import { DASHBOARD_HELP, dashboard } from './dashboard/dashboard.ts';
 import { DOCTOR_HELP, doctor } from './doctor/doctor.ts';
 import { HELP } from './help.ts';
 import { INIT_HELP, init } from './init/init.ts';
+import type { Io } from './output.ts';
 import { REPLAY_HELP, replay } from './replay/replay.ts';
-import type { Io } from './report.ts';
+import { REPORT_HELP, report } from './report/report.ts';
 
-export type { Io } from './report.ts';
+export type { Io } from './output.ts';
 
 type Command = (argv: readonly string[], io: Io, cwd: string) => number | Promise<number>;
 
@@ -13,6 +15,8 @@ const COMMANDS: Record<string, [Command, string]> = {
   init: [init, INIT_HELP],
   doctor: [doctor, DOCTOR_HELP],
   replay: [replay, REPLAY_HELP],
+  dashboard: [dashboard, DASHBOARD_HELP],
+  report: [report, REPORT_HELP],
 };
 
 function help(topic: string | undefined, io: Io): number {

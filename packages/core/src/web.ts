@@ -10,8 +10,11 @@ interface WebGlobals {
   ) => { decode(input?: Uint8Array): string };
   performance?: { now(): number };
   atob(data: string): string;
-  /** Used only by stores that speak HTTP (Upstash), and only when called. */
+  /** Used only by stores and event sinks that speak HTTP, and only when called. */
   fetch?: unknown;
+  setTimeout(callback: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+  AbortSignal?: { timeout(ms: number): unknown };
   console: {
     log(...data: unknown[]): void;
     error(...data: unknown[]): void;

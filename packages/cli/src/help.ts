@@ -8,6 +8,8 @@ Commands:
   init       Set pengesa up in this app, in monitor mode
   doctor     Check versions, hooks and settings of this app
   replay     Replay recorded requests and show what would be blocked
+  dashboard  Watch events live on a local page
+  report     Write a Markdown summary of a period
   help       Show this help, or the help of a command: pengesa help init
   version    Print the version
 

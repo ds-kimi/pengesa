@@ -1,8 +1,8 @@
 import { describeHook } from '@pengesa/node';
 import type { StatusSnapshot } from '@pengesa/node/internal';
+import type { Line } from '../output.ts';
 import type { Project } from '../project/detect.ts';
 import { declares } from '../project/manifest.ts';
-import type { Line } from '../report.ts';
 
 /**
  * One line per hook, in the words of the startup line. A driver that is
