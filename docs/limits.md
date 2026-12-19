@@ -217,6 +217,31 @@ The check is built so that a value the application escaped correctly is never re
 - **The configuration of the first install wins.** A preload file (`node --import ./pengesa.mjs`) installs first; `pengesa(config)` in the app then keeps that installation and does not read its own `config`.
 - **NestJS on Fastify** is documented but not covered by a test.
 
+## Hono adapter and the Fetch entry
+
+Where each build has been run:
+
+| Runtime | Build | Verified by |
+|---|---|---|
+| Node 22 to 26, `@hono/node-server`, Hono 4 and 5 | Node: request layer at dispatch, sink layer | `packages/hono/test` |
+| workerd (Cloudflare Workers) | Edge: request layer, `safeFetch` | Miniflare, `packages/hono/test/edge.test.ts` |
+| Bun 1.5, Deno 2.9 | Edge | in-process (`app.request`), `packages/hono/test/e2e` |
+| Vercel Edge, Netlify, Fastly | Edge | not verified |
+
+- **Bun and Deno run the request layer only.** No sink is hooked there, even where the runtime emulates Node modules (see design). The code that reads the client address on Bun and Deno was checked against stand-ins for their APIs; a server started with `Bun.serve` or `Deno.serve` was not driven over the network.
+- **`safeFetch` judges a host by its text.** There is no DNS lookup on these runtimes, so a public name that resolves to a private address passes, and so does a redirect from a public host to a private one (`fetch` follows it inside the runtime). Calls made with the plain `fetch` are not checked at all. On Node the connect-level check covers all of this and `safeFetch` returns the plain `fetch`.
+- **The client address on Workers** is `cf-connecting-ip`, read only when the runtime says it is workerd. Behind another proxy in front of Cloudflare, or in `wrangler dev` with no Cloudflare edge, pass `clientIp`.
+- **On Deno the kill switch needs `--allow-env`** (or `--allow-env=PENGESA_MODE`). Without it `PENGESA_MODE` is not read, rather than prompting at startup or throwing.
+- **Recipes without a client address.** React Router's middleware gets a `Request` and no address, so its recipe counts no rate limit unless the server passes one through `context`. SvelteKit, Nuxt and Astro give one.
+- **A React Router app without a splat route** never runs root middleware for a URL no route matches: a scanner's probes go unseen.
+- **Astro pages that are prerendered** never reach middleware at request time.
+
+## Shared rate-limit stores
+
+- **A store that fails lets the request through** and reports the error (`PENGESA_STORE` for Upstash, the client's own error for Redis). A Redis client that queues commands while it reconnects (ioredis does by default) makes requests wait for it; set `maxRetriesPerRequest` and a command timeout on the client.
+- **`KvStore` is best effort.** Two hits read at the same moment count as one, and a count written in one location takes up to a minute to reach the others. It slows a client down; it is not an exact limit.
+- **Redis and Upstash** were tested against a stand-in server that speaks the Redis protocol and the Upstash REST format, with the real ioredis 6.2 and node-redis 6.4 clients. Docker was not available to run a real Redis. KV was tested against Miniflare's namespace.
+
 ## Command line
 
 - **`doctor` knows only what the running app wrote.** With no status file it checks versions only. The file is written by default in development; in production it needs `PENGESA_STATUS_FILE`, and on a host with a read-only or per-instance disk (Vercel, Workers) there is none to read. Several instances each write their own.
