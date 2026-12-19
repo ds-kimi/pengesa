@@ -148,6 +148,8 @@ A filter is reported when it holds an operator (`$ne`, `$gt`, `$where`...) that 
 
 - **Operators the application adds itself** around a request value (`{ name: { $regex: value } }`) are the developer's. A request value that is a dangerous regular expression is not found.
 - **Values the application changes** before the query (a number rounded, a string trimmed) no longer match the request, and the operator is then taken as the developer's.
+- **Values the application converts** to something a request cannot hold (`new Date(value)`, `new ObjectId(value)`) make the operand the application's, even under an operator the request named: `{ createdAt: { $gt: new Date(req.body.from.$gt) } }` is not reported. Without this, every filter that compares with a date (a session store does on each request) matched any request that named the same operator.
+- **An operator with no constant under it** (`{ $ne: null }`, `{ $in: [] }`) is reported whenever the request names that operator, whoever wrote it. A route whose own filter has `deletedAt: { $ne: null }` and whose client sends a field named `...[$ne]` is blocked: the request is an injection attempt by its shape, though not a working one.
 - **Other document databases** (CouchDB, DynamoDB, Firestore) have their own operators; only MongoDB's are known.
 
 ## Outbound requests

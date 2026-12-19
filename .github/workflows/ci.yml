@@ -51,6 +51,23 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:e2e
 
+  budgets:
+    name: Overhead, bundle size and start-up budgets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm bench
+      - run: pnpm build
+      - run: pnpm budgets
+
   demo:
     name: Demo shop attacked in three modes
     runs-on: ubuntu-latest

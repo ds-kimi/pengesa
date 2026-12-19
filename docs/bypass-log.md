@@ -247,4 +247,6 @@ Each is in `limits.md` with the reason, and each has a test that pins it, so the
 
 ### Found on the way
 
+The false-positive run that followed the round found one: `nosqli.sink` blocked a session lookup of connect-mongo, `expires: { $gt: new Date() }`, for any request that held JSON text with a `$gt` key. The story and the numbers are in [`benchmarks.md`](benchmarks.md); the fix is that an operand holding a `Date` or another instance belongs to the application.
+
 Wrapping `dns.lookup` lost the custom form `util.promisify` gives it: `promisify(dns.lookup)` answered with the address alone instead of `{ address, family }`. The wrapper now carries the original's promisified form.

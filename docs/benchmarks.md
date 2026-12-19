@@ -55,6 +55,28 @@ No response was a 403 and none was a 5xx. No query ran without a request context
 
 What this does not show: both applications parameterise their queries, as most do, so the request text rarely reaches the query text at all. The run shows that the hook, the context and the capture do not disturb a real application. Whether a value that *does* reach the query text is judged correctly is what the differential test above is for.
 
+### Again, with every sink and every rule that can block (round 5)
+
+The run above had one sink. This one is the finished product: three applications in `block` mode with all five sink rules (`sqli.sink`, `shell.sink`, `path.sink`, `ssrf.sink`, `nosqli.sink`), `input.untracked`, and every CVE, protocol, probe and origin rule set to `block`; the hooks on `child_process`, `fs`, outbound connections and the database driver all installed. The signature rules of the request layer (`*.request`) stay flags, as they are for every user.
+
+Each application was driven by a script through its HTTP interface (forms, JSON API, GraphQL, multipart uploads, pages), with twelve awkward texts wherever text is accepted: the six above plus `SELECT the best plan & save $5 | today`, `../relative/path or ./notes.txt`, `see http://localhost:3000/docs and https://example.com/a?b=c#d`, `{"$gt": "a json-looking note"}`, `<b>bold</b> & <i>italic</i>` and `` $(date) `backticks` ${template} ``. Then the same script ran against the same build with `PENGESA_MODE=off`, on a fresh database, and the status of every answer was compared.
+
+| Application | Stack | Requests | Sink calls seen | Blocked | Answers that differ from `off` |
+|---|---|---|---|---|---|
+| hackathon-starter 10.0.0 | Express 5.3.0, Mongoose 9.13.6, connect-mongo 6.0.0 | 290 | 1,414 MongoDB, 3,658 `fs`, 13 connections | **0** | 0 |
+| Umami 3.5.1 | Next 16.4.6, Prisma 7 with the `pg` adapter | 619 | 4,584 queries, 1,284 `fs` | **0** | 0 |
+| Payload 4.0.0-beta.15, blank template | Next 16.5.0, Drizzle on `pg` | 277 | 3,476 queries, 552 `fs`, 1 command | **0** | 0 |
+
+hackathon-starter: sign-up, profile and password changes, login with a wrong and a right password, contact form, password reset, a file upload, two pages that fetch from other sites, account deletion, twelve times over. Umami: websites, teams and users created and renamed, 40 tracked page views and events, every metric of three websites with the texts as filters and searches, the list endpoints, 63 pages. Payload: first user, ten users and ten uploads created and edited, tags and folders, `where` filters with every operator, GraphQL with the text in variables and inline, admin pages with searches, deletes, logout and login.
+
+**The first pass was not clean.** On hackathon-starter, a request with `{"$gt": "a json-looking note"}` in any field was blocked by `nosqli.sink`, five times in 290 requests, in the session store and not in the route: connect-mongo looks every session up with `expires: { $gt: new Date() }`, and the check took the developer's `$gt` for the one named in the request, because a `Date` gave it no constant to compare. Fixed: an operand that holds anything a request cannot (a `Date`, an `ObjectId`, any instance) was built by the application. The numbers in the table are from the run after the fix.
+
+The request layer flagged 4, 67 and 26 requests in the three runs, all under `sqli.request` and `nosqli.request`, for the texts `name = 'ada' OR role = 'admin'` and `{"$gt": ...}`: the signatures cannot tell a note that looks like an attack from an attack, which is why they do not block.
+
+The demo shop's own check is part of `pnpm demo`: five ordinary visits in each mode, with every rule the demo turns on, and no event.
+
+What this does not show: the three applications parameterise their queries, so the remark above holds here too. The scripts speak HTTP; no browser ran the client-side code. One machine, one run each. The sink counts come from the status file each server writes every few seconds, so Umami's stop a little short of its last requests.
+
 ## What does it cost?
 
 **Per query**, in isolation (`pnpm bench`, `packages/core/bench/sql.bench.ts`):
@@ -99,7 +121,48 @@ On a page: Next 16.5.3, production build, `next start`, a dynamic page that read
 
 The two rounds disagree on which is faster: the cost is below what this method resolves, about 0.1 ms. The hook stays in the defaults.
 
-Not measured yet: throughput under concurrent load, memory, cold start, Node 22 and 24, Linux, the `child_process` and connect hooks on their own.
+**The request layer, as it ships** (`packages/rules/bench/request.bench.ts`): every rule of the default pack, a rate limit and an allow list, one `inspect()` call:
+
+| Request | Mean | p99 |
+|---|---|---|
+| GET with a query, a cookie and a referer | 0.031 ms | 0.037 ms |
+| Form POST, 3 fields | 0.045 ms | 0.050 ms |
+| JSON POST, 30 fields | 0.087 ms | 0.105 ms |
+| GET carrying two attacks, encoded twice | 0.033 ms | 0.036 ms |
+| JSON POST, 600 fields | 0.88 ms | 1.07 ms |
+
+The budget of 0.5 ms at p99 holds for the first three with room to spare; the benchmark fails when one of them goes over it. A body of 600 fields is past what the budget promises and has one of its own, 5 ms.
+
+**A hooked call inside a request** (`packages/node/bench/hooks.bench.ts`), against the same call through the function as it was before the hook, both doing the real work:
+
+| Call | Without the hook | With it | Difference |
+|---|---|---|---|
+| `better-sqlite3` `prepare`, parameterised | 0.0045 ms | 0.0059 ms | 0.0014 ms |
+| `fs.readFileSync`, 256 bytes | 0.0109 ms | 0.0119 ms | 0.0010 ms |
+| First query of a request that holds one of its values | 0.0041 ms | 0.0418 ms | 0.038 ms |
+
+The last row is paid once per request and only when a query holds text that a request value also holds: that is when the values are turned into the forms that are looked for. It was 0.013 ms before round 5; reading a request every way an application might costs the difference. The benchmark fails over 0.005 ms for the first two rows and 0.1 ms for the third.
+
+**Start-up** (`pnpm budgets`, median of 15 fresh processes, from the first `import` to protected):
+
+| | Time |
+|---|---|
+| Node: import `pengesa/node`, `install()` with every hook | 36 ms |
+| Edge build: import `pengesa/fetch`, build the guard, inspect the first request | 29 ms |
+
+About 30 ms of each is loading and compiling the module, and 14 ms of that on Node is Node's own `http`, `http2`, `zlib` and `dns`, which a server loads anyway. `install()` itself takes 6 ms. With database drivers on disk the automatic hook loads each one to patch it, which moves the application's own loading of them forward and adds nothing.
+
+**Size on Edge** (`pnpm budgets`): each Edge entry bundled alone into one file, minified, with the application's framework left out:
+
+| Entry | Minified | gzip |
+|---|---|---|
+| `pengesa/next` (Edge build) | 50.7 kB | 19.2 kB |
+| `pengesa/hono` (Edge build) | 51.4 kB | 19.5 kB |
+| `pengesa/fetch` | 50.4 kB | 19.1 kB |
+
+**What CI holds.** The job `budgets` runs `pnpm bench`, whose files assert the limits quoted above, then `pnpm budgets` on the built package: 60 kB gzip per Edge entry, 150 ms to start on Node and 100 ms on Edge. The time limits are set several times above what a laptop measures, because a shared runner is slower and uneven: they catch a change that doubles a cost, not one that adds a tenth.
+
+Not measured: throughput under concurrent load, memory, Node 22 and 24, Linux, the `child_process` and connect hooks on their own (a process start or a TCP handshake costs a thousand times what the check does), and a cold start inside a real Edge runtime, which adds the host's own start to the numbers above.
 
 ## Do the MySQL and SQLite tokenizers agree with their engines?
 
