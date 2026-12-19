@@ -55,7 +55,7 @@ describe('builtin sinks in Next 16, block mode', () => {
   it('runs the three calls for ordinary values', async () => {
     expect(await (await call('exec', 'hello')).json()).toEqual({ out: 'hello\n' });
     expect(await (await call('read', 'notes.txt')).json()).toEqual({ out: 'notes\n' });
-    expect(server.events()).toEqual([]);
+    expect(server.sinkEvents()).toEqual([]);
   });
 
   it('blocks a shell injection before the command runs', async () => {
@@ -78,7 +78,7 @@ describe('builtin sinks in Next 16, block mode', () => {
 
   it('reported each block once, under its rule', () => {
     const rules = server
-      .events()
+      .sinkEvents()
       .flatMap((event) =>
         (event.findings as Array<{ ruleId: string }>).map((finding) => finding.ruleId),
       );
@@ -97,7 +97,7 @@ describe('builtin sinks in Next 16, monitor mode', () => {
       expect(await (await call('fetch', `${internalUrl}/admin`)).json()).toEqual({
         out: 'INTERNAL',
       });
-      expect(server.events()).toHaveLength(3);
+      expect(server.sinkEvents()).toHaveLength(3);
     } finally {
       await server.stop();
     }

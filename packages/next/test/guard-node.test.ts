@@ -73,6 +73,22 @@ describe('guardRoute without dispatch', () => {
     expect(events[0]?.findings[0]).toMatchObject({ ruleId: 'csrf.origin', key: 'origin' });
   });
 
+  it('refuses Origin: null unless the app lists it (CVE-2026-27978)', async () => {
+    const res = (await route(
+      post('/api/users', { name: 'ada' }, { origin: 'null' }),
+      {},
+    )) as Response;
+    expect(res.status).toBe(403);
+    const allowed = guardRoute(async () => new Response('ok'), { allowedOrigins: ['null'] });
+    expect(((await allowed(post('/x', {}, { origin: 'null' }), {})) as Response).status).toBe(200);
+  });
+
+  it('does not check the origin of a GET, which a link can send', async () => {
+    const get = guardRoute(async () => new Response('ok'));
+    const request = new Request('http://app.test/x', { headers: { origin: 'https://evil.test' } });
+    expect(((await get(request, {})) as Response).status).toBe(200);
+  });
+
   it('accepts the own origin of the app and the ones it lists', async () => {
     const own = (await route(
       post('/api/users', { name: 'ada' }, { origin: 'http://app.test' }),
