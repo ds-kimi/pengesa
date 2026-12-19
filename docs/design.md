@@ -300,3 +300,21 @@ Decisions taken while building it:
 - **Value forms looked for** (D14): as sent, percent-decoded (repeatedly), unicode- and entity-decoded, base64-decoded when the result is text, the leaves of a value that is JSON, each of those trimmed, lowercased and uppercased, and each path segment. At most 4,000 forms per request; values over 8 KB are matched as sent only.
 
 Not covered by these measurements: Node 22 and 24, Linux and Windows, Vercel, Workers, HTTP/2 servers, and `worker_threads`.
+
+### Proof of the slice (2026-12-19)
+
+The slice was then held to D18. The numbers are in `docs/benchmarks.md`, the attempts in `docs/bypass-log.md`, what is left in `docs/limits.md`.
+
+- **Differential test.** 43,271 values from libinjection, PayloadsAllTheThings, sqlmap's tamper scripts and our own attempts, in 21 query contexts, judged by Postgres 17: no structure change went unreported except single tokens, which are allowed by design. The hand-written tokenizer stays; the WASM fallback of D4 is not needed for Postgres.
+- **False positives.** Umami and Payload in block mode through their normal flows: no block in 6,376 queries.
+- **Cost.** Under a microsecond for a parameterised query; about 0.2 ms per request on a route that queries the database.
+
+Changes it forced:
+
+- **A value is also looked for in its escaped forms** (quotes doubled, backslash-escaped, `LIKE`-escaped). Escaping that is wrong for the place is the common real bug, and the query then holds the escaped text.
+- **The reading of backslashes follows the server.** The `pg` hook reads `standard_conforming_strings` from the connection's parameter status. While unknown, a query that holds a backslash is read both ways.
+- **Forms added:** Unicode NFC and NFKC, whitespace collapsed. Values are kept as sent before any transformed form, so padding cannot push a plain payload past the cap of 4,000.
+- **New rule `input.untracked`** (`preview`). A request that went over a capture limit (1,000 values per source, 4,000 forms, the body cap, a compressed body that cannot be read in full) and then runs a query is reported once. It turns a silent gap into an event, and into a block for those who set it so.
+- **Compressed bodies** (`gzip`, `deflate`, `br`) are inflated before values are read, with the output capped at the body cap.
+- **An occurrence that overlaps a harmless one is ignored** when every string and comment in the query is closed. This is what keeps `it''s` from being reported for the `'s` after its first quote.
+- **`sqli.sink` stays `preview`.** The Postgres dialect now has the evidence D18 asks for. D15 also asks for a release in real traffic before promotion.
