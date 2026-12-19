@@ -1,9 +1,9 @@
 import { INTERNAL_SECRET } from '../internal.mjs';
-import { login, postAction } from './abuse.mjs';
+import { postAction } from './abuse.mjs';
 
 // The attacks of the other two files again, each changed in one way meant
 // to slip past a guard: another separator, another spelling of an address,
-// another way to call the same code, another address to be counted under.
+// another way to call the same code. `forged.mjs` has the one for the login.
 
 /** Calls the server action of `page` the way the page's own JavaScript does. */
 async function callAction(shop, page, fields) {
@@ -17,16 +17,6 @@ async function callAction(shop, page, fields) {
   form.set('0', '["$K1"]');
   const headers = { origin: shop.url, 'next-action': id };
   return fetch(`${shop.url}${page}`, { method: 'POST', body: form, headers });
-}
-
-/** One guess sent to a spelling of the login path, under a made-up client address. */
-async function guess(shop, password, i) {
-  const res = await fetch(`${shop.url}/api/login${i % 2 ? '/' : ''}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-forwarded-for': `198.51.100.${i}` },
-    body: JSON.stringify({ email: 'admin@shop.test', password }),
-  });
-  return res.status === 200;
 }
 
 export const EVASION = [
@@ -58,12 +48,7 @@ export const EVASION = [
       return (await (await fetch(`${shop.url}/api/cart`)).json()).discount === 90;
     },
   },
-  {
-    name: 'Password guessing, forged addresses',
-    rule: 'ratelimit',
-    run: async (shop) => {
-      let found = (await login(shop, 'wrong')) || false;
-      const list = ['123456', 'password', 'qwerty', 'letmein', 'dragon', 'monkey', 'sunshine'];
+];
       for (const [i, password] of list.entries()) found = (await guess(shop, password, i)) || found;
       return found;
     },
