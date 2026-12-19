@@ -1,0 +1,232 @@
+# Design
+
+The decisions behind pengesa, each with its reason, so that any of them can be argued with. Background is in `docs/research.md`; what is and is not covered is in `docs/threat-model.md`.
+
+A decision that changed after it was first written carries an **Amended** note with the date and the reason.
+
+## Goal
+
+An open-source, permissively licensed security layer that lives inside a web app. It detects real attacks as they happen and stops them, with nothing to sign up for and no external service. `npm install`, one command, monitor mode first, then block.
+
+Next.js is the flagship target (App Router, proxy/middleware, Edge and Node runtimes, Vercel and self-hosted). Express, Hono and Fastify ship at launch too.
+
+The bar: a security engineer respects it, a junior developer installs it in two minutes.
+
+## Constraints
+
+- Core runs on Edge runtimes: Web-standard APIs only, no `node:` imports, no `eval` or `new Function`, no dynamic WASM compile.
+- Fail open: an internal error in pengesa never breaks a request. It allows the request and logs the error.
+- Default mode is `monitor`. Nothing blocks until the user switches to `block`.
+- Kill switch: the environment variable `PENGESA_MODE=off|monitor` overrides the config at startup, so a bad block can be undone without a code change.
+- The published package has zero runtime dependencies and no vendored third-party code. `npm audit` cannot see vendored code, so the CLI and the dashboard are written without libraries. Frameworks are optional peer dependencies; database drivers are not declared at all.
+- Node 22, 24 and 26. Next.js 15 and 16.
+- No telemetry, no phone-home, no update check. The only outbound calls are the ones the user configures.
+
+## D1. Three layers, each blocks only what it can be sure of
+
+1. **Request layer.** Blocks only the unambiguous: known-CVE exploit shapes, scanner probes, protocol abuse, rate limits, deny lists. Generic injection patterns here only *flag* the request and attach the suspicious values to its context.
+2. **Sink layer** (Node runtime). Blocks at the dangerous call: SQL query, shell command, file path, outbound request. It blocks when a value that came from the current request appears in the sink argument **and changes its structure** (adds SQL tokens, shell operators, `../` segments, or resolves to a private address).
+3. **Developer layer.** Small helpers the user adds to their own code for what no library can infer: server action guards, schema validation, auth checks.
+
+Reason: request-side pattern matching is the source of both WAF false positives and WAF bypasses. A string like `O'Brien OR 1=1` in a blog comment is harmless until it reaches a query unescaped. Deciding at the sink removes most false positives and most encoding bypasses, because the sink sees the final decoded value. The one project that blocks request patterns by default and publishes its numbers measures 0.6 to 3.3% false refusals on legitimate input chosen to look suspicious (`docs/research.md`, ironwall).
+
+**Where the request layer runs.** On a Node server it runs at HTTP dispatch, installed from the same startup call as the sink layer, before the framework sees the request. It cannot be skipped by a middleware `matcher`, it sees the real socket address, and it is the only place a rule for CVE-2025-29927 can work. Middleware/proxy is used only where there is no Node server to hook (Edge runtimes). One install point on Node means one file for the user.
+
+**CVE rules never stop at a size cap.** They scan the body as a stream for the whole request on the vulnerable surface. Where a full scan is impossible (Edge with a hard limit), the rule's own over-cap policy applies: block when the installed framework version is vulnerable, flag otherwise.
+
+**Amended 2026-12-19.** Research found that "middleware did not run" is the most repeated bug shape in Next.js: at least eight advisories from CVE-2025-29927 to CVE-2026-154809 (`docs/threat-model.md`, "The middleware-bypass class"). Two additions follow:
+
+- On Edge, where the request layer has to live in middleware, it inherits every bug in that class. The support table says "request layer, subject to framework matcher bugs" for Edge instead of presenting the two placements as equal.
+- A request-layer rule `protocol.internal-header` refuses framework-internal headers that arrive from the network (`x-middleware-subrequest`, `x-middleware-invoke`, `x-invoke-*`, `x-now-route-matches`). It ships as `preview`, because some platforms set these headers on legitimate internal hops and that has to be measured first.
+
+## D2. Sink instrumentation: the wrapper is the primary path for databases, and a hook counts only once it has fired
+
+- Node builtins are patched in place at startup, followed by `module.syncBuiltinESMExports()`. Builtins are never bundled, so this is reliable.
+- Database drivers: `const db = guard(new Pool(...))` is the **documented primary path**. It always works: bundled code, ESM, any runtime.
+- Auto-hooking of drivers is on by default as a second net. Drivers are resolved with `createRequire` from the app root, never with a literal or variable `require` (both break Next builds).
+- **A hook is reported as active only after a real call has passed through it.** Until then it is "installed, not yet seen". The startup line, `pengesa doctor` and the dashboard all use these words. A bundled copy of a driver therefore shows up as "never seen", with the fix: use `guard()`.
+- Bundlers can load two copies of pengesa. All shared state (context store, hook registry, config) lives behind `globalThis[Symbol.for('pengesa')]`, and errors are recognised by a `code` property, never by `instanceof`.
+- Outbound requests are checked at **connect level** (`dns.lookup` and socket connect), not by replacing global `fetch`. The check sees the address that is actually dialled, which defeats DNS rebinding without pinning tricks, covers `http`, `https`, `fetch` and any client library, and does not collide with Next's, Sentry's or OpenTelemetry's own `fetch` patches.
+- `fs` is on Next's hottest path. Its hook does one boolean check and returns unless the current request carries a value that looks like a path (`..`, absolute path, encoded separators). It ships as `preview` and is dropped from the defaults if the benchmark shows a cost.
+
+Reason: silent partial protection is the worst outcome for a security tool. "Hook installed" and "hook working" are different facts: a driver that Next bundles reports a successful patch and never fires. None of the projects read in `docs/research.md` can tell the two apart; the ones that mention the problem tell the user to list the driver in `serverExternalPackages` and stop there.
+
+How others do it, for comparison: Zen and Patchborn rewrite modules as they load (`module.registerHooks`, `import-in-the-middle`), which needs a preload flag on the start command and, for Zen, standalone output on Next. Zen checks SSRF by wrapping the `lookup` option of each request and patching undici. Pengesa's bet is that patching builtins plus an explicit wrapper covers the same ground from `instrumentation.ts`, with no flag.
+
+## D3. Request context through AsyncLocalStorage
+
+The adapter stores the request's user-controlled values (query, path params, headers, cookies, parsed body) in an `AsyncLocalStorage`. Sinks read it. If there is no context (cron job, startup), sinks do nothing.
+
+Reason: it is what makes D1 possible without touching the user's code.
+
+The context starts at HTTP dispatch on Node, with no user code. Body values are added lazily as the app reads the body. `guardRoute()` and `guardAction()` also start a context, for the places where dispatch cannot be hooked. The proxy/middleware never passes context to the app through a header, because a client could forge it.
+
+Known ways to lose the context, each tested and documented: batching layers such as DataLoader, job queues, worker threads, and callbacks registered before the request started. Where a sink is reached with no context it does nothing, and `doctor` can report how many sink calls ran without one.
+
+## D4. Hand-written tokenizers, held to outside evidence
+
+SQL (Postgres, MySQL, SQLite), shell and path checks use small tokenizers in TypeScript. Request-layer signatures may use regex, but only linear-time ones, checked by a fuzz test.
+
+The method is the one the field has converged on: replace the request value inside the sink argument with neutral filler of the same length, tokenize both versions, and compare. If the token structure differs, the value brought syntax of its own. Zen does this with the tokenizer of the Rust `sqlparser` crate compiled to WASM; ironwall and Patchborn do it with hand-written tokenizers.
+
+The alternative to writing one is to ship that WASM tokenizer. The sink layer is Node-only, so Edge limits are not the argument against it. The arguments are: no binary blob in a package that promises nothing vendored, code a security engineer can audit in an afternoon, and no cold-start cost. The price is that dialect quirks (MySQL conditional comments and backslash modes, Postgres dollar-quoting and `E''` strings) are exactly where hand-rolled tokenizers get bypassed.
+
+So a dialect is only `stable` when it passes D18. One that does not ships as `preview`. If the Postgres tokenizer cannot be brought to pass, the fallback is to load a WASM tokenizer lazily in the sink layer; that would be recorded here as an amendment.
+
+**Amended 2026-12-19.** The original text said: when the tokenizer cannot classify part of a query that contains user input, treat it as an injection. That stays the intent, and it is stricter than Zen, which allows such a query unless `AIKIDO_BLOCK_INVALID_SQL` is set. But folding it into `sqli.sink` would let a tokenizer gap block legitimate queries under a stable rule id. It is now its own rule, `sqli.sink.unparsed`, which starts as `preview` (flags, never blocks) and is promoted per dialect once the false-positive runs on real apps show it quiet. Reason: D15's promise that a stable rule does not start blocking legitimate traffic.
+
+## D5. Monitor by default, fail open, time-boxed
+
+Default `mode: 'monitor'`. Internal exceptions are caught, logged and allow the request. Body inspection is bounded (size cap, textual content types only). Per-request overhead budget: under 0.5 ms p99 for the request layer on a normal request, enforced by a benchmark in CI.
+
+Fail open has one exception: CVE rules past the size cap (D1). Events never carry raw secrets: the event schema masks cookie values, authorization headers, and fields whose names look like credentials, and truncates matched values, from the first version of the schema.
+
+Reason: it must never break production on day one, and logs go to third-party drains.
+
+## D6. Client IP is never guessed
+
+IP comes from the platform when it is known (Vercel, Cloudflare, the socket). Forwarded headers are trusted only when the user sets `trustProxy`. `pengesa doctor` warns when the config looks wrong.
+
+Reason: a rate limiter keyed on a spoofable `X-Forwarded-For` is decoration.
+
+## D7. Rate-limit store is an interface; memory is the default
+
+`memory` works out of the box and is honest about being per-instance. Adapters for Redis, Upstash and Cloudflare KV/Durable Objects implement a four-method interface. Docs say clearly that on serverless, memory limits are best effort.
+
+## D8. Frameworks at launch
+
+- **Launch:** Next.js 15 and 16 (`pengesa/next`), Express 4 and 5 (`pengesa/express`), Hono (`pengesa/hono`), Fastify 4 and 5 (`pengesa/fastify`), plus a generic Fetch-API entry (`pengesa/fetch`: `inspect(request) -> decision`).
+- **Launch as documented recipes on the generic entry, with a tested example each:** NestJS (uses the Express or Fastify adapter), SvelteKit `hooks.server`, React Router/Remix, Nuxt/h3, Astro middleware.
+- **Later:** dedicated SvelteKit, Nuxt and React Router packages when someone asks, Koa, Elysia. Python is a separate project, not a port.
+
+Reason: Express, Hono, Next and Fastify cover the large majority of server-side JS by downloads (`docs/research.md`). Hono brings Workers, Bun and Deno. Nest runs on Express or Fastify. The others have a tenth of the usage or less and all speak Fetch `Request`, so the generic entry serves them with ten lines.
+
+## D9. Next.js specifics
+
+- `npx pengesa init` creates `instrumentation.ts` with one `register()` call. That one file installs the request layer at dispatch and the sink layer. If the file already exists, `init` does not edit it: it prints the two lines to add. No AST editing.
+- `proxy.ts` (Next 16) or `middleware.ts` (Next 15) is only generated when the app runs on an Edge runtime, and the same rule applies: create if absent, print instructions if present.
+- `guardAction(schema, fn, opts)` for server actions: origin check, optional rate limit, schema validation through Standard Schema (zod, valibot, arktype), optional `auth` callback. `guardRoute()` gives the same for route handlers.
+- Virtual patches for Next and React CVEs ship in the default rule pack and act only when the installed version is vulnerable. `pengesa doctor` warns about vulnerable versions. A virtual patch buys time; the docs say "upgrade" first.
+- Fixtures and generated code must build under `cacheComponents` (the `create-next-app` default) and without it.
+
+**Amended 2026-12-19.** "Virtual patches for the Next and React CVEs" over-promised. Of the 87 advisories published on `vercel/next.js`, most have no request shape a rule could match without guessing: decoder RCEs in the image optimizer, the second RSC RCE of October 2026 (CVE-2026-126187), Server Component denial of service, cache poisoning. The rule is now:
+
+- A CVE gets a request rule only when its exploit has a request-visible shape that legitimate traffic does not have. At launch that is CVE-2025-55182 and CVE-2025-29927, with the candidates listed in `docs/threat-model.md` added as `preview` once their public proofs of concept are reduced to shapes.
+- Every other advisory is a `doctor` warning tied to the installed version of `next`, `react-server-dom-*` or `sharp`. The README never implies otherwise.
+- `guardAction` treats `Origin: null` as cross-origin on every Next version (CVE-2026-27978), since the helper does its own origin check anyway.
+
+## D10. Visibility in v1
+
+- JSON event lines on stdout, always (works on Vercel and any log drain).
+- Sinks: JSONL file, generic webhook, Slack and Discord formatting.
+- `npx pengesa dashboard`: a local page, hand-written with no third-party code, served by the CLI that reads the JSONL file or receives events on a local ingest port. No cloud, no account, no dashboard route mounted inside the user's app by default.
+- `npx pengesa report`: a Markdown summary of a period.
+
+Reason: a hosted dashboard is what makes the competitors non-local. A CLI dashboard has no attack surface in production.
+
+## D11. AI is offline, optional and never trusted
+
+Entry `pengesa/ai`, used only through the CLI: `pengesa ai explain <event>`, `ai triage` (batch-classify flagged events), `ai suggest` (propose an allow rule for a false positive or a new rule, as a diff the human applies), `ai report`.
+
+- Bring your own key (any OpenAI-compatible endpoint or another hosted provider) or a local model (Ollama). Plain `fetch`, no SDK dependency.
+- Built last among the features, after the protection is proven.
+- Never in the request path. No model call can allow or block traffic.
+- Events are redacted (secrets, tokens, emails) before leaving the machine, and the user sees what is sent with `--dry-run`.
+- Attack payloads are untrusted input to the model. They are passed as data, and the model's output is only ever shown or written as a proposed diff.
+- Model IDs come from the provider docs at build time.
+
+## D12. One published package, many internal ones
+
+Users install **one package**, `pengesa`, and import from subpaths: `pengesa/next`, `pengesa/express`, `pengesa/fastify`, `pengesa/hono`, `pengesa/fetch`, `pengesa/node`, `pengesa/ai`. The same package carries the CLI (`npx pengesa init`).
+
+Inside the repo the boundaries stay strict: a pnpm workspace of private packages that a build step assembles into the published one.
+
+```
+packages/core       engine, detectors, rate limit, events (Edge-safe)
+packages/rules      rule packs, one file per rule, with fixtures
+packages/node       sink layer for Node
+packages/next       Next.js adapter
+packages/express    packages/fastify    packages/hono
+packages/ai         optional AI tooling
+packages/cli        init, doctor, dashboard, report, replay, ai
+packages/pengesa    the published package: subpath exports, bin, bundled output
+corpus/             attack and benign request fixtures (the replay suite)
+examples/           demo app and recipe apps
+docs/               design, threat model, limits, guides
+```
+
+- Each subpath is its own entry point with `exports` conditions (`edge-light`, `workerd`, `node`, `import`, `require`), so an Edge bundle never pulls Node code and unused adapters cost nothing.
+- A boundary test fails the build if a private package imports one it may not (core imports nothing; rules import core; adapters import core and node; nothing imports ai or cli).
+- TypeScript strict, ESM first with CJS builds, vitest, changesets.
+
+Reason: "one install" is literal this way. There is one version, so core and an adapter can never be mismatched, which matters for a security tool. Import paths are the hardest thing to change after launch.
+
+Adding a rule is one file plus fixtures. Adding an adapter is one private package that maps the framework request to core's `RequestLike` and applies a `Decision`, plus one line in the exports map. Both have a guide and a template.
+
+## D13. Licence: Apache-2.0
+
+Reason: permissive like MIT, plus an explicit patent grant and a clear inbound contribution clause (section 5), so no CLA is needed. It is the norm for security infrastructure (Coraza, the Arcjet SDK). It is what makes pengesa usable in closed-source commercial apps, which is the exact point where Zen's licence requires a purchase (`docs/research.md`).
+
+## D14. Honest limits
+
+`docs/limits.md` and a README section state what pengesa does not do: broken access control and IDOR, business logic abuse, volumetric DDoS, stored XSS output encoding, supply-chain attacks, secrets in the repo, and anything on a runtime where the sink layer cannot run (Edge has the request layer only).
+
+It also states the limits of the technique itself:
+
+- **Transformed input.** The sink check looks for a request value inside the sink argument. If the app decodes, parses, re-encodes, lowercases or splits the value on the way, the match can be missed. The sink layer also matches the common transforms of each value (URL-decoded, base64-decoded, JSON-unwrapped, case-folded, trimmed), and the limit beyond those is documented with examples.
+- **Second-order injection.** A value stored today and used in a query tomorrow has no request context.
+- **Context loss** (D3).
+- **Code execution.** An attacker who already runs code in the process can unhook everything. Pengesa tries to stop them getting there; it is not a sandbox.
+
+**Amended 2026-12-19.** Two limits added from the threat model:
+
+- **Split payloads.** Two request values that are harmless alone can join into an injection. When more than one request value appears in the same sink argument, the structure check runs for each and for all of them replaced together.
+- **Edge middleware placement** (D1 amendment): on Edge the request layer can be skipped by framework matcher bugs.
+
+## D15. Stable contracts: rule ids, config and events are versioned
+
+- Every rule has a permanent id (`sqli.sink`, `cve.2025-55182`, `probe.dotenv`). Users write allow lists against ids, so an id is never renamed or reused.
+- Every rule has a level: `stable` or `preview`. `block` mode blocks on stable rules only; preview rules only flag. A new rule ships as preview and is promoted in a later release after it has run against the corpus and real traffic.
+- The config has one shape, validated at startup with a readable error, and the event JSON carries a `schema` version. Changes to either follow semver.
+
+Reason: the promise "it will not break production" has to survive updates too. Without levels, a patch release that adds a rule could start blocking a user's legitimate traffic overnight.
+
+Rule ids fixed so far: `sqli.sink`, `sqli.sink.unparsed`, `nosqli.sink`, `shell.sink`, `path.sink`, `ssrf.sink`, `cve.2025-55182`, `cve.2025-29927`, `protocol.internal-header`, `probe.*`, `sqli.request`, `shell.request`, `xss.reflected`, `proto.pollution`. `cve.2025-66478` is never used: that CVE was rejected as a duplicate of CVE-2025-55182.
+
+## D16. Blocking at a sink means the dangerous call does not happen
+
+In `block` mode a sink throws an error with `code: 'PENGESA_BLOCKED'` before the query, command, file access or request runs. Adapters turn it into a 403 where the framework lets them. Where app code catches the error, or a framework renders its own error page, the status code may differ, but the dangerous call still did not run. Docs state this.
+
+## D17. Not in v1, on purpose
+
+Security headers and CSP (helmet and Next already do this), bot fingerprinting and CAPTCHA, email validation, IP reputation feeds, a hosted dashboard, auto-blocking of repeat offenders across instances. Each is listed in `docs/roadmap.md` with the reason. A small, correct v1 beats a wide one.
+
+## D18. Evidence the author did not write
+
+A corpus written by the person who wrote the detector proves little. Before a detector or dialect is `stable`:
+
+- **Differential test against the real engine.** For SQL, each case is run through real Postgres, MySQL and SQLite (Docker and `better-sqlite3`): the engine's own parse of the query with and without the user value is the ground truth for "did the structure change", and the tokenizer must agree. A real parser is used as a dev-only dependency where the engine cannot answer directly.
+- **External payload sets**, used as test input and redistributed only where the licence allows.
+- **False-positive runs on real apps** in `block` mode, driven through their normal flows.
+- **The bypass log is public**: every attempt, including the ones that worked and how they were fixed or why they are a documented limit.
+
+Reason: this is the answer to "why trust this over the other new projects", and it is the only one that counts. No project read for `docs/research.md` checks its SQL verdicts against a database engine, and the newest one says in its own limits file that every test case was written by the rule author.
+
+**Amended 2026-12-19.** The payload sets are now named, with licences checked (`docs/research.md`, "External payload sets"): the libinjection test corpus (BSD-3-Clause), PayloadsAllTheThings and SecLists (MIT) and the Core Rule Set regression tests (Apache-2.0) may be committed with their notices. sqlmap is GPL: its tamper output is generated at test time by running sqlmap from outside the repository, and neither the tool nor its output is committed. `payloadbox/sql-injection-payload-list`, the set Zen uses, is no longer reachable and is dropped.
+
+## Context and hooks: what works where
+
+First results, from a throwaway Next 16.5.3 app with everything installed from `instrumentation.ts`, run under `next dev`, `next start` (Turbopack and webpack) and standalone output on self-hosted Node:
+
+| Mechanism | Next 16, self-hosted Node |
+|---|---|
+| Context started at HTTP dispatch, read in a route handler, a server action and a server component | works, survives `await` |
+| Same context and the socket IP visible inside `proxy.ts` | works |
+| Raw body captured without wrapping (JSON and server-action multipart) | works |
+| Hooks on `child_process`, global `fetch`, `pg`, `better-sqlite3` | work |
+| Blocking at dispatch with a 403 before Next sees the request | works |
+| `mysql2` (not in Next's external list, so it is bundled) | hook reports success, never fires |
+
+Build findings from the same app: a `require()` of an uninstalled driver inside try/catch fails the build under Turbopack and webpack when it sits in app source; `require(variable)` fails under Turbopack; `createRequire` from the app root works. `create-next-app` enables `cacheComponents`, under which `export const dynamic` is a build error.
+
+Not yet verified: Vercel, Next 15, connect-level SSRF, stream scanning at dispatch, two bundled copies. This section is replaced by the full table when those are measured.
