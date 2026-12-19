@@ -1,0 +1,30 @@
+import { type Candidate, isAbsolute } from '@pengesa/core';
+import { candidatesOf } from '../../context/candidates.ts';
+import type { RequestContext } from '../../context/context.ts';
+
+const byCandidates = new WeakMap<readonly Candidate[], readonly Candidate[]>();
+
+/**
+ * True for a request value that could move a file path: it holds `..`, or
+ * it is absolute. The path of the request URL is always absolute and is not
+ * counted for that alone, or every request would qualify.
+ */
+function couldMovePath(candidate: Candidate): boolean {
+  if (candidate.text.includes('..')) return true;
+  return candidate.source !== 'path' && isAbsolute(candidate.text);
+}
+
+/**
+ * The values of the request that could move a file path, computed once per
+ * request. `fs` is the busiest module of a server, and almost every request
+ * has none: the hook then returns after reading the length of this list.
+ */
+export function pathValuesOf(context: RequestContext): readonly Candidate[] {
+  const all = candidatesOf(context);
+  let values = byCandidates.get(all);
+  if (!values) {
+    values = all.filter(couldMovePath);
+    byCandidates.set(all, values);
+  }
+  return values;
+}
