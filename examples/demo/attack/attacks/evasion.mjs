@@ -49,8 +49,3 @@ export const EVASION = [
     },
   },
 ];
-      for (const [i, password] of list.entries()) found = (await guess(shop, password, i)) || found;
-      return found;
-    },
-  },
-];
