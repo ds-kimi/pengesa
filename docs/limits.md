@@ -2,7 +2,7 @@
 
 What pengesa does not do, and where the things it does stop working. Each limit of the SQL check below is pinned by a test, so a change in behaviour is noticed. The attempts that led to this list are in [`bypass-log.md`](bypass-log.md).
 
-This file covers the part that exists today: the request context on a Node server and the SQL check for Postgres through `pg`. It grows with every detector.
+This file covers what exists today: the request context on a Node server, the SQL check (Postgres through `pg`; MySQL and SQLite as detectors that no driver hook calls yet) and the detectors for shell commands, file paths, MongoDB filters, outbound hosts, HTML, templates, prototype pollution and JNDI lookups. It grows with every sink.
 
 ## Out of scope
 
@@ -76,8 +76,68 @@ Two tokens are enough to be reported: `1 OR`, `id--`, `1)`.
 
 - **`standard_conforming_strings`.** How a backslash in a plain `'...'` string is read depends on this setting. The automatic `pg` hook and `guard()` learn it from the connection (the server announces it at start and on every change). Until it is known, a query holding a backslash is read both ways and either reading is enough to report.
 - **Multi-byte encodings.** The check works on the text of the query as JavaScript holds it. A client encoding in which a byte of a multi-byte character can be `'` or `\` (`SJIS`, `BIG5`, `GBK`: the classic `0xbf27` trick) is not modelled. `pg` always talks `UTF8`, where this cannot happen.
-- **Other dialects.** MySQL and SQLite are not covered yet.
 - **Other drivers.** Only `pg` (`Client`, `Pool`, and whatever is built on them: Prisma's `pg` adapter, Drizzle, Kysely, Knex, Payload). A driver bundled into the server build is not hooked automatically; the startup line shows `pg: installed, not yet seen` and the fix is `guard()`.
+
+## MySQL and SQLite specifics
+
+The tokenizers for both are tested against the engines the same way as the Postgres one (see [`benchmarks.md`](benchmarks.md)). No driver hook calls them yet, so both dialects stay `preview`.
+
+- **MySQL SQL modes.** Two modes change how a query reads. With `NO_BACKSLASH_ESCAPES` a backslash in a string is an ordinary character; with `ANSI_QUOTES`, `"..."` is a name and not a string. The check takes both from its caller. When it is not told, it assumes the server defaults (backslash escapes, `"` is a string). It does not read the query both ways as it does for Postgres: MySQL drivers escape an apostrophe as `\'`, and the other reading would report every one of them. An application that runs with `NO_BACKSLASH_ESCAPES` and escapes with backslashes is open, and is only seen as such when the mode is passed.
+- **Conditional comments.** `/*!50000 ... */` and MariaDB's `/*M! ... */` are read as code whatever the version number says, because the check does not know the server version. A value that turns a comment the developer wrote into one of these is reported even where the server would skip it.
+- **Multi-byte encodings.** As for Postgres: a connection character set in which a byte of a multi-byte character can be `'` or `\` (`gbk`, `big5`, `sjis`) is not modelled. `mysql2` uses `utf8mb4` unless told otherwise.
+- **SQLite and backslashes.** SQLite has no backslash escape. An application that escapes with backslashes for SQLite is open, and the check reports it for any value with a quote. One value gets through: `''` written as `\'\'` leaves the query with a stray backslash that SQLite rejects. The query fails; it does nothing else.
+
+## Shell commands
+
+A command line is reported when a request value is found in it and is more than one piece of text to the shell: it holds an operator, a quote, an expansion, a glob, or whitespace outside quotes.
+
+- **One plain word is allowed.** `--output=/etc/cron.d/x` is one word. An option smuggled in where a file name was expected, or a whole command name taken from the request, is not found. Pass arguments as an array (`execFile`, `spawn` without `shell`) and put `--` before values.
+- **POSIX `sh` only.** `cmd.exe` and PowerShell read `%VAR%`, `^` and `&` their own way; that syntax is not modelled.
+- **Here-documents and `eval`.** A value inside a here-document, or in a string that the command itself evaluates again (`sh -c "$x"`, `eval`, `xargs sh -c`), is read at the outer level only.
+- **A value of one character** is never matched, so `*` or `;` alone gets through, as it does for SQL.
+
+## File paths
+
+A path is reported when a request value holds `..` segments that climb above the directory it starts in, and the path either still holds the value or ends where the climb leads (which is how it looks after `path.join` or `path.resolve`). It is also reported when the value is an absolute path and the path is that value, give or take a suffix without a separator.
+
+- **A value the application rewrote.** `....//` that becomes `../` after the application strips `../` once is not found: the value sent and the text in the path differ. This is the general limit on transformed input.
+- **Absolute directories.** A request value that names only a directory above the file (`/usr`) is ignored, so that a request for the URL `/usr` does not make every read under `/usr` suspect. An application that lists a directory the request names in full is seen only when the value reaches the last segment.
+- **Symbolic links and Windows short names** are resolved by the file system, after the check.
+
+## MongoDB filters
+
+A filter is reported when it holds an operator (`$ne`, `$gt`, `$where`...) that a request field carries in its name (`password[$ne]`, `{"password":{"$ne":...}}`) and every constant under that operator is a value of the request. It is also reported when a request value with syntax of its own sits inside the JavaScript of `$where`, `$function` or `$accumulator`.
+
+- **Operators the application adds itself** around a request value (`{ name: { $regex: value } }`) are the developer's. A request value that is a dangerous regular expression is not found.
+- **Values the application changes** before the query (a number rounded, a string trimmed) no longer match the request, and the operator is then taken as the developer's.
+- **Other document databases** (CouchDB, DynamoDB, Firestore) have their own operators; only MongoDB's are known.
+
+## Outbound requests
+
+A connection is reported when it goes to an address that is not public (loopback, private, link-local, a cloud metadata service, an internal name) and a request value names the host. Addresses are read in every spelling a resolver accepts: one decimal number, octal and hexadecimal parts, IPv4-mapped and NAT64 IPv6.
+
+- **Names are not resolved here.** A public name that resolves to a private address looks public until the connection is made; the connect-level hook passes the address it dials, and the check uses that. Until that hook exists (it is the next lot), the request layer sees such a URL as harmless.
+- **Redirects** are followed by the HTTP client, not by the check; each hop is a new connection and is checked as one.
+- **Internal hosts the request does not name** are never reported: an application talks to its own database and services all day.
+- **Internal names** are recognised by their suffix (`.internal`, `.local`, `.svc`, `.corp`...). A private zone under a public suffix is a public name to this check.
+
+## HTML responses
+
+No hook writes responses through this check yet; it is what a `guard` helper and the replay suite call. HTML is reported when a request value is found in it and adds markup, leaves an attribute value, sits in an event handler or `srcdoc`, starts a `javascript:` URL, or writes CSS in a `style` attribute.
+
+- **Inside `<script>`.** A value that stays within a script block is not reported. Frameworks put request data into inline scripts as JSON on every page, and telling a string that was broken out of from one that was not needs a JavaScript parser. `';alert(1);//` in `var q = '...'` gets through.
+- **Stored XSS** has no request to match, like every second-order attack.
+- **DOM XSS** happens in the browser and never passes the server.
+
+## Templates, prototype pollution, JNDI
+
+- **Templates.** A template source is reported when a request value brings one of the common delimiters into it (`{{`, `{%`, `<%`, `${`, `#{`...). Smarty's `{php}` and other engines with single-brace or word delimiters are not known. A value passed to a template as data is never reported, whatever it holds: only a value that becomes part of the source is.
+- **Prototype pollution.** The request layer reads field names; `__proto__` in the content of a field is text. A path handed to a deep set from the content of a field (`?path=__proto__.x`) is found at the sink only.
+- **JNDI.** Lookups hidden in `${lower:}`, `${upper:}` and default values (`${env:X:-j}`) are unwrapped, eight levels deep. Letters produced another way (`${date:'j'}`) are not.
+
+## The request layer only flags
+
+The nine rules that look at request values (`sqli.request`, `shell.request`, `nosqli.request`, `ssti.request`, `jndi.request`, `xss.request`, `path.request`, `proto.pollution`, `ssrf.request`) are `preview` and never block, in any mode, unless a rule is set to `block` by name. They are signatures: a post that quotes an attack is flagged like the attack, and an attack written to avoid the signatures is not flagged. The corpus shows both (see `corpus/` and the replay numbers in [`benchmarks.md`](benchmarks.md)). Do not set them to `block` on routes that accept prose or code.
 
 ## False positives
 

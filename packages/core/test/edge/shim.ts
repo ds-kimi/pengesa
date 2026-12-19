@@ -43,6 +43,11 @@ function add(name: string, fn: TestFn, skip: boolean): void {
 
 export const it = Object.assign((name: string, fn: TestFn) => add(name, fn, false), {
   skipIf: (condition: unknown) => (name: string, fn: TestFn) => add(name, fn, Boolean(condition)),
+  each:
+    <T>(rows: readonly T[]) =>
+    (name: string, fn: (row: T) => unknown) => {
+      for (const row of rows) add(name.replace('%s', String(row)), () => fn(row), false);
+    },
 });
 export const test = it;
 

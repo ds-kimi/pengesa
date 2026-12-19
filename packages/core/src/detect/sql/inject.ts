@@ -1,10 +1,12 @@
 import type { Candidate } from '../candidates.ts';
 import { untouchedRun, writtenForms } from './forms.ts';
+import { tokenizeMysql } from './mysql/tokenize.ts';
 import { tokenizePostgres } from './postgres/tokenize.ts';
+import { tokenizeSqlite } from './sqlite/tokenize.ts';
 import type { Token, TokenizeOptions } from './token.ts';
 import { checkValue } from './value.ts';
 
-export type SqlDialect = 'postgres';
+export type SqlDialect = 'postgres' | 'mysql' | 'sqlite';
 
 export interface SqlInjection {
   reason: string;
@@ -12,20 +14,30 @@ export interface SqlInjection {
 }
 
 export interface SqlCheckOptions {
-  dialect?: SqlDialect;
+  dialect?: SqlDialect | undefined;
   /**
    * How the server reads a backslash in a plain `'...'` string: true when it
-   * escapes the next character (Postgres with `standard_conforming_strings`
-   * off), false when it is an ordinary character. Leave it out when the
-   * setting is not known: a query that holds a backslash is then read both
-   * ways and either reading is enough to report.
+   * escapes the next character, false when it is an ordinary character.
+   *
+   * Postgres (`standard_conforming_strings` off means true): leave it out
+   * when the setting is not known, and a query that holds a backslash is
+   * read both ways; either reading is enough to report.
+   *
+   * MySQL (`NO_BACKSLASH_ESCAPES` means false): left out, it is taken as
+   * true, the server default. Reading both ways would report every
+   * apostrophe the driver escaped as `\'`, which is how MySQL drivers
+   * escape. SQLite has no such setting and ignores this.
    */
   backslashEscapes?: boolean | undefined;
+  /** MySQL only: true when the SQL mode holds `ANSI_QUOTES`. Default false. */
+  ansiQuotes?: boolean | undefined;
 }
 
 const HARMLESS = /^[A-Za-z0-9_]+$/;
 const TOKENIZERS: Record<SqlDialect, (sql: string, options?: TokenizeOptions) => Token[]> = {
   postgres: tokenizePostgres,
+  mysql: tokenizeMysql,
+  sqlite: tokenizeSqlite,
 };
 
 /**
@@ -64,13 +76,20 @@ function formsIn(sql: string, candidate: Candidate): string[] {
   return forms.filter((form) => sql.includes(form));
 }
 
+/**
+ * The ways the server may read the query: one, unless the dialect is
+ * Postgres, the backslash setting is not known and the query holds a
+ * backslash.
+ */
 function readings(sql: string, options: SqlCheckOptions): Token[][] {
-  const tokenize = TOKENIZERS[options.dialect ?? 'postgres'];
-  if (options.backslashEscapes !== undefined) {
-    return [tokenize(sql, { backslashEscapes: options.backslashEscapes })];
+  const dialect = options.dialect ?? 'postgres';
+  const tokenize = TOKENIZERS[dialect];
+  const ansiQuotes = options.ansiQuotes === true;
+  const known = options.backslashEscapes ?? (dialect === 'mysql' ? true : undefined);
+  if (known !== undefined || !sql.includes('\\')) {
+    return [tokenize(sql, { backslashEscapes: known ?? false, ansiQuotes })];
   }
-  const standard = tokenize(sql);
-  return sql.includes('\\') ? [standard, tokenize(sql, { backslashEscapes: true })] : [standard];
+  return [false, true].map((backslashEscapes) => tokenize(sql, { backslashEscapes, ansiQuotes }));
 }
 
 /**

@@ -1,0 +1,45 @@
+import { buildCandidates, type Candidate, pathSegments } from '../detect/candidates.ts';
+import { detectJndiLookup } from '../detect/jndi/lookup.ts';
+import { detectNoSqlInjection } from '../detect/nosql/inject.ts';
+import { detectPathTraversal } from '../detect/path/traversal.ts';
+import { detectPrototypePollution } from '../detect/proto/pollution.ts';
+import { detectShellInjection } from '../detect/shell/inject.ts';
+import { detectSqlInjection } from '../detect/sql/inject.ts';
+import { detectSsrf } from '../detect/ssrf/detect.ts';
+import { detectTemplateInjection } from '../detect/template/inject.ts';
+import { detectReflectedXss } from '../detect/xss/reflect.ts';
+import type { NormalizedRequest } from '../request/types.ts';
+import type { SinkCall } from './types.ts';
+
+type TextSink = Extract<SinkCall, { argument: string }>['kind'];
+
+const TEXT_SINKS: Record<
+  Exclude<TextSink, 'sql'>,
+  (argument: string, candidates: readonly Candidate[]) => { reason: string } | undefined
+> = {
+  shell: detectShellInjection,
+  path: detectPathTraversal,
+  html: detectReflectedXss,
+  template: detectTemplateInjection,
+  log: detectJndiLookup,
+};
+
+/** The candidates a sink hook builds for a request. */
+function candidatesOf(request: NormalizedRequest): Candidate[] {
+  return buildCandidates([...request.values, ...pathSegments(request.rawPath)]);
+}
+
+/**
+ * Runs the sink check of `call` against the values of `request`, as the
+ * sink layer would. Returns the reason when the call is reported.
+ */
+export function checkSinkCall(call: SinkCall, request: NormalizedRequest): string | undefined {
+  if (call.kind === 'nosql') return detectNoSqlInjection(call.argument, request.values)?.reason;
+  if (call.kind === 'assign')
+    return detectPrototypePollution(call.argument, request.values)?.reason;
+  const candidates = candidatesOf(request);
+  if (call.kind === 'outbound') return detectSsrf(call.argument, candidates)?.reason;
+  if (call.kind !== 'sql') return TEXT_SINKS[call.kind](call.argument, candidates)?.reason;
+  const { dialect, backslashEscapes } = call;
+  return detectSqlInjection(call.argument, candidates, { dialect, backslashEscapes })?.reason;
+}

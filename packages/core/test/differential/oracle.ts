@@ -1,5 +1,6 @@
 import pg from 'pg';
-import type { QueryContext } from './contexts.ts';
+import { CONTEXTS, type QueryContext } from './contexts.ts';
+import type { Subject } from './run.ts';
 
 // What Postgres itself says about a query, without running it.
 //
@@ -81,6 +82,17 @@ export async function openOracle(
   return { fingerprint: (sql) => fingerprint(client, sql), close: () => client.end() };
 }
 
+/** Postgres as a subject of the differential run. */
+export function postgresSubject(url: string): Subject {
+  return {
+    dialect: 'postgres',
+    contexts: CONTEXTS,
+    backslashDefault: false,
+    open: (session, escapes) =>
+      openOracle(url, `oracle_${escapes ? 'off' : 'on'}_${session}`, escapes),
+  };
+}
+
 /** Stands in for the value in a baseline query; no payload contains it. */
 export const MARKER = 'zqxjkvbp';
 
@@ -105,19 +117,52 @@ export async function baselineFingerprints(
 }
 
 /** True when the engine read the query exactly as it reads a baseline. */
-export function unchanged(print: Fingerprint, baselines: Fingerprint[], written: string): boolean {
-  return baselines.some((baseline) => baseline.replaceAll(MARKER, () => written) === print);
+export function unchanged(
+  print: Fingerprint,
+  baselines: Fingerprint[],
+  written: string,
+  context?: QueryContext,
+): boolean {
+  const shown = context?.shown ? context.shown(written) : [written];
+  const marker = context?.marker ?? MARKER;
+  return baselines.some((baseline) =>
+    shown.some((text) => baseline.replaceAll(marker, () => text) === print),
+  );
 }
 
 /**
- * The scanner refused an escape sequence inside a string (`\U` followed by
- * something that is not a code point). The query does not run and nothing
- * left the string, so this is neither a change of structure nor a pass.
+ * The scanner refused an escape sequence inside a string: `\U` followed by
+ * something that is not a code point (22025), or `\0`, which would put a
+ * NUL byte in the text (22021). The query does not run and nothing left the
+ * string, so this is neither a change of structure nor a pass.
  */
-export const REJECTED_ESCAPE: Fingerprint = 'error:22025';
+export const REJECTED_ESCAPE: readonly Fingerprint[] = ['error:22025', 'error:22021'];
 
-const LONE = ['1', '1.5', '99999999999', `'${MARKER}'`].map((literal) => `SELECT ${literal}`);
+// The alias keeps the result column the same whatever the constant is; an
+// engine may show the column's name in its fingerprint.
+const LONE = ['1', '1.5', '99999999999', `'${MARKER}'`].map((literal) => lone(literal));
 const ALIAS = `SELECT id AS ${MARKER} FROM users`;
+const TABLE = `SELECT 1 AS c FROM users AS ${MARKER} WHERE id = 1`;
+
+function lone(literal: string): string {
+  return `SELECT ${literal} AS c`;
+}
+
+/**
+ * The ways a fingerprint may show a name: as written, or without its quotes
+ * and with the doubled quote inside undone.
+ */
+function shownNames(value: string): string[] {
+  const quote = value[0] ?? '';
+  const inner = value.slice(1, -1);
+  return [value, inner, inner.replaceAll(quote + quote, quote)];
+}
+
+async function isOneName(oracle: Oracle, value: string, query: string): Promise<boolean> {
+  const baseline = await oracle.fingerprint(query);
+  const named = await oracle.fingerprint(query.replace(MARKER, () => value));
+  return shownNames(value).some((shown) => named === baseline.replaceAll(MARKER, () => shown));
+}
 
 /**
  * Asks the engine whether `value`, on its own, is one constant or one name.
@@ -127,8 +172,6 @@ const ALIAS = `SELECT id AS ${MARKER} FROM users`;
  */
 export async function isOneToken(oracle: Oracle, value: string): Promise<boolean> {
   const constants = await Promise.all(LONE.map((sql) => oracle.fingerprint(sql)));
-  if (constants.includes(await oracle.fingerprint(`SELECT ${value}`))) return true;
-  const alias = await oracle.fingerprint(ALIAS);
-  const named = await oracle.fingerprint(ALIAS.replace(MARKER, () => value));
-  return named === alias.replaceAll(MARKER, () => value);
+  if (constants.includes(await oracle.fingerprint(lone(value)))) return true;
+  return (await isOneName(oracle, value, ALIAS)) || (await isOneName(oracle, value, TABLE));
 }

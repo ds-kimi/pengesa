@@ -23,14 +23,19 @@ export interface Token {
   closed: boolean;
   /** True for a string in which a backslash escapes the next character. */
   backslash: boolean;
+  /** Set on a block comment of a dialect in which comments nest. */
+  nests?: true;
 }
 
 export interface TokenizeOptions {
   /**
-   * Treat a backslash inside a plain `'...'` string as an escape, as Postgres
-   * does with `standard_conforming_strings = off`.
+   * Whether a backslash inside a plain string escapes the next character.
+   * Postgres: off unless `standard_conforming_strings = off`. MySQL: on
+   * unless the SQL mode holds `NO_BACKSLASH_ESCAPES`. SQLite: never.
    */
   backslashEscapes?: boolean;
+  /** MySQL with `ANSI_QUOTES`: `"..."` is a name, not a string. */
+  ansiQuotes?: boolean;
 }
 
 /** A token with no delimiters: its content is the whole token. */

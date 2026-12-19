@@ -1,9 +1,20 @@
+import type { SqlDialect } from '../../src/index.ts';
 import { type Case, compare, type Outcome } from './compare.ts';
-import { CONTEXTS, type QueryContext } from './contexts.ts';
-import { baselineFingerprints, type Fingerprint, type Oracle, openOracle } from './oracle.ts';
+import type { QueryContext } from './contexts.ts';
+import { baselineFingerprints, type Fingerprint, type Oracle } from './oracle.ts';
 import type { PayloadSet } from './payloads.ts';
 
 export type Counts = Record<Outcome, number>;
+
+/** One database engine and the places a value is tried in. */
+export interface Subject {
+  dialect: SqlDialect;
+  contexts: readonly QueryContext[];
+  /** What a backslash does in a plain string when a context does not say. */
+  backslashDefault: boolean;
+  /** Opens session number `session` with the given backslash behaviour. */
+  open(session: number, backslashEscapes: boolean): Promise<Oracle>;
+}
 
 export interface Report {
   cases: number;
@@ -37,9 +48,9 @@ interface Task {
 }
 
 /** Values the wire protocol cannot carry are left out: a NUL ends the query text. */
-function tasksFor(sets: readonly PayloadSet[]): Task[] {
+function tasksFor(contexts: readonly QueryContext[], sets: readonly PayloadSet[]): Task[] {
   const tasks: Task[] = [];
-  for (const context of CONTEXTS) {
+  for (const context of contexts) {
     for (const set of sets) {
       for (const value of set.values) {
         if (value.length > 0 && !value.includes('\0'))
@@ -50,21 +61,29 @@ function tasksFor(sets: readonly PayloadSet[]): Task[] {
   return tasks;
 }
 
+/** One session per backslash behaviour. */
 interface Worker {
-  on: Oracle;
-  off: Oracle;
+  escapes: Oracle;
+  plain: Oracle;
 }
 
-async function drain(
-  worker: Worker,
-  queue: Task[],
-  baselines: Map<string, Fingerprint[]>,
-  out: Case[],
-): Promise<void> {
-  for (let task = queue.pop(); task; task = queue.pop()) {
-    const oracle = task.context.backslashEscapes ? worker.off : worker.on;
-    const known = baselines.get(task.context.id) as Fingerprint[];
-    out.push(await compare(oracle, known, task.context, task.set, task.value));
+interface Run {
+  subject: Subject;
+  queue: Task[];
+  baselines: Map<string, Fingerprint[]>;
+  out: Case[];
+}
+
+const escapesIn = (subject: Subject, context: QueryContext) =>
+  context.backslashEscapes ?? subject.backslashDefault;
+
+async function drain(worker: Worker, run: Run): Promise<void> {
+  for (let task = run.queue.pop(); task; task = run.queue.pop()) {
+    const backslashEscapes = escapesIn(run.subject, task.context);
+    const oracle = backslashEscapes ? worker.escapes : worker.plain;
+    const known = run.baselines.get(task.context.id) as Fingerprint[];
+    const options = { dialect: run.subject.dialect, backslashEscapes, ansiQuotes: false };
+    run.out.push(await compare(oracle, known, task.context, task.set, task.value, options));
   }
 }
 
@@ -84,29 +103,30 @@ function summarise(cases: Case[]): Report {
 
 /** Runs every value of every set through every context, on `sessions` connections. */
 export async function runDifferential(
-  url: string,
+  subject: Subject,
   sets: readonly PayloadSet[],
   sessions = 4,
 ): Promise<Report> {
   const workers: Worker[] = [];
   for (let i = 0; i < sessions; i++) {
-    workers.push({
-      on: await openOracle(url, `oracle_on_${i}`, false),
-      off: await openOracle(url, `oracle_off_${i}`, true),
-    });
+    workers.push({ plain: await subject.open(i, false), escapes: await subject.open(i, true) });
   }
   try {
     const first = workers[0] as Worker;
     const baselines = new Map<string, Fingerprint[]>();
-    for (const context of CONTEXTS) {
-      const oracle = context.backslashEscapes ? first.off : first.on;
+    for (const context of subject.contexts) {
+      const oracle = escapesIn(subject, context) ? first.escapes : first.plain;
       baselines.set(context.id, await baselineFingerprints(oracle, context));
     }
-    const queue = tasksFor(sets).reverse();
-    const cases: Case[] = [];
-    await Promise.all(workers.map((worker) => drain(worker, queue, baselines, cases)));
-    return summarise(cases);
+    const run: Run = {
+      subject,
+      queue: tasksFor(subject.contexts, sets).reverse(),
+      baselines,
+      out: [],
+    };
+    await Promise.all(workers.map((worker) => drain(worker, run)));
+    return summarise(run.out);
   } finally {
-    await Promise.all(workers.flatMap((w) => [w.on.close(), w.off.close()]));
+    await Promise.all(workers.flatMap((w) => [w.plain.close(), w.escapes.close()]));
   }
 }

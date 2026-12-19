@@ -1,0 +1,4 @@
+export { detectShellInjection } from './inject.ts';
+export { looksLikeShellInjection } from './looks.ts';
+export type { ShellToken, ShellTokenKind } from './reader.ts';
+export { tokenizeShell } from './tokenize.ts';

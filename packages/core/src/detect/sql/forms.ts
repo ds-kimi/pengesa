@@ -5,7 +5,7 @@
 // of string is a way out of another (`\'` leaves a standard string, `''`
 // after a backslash leaves an E string).
 
-const NEEDS_ESCAPING = /['"\\%_]/;
+const NEEDS_ESCAPING = /['"`\\%_]/;
 const LIKE_SPECIAL = /[%_\\]/g;
 
 const doubled = (text: string, quote: string) => text.replaceAll(quote, quote + quote);
@@ -13,7 +13,8 @@ const backslashesDoubled = (text: string) => text.replaceAll('\\', '\\\\');
 
 /**
  * The texts a query may hold for the value `text`: the value itself first,
- * then with quotes doubled, with quotes and backslashes doubled (what `pg`
+ * then with quotes doubled (single, double, and the backtick of a MySQL or
+ * SQLite name), with quotes and backslashes doubled (what `pg`
  * `escapeLiteral` writes), with a backslash before quotes and backslashes,
  * and with a backslash before the LIKE wildcards. The last one matters when
  * a search escapes `%` and `_` and nothing else: without it, one `%` in the
@@ -30,6 +31,7 @@ export function writtenForms(text: string): string[] {
     slashed.replaceAll("'", "\\'"),
     slashed.replaceAll("'", "\\'").replaceAll('"', '\\"'),
     doubled(text, '"'),
+    doubled(text, '`'),
     text.replace(LIKE_SPECIAL, '\\$&'),
     doubled(text.replace(LIKE_SPECIAL, '\\$&'), "'"),
   ]);
@@ -43,7 +45,7 @@ export function writtenForms(text: string): string[] {
  */
 export function untouchedRun(text: string): string {
   let longest = '';
-  for (const run of text.split(/['"\\%_]/)) {
+  for (const run of text.split(/['"`\\%_]/)) {
     if (run.length > longest.length) longest = run;
   }
   return longest;

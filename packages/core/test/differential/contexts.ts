@@ -10,13 +10,23 @@ export interface QueryContext {
   escape?(value: string): string;
   /** Literals, written as they are, whose fingerprints count as unchanged. */
   baselines: readonly string[];
-  /** Run with `standard_conforming_strings = off`. */
+  /**
+   * Run in a session where a backslash escapes in a plain string, or where
+   * it does not; left out, the engine's default applies.
+   */
   backslashEscapes?: boolean;
   /**
    * True when `escape` is correct for the session and the place, so the
    * engine can never report a change and any block is a false positive.
    */
   escaped?: boolean;
+  /**
+   * The ways the engine's fingerprint may show the written text where it
+   * stays visible (a name), when that is not the text itself.
+   */
+  shown?(written: string): string[];
+  /** What stands for the value in a baseline fingerprint; the marker by default. */
+  marker?: string;
 }
 
 const MARKER = 'zqxjkvbp';

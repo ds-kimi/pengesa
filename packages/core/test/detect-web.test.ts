@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addressOf,
+  buildCandidates,
+  classifyHost,
+  detectNoSqlInjection,
+  detectPathTraversal,
+  detectPrototypePollution,
+  detectReflectedXss,
+  detectSsrf,
+  escapedTail,
+  formatIp,
+  looksLikeJndiLookup,
+  looksLikeTemplateInjection,
+  targetOf,
+  tokenizeHtml,
+  type UserValue,
+} from '../src/index.ts';
+
+const candidates = (value: string) => buildCandidates([{ source: 'query', key: 'q', value }]);
+const body = (key: string, value: string, isKey = false): UserValue =>
+  isKey ? { source: 'body', key, value, isKey } : { source: 'body', key, value };
+
+describe('path traversal', () => {
+  it('knows which values climb out', () => {
+    expect(escapedTail('../../etc/passwd')).toEqual(['etc', 'passwd']);
+    expect(escapedTail('a/../b')).toBeUndefined();
+    expect(escapedTail('a/../../b')).toEqual(['b']);
+    expect(escapedTail('..\\x')).toEqual(['x']);
+  });
+
+  it('finds the climb before and after normalisation', () => {
+    expect(
+      detectPathTraversal('/up/../../etc/passwd', candidates('../../etc/passwd')),
+    ).toBeDefined();
+    expect(detectPathTraversal('/etc/passwd', candidates('../../etc/passwd'))).toBeDefined();
+    expect(
+      detectPathTraversal('/up/etc/passwd.bak', candidates('../../etc/passwd')),
+    ).toBeUndefined();
+  });
+
+  it('takes an absolute value only when it names the file', () => {
+    expect(detectPathTraversal('/etc/passwd', candidates('/etc/passwd'))).toBeDefined();
+    expect(detectPathTraversal('/etc/passwd.json', candidates('/etc/passwd'))).toBeDefined();
+    expect(detectPathTraversal('/usr/lib/x.js', candidates('/usr'))).toBeUndefined();
+  });
+});
+
+describe('SSRF targets', () => {
+  const dotted = (host: string) => {
+    const ip = addressOf(host);
+    return ip && formatIp(ip);
+  };
+
+  it('reads every spelling of an address', () => {
+    for (const host of ['127.0.0.1', '2130706433', '0x7f000001', '0177.0.0.1', '127.1', '0x7f.1'])
+      expect(dotted(host), host).toBe('127.0.0.1');
+    expect(dotted('::ffff:127.0.0.1')).toBe('127.0.0.1');
+    expect(dotted('64:ff9b::a00:1')).toBe('10.0.0.1');
+    expect(addressOf('example.com')).toBeNull();
+    expect(addressOf('1.2.3.4.5')).toBeNull();
+    expect(addressOf('256.1.1.1')).toBeNull();
+  });
+
+  it('classifies addresses and names', () => {
+    expect(classifyHost('169.254.169.254')).toBe('metadata');
+    expect(classifyHost('169.254.1.1')).toBe('link-local');
+    expect(classifyHost('172.31.255.255')).toBe('private');
+    expect(classifyHost('172.32.0.0')).toBe('public');
+    expect(classifyHost('fd12::1')).toBe('private');
+    expect(classifyHost('db.internal')).toBe('internal-name');
+    expect(classifyHost('Foo.LOCALHOST.')).toBe('loopback');
+    expect(classifyHost('example.com')).toBe('public');
+  });
+
+  it('reads the host a browser would dial', () => {
+    expect(targetOf('http://a@b@127.0.0.1:80/x')?.host).toBe('127.0.0.1');
+    expect(targetOf('HTTP:\\\\Example.com\\x')).toEqual({ scheme: 'http', host: 'example.com' });
+    expect(targetOf('http://[::1]:8080/')?.host).toBe('::1');
+    expect(targetOf('not a url')).toBeUndefined();
+  });
+
+  it('needs the request to name the host', () => {
+    const local = { host: '127.0.0.1' };
+    expect(detectSsrf(local, candidates('http://2130706433/x'))).toBeDefined();
+    expect(detectSsrf(local, candidates('https://example.com/'))).toBeUndefined();
+    const rebound = { host: 'a.example', address: '10.0.0.1' };
+    expect(detectSsrf(rebound, candidates('http://a.example/'))).toBeDefined();
+    expect(
+      detectSsrf({ host: 'a.example', address: '93.184.215.14' }, candidates('http://a.example/')),
+    ).toBeUndefined();
+  });
+});
+
+describe('reflected XSS', () => {
+  it('covers the document end to end', () => {
+    const html = '<!doctype html><a href=x title="y" z>t</a><!-- c --><script>1<2</script><b';
+    const tokens = tokenizeHtml(html);
+    expect(tokens[0]?.start).toBe(0);
+    expect(tokens.at(-1)?.end).toBe(html.length);
+    tokens.forEach((token, i) => {
+      if (i > 0) expect(token.start).toBe(tokens[i - 1]?.end);
+    });
+  });
+
+  it('names the attribute of a value', () => {
+    const html = '<a HREF="u" onclick=\'c\' data-x=1>';
+    const values = tokenizeHtml(html).filter((t) => t.kind === 'value');
+    expect(values.map((t) => `${t.attribute}=${html.slice(t.start, t.end)}`)).toEqual([
+      'href=u',
+      'onclick=c',
+      'data-x=1',
+    ]);
+  });
+
+  it('finds markup and leaves text', () => {
+    expect(detectReflectedXss('<p><b>x</b></p>', candidates('<b>x</b>'))).toBeDefined();
+    expect(detectReflectedXss('<p>a < b</p>', candidates('a < b'))).toBeUndefined();
+    expect(detectReflectedXss('<i title="a b">', candidates('a b'))).toBeUndefined();
+    expect(detectReflectedXss('<i title=a b>', candidates('a b'))).toBeDefined();
+    expect(detectReflectedXss('<i onclick="f(\'a b\')">', candidates('a b'))).toBeDefined();
+  });
+
+  it('finds a script URL only at the start of a URL attribute', () => {
+    const js = 'javascript:alert(1)';
+    expect(detectReflectedXss(`<a href="${js}">`, candidates(js))).toBeDefined();
+    expect(detectReflectedXss(`<a href="/go?to=${js}">`, candidates(js))).toBeUndefined();
+    expect(detectReflectedXss(`<a title="${js}">`, candidates(js))).toBeUndefined();
+  });
+});
+
+describe('NoSQL operators', () => {
+  it('needs the operator and its operand to come from the request', () => {
+    const sent = [
+      body('password', 'password', true),
+      body('password.$ne', '$ne', true),
+      body('password.$ne', 'x'),
+    ];
+    expect(detectNoSqlInjection({ password: { $ne: 'x' } }, sent)).toBeDefined();
+    expect(detectNoSqlInjection({ password: { $ne: 'other' } }, sent)).toBeUndefined();
+    expect(detectNoSqlInjection({ age: { $gt: 18 } }, [body('age', '18')])).toBeUndefined();
+  });
+
+  it('reads bracket names and JSON inside a value', () => {
+    const query: UserValue = { source: 'query', key: 'pin[$gt]', value: '' };
+    expect(detectNoSqlInjection({ pin: { $gt: '' } }, [query])).toBeDefined();
+    const json: UserValue = { source: 'query', key: 'f', value: '{"a":{"$in":["x"]}}' };
+    expect(detectNoSqlInjection({ a: { $in: ['x'] } }, [json])).toBeDefined();
+  });
+});
+
+describe('prototype pollution, templates, JNDI', () => {
+  it('needs the request to hold the route to the prototype', () => {
+    const path = ['__proto__', 'x'];
+    expect(detectPrototypePollution(path, [body('__proto__.x', '1')])).toBeDefined();
+    expect(detectPrototypePollution(path, [body('p', '__proto__.x')])).toBeDefined();
+    expect(detectPrototypePollution(path, [body('p', 'x')])).toBeUndefined();
+    expect(detectPrototypePollution(['a', 'b'], [body('__proto__.x', '1')])).toBeUndefined();
+  });
+
+  it('tells an expression from a placeholder', () => {
+    expect(looksLikeTemplateInjection('{{7*7}}')).toBeDefined();
+    expect(looksLikeTemplateInjection('{{ name }}')).toBeUndefined();
+  });
+
+  it('unwraps nested lookups a bounded number of times', () => {
+    expect(looksLikeJndiLookup(`\${\${::-j}\${::-n}\${::-d}\${::-i}:ldap://x/a}`)).toBeDefined();
+    expect(looksLikeJndiLookup(`\${env:PATH}`)).toBeUndefined();
+    const deep = `${'${lower:'.repeat(20)}j${'}'.repeat(20)}ndi:x`;
+    expect(looksLikeJndiLookup(`\${${deep}}`)).toBeUndefined();
+  });
+});
