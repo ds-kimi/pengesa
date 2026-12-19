@@ -35,3 +35,16 @@ export function writtenForms(text: string): string[] {
   ]);
   return [...forms];
 }
+
+/**
+ * The longest stretch of `text` that no escaping touches. Every written form
+ * holds it unchanged, so a query without it holds none of them, and one
+ * search answers for all.
+ */
+export function untouchedRun(text: string): string {
+  let longest = '';
+  for (const run of text.split(/['"\\%_]/)) {
+    if (run.length > longest.length) longest = run;
+  }
+  return longest;
+}

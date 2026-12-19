@@ -1,5 +1,5 @@
 import type { Candidate } from '../candidates.ts';
-import { writtenForms } from './forms.ts';
+import { untouchedRun, writtenForms } from './forms.ts';
 import { tokenizePostgres } from './postgres/tokenize.ts';
 import type { Token, TokenizeOptions } from './token.ts';
 import { checkValue } from './value.ts';
@@ -38,10 +38,30 @@ function cannotInject(text: string): boolean {
   return (text.length < 2 && text !== '\\') || HARMLESS.test(text);
 }
 
+interface Written {
+  probe: string;
+  forms: string[];
+}
+
+// The escaped forms of a candidate do not depend on the query, and an ORM
+// sends dozens of queries per request against the same candidates.
+const written = new WeakMap<Candidate, Written>();
+
+function writtenOf(candidate: Candidate): Written {
+  let known = written.get(candidate);
+  if (!known) {
+    known = { probe: untouchedRun(candidate.text), forms: writtenForms(candidate.text) };
+    written.set(candidate, known);
+  }
+  return known;
+}
+
 /** The forms of a candidate that the query holds. */
 function formsIn(sql: string, candidate: Candidate): string[] {
   if (cannotInject(candidate.text)) return [];
-  return writtenForms(candidate.text).filter((form) => sql.includes(form));
+  const { probe, forms } = writtenOf(candidate);
+  if (!sql.includes(probe)) return [];
+  return forms.filter((form) => sql.includes(form));
 }
 
 function readings(sql: string, options: SqlCheckOptions): Token[][] {
