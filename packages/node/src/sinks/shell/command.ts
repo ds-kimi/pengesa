@@ -1,0 +1,26 @@
+import { shellLineOf } from '@pengesa/core';
+
+/** What a `child_process` call will run: a line for a shell, or a program's arguments. */
+export type Started = { line: string } | { args: string[] } | undefined;
+
+/** `exec(command)` and `execSync(command)`: always a shell. */
+export function readExec(args: unknown[]): Started {
+  return typeof args[0] === 'string' ? { line: args[0] } : undefined;
+}
+
+/**
+ * `spawn(file, args?, options?)` and the `execFile` family. With the
+ * `shell` option Node joins the file and its arguments with spaces and
+ * hands the line to a shell, so that line is what gets checked. A shell
+ * started by hand (`sh -c line`) is read the same way.
+ */
+export function readSpawn(args: unknown[]): Started {
+  const file = args[0];
+  if (typeof file !== 'string') return undefined;
+  const list = Array.isArray(args[1]) ? args[1].map(String) : [];
+  const options = (Array.isArray(args[1]) ? args[2] : args[1]) as { shell?: unknown } | undefined;
+  const shell = typeof options === 'object' && options !== null && Boolean(options.shell);
+  if (shell) return { line: [file, ...list].join(' ') };
+  const line = shellLineOf(file, list);
+  return line === undefined ? { args: list } : { line };
+}
