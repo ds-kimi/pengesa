@@ -1,28 +1,7 @@
-// Postgres string forms: '...' with '' as the escaped quote, E'...' with
-// backslash escapes, B'...', X'...', N'...', U&'...', "quoted names" with ""
-// and dollar quoting ($$...$$, $tag$...$tag$).
+import type { Scan } from '../scan/quoted.ts';
 
-export interface Scan {
-  end: number;
-  closed: boolean;
-}
-
-/**
- * Scans a quoted run that opens at `from` with the character `quote`. A
- * doubled quote stays inside; so does a backslash-escaped one when
- * `backslash` is set.
- */
-export function scanQuoted(sql: string, from: number, quote: string, backslash: boolean): Scan {
-  let i = from + 1;
-  while (i < sql.length) {
-    const c = sql[i];
-    if (backslash && c === '\\') i += 2;
-    else if (c !== quote) i++;
-    else if (sql[i + 1] === quote) i += 2;
-    else return { end: i + 1, closed: true };
-  }
-  return { end: sql.length, closed: false };
-}
+// Postgres string forms beyond '...' and "...": the prefixes E, B, X, N and
+// U&, and dollar quoting ($$...$$, $tag$...$tag$).
 
 /**
  * Length of a string prefix at `i` (`E`, `B`, `X`, `N`, `U&`) when a quote

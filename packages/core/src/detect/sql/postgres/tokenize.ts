@@ -1,15 +1,18 @@
-import { delimited, plain, type Token, type TokenizeOptions } from '../token.ts';
-import { scanBlockComment, scanLineComment } from './comments.ts';
-import { dollarTag, scanDollar, scanQuoted, stringPrefix } from './strings.ts';
-import { scanNumber, scanOperator, scanSpace, scanWord } from './words.ts';
+import { scanBlockComment, scanLineComment } from '../scan/comments.ts';
+import { plainAt } from '../scan/plain.ts';
+import { scanQuoted } from '../scan/quoted.ts';
+import { delimited, type Token, type TokenizeOptions } from '../token.ts';
+import { dollarTag, scanDollar, stringPrefix } from './strings.ts';
 
-const PUNCT = '()[],;:.';
+function startsComment(sql: string, i: number): boolean {
+  const two = sql.slice(i, i + 2);
+  return two === '--' || two === '/*';
+}
 
 function commentAt(sql: string, i: number): Token | undefined {
-  const two = sql.slice(i, i + 2);
-  if (two === '--') return delimited('comment', i, scanLineComment(sql, i), 2, 0);
-  if (two === '/*') return delimited('comment', i, scanBlockComment(sql, i), 2, 2);
-  return undefined;
+  if (!startsComment(sql, i)) return undefined;
+  if (sql[i] === '-') return delimited('comment', i, scanLineComment(sql, i, 2), 2, 0);
+  return { ...delimited('comment', i, scanBlockComment(sql, i, true), 2, 2), nests: true };
 }
 
 /** A string, quoted name or dollar-quoted string that starts at `i`. */
@@ -29,18 +32,6 @@ function quotedAt(sql: string, i: number, options: TokenizeOptions): Token | und
   return undefined;
 }
 
-function plainAt(sql: string, i: number): Token {
-  const space = scanSpace(sql, i);
-  if (space > i) return plain('space', i, space);
-  const word = scanWord(sql, i);
-  if (word > i) return plain('word', i, word);
-  const number = scanNumber(sql, i);
-  if (number.end > i) return plain(number.param ? 'param' : 'number', i, number.end);
-  const operator = scanOperator(sql, i);
-  if (operator > i) return plain('operator', i, operator);
-  return plain(PUNCT.includes(sql[i] as string) ? 'punct' : 'unknown', i, i + 1);
-}
-
 /**
  * Splits a Postgres query into tokens that cover it end to end. It never
  * throws: text it cannot place becomes an `unknown` token, and a string or
@@ -50,7 +41,7 @@ export function tokenizePostgres(sql: string, options: TokenizeOptions = {}): To
   const tokens: Token[] = [];
   let i = 0;
   while (i < sql.length) {
-    const token = commentAt(sql, i) ?? quotedAt(sql, i, options) ?? plainAt(sql, i);
+    const token = commentAt(sql, i) ?? quotedAt(sql, i, options) ?? plainAt(sql, i, startsComment);
     tokens.push(token);
     i = token.end;
   }

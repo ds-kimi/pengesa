@@ -9,7 +9,7 @@ import type { Token } from '../token.ts';
  */
 function splitsEscapePair(sql: string, token: Token, start: number, end: number): boolean {
   const quote = sql[token.innerStart - 1];
-  if (quote !== "'" && quote !== '"') return false;
+  if (quote !== "'" && quote !== '"' && quote !== '`') return false;
   let i = token.innerStart;
   while (i < end && i < token.innerEnd) {
     const escaped =
@@ -26,10 +26,11 @@ function splitsEscapePair(sql: string, token: Token, start: number, end: number)
  * comment. Postgres comments nest, so a value may hold whole `/* ... *\/`
  * pairs and leave the depth where it was. It may not open one it does not
  * close, close one it did not open, or form an opener or closer together
- * with the character next to it.
+ * with the character next to it. Where comments do not nest, the first
+ * closer already ended the token, so a value still inside it changed nothing.
  */
 function nestsComment(sql: string, token: Token, start: number, end: number): boolean {
-  if (sql[token.start] !== '/') return false;
+  if (!token.nests) return false;
   let depth = 0;
   let i = token.innerStart;
   while (i < end && i < token.innerEnd) {

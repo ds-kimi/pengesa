@@ -1,10 +1,12 @@
 import type { Candidate } from '../candidates.ts';
 import { untouchedRun, writtenForms } from './forms.ts';
+import { tokenizeMysql } from './mysql/tokenize.ts';
 import { tokenizePostgres } from './postgres/tokenize.ts';
+import { tokenizeSqlite } from './sqlite/tokenize.ts';
 import type { Token, TokenizeOptions } from './token.ts';
 import { checkValue } from './value.ts';
 
-export type SqlDialect = 'postgres';
+export type SqlDialect = 'postgres' | 'mysql' | 'sqlite';
 
 export interface SqlInjection {
   reason: string;
@@ -16,16 +18,24 @@ export interface SqlCheckOptions {
   /**
    * How the server reads a backslash in a plain `'...'` string: true when it
    * escapes the next character (Postgres with `standard_conforming_strings`
-   * off), false when it is an ordinary character. Leave it out when the
-   * setting is not known: a query that holds a backslash is then read both
-   * ways and either reading is enough to report.
+   * off, MySQL without `NO_BACKSLASH_ESCAPES`), false when it is an ordinary
+   * character. Leave it out when the setting is not known: a query that
+   * holds a backslash is then read both ways and either reading is enough to
+   * report. SQLite has no such setting and ignores this.
    */
   backslashEscapes?: boolean | undefined;
+  /**
+   * MySQL only: true when the SQL mode holds `ANSI_QUOTES`. Left out, a
+   * query with both a `"` and a backslash is read both ways.
+   */
+  ansiQuotes?: boolean | undefined;
 }
 
 const HARMLESS = /^[A-Za-z0-9_]+$/;
 const TOKENIZERS: Record<SqlDialect, (sql: string, options?: TokenizeOptions) => Token[]> = {
   postgres: tokenizePostgres,
+  mysql: tokenizeMysql,
+  sqlite: tokenizeSqlite,
 };
 
 /**
@@ -64,13 +74,22 @@ function formsIn(sql: string, candidate: Candidate): string[] {
   return forms.filter((form) => sql.includes(form));
 }
 
+/**
+ * The ways the server may read the query, one per setting that is not known
+ * and that this query depends on. Without a backslash every reading is the
+ * same one.
+ */
 function readings(sql: string, options: SqlCheckOptions): Token[][] {
   const tokenize = TOKENIZERS[options.dialect ?? 'postgres'];
-  if (options.backslashEscapes !== undefined) {
-    return [tokenize(sql, { backslashEscapes: options.backslashEscapes })];
-  }
-  const standard = tokenize(sql);
-  return sql.includes('\\') ? [standard, tokenize(sql, { backslashEscapes: true })] : [standard];
+  const hasBackslash = options.dialect !== 'sqlite' && sql.includes('\\');
+  const known = options.backslashEscapes;
+  const backslash = known !== undefined || !hasBackslash ? [known ?? false] : [false, true];
+  const unsureQuotes =
+    options.dialect === 'mysql' && options.ansiQuotes === undefined && hasBackslash;
+  const ansi = unsureQuotes && sql.includes('"') ? [false, true] : [options.ansiQuotes ?? false];
+  return backslash.flatMap((backslashEscapes) =>
+    ansi.map((ansiQuotes) => tokenize(sql, { backslashEscapes, ansiQuotes })),
+  );
 }
 
 /**
