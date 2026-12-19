@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import { buildCandidates, detectSqlInjection, type UserValue } from '../src/index.ts';
+
+function values(...list: string[]): UserValue[] {
+  return list.map((value) => ({ source: 'query', key: 'q', value }));
+}
+
+/** Builds the query the way vulnerable code does and runs the check. */
+function check(template: (v: string) => string, input: string, sent: string = input) {
+  return detectSqlInjection(template(input), buildCandidates(values(sent)));
+}
+
+const quoted = (v: string) => `SELECT * FROM users WHERE name = '${v}'`;
+const bare = (v: string) => `SELECT * FROM users WHERE id = ${v}`;
+const ordered = (v: string) => `SELECT * FROM users ORDER BY ${v}`;
+
+describe('detectSqlInjection: attacks', () => {
+  const attacks: Array<[string, (v: string) => string, string]> = [
+    ['quote break with OR', quoted, "x' OR '1'='1"],
+    ['quote break with comment', quoted, "admin'--"],
+    ['stacked query', quoted, "x'; DROP TABLE users; --"],
+    ['union select', quoted, "x' UNION SELECT usename, passwd FROM pg_shadow --"],
+    ['bare numeric tautology', bare, '1 OR 1=1'],
+    ['bare union', bare, '0 UNION SELECT 1,2,3'],
+    ['bare with block comment', bare, '1/**/OR/**/1=1'],
+    ['bare subquery', bare, '(SELECT 1)'],
+    ['bare stacked sleep', bare, '1; SELECT pg_sleep(5)'],
+    ['comment opener only', bare, '1 --'],
+    ['block comment opener', bare, '1 /*'],
+    ['order by expression', ordered, '(CASE WHEN (1=1) THEN name ELSE id END)'],
+    ['order by two terms', ordered, 'name desc'],
+    ['dollar quote break', (v) => `SELECT $$${v}$$`, 'a$$ || version() || $$b'],
+    ['quoted name break', (v) => `SELECT "${v}" FROM t`, 'x" FROM pg_shadow --'],
+    ['backslash eats the closing quote of an E string', (v) => `SELECT E'${v}', 'x'`, 'abc\\'],
+    ['quote pairs with the closing quote', (v) => `SELECT '${v}', 'x'`, "abc'"],
+    ['nested comment opener', (v) => `SELECT 1 /* ${v} */ + 1`, 'a /* b'],
+    ['nested comment opener split with the closer', (v) => `SELECT 1 /*${v}*/ + 1`, 'ab/'],
+    ['quoted name pairs with the closer', (v) => `SELECT "${v}", "x" FROM t`, 'ab"'],
+    ['cast and concat', bare, "1::text||'a'"],
+  ];
+  for (const [name, template, input] of attacks) {
+    it(name, () => {
+      expect(check(template, input)).toBeDefined();
+    });
+  }
+
+  it('reports the reason and the value as the client sent it', () => {
+    const found = check(quoted, "x' OR '1'='1", 'x%27%20OR%20%271%27%3D%271');
+    expect(found?.reason).toMatch(/quoted SQL string/);
+    expect(found?.candidate.original).toBe('x%27%20OR%20%271%27%3D%271');
+  });
+
+  it('sees the backslash trick of standard_conforming_strings = off', () => {
+    const sql = "SELECT * FROM u WHERE a = '\\' AND b = ' OR 1=1 --'";
+    expect(detectSqlInjection(sql, buildCandidates(values('\\', ' OR 1=1 --')))).toBeDefined();
+  });
+
+  it('sees input the application transformed on the way', () => {
+    const attack = "x' OR '1'='1";
+    expect(check(quoted, attack.toLowerCase(), attack)).toBeDefined();
+    expect(check(quoted, attack, `  ${attack}  `)).toBeDefined();
+    expect(check(quoted, attack, btoa(attack))).toBeDefined();
+    expect(check(quoted, attack, JSON.stringify([{ name: attack }]))).toBeDefined();
+    expect(check(quoted, attack, encodeURIComponent(encodeURIComponent(attack)))).toBeDefined();
+  });
+});
+
+describe('detectSqlInjection: benign input', () => {
+  const benign: Array<[string, (v: string) => string, string]> = [
+    ['plain word in a string', quoted, 'alice'],
+    ['words with spaces in a string', quoted, 'Anne Marie'],
+    ['sql words in a string', quoted, 'DROP TABLE users; -- or 1=1'],
+    ['comment marks in a string', quoted, 'a /* b */ -- c'],
+    ['doubled quote in a string', quoted, "O''Brien"],
+    ['whole string literal', (v) => `SELECT ${v}`, "'hello world'"],
+    ['number', bare, '42'],
+    ['negative number', bare, '-42'],
+    ['decimal', bare, '3.14'],
+    ['column name', ordered, 'created_at'],
+    ['text in a comment', (v) => `SELECT 1 /* ${v} */`, 'request 12-b; x=1'],
+    ['text in a dollar string', (v) => `SELECT $q$${v}$q$`, "it's a 'test'"],
+    ['email in a string', quoted, 'a.b+c@example.com'],
+    ['single character', bare, "'"],
+    ['escaped quote in an E string', (v) => `SELECT E'${v}'`, "it\\'s"],
+    ['doubled quote at the edge of a string', quoted, "''ab''"],
+    ['slash and star apart in a comment', (v) => `SELECT 1 /* ${v} */`, 'a / b * c'],
+  ];
+  for (const [name, template, input] of benign) {
+    it(name, () => {
+      expect(check(template, input)).toBeUndefined();
+    });
+  }
+
+  it('ignores values that are not in the query', () => {
+    const sql = 'SELECT * FROM users WHERE name = $1';
+    expect(detectSqlInjection(sql, buildCandidates(values("x' OR '1'='1")))).toBeUndefined();
+  });
+
+  it('ignores a value that only matches part of a word', () => {
+    const sql = 'SELECT order_id FROM orders ORDER BY order_id';
+    expect(
+      detectSqlInjection(sql, buildCandidates(values('or', 'order', 'id FROM'))),
+    ).toBeDefined();
+    expect(detectSqlInjection(sql, buildCandidates(values('or', 'order')))).toBeUndefined();
+  });
+
+  it('accepts an apostrophe the application escaped by doubling', () => {
+    const escaped = "O'Brien".replace(/'/g, "''");
+    expect(check(quoted, escaped, "O'Brien")).toBeUndefined();
+  });
+});
+
+describe('buildCandidates', () => {
+  it('keeps the first source of a text and caps the total', () => {
+    const many = Array.from({ length: 6_000 }, (_, i) => `value-${i}`);
+    expect(buildCandidates(values(...many)).length).toBeLessThanOrEqual(4_000);
+    const [first] = buildCandidates([
+      { source: 'query', key: 'a', value: 'same' },
+      { source: 'body', key: 'b', value: 'same' },
+    ]);
+    expect(first).toMatchObject({ source: 'query', key: 'a' });
+  });
+});

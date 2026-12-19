@@ -12,6 +12,7 @@
     "lint": "biome check . && node scripts/check-structure.mjs",
     "format": "biome format --write .",
     "test": "vitest run",
+    "test:e2e": "vitest run -c vitest.e2e.config.ts",
     "bench": "vitest bench --run",
     "changeset": "changeset"
   },

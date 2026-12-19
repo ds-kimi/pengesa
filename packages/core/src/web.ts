@@ -9,6 +9,7 @@ interface WebGlobals {
     options?: { fatal?: boolean },
   ) => { decode(input?: Uint8Array): string };
   performance?: { now(): number };
+  atob(data: string): string;
   console: {
     log(...data: unknown[]): void;
     error(...data: unknown[]): void;
