@@ -47,6 +47,18 @@
         "default": "./dist/fetch.cjs"
       }
     },
+    "./stores": {
+      "edge-light": "./dist/stores.js",
+      "workerd": "./dist/stores.js",
+      "import": {
+        "types": "./dist/stores.d.ts",
+        "default": "./dist/stores.js"
+      },
+      "require": {
+        "types": "./dist/stores.d.cts",
+        "default": "./dist/stores.cjs"
+      }
+    },
     "./hono": {
       "bun": "./dist/hono-edge.js",
       "deno": "./dist/hono-edge.js",
