@@ -1,6 +1,7 @@
 import { markHook } from '../../runtime/hooks.ts';
 import { getRuntime } from '../../runtime/runtime.ts';
 import { type AnyMethod, PATCHED, wrapConnect, wrapQuery } from './patch.ts';
+import { watchSettings, wrapClientConnect } from './settings.ts';
 
 const HOOK = 'guard:pg';
 
@@ -15,10 +16,22 @@ function isPool(db: Db): boolean {
   return typeof db.connect === 'function' && typeof db.totalCount === 'number';
 }
 
+/**
+ * A pool creates its clients itself, from the class it holds. Patching that
+ * class is the only way to hear the server settings of those clients.
+ */
+function watchPoolClients(pool: Db): void {
+  const proto = (pool.Client as { prototype?: Db } | undefined)?.prototype;
+  if (!proto || typeof proto.connect !== 'function' || isPatched(proto.connect)) return;
+  proto.connect = wrapClientConnect(proto.connect as AnyMethod);
+}
+
 function guardInstance(db: Db): void {
   if (Object.hasOwn(db, 'query') && isPatched(db.query)) return;
   db.query = wrapQuery(db.query as AnyMethod, HOOK);
+  watchSettings(db);
   if (isPool(db)) {
+    watchPoolClients(db);
     db.connect = wrapConnect(db.connect as AnyMethod, (client) => guardInstance(client as Db));
   }
   markHook(HOOK, 'installed');

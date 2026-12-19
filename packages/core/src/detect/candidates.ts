@@ -25,15 +25,23 @@ export function pathSegments(rawPath: string): UserValue[] {
  * Turns the values of a request into the candidates a sink matches: every
  * transform of every value, without duplicates. The first value to produce a
  * text keeps it.
+ *
+ * Every value is added as it was sent before any transform is, so that a
+ * request padded with thousands of fields cannot push the untouched form of
+ * a value past the cap; only transformed forms can be lost to it.
  */
 export function buildCandidates(values: readonly UserValue[]): Candidate[] {
   const seen = new Map<string, Candidate>();
+  const add = (text: string, { source, key, value }: UserValue) => {
+    if (!text || seen.has(text) || seen.size >= MAX_CANDIDATES) return;
+    seen.set(text, { text, source, key, original: value });
+  };
+  for (const value of values) add(value.value, value);
   for (const value of values) {
+    if (seen.size >= MAX_CANDIDATES) break;
     for (const text of transforms(value.value)) {
-      if (seen.size >= MAX_CANDIDATES) return [...seen.values()];
-      if (!seen.has(text)) {
-        seen.set(text, { text, source: value.source, key: value.key, original: value.value });
-      }
+      if (seen.size >= MAX_CANDIDATES) break;
+      add(text, value);
     }
   }
   return [...seen.values()];

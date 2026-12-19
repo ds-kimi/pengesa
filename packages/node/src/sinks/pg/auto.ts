@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { markHook } from '../../runtime/hooks.ts';
 import { type AnyMethod, PATCHED, wrapConnect, wrapQuery } from './patch.ts';
+import { wrapClientConnect } from './settings.ts';
 
 const HOOK = 'pg';
 
@@ -40,6 +41,7 @@ export function hookPg(root: string = process.cwd()): void {
     return;
   }
   patch(pg.Client?.prototype, 'query', (m) => wrapQuery(m, HOOK));
+  patch(pg.Client?.prototype, 'connect', wrapClientConnect);
   patch(pg.Pool?.prototype, 'query', (m) => wrapQuery(m, HOOK));
   patch(pg.Pool?.prototype, 'connect', (m) => wrapConnect(m, () => {}));
   markHook(HOOK, 'installed');

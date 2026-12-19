@@ -121,3 +121,17 @@ describe('buildCandidates', () => {
     expect(first).toMatchObject({ source: 'query', key: 'a' });
   });
 });
+
+// Each candidate is first looked for by its longest stretch that escaping
+// leaves alone. These values have none, or a short one, and must not be
+// lost to that shortcut.
+describe('detectSqlInjection: values made of characters that get escaped', () => {
+  it.each(["'_'", "%'", "'--'", "\\\\'", "_' OR '_'='_"])('finds %s', (input) => {
+    expect(check(quoted, input)).toBeDefined();
+  });
+
+  it('finds a value written with its quotes doubled into an E string', () => {
+    const sql = `SELECT * FROM users WHERE name = E'${"\\' OR 1=1 --".replaceAll("'", "''")}'`;
+    expect(detectSqlInjection(sql, buildCandidates(values("\\' OR 1=1 --")))).toBeDefined();
+  });
+});

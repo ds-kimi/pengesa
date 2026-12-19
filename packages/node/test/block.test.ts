@@ -226,3 +226,22 @@ describe('a query that passes through several hooks', () => {
     expect(events).toHaveLength(1);
   });
 });
+
+describe('input past the tracking caps', () => {
+  it('reports the request and lets the query run while the rule is a preview', async () => {
+    const body = JSON.stringify({ pad: 'A'.repeat(1024 * 1024 + 10), name: ATTACK });
+    const headers = { 'content-type': 'application/json' };
+    const response = await fetch(`${server.url}/body`, { method: 'POST', body, headers });
+    expect(response.status).toBe(200);
+    expect(app.pg.Client.sent).toHaveLength(1);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.findings[0]).toMatchObject({ ruleId: 'input.untracked', action: 'flag' });
+  });
+
+  it('does not report a request that fits', async () => {
+    const body = JSON.stringify({ name: 'ada' });
+    const headers = { 'content-type': 'application/json' };
+    await fetch(`${server.url}/body`, { method: 'POST', body, headers });
+    expect(events).toEqual([]);
+  });
+});

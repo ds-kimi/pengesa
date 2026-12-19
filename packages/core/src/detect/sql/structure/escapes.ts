@@ -1,4 +1,4 @@
-import type { Token } from './token.ts';
+import type { Token } from '../token.ts';
 
 /**
  * True when an escape pair inside a string or quoted name (a doubled quote,
@@ -21,10 +21,30 @@ function splitsEscapePair(sql: string, token: Token, start: number, end: number)
   return false;
 }
 
-/** True when the value, placed in a block comment, opens a nested one. */
+/**
+ * True when the value, placed in a block comment, moves the end of that
+ * comment. Postgres comments nest, so a value may hold whole `/* ... *\/`
+ * pairs and leave the depth where it was. It may not open one it does not
+ * close, close one it did not open, or form an opener or closer together
+ * with the character next to it.
+ */
 function nestsComment(sql: string, token: Token, start: number, end: number): boolean {
   if (sql[token.start] !== '/') return false;
-  return sql.slice(Math.max(start - 1, token.innerStart), end + 1).includes('/*');
+  let depth = 0;
+  let i = token.innerStart;
+  while (i < end && i < token.innerEnd) {
+    const two = sql.slice(i, i + 2);
+    if (two !== '/*' && two !== '*/') {
+      i++;
+      continue;
+    }
+    const inside = i >= start && i + 2 <= end;
+    if (!inside && i + 2 > start) return true;
+    if (inside) depth += two === '/*' ? 1 : -1;
+    if (depth < 0) return true;
+    i += 2;
+  }
+  return depth !== 0;
 }
 
 /**
@@ -38,7 +58,9 @@ export function breaksOut(
   end: number,
 ): string | undefined {
   if (token.kind === 'comment') {
-    return nestsComment(sql, token, start, end) ? 'value opens a nested SQL comment' : undefined;
+    return nestsComment(sql, token, start, end)
+      ? 'value opens or closes an SQL comment'
+      : undefined;
   }
   return splitsEscapePair(sql, token, start, end)
     ? 'value escapes the closing quote of an SQL string'
