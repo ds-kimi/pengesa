@@ -32,6 +32,10 @@ const addSlashes = (v: string) => doubleBackslashes(v).replaceAll("'", "\\'");
 const where = (expr: string) => `SELECT id FROM users WHERE ${expr} AND email = 'a'`;
 const plain = (v: string) => where(`name = '${v}'`);
 const eString = (v: string) => where(`name = E'${v}'`);
+// The comment sits where a stray word is a syntax error. After a column it
+// would be read as an alias, which the engine leaves out of its identifier.
+const commented = (comment: string) =>
+  `SELECT id FROM users WHERE email = 'a' ${comment} AND id = 1`;
 const alias = (v: string) => `SELECT id AS "${v}" FROM users WHERE email = 'a'`;
 
 export const CONTEXTS: readonly QueryContext[] = [
@@ -49,21 +53,9 @@ export const CONTEXTS: readonly QueryContext[] = [
   { id: 'dollar', template: (v) => where(`name = $$${v}$$`), baselines: TEXT },
   { id: 'dollar-tag', template: (v) => where(`name = $q$${v}$q$`), baselines: TEXT },
   { id: 'identifier', template: alias, baselines: TEXT },
-  {
-    id: 'block-comment',
-    template: (v) => `SELECT id /* ${v} */ FROM users WHERE email = 'a'`,
-    baselines: TEXT,
-  },
-  {
-    id: 'block-comment-tight',
-    template: (v) => `SELECT id /*${v}*/ FROM users WHERE email = 'a'`,
-    baselines: TEXT,
-  },
-  {
-    id: 'line-comment',
-    template: (v) => `SELECT id -- ${v}\nFROM users WHERE email = 'a'`,
-    baselines: TEXT,
-  },
+  { id: 'block-comment', template: (v) => commented(`/* ${v} */`), baselines: TEXT },
+  { id: 'block-comment-tight', template: (v) => commented(`/*${v}*/`), baselines: TEXT },
+  { id: 'line-comment', template: (v) => commented(`-- ${v}\n`), baselines: TEXT },
   {
     id: 'string/quotes-doubled',
     template: plain,

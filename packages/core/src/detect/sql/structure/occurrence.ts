@@ -27,20 +27,22 @@ function insideDelimited(
   return 'value opens or closes a quoted SQL string';
 }
 
-/** A sign directly followed by a number reads as one value. */
+/**
+ * A sign followed by a number reads as one value, with or without
+ * whitespace between them: Postgres folds `- 1` into the constant -1.
+ */
 function isSignedNumber(
   sql: string,
-  first: Token,
-  second: Token | undefined,
+  tokens: readonly Token[],
+  index: number,
   end: number,
 ): boolean {
+  const first = tokens[index] as Token;
   const sign = sql.slice(first.start, first.end);
-  return (
-    first.kind === 'operator' &&
-    (sign === '-' || sign === '+') &&
-    second?.kind === 'number' &&
-    second.end === end
-  );
+  if (first.kind !== 'operator' || (sign !== '-' && sign !== '+')) return false;
+  const next = tokens[index + 1];
+  const number = next?.kind === 'space' ? tokens[index + 2] : next;
+  return number?.kind === 'number' && number.end === end;
 }
 
 /**
@@ -64,7 +66,7 @@ export function structureChange(
       first.kind === 'string' || first.kind === 'quoted' || first.kind === 'comment';
     return isDelimited ? insideDelimited(sql, first, start, end) : undefined;
   }
-  if (first.start === start && isSignedNumber(sql, first, tokens[index + 1], end)) return undefined;
+  if (first.start === start && isSignedNumber(sql, tokens, index, end)) return undefined;
   const last = tokenAt(tokens, end - 1);
   const closes = first.kind === 'string' || first.kind === 'quoted';
   if (closes && start >= first.innerStart) return 'value closes a quoted SQL string';

@@ -24,10 +24,12 @@ export interface Case {
   reason?: string;
 }
 
-// Operators and punctuation cannot be asked of the engine on their own, so
-// they are recognised here, with a pattern the tokenizer does not share. The
-// empty quoted name `""` is in the list because the engine refuses it.
-const OPERATOR = /^(?:""|[-+*/<>=~!@#%^&|`?]+|[()[\],;:.]|\$\d+|[+-]\d+(?:\.\d+)?)$/;
+// What cannot be asked of the engine on its own is recognised here, with a
+// pattern the tokenizer does not share: operators and punctuation, a signed
+// number, the empty quoted name `""` (the engine refuses it), and a run of
+// letters, digits and underscores, which is one name, one number or junk the
+// engine rejects (`1a`), and never more than one token.
+const OPERATOR = /^(?:""|[-+*/<>=~!@#%^&|`?]+|[()[\],;:.]|\$\d+|[+-]\s*\d+(?:\.\d+)?|\w+)$/;
 
 /**
  * Sorts a value the detector let through although the engine saw a change:
