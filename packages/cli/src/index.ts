@@ -1,4 +1,5 @@
 import { VERSION } from '@pengesa/core';
+import { AI_HELP, ai } from './ai/ai.ts';
 import { DASHBOARD_HELP, dashboard } from './dashboard/dashboard.ts';
 import { DOCTOR_HELP, doctor } from './doctor/doctor.ts';
 import { HELP } from './help.ts';
@@ -17,6 +18,7 @@ const COMMANDS: Record<string, [Command, string]> = {
   replay: [replay, REPLAY_HELP],
   dashboard: [dashboard, DASHBOARD_HELP],
   report: [report, REPORT_HELP],
+  ai: [ai, AI_HELP],
 };
 
 function help(topic: string | undefined, io: Io): number {
