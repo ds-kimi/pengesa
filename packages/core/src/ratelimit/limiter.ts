@@ -1,4 +1,6 @@
 import type { ResolvedRateLimit } from '../config/types.ts';
+import { formatIp } from '../ip/format.ts';
+import { parseIp } from '../ip/parse.ts';
 import { compilePathPattern } from '../request/paths.ts';
 import type { NormalizedRequest } from '../request/types.ts';
 import { type RateLimitStore, slidingCount } from './store.ts';
@@ -27,6 +29,21 @@ export function compileRateLimits(limits: readonly ResolvedRateLimit[]): Compile
 }
 
 /**
+ * What a client is counted under: its IPv4 address, or its IPv6 /64. A
+ * network hands a subscriber at least a /64, so a client can send each
+ * request from a new address inside it; counted one by one, those addresses
+ * would never reach a limit.
+ */
+export function clientKey(ip: string): string {
+  if (!ip.includes(':')) return ip;
+  const parsed = parseIp(ip);
+  if (!parsed || parsed.version !== 6) return ip;
+  const network = new Uint8Array(16);
+  network.set(parsed.bytes.subarray(0, 8));
+  return `${formatIp({ version: 6, bytes: network })}/64`;
+}
+
+/**
  * Counts the request against every matching limit, keyed by client address,
  * and returns the first one exceeded. Without a client address nothing is
  * counted: a shared key would let one client lock out everyone.
@@ -39,9 +56,10 @@ export async function checkRateLimits(
   now: number,
 ): Promise<RateLimitHit | undefined> {
   if (ip === undefined) return undefined;
+  const key = clientKey(ip);
   for (const limit of limits) {
     if (!limit.matches(request)) continue;
-    const counts = await store.hit(`${limit.id}|${ip}`, limit.windowMs, now);
+    const counts = await store.hit(`${limit.id}|${key}`, limit.windowMs, now);
     const count = slidingCount(counts, limit.windowMs, now);
     if (count > limit.limit)
       return { id: limit.id, limit: limit.limit, count, windowMs: limit.windowMs };
