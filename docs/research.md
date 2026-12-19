@@ -121,7 +121,7 @@ What pengesa has to do better, stated plainly:
 5. **Unparseable SQL with user input in it is not silently allowed.** Zen allows it unless a flag is set.
 6. **Rate limits and visibility with no account.** In Zen these come from the cloud; in Arcjet everything does.
 
-What the others do that pengesa does not in v1: Zen's IDOR protection and API discovery, Arcjet's bot reputation and email checks, ironwall's breadth of modules, Patchborn's fix pull requests. These are listed in `docs/roadmap.md` when that file is written, with the reason each is out.
+What the others do that pengesa does not in v1: Zen's IDOR protection and API discovery, Arcjet's bot reputation and email checks, ironwall's breadth of modules, Patchborn's fix pull requests. These are listed in [`roadmap.md`](roadmap.md), with the reason each is out.
 
 ## External payload sets and their licences
 
