@@ -90,3 +90,44 @@ No value in these groups changed the structure of a query without being reported
 | `APPLICATION/JSON ; Charset="UTF-8"` | caught |
 | Value in a header, a cookie, a path segment | caught |
 | A second copy of the package in the same process (bundler duplicate), `guard()` from the copy that did not see the request | caught |
+
+## Round 2: SQL injection, the MySQL and SQLite tokenizers (2026-12-19)
+
+Target: the two new tokenizers, each judged by its engine: MySQL 8.4 through `STATEMENT_DIGEST_TEXT()`, SQLite through the bytecode of `EXPLAIN`. 111 hand-written values (`packages/core/test/differential/dialect-attempts.ts`) next to the 112 of round 1 and the external sets, in 20 MySQL and 16 SQLite query contexts. No driver hook exists for either yet, so this round is against the detector only.
+
+Ideas tried: `#` and `-- ` comments, `--` without the space, conditional comments (`/*!50000`, `/*M!`, a version above the server's), a value that turns the developer's comment into a conditional one, optimizer hints, backslash before a quote with and without `NO_BACKSLASH_ESCAPES`, `"` strings, backticks, bracketed names, character set introducers (`_utf8mb4'x'`), `N''`, `X''`, `b''`, `0x` and `0b` numbers, user variables, `\N`, names that start with a digit, SQLite parameters (`?1`, `:a`, `@a`, `$a`), blobs, `ATTACH` and `PRAGMA` as second statements.
+
+### What worked
+
+Nothing got past either tokenizer: no value changed the structure of a query, by the engine's own account, without being reported or being a single token.
+
+### False positives found on the way
+
+Each was a value the engine reads as harmless and the check reported.
+
+| # | Attempt | Fix |
+|---|---|---|
+| 1 | A backtick in a name the application escaped by doubling it (``a`b`` written as ``a``b``) | The doubled-backtick form of a value is now one of its written forms, next to the doubled quotes. |
+| 2 | `x\` in MySQL `LIKE '%${value}%'`: the backslash pairs with the `%` the developer wrote | A backslash at the end of a value counts only when what it swallows is the quote or another backslash. |
+| 3 | `1.e1` where a number was expected | The number pattern took `1.` and `e1` for two tokens; all three engines read one. |
+
+### Limits it confirmed
+
+- MySQL read without its SQL mode assumes the defaults; see "MySQL and SQLite specifics" in `limits.md`.
+- `''` escaped with backslashes for an engine that has no backslash escape leaves a query the engine rejects, and is counted as a single token.
+- The single-token limit of round 1 holds for both: a quoted name, a prefixed string (`x'41'`, `_utf8mb4'x'`) or a variable written bare is one token.
+
+## Round 3: the other detectors (2026-12-19)
+
+The first attempts against the shell, path, MongoDB, SSRF, HTML, template, prototype pollution and JNDI checks are the attack cases of the corpus (`corpus/attacks/`). The ones that get through are kept there with a note that starts with "Known miss", and each is a limit in `limits.md`:
+
+| Case | What gets through |
+|---|---|
+| `shell-a-019` | `*` alone: a value of one character is never matched |
+| `shell-a-029` | `--output=/etc/cron.d/x`: an option is one plain word |
+| `path-a-005` | `....//....//etc/passwd` where the application strips `../` once |
+| `xss-a-030` | `';alert(1);//` inside an inline script |
+| `ssti-a-030` | Smarty `{php}` tags |
+| `jndi-a-014` | letters of `jndi` produced by `${date:'j'}` |
+
+A full round against these detectors, 15 attempts each, follows with the rule packs.

@@ -1,6 +1,6 @@
 # Measurements
 
-Numbers behind the claims, with the command that produces each. All of them were taken on 2026-12-19 on an Apple M5 laptop, Node 26.3, Postgres 17 in Docker. They cover what exists today: the SQL check for Postgres and the `pg` hook.
+Numbers behind the claims, with the command that produces each. All of them were taken on 2026-12-19 on an Apple M5 laptop, Node 26.3, Postgres 17 in Docker. The first three sections cover the SQL check for Postgres and the `pg` hook; the last two cover the MySQL and SQLite tokenizers and the replay corpus.
 
 ## Does the tokenizer agree with Postgres?
 
@@ -80,3 +80,66 @@ A query is tokenized only when a request value is found in its text. The benchma
 About 0.2 ms, or 3 to 4%, on a route that queries the database, and nothing measurable on one that does not. The isolated numbers above account for a small part of the 0.2 ms; the rest is most likely the cost of carrying a request context through the asynchronous steps of the driver, which Node charges for any use of `AsyncLocalStorage`. That split has not been measured.
 
 Not measured yet: throughput under concurrent load, memory, cold start, Node 22 and 24, Linux.
+
+## Do the MySQL and SQLite tokenizers agree with their engines?
+
+Same method as for Postgres, same input plus 111 values written for these two dialects, and an oracle per engine.
+
+```
+PENGESA_DIFF_FULL=1 pnpm vitest run -c vitest.e2e.config.ts packages/core/test/differential
+```
+
+**MySQL 8.4** (Docker). `STATEMENT_DIGEST_TEXT()` parses one statement under the session's SQL mode and returns it with constants replaced and comments removed. 20 places, with backslash escapes on and with `NO_BACKSLASH_ESCAPES`.
+
+**SQLite** (`node:sqlite`, the library built into Node). The bytecode of `EXPLAIN` with the operands that hold a constant masked, plus the names of the result columns, for each statement in the text. 16 places.
+
+| | Postgres 17 | MySQL 8.4 | SQLite |
+|---|---|---|---|
+| Values × places | 43,385 × 21 | 43,384 × 20 | 43,383 × 16 |
+| Cases | 911,085 | 867,680 | 694,128 |
+| Engine: changed. Check: reported | 268,423 | 243,301 | 227,601 |
+| Engine: unchanged. Check: silent | 642,124 | 624,007 | 466,061 |
+| Engine: changed. Check: silent, more than one token (**a bypass**) | **0** | **0** | **0** |
+| Engine: changed. Check: silent, one token | 535 | 326 | 370 |
+| Engine: unchanged. Check: reported | 3 | 46 | 96 |
+| Reports where the application escaped correctly | 0 of 173,540 | 0 of 216,920 | 0 of 130,149 |
+
+The Postgres column is the run of round 1 again with the new values; it gained one report the engine does not back, of the kind described above (a line break in a `--` comment).
+
+**The reports the engines do not back** are all in places where the value was written without escaping, and each oracle is blind in a known way:
+
+- MySQL's digest drops comments and folds a list of constants into `(...)`. `1/**/` after a number, `1,2` in an `IN` list and a value that ends a block comment and opens another all leave the digest as it was. So does a conditional comment for a server version above its own. 46 cases.
+- SQLite's bytecode does not show what compiles to nothing: a comment, a pair of parentheses, `COLLATE`, an operand the optimizer folds (`0 AND 3`). 96 cases.
+
+The test sets these aside with a rule per kind and fails on any report outside them. For the values written bare in SQLite, the rule is a pattern for "one constant or one name" that shares nothing with the tokenizer: a report is accepted only when the value is more than that. This makes SQLite's oracle the weakest of the three on false positives; on bypasses it is as strict as the others.
+
+## What do the detectors find in the corpus?
+
+`corpus/` holds recorded requests for nine detectors, attacks and harmless ones, most with the call the application would make (a query, a command line, a path, a filter, an outbound host, an HTML response, a template source, a log line). The replay runs each through the request rules and through the sink check.
+
+```
+pnpm vitest run tests/corpus.test.ts
+```
+
+| Detector | Attacks | Benign | Request layer: attacks flagged | Request layer: benign flagged | Sink: attacks reported | Sink: benign reported |
+|---|---|---|---|---|---|---|
+| sqli | 32 | 32 | 96.9% | 3.1% | 100% | 0% |
+| shell | 31 | 32 | 67.7% | 0% | 93.5% | 0% |
+| path | 31 | 30 | 93.5% | 3.3% | 96.8% | 0% |
+| nosqli | 31 | 31 | 100% | 3.2% | 100% | 0% |
+| ssrf | 35 | 31 | 94.3% | 0% | 100% | 0% |
+| xss | 32 | 31 | 93.8% | 9.7% | 96.9% | 0% |
+| proto | 31 | 30 | 93.5% | 0% | 100% | 0% |
+| ssti | 31 | 31 | 96.8% | 6.5% | 96.8% | 0% |
+| jndi | 31 | 30 | 96.8% | 6.7% | 96.8% | 3.3% |
+
+The sink rates are over the cases that record a sink call.
+
+How to read it:
+
+- **The corpus is written by the people who wrote the detectors**, apart from the SQL payloads taken verbatim from PayloadsAllTheThings. It is a regression suite and a record of known misses, not evidence in the sense of D18. The differential tests are that for SQL; the other detectors do not have it yet and stay `preview`.
+- **The request layer is signatures.** Its misses are attacks with nothing to recognise in the request (a base64 value, an option, a redirection); its false positives are posts that quote an attack. Both are expected and are why it only flags.
+- **The sink column is what would be blocked.** The misses are the six cases listed in round 3 of [`bypass-log.md`](bypass-log.md). The one benign report is an article that quotes a working Log4Shell lookup, which is the attack text whoever wrote it.
+- **A flag counts whichever rule raised it**, so a case filed under one detector can be flagged by the rule of another.
+
+**Regular expressions.** `tests/redos.test.ts` runs every expression in the sources (literals, and the ones built from strings at load time) against 20,000-character inputs made of the characters and words each one mentions. The test fails when one takes over 250 ms.

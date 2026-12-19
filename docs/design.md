@@ -193,7 +193,7 @@ Reason: the promise "it will not break production" has to survive updates too. W
 
 **Clarified 2026-12-19 (core engine).** A user can still opt one preview rule into blocking by naming it: `rules: { 'protocol.internal-header': 'block' }`. That is a choice the user makes for one id, so it does not break the promise above; the global `mode: 'block'` never does it. The `PENGESA_MODE` kill switch overrides per-rule `block` too. Engine-level rules: `ip.deny` and `ratelimit` (both stable).
 
-Rule ids fixed so far: `sqli.sink`, `sqli.sink.unparsed`, `nosqli.sink`, `shell.sink`, `path.sink`, `ssrf.sink`, `cve.2025-55182`, `cve.2025-29927`, `protocol.internal-header`, `probe.*`, `sqli.request`, `shell.request`, `xss.reflected`, `proto.pollution`. `cve.2025-66478` is never used: that CVE was rejected as a duplicate of CVE-2025-55182.
+Rule ids fixed so far: `sqli.sink`, `sqli.sink.unparsed`, `input.untracked`, `nosqli.sink`, `shell.sink`, `path.sink`, `ssrf.sink`, `cve.2025-55182`, `cve.2025-29927`, `protocol.internal-header`, `probe.*`, `sqli.request`, `shell.request`, `nosqli.request`, `ssti.request`, `jndi.request`, `xss.request`, `path.request`, `ssrf.request`, `xss.reflected`, `proto.pollution`. `cve.2025-66478` is never used: that CVE was rejected as a duplicate of CVE-2025-55182.
 
 ## D16. Blocking at a sink means the dangerous call does not happen
 
@@ -318,3 +318,14 @@ Changes it forced:
 - **Compressed bodies** (`gzip`, `deflate`, `br`) are inflated before values are read, with the output capped at the body cap.
 - **An occurrence that overlaps a harmless one is ignored** when every string and comment in the query is closed. This is what keeps `it''s` from being reported for the `'s` after its first quote.
 - **`sqli.sink` stays `preview`.** The Postgres dialect now has the evidence D18 asks for. D15 also asks for a release in real traffic before promotion.
+
+### Detectors and the replay suite (2026-12-19)
+
+- **Two entry points per detector.** `looksLike...(value)` is the request layer: signatures, flag only. `detect...(argument, values)` is the sink layer: it answers whether a request value changed the structure of the argument. The second never uses the first, except for JNDI, where the lookup text is the whole attack.
+- **One idea for every text sink.** The SQL check reports a value that does not stay inside one token. The shell and HTML checks are the same sentence with another tokenizer: for a shell, the tokens that are text are a plain word, the inside of single quotes and a run inside double quotes without `$`, a backtick or a backslash; for HTML, text, a comment, raw text and an attribute value.
+- **MySQL does not get the two readings Postgres gets.** With the backslash setting unknown, Postgres queries are read both ways. For MySQL that would report every apostrophe a driver escaped, so the server default is assumed and the driver hook has to pass the SQL mode (D4 stands; this is a default, and it is in `limits.md`).
+- **NoSQL and prototype pollution take request values with their names**, not candidates: the operator and the `__proto__` are in the name of a field.
+- **A value rule is two rules under one id**, one per phase. A Node server learns the headers before the body; each rule looks at the values its phase brings, so nothing is reported twice.
+- **Corpus format.** `corpus/attacks/<detector>.json` and `corpus/benign/<detector>.json`; see `corpus/README.md`. A case records what pengesa does today, including misses, so the detection rates quoted anywhere come out of the replay and a change in either direction fails a test.
+- **Rule ids added**: the request rules listed under D15. `xss.reflected`, `ssti` and `jndi` have a sink check and no hook; they get a sink rule id when something calls them.
+- **Not promoted.** MySQL and SQLite have the differential test and the external payload sets of D18, and no false-positive run on real applications, which waits for their driver hooks. Everything added here is `preview`.
