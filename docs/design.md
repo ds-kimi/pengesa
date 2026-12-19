@@ -216,17 +216,61 @@ Reason: this is the answer to "why trust this over the other new projects", and 
 
 ## Context and hooks: what works where
 
-First results, from a throwaway Next 16.5.3 app with everything installed from `instrumentation.ts`, run under `next dev`, `next start` (Turbopack and webpack) and standalone output on self-hosted Node:
+Measured on 2026-12-19 with a throwaway library installed from `instrumentation.ts` (one `register()` call), on Node 26.3 and macOS, against Next 16.5.3 and Next 15.5.31. Each cell is the result of a test that was run. "Both" means the Turbopack build and the webpack build gave the same result.
 
-| Mechanism | Next 16, self-hosted Node |
-|---|---|
-| Context started at HTTP dispatch, read in a route handler, a server action and a server component | works, survives `await` |
-| Same context and the socket IP visible inside `proxy.ts` | works |
-| Raw body captured without wrapping (JSON and server-action multipart) | works |
-| Hooks on `child_process`, global `fetch`, `pg`, `better-sqlite3` | work |
-| Blocking at dispatch with a 403 before Next sees the request | works |
-| `mysql2` (not in Next's external list, so it is bundled) | hook reports success, never fires |
+| Mechanism | Next 16 dev | Next 16 start | Next 16 standalone | Next 15 dev | Next 15 start | Next 15 standalone | Vercel |
+|---|---|---|---|---|---|---|---|
+| Context started at HTTP dispatch, read in a route handler (GET and POST), survives `await` | works | works (both) | works (both) | works (both) | works (both) | works (both) | unverified: no deployment was allowed |
+| Same, in a server component | works | works (both) | works (both) | works (both) | works (both) | works (both) | unverified |
+| Same, in a server action | works | works (both) | works (both) | works (both) | works (see note 1) | works (see note 1) | unverified |
+| Context and socket IP visible in `proxy.ts` / `middleware.ts` | works | works (both) | works (both) | fails: Edge sandbox has its own global | fails: same | fails: same | unverified; expected to fail, see note 2 |
+| Request body seen at dispatch without wrapping the handler (JSON, action multipart) | works | works (both) | works (both) | works (both) | works (both) | works (both) | unverified |
+| 403 at dispatch before the framework runs (probe path, `x-middleware-subrequest` header) | works | works (both) | works (both) | works (both) | works (both) | works (both) | unverified |
+| Hooks fire: `child_process`, `pg`, `better-sqlite3` | work | work (both) | work (both) | work (both) | work (both) | work (both) | unverified |
+| Auto-hook on `mysql2` (bundled by Next) | fails: patched, never fires | fails: same | fails: driver not found on disk | fails: patched, never fires | fails: same | fails: driver not found on disk | unverified |
+| `guard()` on the same `mysql2` connection | works | works (both) | works (both) | works (both) | works (both) | works (both) | unverified; needs no hook |
+| "Seen a real call" tells the two apart (`mysql2.query` seen 0, `guard:mysql2` seen 1) | works | works (both) | works (both) | works (both) | works (both) | works (both) | unverified |
+| Outbound block: private literal, name resolving to a private address, redirect to a private address; `fetch`, `http`, `https` | works | works (both) | works (both) | works (both) | works (both) | works (both) | unverified |
+| Outbound block on a reused keep-alive socket | works | works (both) | works (both) | works (both) | works (both) | works (both) | unverified |
+| Legitimate outbound requests and keep-alive reuse unaffected | works | works (both) | works (both) | works (both) | works (both) | works (both) | unverified |
+| Stream scan at dispatch: match after 50 MB of padding, match split across chunks | works | works (both) | works (both) | works (both) | works (both) | works (both) | unverified |
+| Two bundled copies share one registry | n/a | works (both) | n/a | n/a | n/a | n/a | unverified |
 
-Build findings from the same app: a `require()` of an uninstalled driver inside try/catch fails the build under Turbopack and webpack when it sits in app source; `require(variable)` fails under Turbopack; `createRequire` from the app root works. `create-next-app` enables `cacheComponents`, under which `export const dynamic` is a build error.
+Controls on plain Node servers, same library: Express 5.3.0 and Hono 5.0.3 on `@hono/node-server` 2.1.13. Context at dispatch, hooks, outbound block, 403 at dispatch and stream scan all work on both.
 
-Not yet verified: Vercel, Next 15, connect-level SSRF, stream scanning at dispatch, two bundled copies. This section is replaced by the full table when those are measured.
+Notes:
+
+1. On Next 15.5.31 built with Turbopack, a server action posted as a plain HTML form (no JavaScript) returns 500 from inside Next's renderer. It does so with the library fully disabled, so it is not caused by the hooks. The same action called the way the client runtime calls it (`Next-Action` header) runs, with the context present and the body seen.
+2. Vercel was not tested: the owner had not allowed a deployment. What can be read from `@vercel/next` 41.0.0: the function entry exports a plain `(req, res)` handler built from `nextServer.getRequestHandler()` with `minimalMode: true`, and middleware is a separate entry. So on Vercel the proxy/middleware runs apart from the render function and cannot share an in-process context with it, and whether an in-process `http.Server` emits `request` depends on Vercel's runtime, which is not public. Until it is tested, the documented path on Vercel is `guardRoute()` and `guardAction()` plus `guard()` for the database, and the README support table says "unverified".
+
+### What the measurements showed
+
+**Dispatch.** Wrapping `http.Server.prototype.emit` for the `request` event, from `instrumentation.ts`, starts the context before any framework code on every self-hosted mode of Next 15 and 16, and on Express and Hono. Cost with everything installed and no attack, 6,000 sequential keep-alive requests against Next 16 standalone, two alternating runs each: GET p50 0.157 to 0.158 ms with the library against 0.159 to 0.214 ms without; POST of a 1 KB JSON body p50 0.191 to 0.312 ms against 0.188 to 0.192 ms; p99 between 0.4 and 1.0 ms in all runs with no consistent difference. The overhead is below what this method can resolve; the CI benchmark has to isolate the layer to enforce the 0.5 ms budget.
+
+**Stream scan.** The body is observed by wrapping `push` on the incoming request, which sees each chunk before the application can read it. Nothing is buffered beyond a tail of pattern length minus one, so a match split across chunks is found. On a match the chunk that completes the pattern is never delivered: a 403 is written and the request is destroyed. A pattern placed after 50 MB of padding was blocked with resident memory flat (190 to 291 MB on a run that had just carried a 50 MB benign upload; 767 to 756 MB in dev). Two things to handle in the real implementation: the application's own read fails with a connection error and some frameworks then try to write a response of their own (Hono's Node adapter logged `ERR_HTTP_HEADERS_SENT`), so the response object has to be made inert after a block; and Next itself truncates request bodies at 10 MB when a proxy or middleware file exists (the handler received 10,485,530 of 52,428,800 bytes with status 200), which is one more reason the scan cannot live behind the framework.
+
+**Database hooks.** Resolving drivers with `createRequire` from the working directory patches `pg` and `better-sqlite3`, and the patches fire, in every mode. For `mysql2`, which Next bundles, there are two failure shapes: under `next dev` and `next start` the copy in `node_modules` is patched and never called; in a standalone build copied out of the project the driver is not on disk at all. In a standalone directory left inside the project, `createRequire` walks up and patches the parent project's copy, which is never used either. In all three the "seen" counter stays at zero, so the report is right without having to know which shape it is. `guard()` fired in every mode.
+
+**Outbound requests.** One hook on `net.Socket.prototype.connect` covers `http`, `https` and `fetch`, including Next's patched `fetch`: literal addresses are checked directly and names are checked by wrapping the `lookup` option of that one connection, so the verdict is on the address being dialled. A redirect from an allowed host to a private one opens a new connection and is caught there.
+
+**Two copies.** Next really does load two: the instrumentation bundle and a route bundle each carry their own copy of the library, under Turbopack and under webpack. With the registry behind a global symbol the second `install()` found the first, nothing was wrapped twice (one count per call), and an error created by one copy was recognised by the other through its `code`.
+
+### Amendments from the measurements (2026-12-19)
+
+**D1.** Confirmed as written. Added: the stream scan withholds the chunk that completes a match rather than only reporting it, and a blocked response object is made inert so the framework cannot write over it.
+
+**D2.**
+
+- The outbound check is implemented at socket connect, by wrapping the connection's own `lookup`, and not by patching `dns.lookup` globally. Reason: it keeps the verdict tied to one connection and leaves DNS use outside connections alone.
+- Connect level alone is not enough. A keep-alive socket that the application opened legitimately to an internal host is reused for a later request-derived URL with no new connect, and the connect hook never runs. A second check runs when a request is written to an existing socket, through the `undici:client:sendHeaders` and `http.client.request.start` diagnostics channels, and destroys the socket on a block. Measured: blocked with zero new connections, and the next legitimate internal call succeeded.
+- A redirect target does not appear in the request's values. The check therefore marks a request context once it has dialled a host that came from the request, and refuses private addresses for the rest of that context. This is coarse and lot F has to refine it (follow the redirect chain instead of the whole context).
+- A blocked `fetch` rejects with `TypeError: fetch failed` whose `cause` carries the `code`. Recognising a block means checking `error.code` and `error.cause.code`.
+- "Driver not found" is a third hook state next to "installed, not yet seen" and "active", and `doctor` words it as "not on disk: bundled or not installed; use `guard()`".
+
+**D3.**
+
+- On Next 15 the middleware runs in the Edge sandbox even on a Node server: it sees neither the registry nor the context. Nothing needs it to, because the request layer is at dispatch. On Next 16 `proxy.ts` runs in the server process and sees both.
+- Vercel stays unproven (note 2). The wrappers are the documented path there until the owner allows a test deployment.
+- A sink block inside a route handler reaches the client as the framework's own 500 unless something converts it. Since the dispatch layer owns the response object, the adapter can turn a recorded sink block into a 403 when headers are not yet sent. Not yet measured; lot V does it.
+
+Not covered by these measurements: Node 22 and 24, Linux and Windows, Vercel, Workers, HTTP/2 servers, and `worker_threads`.
