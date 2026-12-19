@@ -1,0 +1,40 @@
+import {
+  clientIp,
+  createEvent,
+  decide,
+  emitEvent,
+  type Finding,
+  isSkipped,
+  type RuleMatch,
+  toFinding,
+} from '@pengesa/core';
+import { requestOf } from '../context/candidates.ts';
+import type { RequestContext } from '../context/context.ts';
+import { respondBlocked } from '../dispatch/respond.ts';
+import type { Runtime } from '../runtime/runtime.ts';
+
+/**
+ * Turns a match at a sink into what the configuration says: nothing (rule
+ * off or request on the allow list), a reported flag, or a block. A block
+ * also answers 403 when the response has not started. Returns the finding
+ * only when the dangerous call must not happen.
+ */
+export function reportSinkMatch(
+  runtime: Runtime,
+  context: RequestContext,
+  rule: { id: string; level: Finding['level'] },
+  match: RuleMatch,
+): Finding | undefined {
+  const request = requestOf(context);
+  const ip = clientIp(request, runtime.config.trustProxy);
+  if (isSkipped(runtime.allow(request.path, ip), rule.id)) return undefined;
+  const finding = toFinding(runtime.config, rule, match);
+  if (!finding) return undefined;
+  const event = createEvent(decide([finding], { ip }), request, runtime.config.mode);
+  void emitEvent(runtime.sinks, event, (sink, error) =>
+    runtime.onError(new Error(`sink ${sink}: ${String(error)}`)),
+  );
+  if (finding.action !== 'block') return undefined;
+  respondBlocked(context.res);
+  return finding;
+}
