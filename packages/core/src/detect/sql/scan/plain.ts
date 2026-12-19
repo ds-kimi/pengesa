@@ -5,8 +5,9 @@ import { plain, type Token } from '../token.ts';
 // which is why the operator scan is told.
 
 const WORD = /[A-Za-z_\u0080-\uffff][A-Za-z0-9_$\u0080-\uffff]*/y;
+// `1.`, `.5` and `1.e1` are each one number in all three engines.
 const NUMBER =
-  /(?:0[xX][0-9A-Fa-f_]+|0[oO][0-7_]+|0[bB][01_]+|(?:\d[\d_]*)?\.?\d[\d_]*(?:[eE][+-]?\d+)?\.?)/y;
+  /(?:0[xX][0-9A-Fa-f_]+|0[oO][0-7_]+|0[bB][01_]+|(?:\d[\d_]*\.?[\d_]*|\.\d[\d_]*)(?:[eE][+-]?\d+)?)/y;
 const PARAM = /\$\d+/y;
 const SPACE = /[ \t\n\r\f\v]+/y;
 const OPERATOR_CHARS = '+-*/<>=~!@#%^&|`?';

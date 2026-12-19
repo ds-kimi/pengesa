@@ -17,17 +17,19 @@ export interface SqlCheckOptions {
   dialect?: SqlDialect;
   /**
    * How the server reads a backslash in a plain `'...'` string: true when it
-   * escapes the next character (Postgres with `standard_conforming_strings`
-   * off, MySQL without `NO_BACKSLASH_ESCAPES`), false when it is an ordinary
-   * character. Leave it out when the setting is not known: a query that
-   * holds a backslash is then read both ways and either reading is enough to
-   * report. SQLite has no such setting and ignores this.
+   * escapes the next character, false when it is an ordinary character.
+   *
+   * Postgres (`standard_conforming_strings` off means true): leave it out
+   * when the setting is not known, and a query that holds a backslash is
+   * read both ways; either reading is enough to report.
+   *
+   * MySQL (`NO_BACKSLASH_ESCAPES` means false): left out, it is taken as
+   * true, the server default. Reading both ways would report every
+   * apostrophe the driver escaped as `\'`, which is how MySQL drivers
+   * escape. SQLite has no such setting and ignores this.
    */
   backslashEscapes?: boolean | undefined;
-  /**
-   * MySQL only: true when the SQL mode holds `ANSI_QUOTES`. Left out, a
-   * query with both a `"` and a backslash is read both ways.
-   */
+  /** MySQL only: true when the SQL mode holds `ANSI_QUOTES`. Default false. */
   ansiQuotes?: boolean | undefined;
 }
 
@@ -75,21 +77,19 @@ function formsIn(sql: string, candidate: Candidate): string[] {
 }
 
 /**
- * The ways the server may read the query, one per setting that is not known
- * and that this query depends on. Without a backslash every reading is the
- * same one.
+ * The ways the server may read the query: one, unless the dialect is
+ * Postgres, the backslash setting is not known and the query holds a
+ * backslash.
  */
 function readings(sql: string, options: SqlCheckOptions): Token[][] {
-  const tokenize = TOKENIZERS[options.dialect ?? 'postgres'];
-  const hasBackslash = options.dialect !== 'sqlite' && sql.includes('\\');
-  const known = options.backslashEscapes;
-  const backslash = known !== undefined || !hasBackslash ? [known ?? false] : [false, true];
-  const unsureQuotes =
-    options.dialect === 'mysql' && options.ansiQuotes === undefined && hasBackslash;
-  const ansi = unsureQuotes && sql.includes('"') ? [false, true] : [options.ansiQuotes ?? false];
-  return backslash.flatMap((backslashEscapes) =>
-    ansi.map((ansiQuotes) => tokenize(sql, { backslashEscapes, ansiQuotes })),
-  );
+  const dialect = options.dialect ?? 'postgres';
+  const tokenize = TOKENIZERS[dialect];
+  const ansiQuotes = options.ansiQuotes === true;
+  const known = options.backslashEscapes ?? (dialect === 'mysql' ? true : undefined);
+  if (known !== undefined || !sql.includes('\\')) {
+    return [tokenize(sql, { backslashEscapes: known ?? false, ansiQuotes })];
+  }
+  return [false, true].map((backslashEscapes) => tokenize(sql, { backslashEscapes, ansiQuotes }));
 }
 
 /**
