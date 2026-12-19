@@ -28,15 +28,17 @@ function guardInstance(db: Db): void {
  * Protects a database client or pool: `const db = guard(new Pool(...))`.
  * Every query sent through it is checked first. It works whatever the
  * bundler did with the driver, which the automatic hook cannot promise, and
- * returns the same object so types are unchanged. Supported in this
- * version: `pg` `Pool` and `Client`.
+ * returns the same object so types are unchanged. With mode `off` the object
+ * is left untouched. Supported in this version: `pg` `Pool` and `Client`.
  */
 export function guard<T extends object>(db: T): T {
+  const runtime = getRuntime();
+  if (runtime?.config.mode === 'off') return db;
   try {
     if (typeof (db as Db).query === 'function') guardInstance(db as Db);
     else throw new Error('guard(): unsupported object, expected a pg Pool or Client');
   } catch (error) {
-    const report = getRuntime()?.onError ?? ((e: unknown) => console.error('[pengesa]', e));
+    const report = runtime?.onError ?? ((e: unknown) => console.error('[pengesa]', e));
     report(error);
   }
   return db;

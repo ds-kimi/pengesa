@@ -27,6 +27,7 @@ describe('PENGESA_MODE=off', () => {
 
   it('lets an injection through a guarded pool, with no context and no event', async () => {
     const db = guard(new app.pg.Pool());
+    expect(Object.hasOwn(db, 'query')).toBe(false);
     let seen: unknown = 'unset';
     const server = await startServer(async (req, res) => {
       seen = currentContext();
