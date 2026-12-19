@@ -1,8 +1,9 @@
 import { ABUSE } from './attacks/abuse.mjs';
+import { EVASION } from './attacks/evasion.mjs';
 import { INJECTION } from './attacks/injection.mjs';
 import { NORMAL } from './normal.mjs';
 
-export const ATTACKS = [...INJECTION, ...ABUSE];
+export const ATTACKS = [...INJECTION, ...ABUSE, ...EVASION];
 
 // The stdout sink writes an event once the request is done; give the pipe
 // a moment so the last event of an attack is not counted with the next one.

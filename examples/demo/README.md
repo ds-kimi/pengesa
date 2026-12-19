@@ -45,6 +45,12 @@ working password). Detected means pengesa logged an event under the rule in
 the table above; blocked means that event stopped the request. The script
 exits with 1 if any cell differs from the expected one, and CI runs it.
 
+The last four rows are earlier attacks again, each changed in one way meant
+to get past a guard: a line break where the first one used `;`, a tab inside
+the address of the internal service (URL parsing drops it), the server
+action called the way the page's own JavaScript calls it, and password
+guesses sent under a new `X-Forwarded-For` and to `/api/login/` in turn.
+
 Everything stays on `127.0.0.1`. The export route runs `head` through a
 shell, so the demo needs macOS or Linux.
 
