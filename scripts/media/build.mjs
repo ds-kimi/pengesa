@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+// `pnpm media`: rebuilds brand/ and docs/media/ from a real run of the demo
+// shop. Needs the demo built (`pnpm demo` does it, or this script runs its
+// prepare step when .next is missing), ffmpeg and curl on the PATH, and a
+// Chrome or the Playwright Chromium.
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildBrand } from './brand/index.mjs';
+import { openBrowser } from './browser.mjs';
+import { recordDashboard } from './demo/dashboard.mjs';
+import { recordInit } from './demo/init.mjs';
+import { recordShop } from './demo/shop.mjs';
+import { encodeGif, encodeMp4 } from './encode/ffmpeg.mjs';
+import { renderFrames } from './encode/frames.mjs';
+import { fontCss } from './fonts.mjs';
+import { heroPage } from './scenes/cards.mjs';
+import { LAYOUTS } from './scenes/layouts.mjs';
+import { story } from './scenes/story.mjs';
+
+const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const demo = join(repo, 'examples', 'demo');
+const media = join(repo, 'docs', 'media');
+
+async function record() {
+  if (!existsSync(join(demo, '.next', 'BUILD_ID'))) {
+    execFileSync(process.execPath, [join(demo, 'scripts', 'prepare.mjs')], { stdio: 'inherit' });
+  }
+  const off = await recordShop(demo, { PENGESA_MODE: 'off' });
+  const block = await recordShop(demo, { DEMO_MODE: 'block' });
+  return { off, block, init: recordInit(demo) };
+}
+
+async function film(browser, run, fonts, shots, name, layout) {
+  const work = mkdtempSync(join(tmpdir(), 'pengesa-media-'));
+  try {
+    const list = await renderFrames(browser, story(run, fonts, layout, shots), layout, work);
+    encodeMp4(list, join(media, `${name}.mp4`));
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+async function main() {
+  mkdirSync(media, { recursive: true });
+  const browser = await openBrowser();
+  try {
+    console.log('brand:', (await buildBrand(browser, join(repo, 'brand'))).length, 'files');
+    const run = await record();
+    const views = {
+      wide: LAYOUTS.wide.dashboard,
+      tall: LAYOUTS.tall.dashboard,
+      docs: { width: 1280, height: 1000, scale: 2, scroll: false },
+    };
+    const shots = await recordDashboard(browser, demo, run.block.events, views);
+    const fonts = fontCss();
+    await film(browser, run, fonts, shots.wide, 'demo', LAYOUTS.wide);
+    await film(browser, run, fonts, shots.tall, 'demo-vertical', LAYOUTS.tall);
+    encodeGif(join(media, 'demo.mp4'), join(media, 'demo.gif'), 800);
+    writeFileSync(
+      join(media, 'hero.png'),
+      await browser.render(heroPage(fonts, LAYOUTS.wide, run), 1280, 720),
+    );
+    writeFileSync(join(media, 'dashboard.png'), shots.docs.open);
+    console.log(`media: ${media}`);
+  } finally {
+    await browser.close();
+  }
+}
+
+await main();
