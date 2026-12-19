@@ -26,16 +26,18 @@ DECODERS['x-gzip'] = DECODERS.gzip as Decoder;
 /**
  * The body as the application reads it once `Content-Encoding` is undone.
  * The output is capped at `max` bytes, so a compression bomb costs one
- * failed call. A body that does not decode, or that is larger than the cap
- * once decoded, is returned as it was captured.
+ * failed call. Returns undefined for a body that says it is encoded and
+ * could not be read: an unknown or stacked encoding, bytes that do not
+ * decode, or more than the cap once decoded. The caller must then treat the
+ * request as holding input it has not seen, or a few kilobytes that inflate
+ * past the cap would hide a payload without a trace.
  */
-export function inflateBody(raw: Buffer, encoding: unknown, max: number): Buffer {
+export function inflateBody(raw: Buffer, encoding: unknown, max: number): Buffer | undefined {
   const name = typeof encoding === 'string' ? encoding.trim().toLowerCase() : '';
-  const decode = DECODERS[name];
-  if (!decode) return raw;
+  if (!name || name === 'identity') return raw;
   try {
-    return decode(raw, max);
+    return DECODERS[name]?.(raw, max);
   } catch {
-    return raw;
+    return undefined;
   }
 }

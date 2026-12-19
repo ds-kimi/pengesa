@@ -21,18 +21,19 @@ function refresh(context: RequestContext): Cache {
   const max = getRuntime()?.config.maxBodyBytes ?? body.bytes;
   // A context started at dispatch holds Node's own header object.
   const encoding = (head.headers as Record<string, unknown> | undefined)?.['content-encoding'];
-  const request = normalizeRequest({
-    ...head,
-    body: body.bytes ? inflateBody(Buffer.concat(body.chunks), encoding, max) : undefined,
-    bodyTruncated: body.truncated,
-  });
+  const read = body.bytes ? inflateBody(Buffer.concat(body.chunks), encoding, max) : undefined;
+  const unread = body.bytes > 0 && read === undefined;
+  const request = normalizeRequest({ ...head, body: read, bodyTruncated: body.truncated });
   const values = [...request.values, ...pathSegments(request.rawPath)];
   const candidates = buildCandidates(values);
   // Each source stops at MAX_FIELDS values, so a request with that many may
   // have lost some. It is a sign, not a count: the cost of being wrong is
   // one report.
   const incomplete =
-    body.truncated || request.values.length >= MAX_FIELDS || candidates.length >= MAX_CANDIDATES;
+    unread ||
+    body.truncated ||
+    request.values.length >= MAX_FIELDS ||
+    candidates.length >= MAX_CANDIDATES;
   context.cache = { bytes: body.bytes, request, candidates, incomplete };
   return context.cache;
 }

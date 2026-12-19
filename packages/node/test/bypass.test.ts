@@ -200,6 +200,20 @@ describe('bypass attempts: hiding the value from the capture', () => {
     expect(sent()).toEqual([]);
   });
 
+  it('stops a query when a small compressed body inflates past what is tracked', async () => {
+    const headers = { ...type, 'content-encoding': 'gzip' };
+    await post('/gzip', gzipSync(json(ATTACK, 'A'.repeat(1024 * 1024 + 10))), headers);
+    expect(sent()).toEqual([]);
+    expect(events[0]?.findings[0]?.ruleId).toBe('input.untracked');
+  });
+
+  it('stops a query when the body names an encoding that cannot be undone', async () => {
+    const headers = { ...type, 'content-encoding': 'gzip, identity' };
+    await post('/gzip', gzipSync(json(ATTACK)), headers);
+    expect(sent()).toEqual([]);
+    expect(events[0]?.findings[0]?.ruleId).toBe('input.untracked');
+  });
+
   it('catches a value in a header, a cookie and a path segment', async () => {
     await fetch(`${server.url}/header`, { headers: { 'user-agent': ATTACK } });
     await fetch(`${server.url}/cookie`, { headers: { cookie: `session=${q}` } });
