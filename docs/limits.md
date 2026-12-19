@@ -252,6 +252,13 @@ Where each build has been run:
 - **The dashboard shows one machine.** It reads files on the machine it runs on and events posted to its loopback port. Instances elsewhere need their own file or a webhook to a collector the user runs. It keeps the latest 5000 events in memory and shows the latest 300 rows; the file keeps the rest.
 - **Allow snippets are proposals.** The dashboard and the report propose an `allow` entry for a path and the rules that matched; whether the event was a false positive is the reader's call.
 
+## AI tooling
+
+- **A model's verdict is an opinion.** `ai triage` and `ai suggest` can call an attack a false positive, or the reverse. The proposed change is narrow, but applying it is a decision the reader makes after looking at the request.
+- **Redaction is by shape.** Secrets, emails and token-like strings are caught by their form and field names. A secret with no recognisable shape in an unusual field reaches the provider; `--dry-run` shows exactly what would be sent. Long base64 payloads are masked as tokens, which can hide part of an attack from the model.
+- **Prompt injection is contained, not prevented.** A payload can still sway the model's wording or verdict. It cannot change what is parsed (a fixed shape), what config change is proposed (built from the event), or the terminal (control characters removed).
+- **The provider sees what is sent.** Use a local model (Ollama) when events must not leave the machine at all.
+
 ## What blocking means
 
 In block mode the query is not sent, the command is not started, the file is not opened and the connection is not made. The response is a 403 when nothing has been written yet: JSON for API clients (`/api` paths, `accept` with JSON, server action calls), a short HTML page for browsers, or what `blockResponse` returns. Where the response has already started (a server component that streams, a handler that wrote its headers), the status cannot change; the dangerous call still does not happen.
