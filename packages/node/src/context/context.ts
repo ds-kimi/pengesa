@@ -16,7 +16,15 @@ export interface RequestContext {
   readonly res: ServerResponse | undefined;
   readonly body: CapturedBody;
   /** Values computed from the head and the body captured at that time. */
-  cache?: { bytes: number; request: NormalizedRequest; candidates: readonly Candidate[] };
+  cache?: {
+    bytes: number;
+    request: NormalizedRequest;
+    candidates: readonly Candidate[];
+    /** True when the request holds input that is in none of the candidates. */
+    incomplete: boolean;
+  };
+  /** Set once the request was reported for carrying untracked input. */
+  untrackedReported?: boolean;
   /**
    * Last query that was checked and allowed to run. A driver passes the same
    * text through several hooked methods; it is checked and reported once.
