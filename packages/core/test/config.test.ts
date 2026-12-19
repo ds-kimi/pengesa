@@ -146,6 +146,31 @@ describe('PENGESA_MODE kill switch', () => {
       delete process.env.PENGESA_MODE;
     }
   });
+
+  it.skipIf(typeof process === 'undefined')(
+    'on Deno, reads it only once access was granted, and never throws for it',
+    () => {
+      const g = globalThis as { Deno?: unknown };
+      process.env.PENGESA_MODE = 'off';
+      try {
+        g.Deno = { permissions: { querySync: () => ({ state: 'prompt' }) } };
+        expect(resolveConfig({ mode: 'block' }).mode).toBe('block');
+        g.Deno = {
+          permissions: {
+            querySync: () => {
+              throw new Error('NotCapable');
+            },
+          },
+        };
+        expect(resolveConfig({ mode: 'block' }).mode).toBe('block');
+        g.Deno = { permissions: { querySync: () => ({ state: 'granted' }) } };
+        expect(resolveConfig({ mode: 'block' }).mode).toBe('off');
+      } finally {
+        delete g.Deno;
+        delete process.env.PENGESA_MODE;
+      }
+    },
+  );
 });
 
 describe('parseDuration', () => {
