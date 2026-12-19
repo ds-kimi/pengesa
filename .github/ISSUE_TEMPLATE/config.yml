@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a vulnerability or a bypass
-    url: https://github.com/pengesa/pengesa/security/advisories/new
+    url: https://github.com/ds-kimi/pengesa/security/advisories/new
     about: Please report security issues privately, not in a public issue. See SECURITY.md.
