@@ -21,9 +21,11 @@
     "@changesets/cli": "3.2.0",
     "@edge-runtime/vm": "5.0.0",
     "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
     "@vitest/expect": "5.1.2",
     "miniflare": "5.20261216.0",
     "oxc-parser": "0.163.0",
+    "pg": "8.23.1",
     "rolldown": "1.5.1",
     "typescript": "7.1.2",
     "vitest": "5.1.2"

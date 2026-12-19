@@ -34,11 +34,15 @@ export interface Postgres {
   stop(): void;
 }
 
-/** Starts a real Postgres in Docker on a free local port and runs `seed`. */
-export async function startPostgres(seed: string): Promise<Postgres> {
+/**
+ * Starts a real Postgres in Docker on a free local port and runs `seed`.
+ * `serverArgs` go to the server itself (`-c name=value`).
+ */
+export async function startPostgres(seed: string, serverArgs: string[] = []): Promise<Postgres> {
   const name = `pengesa-e2e-${process.pid}-${Date.now()}`;
   const publish = '127.0.0.1::5432';
-  docker(['run', '-d', '--rm', '--name', name, '-e', 'POSTGRES_PASSWORD=pw', '-p', publish, IMAGE]);
+  const env = ['-e', 'POSTGRES_PASSWORD=pw'];
+  docker(['run', '-d', '--rm', '--name', name, ...env, '-p', publish, IMAGE, ...serverArgs]);
   const stop = () => {
     try {
       docker(['rm', '-f', '-v', name]);

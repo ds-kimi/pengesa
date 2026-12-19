@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  dockerAvailable,
+  type Postgres,
+  startPostgres,
+} from '../../../../tests/support/postgres.ts';
 import { type BuiltApp, buildApp } from './support/app.ts';
-import { dockerAvailable, type Postgres, startPostgres } from './support/postgres.ts';
 import { type NextServer, startNext } from './support/server.ts';
 
 // The whole path on a real stack: Next 16 (`next start`, `cacheComponents`
