@@ -16,12 +16,15 @@
     "bench": "vitest bench --run",
     "budgets": "node scripts/check-budgets.mjs",
     "changeset": "changeset",
-    "demo": "node examples/demo/scripts/prepare.mjs && node examples/demo/attack.mjs"
+    "demo": "node examples/demo/scripts/prepare.mjs && node examples/demo/attack.mjs",
+    "media": "node scripts/media/build.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@changesets/cli": "3.2.0",
     "@edge-runtime/vm": "5.0.0",
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "@fontsource/space-grotesk": "5.3.1",
     "@types/better-sqlite3": "9.6.0",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
@@ -31,8 +34,10 @@
     "miniflare": "5.20261216.0",
     "mongodb": "7.10.1",
     "mysql2": "3.27.0",
+    "opentype.js": "2.0.2",
     "oxc-parser": "0.163.0",
     "pg": "8.23.1",
+    "playwright-core": "1.66.1",
     "postgres": "4.3.0",
     "postgres3": "npm:postgres@3.4.11",
     "rolldown": "1.5.1",
