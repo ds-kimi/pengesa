@@ -1,0 +1,3 @@
+Invoice 1001
+Desk lamp x1  39.00 EUR
+Total        39.00 EUR
