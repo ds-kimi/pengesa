@@ -1,9 +1,13 @@
 import type { IncomingMessage } from 'node:http';
+import type { Readable } from 'node:stream';
 import type { CapturedBody } from '../context.ts';
 
-function hasBody(req: IncomingMessage): boolean {
+/** A request, or an HTTP/2 stream, which has no version and frames its body itself. */
+type Source = Readable & Partial<Pick<IncomingMessage, 'httpVersionMajor' | 'headers'>>;
+
+function hasBody(req: Source): boolean {
   // HTTP/2 frames a body without either header.
-  if (req.httpVersionMajor >= 2) return true;
+  if (req.httpVersionMajor === undefined || req.httpVersionMajor >= 2 || !req.headers) return true;
   return (
     req.headers['content-length'] !== undefined || req.headers['transfer-encoding'] !== undefined
   );
@@ -29,10 +33,10 @@ function capture(body: CapturedBody, chunk: unknown, encoding: unknown, max: num
  * bytes. Nothing is read early and the application sees every chunk
  * unchanged: the copy is taken as each chunk enters the stream.
  */
-export function tapBody(req: IncomingMessage, body: CapturedBody, max: number): void {
+export function tapBody(req: Source, body: CapturedBody, max: number): void {
   if (!hasBody(req)) return;
   const push = req.push;
-  req.push = function tapped(this: IncomingMessage, chunk: unknown, encoding?: BufferEncoding) {
+  req.push = function tapped(this: Source, chunk: unknown, encoding?: BufferEncoding) {
     try {
       if (chunk && !body.truncated) capture(body, chunk, encoding, max);
     } catch {
