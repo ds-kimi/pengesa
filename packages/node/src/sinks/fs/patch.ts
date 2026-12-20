@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { markHook } from '../../runtime/hooks.ts';
 import { type AnyMethod, isPatched, standIn } from '../patched.ts';
 import { checkPaths } from './check.ts';
+import { globPaths } from './glob.ts';
 import { ONE_PATH, PROMISE_ONLY, STREAMS, TWO_PATHS } from './methods.ts';
 
 /** How a function reports a failure, which is how a block is reported too. */
@@ -17,15 +18,19 @@ function refuse(error: Error, style: Style, args: unknown[]): unknown {
   throw error;
 }
 
-function wrap(original: AnyMethod, paths: number, style: Style): AnyMethod {
+/** How many leading arguments are paths, or how to pick them out. */
+type Paths = number | ((args: unknown[]) => unknown[]);
+
+function wrap(original: AnyMethod, paths: Paths, style: Style): AnyMethod {
   const wrapped = function (this: unknown, ...args: unknown[]) {
-    const blocked = checkPaths(args, paths);
+    const picked = typeof paths === 'number' ? args : paths(args);
+    const blocked = checkPaths(picked, typeof paths === 'number' ? paths : picked.length);
     return blocked ? refuse(blocked, style, args) : original.apply(this, args);
   };
   return standIn(wrapped, original);
 }
 
-function patch(target: object, name: string, paths: number, style: Style): void {
+function patch(target: object, name: string, paths: Paths, style: Style): void {
   const methods = target as Record<string, AnyMethod | undefined>;
   const current = methods[name];
   if (typeof current === 'function' && !isPatched(current)) {
@@ -52,5 +57,10 @@ export function hookFs(): void {
   }
   for (const name of STREAMS) patch(fs, name, 1, 'throw');
   for (const name of PROMISE_ONLY) patch(fs, name, 1, 'reject');
+  // `promises.glob` returns an async iterator, not a promise: a rejected
+  // promise would surface as a TypeError in `for await`, so it throws.
+  patch(fs, 'glob', globPaths, 'callback');
+  patch(fs, 'globSync', globPaths, 'throw');
+  patch(fs.promises, 'glob', globPaths, 'throw');
   markHook('fs', 'installed');
 }
