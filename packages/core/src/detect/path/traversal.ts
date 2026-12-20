@@ -1,27 +1,8 @@
 import { web } from '../../web.ts';
 import type { Candidate } from '../candidates.ts';
 import type { SinkMatch } from '../match.ts';
-import { escapedTail, isAbsolute, segmentsOf } from './segments.ts';
-
-/** True when `path` ends with the segments `tail`, on a segment boundary. */
-function endsWith(path: string, tail: readonly string[]): boolean {
-  const segments = segmentsOf(path).filter((segment) => segment !== '');
-  if (!tail.length || tail.length > segments.length) return false;
-  const offset = segments.length - tail.length;
-  return tail.every((segment, i) => segments[offset + i] === segment);
-}
-
-/**
- * A value that climbs out of its directory, found in the path either as it
- * was sent or after `path.join` or `path.resolve` applied its `..`: the
- * path then no longer holds the value, but it ends with what the climb left.
- */
-function climbs(path: string, value: string): string | undefined {
-  const tail = escapedTail(value);
-  if (!tail) return undefined;
-  if (path.includes(value)) return 'value holds ".." segments that leave its directory';
-  return endsWith(path, tail) ? 'path is where the ".." segments of a value lead' : undefined;
-}
+import { climbs } from './climb.ts';
+import { isAbsolute } from './segments.ts';
 
 /**
  * An absolute value that the path starts with and that reaches its last
