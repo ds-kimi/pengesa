@@ -7,20 +7,24 @@ import { createContext, type RequestContext, runWithContext } from '../context/c
 import { getRuntime, type Runtime } from '../runtime/runtime.ts';
 import { noteRequest } from '../runtime/traffic.ts';
 import { respondBlocked } from './respond.ts';
+import { compatContext } from './stream.ts';
 
-/** Runs the request layer, then hands the request to the server or answers 403. */
-function inspectThenEmit(
+/**
+ * Runs the request layer, then hands the request to the server, or calls
+ * `respond` to answer 403 (false when it could not, and the request goes on).
+ */
+export function inspectThenEmit(
   runtime: Runtime,
   context: RequestContext,
   emit: () => boolean,
-  onBlocked: (() => void) | undefined,
+  respond: (ruleId: string | undefined) => boolean,
+  onBlocked?: () => void,
 ): void {
   const proceed = () => {
     runWithContext(context, emit);
   };
   runtime.engine.inspect(context.head, ['request']).then((decision) => {
-    if (decision.action !== 'block' || !respondBlocked(context, decision.blockedBy?.ruleId))
-      return proceed();
+    if (decision.action !== 'block' || !respond(decision.blockedBy?.ruleId)) return proceed();
     onBlocked?.();
   }, proceed);
 }
@@ -39,9 +43,11 @@ export function handleRequest(
   onBlocked?: () => void,
 ): boolean {
   let context: RequestContext | undefined;
+  let shared: RequestContext | undefined;
   const runtime = getRuntime();
   try {
-    if (runtime && runtime.config.mode !== 'off') {
+    shared = runtime && runtime.config.mode !== 'off' ? compatContext(req, res) : undefined;
+    if (runtime && runtime.config.mode !== 'off' && !shared) {
       context = createContext(req, res);
       noteRequest(req.headers);
       tapBody(req, context.body, runtime.config.maxBodyBytes);
@@ -52,9 +58,11 @@ export function handleRequest(
     runtime?.onError(error);
     context = undefined;
   }
+  if (shared) return runWithContext(shared, emit);
   if (!runtime || !context) return emit();
   if (!runtime.inspectsRequests) return runWithContext(context, emit);
-  inspectThenEmit(runtime, context, emit, onBlocked);
+  const started = context;
+  inspectThenEmit(runtime, context, emit, (id) => respondBlocked(started, id), onBlocked);
   return true;
 }
 
