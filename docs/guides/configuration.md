@@ -43,6 +43,7 @@ const config: PengesaConfig = {
 | `timeBudgetMs` | 20 | Inspection gives up after this long and allows. |
 | `waves.block` | not set | With `rules: { 'wave.scan': 'block' }`, refuses an address that ran an attack wave for this long (`'10m'`), in this instance only. See [attack waves](events-and-dashboard.md#attack-waves). |
 | `outbound.allow` | not set | Hosts the app may connect to (Node, and `fetch` from `pengesa/fetch`): names, `'*.example.com'` (subdomains, not the bare name) and `'host:port'`. A connection to any other host is reported under the stable rule `outbound.deny`, and refused before it opens when that rule blocks. Not set: no host is checked. `doctor` lists the hosts the app connected to. See below. |
+| `tenant` | not set | Tenant isolation (Node): `{ column: 'tenant_id', tables?: [...], ignore?: [...] }`. In a request where `setTenant(id)` was called, a query on a checked table that does not filter `column` on that id is reported under `tenant.sink` (preview). `tables` limits the check (every table when absent); `ignore` leaves tables out. See below. |
 
 ### Rule levels
 
@@ -53,7 +54,7 @@ corpus and real traffic. So a patch release that adds a rule never starts
 blocking your traffic overnight.
 
 Stable today: `ip.deny`, `ip.restrict`, `ua.deny`, `outbound.deny`, `user.deny`, `ratelimit`, `csrf.origin`. Every detection rule
-(`sqli.sink`, `shell.sink`, `code.sink`, `path.sink`, `ssrf.sink`, `nosqli.sink`, the
+(`sqli.sink`, `shell.sink`, `code.sink`, `path.sink`, `ssrf.sink`, `nosqli.sink`, `tenant.sink`, the
 request rules, the CVE and probe rules) is preview.
 
 Rule ids are permanent and never reused, so an allow list written today
@@ -156,6 +157,41 @@ and never opens. Connections made outside any request or `guardJob()`
 To write the list, run the app without it, use it, then run `pengesa
 doctor`: it lists up to 200 hosts the app connected to, and with the list
 set, the ones it does not cover.
+
+## Tenant isolation
+
+```js
+// pengesa config
+tenant: { column: 'tenant_id', tables: ['invoices', 'projects'], ignore: ['plans'] }
+
+// once your auth code knows the account (Node; also from pengesa/express, fastify, hono, next)
+import { setTenant, withoutTenant } from 'pengesa/node';
+setTenant(session.accountId);
+
+// a query that spans accounts on purpose
+await withoutTenant(async () => await db.select().from(invoices));
+```
+
+From `setTenant` on, each query the request makes through a hooked driver
+is read before it runs. A `SELECT`, `UPDATE` or `DELETE` on a checked table
+needs `column = <tenant>` among the conditions joined by `AND` at the top of
+its `WHERE` (or of the `ON` of a join, for the joined table); an `INSERT`
+needs the column in its list, set to the tenant in every row. The value may
+be a literal or a bound parameter: `$1` (pg, postgres.js), `?` (mysql2,
+SQLite) and named parameters are read from the values the driver was given.
+A query that misses the filter, or filters on another tenant, is reported
+under `tenant.sink`, and refused once you set `rules: { 'tenant.sink':
+'block' }`. A query the check cannot read (a subquery, a CTE, `UNION`, a
+top-level `OR`, `INSERT ... SELECT`) is reported with `unsure` in the reason
+and never refused.
+
+MongoDB: the filter of `find`, `findOne`, `update*`, `delete*`,
+`count*`, `distinct`, `replaceOne` and `findOneAnd*`, or the first `$match`
+of `aggregate`, must hold `{ [column]: tenant }` (or `{ $eq: tenant }`) at
+the top level or in a top-level `$and`.
+
+Requests that never call `setTenant` (sign-in, public pages, health
+checks) are not checked. [Limits](../limits.md#tenant-isolation).
 
 ## Rate-limit answer
 
