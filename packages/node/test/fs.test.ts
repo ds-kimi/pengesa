@@ -50,6 +50,23 @@ const routes: Record<string, Handler> = {
   '/url': text((f) => fs.readFileSync(new URL(f))),
   '/write': text((f) => fs.writeFileSync(join(pub, f), 'written')),
   '/copy': text((f) => fs.copyFileSync(join(pub, 'notes.txt'), join(pub, f))),
+  '/glob-sync': text((f) => fs.globSync(f, { cwd: pub }).join(',')),
+  '/glob-cwd': text((f) => fs.globSync('*', { cwd: join(pub, f) }).join(',')),
+  '/glob-promise': text(async (f) => {
+    const found: string[] = [];
+    for await (const entry of fs.promises.glob(f, { cwd: pub })) found.push(String(entry));
+    return found.join(',');
+  }),
+  '/glob-callback': text(
+    (f) =>
+      new Promise((resolve, reject) => {
+        fs.glob(f, { cwd: pub }, (error, found) =>
+          error ? reject(error) : resolve(found.join(',')),
+        );
+      }),
+  ),
+  '/mkdtemp': text((f) => fs.mkdtempSync(join(pub, f)) && 'made'),
+  '/readlink': text((f) => fs.readlinkSync(join(pub, f))),
   '/caught': text(async (f) => {
     const outcome = await fs.promises.readFile(join(pub, f)).catch((error: unknown) => error);
     return `blocked=${isBlockedError(outcome)}`;
@@ -116,6 +133,31 @@ describe('fs: path traversal', () => {
     const res = await get('/caught', '../secret.txt');
     expect(res.status).toBe(403);
     expect(app.events).toHaveLength(1);
+  });
+});
+
+const GLOBS = ['/glob-sync', '/glob-promise', '/glob-callback'];
+
+describe('fs: glob, mkdtemp, readlink', () => {
+  it.each(GLOBS)('prod-x-127: blocks %s with a climbing pattern', async (route) => {
+    const res = await get(route, '../secret*');
+    expect(res.status).toBe(403);
+    expect(await res.text()).not.toContain('secret');
+  });
+
+  it.each(GLOBS)('lists through %s for a plain pattern', async (route) => {
+    expect(await (await get(route, 'notes*')).text()).toBe('notes.txt');
+    expect(app.events).toEqual([]);
+  });
+
+  it('prod-x-128: blocks a glob whose cwd climbs', async () => {
+    expect((await get('/glob-cwd', '../..')).status).toBe(403);
+  });
+
+  it('prod-x-129: blocks mkdtemp and readlink outside the directory', async () => {
+    expect((await get('/mkdtemp', '../tmp-')).status).toBe(403);
+    expect((await get('/readlink', '../link')).status).toBe(403);
+    expect(fs.readdirSync(root).some((name) => name.startsWith('tmp-'))).toBe(false);
   });
 });
 

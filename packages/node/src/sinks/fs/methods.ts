@@ -22,6 +22,8 @@ export const ONE_PATH = [
   'lchown',
   'utimes',
   'lutimes',
+  'mkdtemp',
+  'readlink',
 ] as const;
 
 export const TWO_PATHS = ['rename', 'copyFile', 'cp', 'symlink', 'link'] as const;
