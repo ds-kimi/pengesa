@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { join } from 'node:path';
 import { type HookRecord, type PengesaConfig, VERSION } from '@pengesa/core';
 import type { InstallOptions } from '../install.ts';
+import { seenHosts } from '../sinks/outbound/allowed.ts';
 import { type Runtime, state } from './runtime.ts';
 import { statusTarget } from './status-file.ts';
 
@@ -39,11 +40,19 @@ export interface StatusSnapshot {
   callsWithoutContext: number;
   /** Requests seen at dispatch, and how many carried `X-Forwarded-For`. */
   requests: { seen: number; forwarded: number };
+  /** Hosts the app connected to, as `host:port`, bounded (see `outbound.allow`). */
+  outboundHosts?: string[];
 }
 
-type Fixed = Omit<StatusSnapshot, 'updatedAt' | 'hooks' | 'callsWithoutContext' | 'requests'>;
+type Fixed = Omit<
+  StatusSnapshot,
+  'updatedAt' | 'hooks' | 'callsWithoutContext' | 'requests' | 'outboundHosts'
+>;
 
-function live(): Pick<StatusSnapshot, 'hooks' | 'callsWithoutContext' | 'requests'> {
+function live(): Pick<
+  StatusSnapshot,
+  'hooks' | 'callsWithoutContext' | 'requests' | 'outboundHosts'
+> {
   const { hooks, counters } = state();
   return {
     hooks: [...hooks.values()].map((hook) => ({ ...hook })),
@@ -52,6 +61,7 @@ function live(): Pick<StatusSnapshot, 'hooks' | 'callsWithoutContext' | 'request
       seen: counters.get('request.seen') ?? 0,
       forwarded: counters.get('request.forwarded') ?? 0,
     },
+    outboundHosts: [...seenHosts()],
   };
 }
 

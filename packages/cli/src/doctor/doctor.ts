@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 import { type Io, type Line, section } from '../output.ts';
 import { detectProject, type Project } from '../project/detect.ts';
 import { commandsOf } from '../project/manager.ts';
-import { hookLines } from './hooks.ts';
+import { hookLines, outboundLines } from './hooks.ts';
 import { settingLines } from './settings.ts';
 import { readStatus, type Status } from './status.ts';
 import { versionLines } from './versions.ts';
@@ -37,10 +37,12 @@ function runtimeSections(status: Status, project: Project): Section[] {
   const age = status.alive
     ? `pid ${snapshot.pid}, updated ${snapshot.updatedAt}`
     : `pid ${snapshot.pid} has stopped; last update ${snapshot.updatedAt}`;
-  return [
+  const sections: Section[] = [
     [`Running app (pengesa ${snapshot.version}, ${age})`, settingLines(snapshot)],
     ['Hooks', hookLines(snapshot, project)],
+    ['Outbound hosts', outboundLines(snapshot)],
   ];
+  return sections.filter(([, lines]) => lines.length > 0);
 }
 
 function frameworkLines(project: Project): Line[] {

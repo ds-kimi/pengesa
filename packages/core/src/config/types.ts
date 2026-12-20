@@ -82,6 +82,12 @@ export interface PengesaConfig {
    * is set to `block`.
    */
   waves?: { block?: number | string };
+  /**
+   * Hosts the app may connect to: names, `*.example.com` (subdomains) and
+   * `host:port`. Any other host is reported under `outbound.deny` (Node).
+   * Not set: outbound hosts are not checked.
+   */
+  outbound?: { allow?: readonly string[] };
 }
 
 export interface ResolvedRateLimit {
@@ -110,6 +116,8 @@ export interface ResolvedConfig {
   timeBudgetMs: number;
   /** How long an address that ran an attack wave is refused; 0 when not set. */
   waveBlockMs: number;
+  /** `outbound.allow`; undefined when outbound hosts are not checked. */
+  outboundAllow: readonly string[] | undefined;
   /** Notes for the startup line, such as an ignored `PENGESA_MODE` value. */
   warnings: readonly string[];
 }
@@ -128,4 +136,5 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set([
   'body',
   'timeBudgetMs',
   'waves',
+  'outbound',
 ]);

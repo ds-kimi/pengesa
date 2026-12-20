@@ -3,8 +3,11 @@ import {
   buildCandidates,
   type Candidate,
   detectSsrf,
+  ENGINE_RULES,
   type NormalizedRequest,
+  type OutboundAllow,
   pathSegments,
+  type RuleMatch,
   SINK_RULES,
 } from '@pengesa/core';
 import type { SinkReporter } from './report.ts';
@@ -34,6 +37,20 @@ function candidatesFor(request: NormalizedRequest, target: { host: string; port:
     : all;
 }
 
+/** What the call is refused or reported for: a request-chosen host, else an unlisted one. */
+function verdictOf(
+  request: NormalizedRequest,
+  input: string | URL | Request,
+  allow: OutboundAllow | undefined,
+): { rule: { id: string; level: 'stable' | 'preview' }; match: RuleMatch } | undefined {
+  const target = targetOf(input);
+  const ssrf = detectSsrf(target, candidatesFor(request, target));
+  if (ssrf) return { rule: SINK_RULES.ssrf, match: ssrf };
+  if (!allow || allow(target.host, target.port)) return undefined;
+  const reason = `connection to ${target.host}:${target.port}, which is not on outbound.allow (fetch)`;
+  return { rule: ENGINE_RULES.outboundDeny, match: { reason } };
+}
+
 /**
  * Wraps `fetcher` so that a call to a host that a value of `request` named,
  * and that is not public, is reported and, in block mode, refused with a
@@ -43,19 +60,21 @@ function candidatesFor(request: NormalizedRequest, target: { host: string; port:
  * text: an address, `localhost`, a metadata name. A public name that
  * resolves to a private address, and a redirect to one, are not caught here
  * (see docs/limits.md); on Node the connect-level check covers both.
+ * With `allow` (from `outbound.allow`), a host missing from it is reported
+ * under `outbound.deny`, and refused when that rule blocks.
  */
 export function guardFetch(
   fetcher: Fetch,
   request: () => Promise<NormalizedRequest>,
   report: SinkReporter,
+  allow?: OutboundAllow,
 ): Fetch {
   return async (input, init) => {
     let blocked: { ruleId: string; reason: string } | undefined;
     try {
       const normalized = await request();
-      const target = targetOf(input);
-      const match = detectSsrf(target, candidatesFor(normalized, target));
-      blocked = match && report(normalized, SINK_RULES.ssrf, match);
+      const found = verdictOf(normalized, input, allow);
+      blocked = found && report(normalized, found.rule, found.match);
     } catch {
       // Fail open: an input this check cannot read is left to `fetcher`,
       // which raises its own error for it.

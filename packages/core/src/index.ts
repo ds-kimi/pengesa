@@ -5,6 +5,7 @@ export * from './engine/index.ts';
 export { blockedError, isBlockedError, PengesaError, type PengesaErrorCode } from './errors.ts';
 export * from './events/index.ts';
 export * from './ip/index.ts';
+export * from './outbound/index.ts';
 export * from './ratelimit/index.ts';
 export * from './replay/index.ts';
 export * from './request/index.ts';

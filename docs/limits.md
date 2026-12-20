@@ -244,6 +244,14 @@ the wave was seen. Only the 10,000 most recently seen addresses are kept; a
 scan from more rotating addresses than that is not summarised. An address
 behind a proxy needs `trustProxy`, as for every address rule.
 
+## Outbound allow list
+
+- **Checked within a request or a job.** A connection opened at start-up, by a timer or by a queue consumer outside `guardJob()` is noted for `doctor` but neither reported nor refused: there is no request to report it for.
+- **The name dialled is what is matched.** A client that resolves the name itself and dials the address is matched by the address, so list the address too. A proxy is the host dialled: behind `HTTP_PROXY`, only the proxy is checked.
+- **A pooled connection is checked when it opens.** A keep-alive socket opened outside a request is reused without a check.
+- **Unix sockets and pipes are not checked**; they lead nowhere on the network.
+- **`doctor` keeps the first 200 hosts** the process connected to, per process.
+
 ## The request layer only flags
 
 The rules that look at request values (`sqli.request`, `shell.request`, `nosqli.request`, `ssti.request`, `jndi.request`, `xss.request`, `path.request`, `proto.pollution`, `ssrf.request`) are `preview` and never block, in any mode, unless a rule is set to `block` by name. They are signatures: a post that quotes an attack is flagged like the attack, and an attack written to avoid the signatures is not flagged. The corpus shows both (see `corpus/` and the replay numbers in [`benchmarks.md`](benchmarks.md)). Do not set them to `block` on routes that accept prose or code.

@@ -42,6 +42,7 @@ const config: PengesaConfig = {
 | `body.maxBytes` | 1 MiB | How much of a body is read for inspection. A request past it that then reaches a sink is reported under `input.untracked` (preview; set it to `'block'` to refuse those). |
 | `timeBudgetMs` | 20 | Inspection gives up after this long and allows. |
 | `waves.block` | not set | With `rules: { 'wave.scan': 'block' }`, refuses an address that ran an attack wave for this long (`'10m'`), in this instance only. See [attack waves](events-and-dashboard.md#attack-waves). |
+| `outbound.allow` | not set | Hosts the app may connect to (Node, and `fetch` from `pengesa/fetch`): names, `'*.example.com'` (subdomains, not the bare name) and `'host:port'`. A connection to any other host is reported under the stable rule `outbound.deny`, and refused before it opens when that rule blocks. Not set: no host is checked. `doctor` lists the hosts the app connected to. See below. |
 
 ### Rule levels
 
@@ -51,7 +52,7 @@ by name. It is promoted in a later release, after it has run against the
 corpus and real traffic. So a patch release that adds a rule never starts
 blocking your traffic overnight.
 
-Stable today: `ip.deny`, `ip.restrict`, `ua.deny`, `user.deny`, `ratelimit`, `csrf.origin`. Every detection rule
+Stable today: `ip.deny`, `ip.restrict`, `ua.deny`, `outbound.deny`, `user.deny`, `ratelimit`, `csrf.origin`. Every detection rule
 (`sqli.sink`, `shell.sink`, `path.sink`, `ssrf.sink`, `nosqli.sink`, the
 request rules, the CVE and probe rules) is preview.
 
@@ -136,6 +137,25 @@ Edge such a limit stops the app at start-up with a config error. The
 Next guards take `rateLimit: { count: 'failures' }` too: there a failure
 is a response of 400 or more other than 429, or a thrown error, a refused
 `auth` included.
+
+## Outbound allow list
+
+```js
+outbound: { allow: ['api.stripe.com', '*.amazonaws.com', 'db.internal:5432', 'localhost'] }
+```
+
+Every connection the app opens (`http`, `https`, `fetch`, `net.connect`,
+database and cache clients) is matched by the host name it dials, before
+it is resolved. A name compares without case or trailing dot; an entry
+without a port allows every port. A host missing from the list is reported
+once per request under `outbound.deny`; in `mode: 'block'` (or with the
+rule set to `'block'`) the connection fails with a `PENGESA_BLOCKED` error
+and never opens. Connections made outside any request or `guardJob()`
+(start-up, timers) are noted for `doctor` but not refused.
+
+To write the list, run the app without it, use it, then run `pengesa
+doctor`: it lists up to 200 hosts the app connected to, and with the list
+set, the ones it does not cover.
 
 ## Rate-limit answer
 

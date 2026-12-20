@@ -2,6 +2,7 @@ import net from 'node:net';
 import { currentContext } from '../../context/context.ts';
 import { markSeen } from '../../runtime/hooks.ts';
 import { type AnyMethod, isPatched, standIn } from '../patched.ts';
+import { checkAllowedHost } from './allowed.ts';
 import { checkOutbound } from './check.ts';
 import { checkedLookup, type Lookup } from './dns/lookup.ts';
 import { steeredBy } from './steered.ts';
@@ -40,16 +41,25 @@ function withOptions(args: unknown[], options: ConnectOptions): unknown[] {
   return [options, ...args.filter((arg) => typeof arg === 'function')];
 }
 
+/** A failed connect is reported on the socket, never thrown. */
+function failLater(socket: net.Socket, error: Error): net.Socket {
+  process.nextTick(() => socket.destroy(error));
+  return socket;
+}
+
 function wrapConnect(original: AnyMethod): AnyMethod {
   return function connect(this: net.Socket, ...args: unknown[]) {
     const context = currentContext();
-    const options = context && optionsOf(args);
+    const options = optionsOf(args);
     // Counted here because most connections stop here: a hook is reported
     // active for the calls that passed through it, checked or not.
     markSeen(HOOK);
-    if (!context || !options) return original.apply(this, args);
+    if (!options) return original.apply(this, args);
     const host = typeof options.host === 'string' ? options.host : 'localhost';
     const port = Number(options.port) || undefined;
+    const denied = checkAllowedHost(context, host, port);
+    if (denied) return failLater(this, denied);
+    if (!context) return original.apply(this, args);
     if (!net.isIP(host)) {
       // Resolution is left alone unless the request chose the host.
       if (!steeredBy(context, host, port)) return original.apply(this, args);
@@ -57,10 +67,7 @@ function wrapConnect(original: AnyMethod): AnyMethod {
       return original.apply(this, withOptions(args, { ...options, lookup }));
     }
     const blocked = checkOutbound(context, { host, address: host, port });
-    if (!blocked) return original.apply(this, args);
-    // A failed connect is reported on the socket, never thrown.
-    process.nextTick(() => this.destroy(blocked));
-    return this;
+    return blocked ? failLater(this, blocked) : original.apply(this, args);
   };
 }
 

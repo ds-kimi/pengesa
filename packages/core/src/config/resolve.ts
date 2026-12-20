@@ -1,4 +1,5 @@
 import { PengesaError } from '../errors.ts';
+import { readOutbound } from '../outbound/hosts.ts';
 import { readWaves } from '../waves/config.ts';
 import { applyEnvMode, type Env } from './env.ts';
 import { readAllow, readDeny, readTrustProxy } from './network/lists.ts';
@@ -65,9 +66,8 @@ function readTimeBudget(raw: unknown, problems: string[]): number {
 export function resolveConfig(input: PengesaConfig = {}, env?: Env): ResolvedConfig {
   const raw: unknown = input;
   if (!isObject(raw)) throw new PengesaError('PENGESA_CONFIG', 'pengesa config must be an object');
-  const problems = Object.keys(raw)
-    .filter((key) => !KNOWN_KEYS.has(key))
-    .map((key) => `unknown option "${key}"`);
+  const unknown = Object.keys(raw).filter((key) => !KNOWN_KEYS.has(key));
+  const problems = unknown.map((key) => `unknown option "${key}"`);
   const mode = readMode(raw.mode, problems);
   const config = {
     rules: readRules(raw.rules, problems),
@@ -82,6 +82,7 @@ export function resolveConfig(input: PengesaConfig = {}, env?: Env): ResolvedCon
     maxBodyBytes: readMaxBody(raw.body, problems),
     timeBudgetMs: readTimeBudget(raw.timeBudgetMs, problems),
     waveBlockMs: readWaves(raw.waves, problems),
+    outboundAllow: readOutbound(raw.outbound, problems),
   };
   if (problems.length) {
     throw new PengesaError(
