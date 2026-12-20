@@ -1,4 +1,4 @@
-import { closeSync, openSync, readSync, statSync, unwatchFile, watchFile } from 'node:fs';
+import { closeSync, openSync, readSync, statSync } from 'node:fs';
 import type { SecurityEvent } from '@pengesa/core';
 import { parseEvents } from './parse.ts';
 
@@ -46,7 +46,10 @@ function newLines(path: string, cursor: Cursor): string {
 /**
  * Calls `onEvents` with each event appended to `path` from now on. Polls,
  * because file watching misses renames on some systems and rotation is a
- * rename. Returns the function that stops following.
+ * rename. Each poll compares the file with what was read so far, not with
+ * the previous poll: `fs.watchFile` takes its first look in the background,
+ * so a line appended before that look was never reported. Returns the
+ * function that stops following.
  */
 export function follow(
   path: string,
@@ -59,9 +62,16 @@ export function follow(
   } catch {
     // Not written yet: follow from its first line.
   }
-  watchFile(path, { interval: intervalMs, persistent: true }, () => {
-    const events = parseEvents(newLines(path, cursor));
+  const timer = setInterval(() => {
+    let text: string;
+    try {
+      text = newLines(path, cursor);
+    } catch {
+      // Rotated away between the look and the read: the next poll starts on the new file.
+      return;
+    }
+    const events = parseEvents(text);
     if (events.length) onEvents(events);
-  });
-  return () => unwatchFile(path);
+  }, intervalMs);
+  return () => clearInterval(timer);
 }
