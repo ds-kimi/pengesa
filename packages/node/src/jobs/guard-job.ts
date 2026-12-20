@@ -1,6 +1,34 @@
-import { JOB_METHOD } from '@pengesa/core';
+import { JOB_METHOD, type UserValue } from '@pengesa/core';
+import { valuesOf } from '../context/candidates.ts';
 import { currentContext, type RequestContext, runWithContext } from '../context/context.ts';
-import { getRuntime } from '../runtime/runtime.ts';
+import { getRuntime, state } from '../runtime/runtime.ts';
+
+const NOT_INSTALLED =
+  '[pengesa] guardJob/untrusted called but pengesa is not installed in this process: ' +
+  'nothing is checked. Call install() or start with --import.\n';
+
+/**
+ * Says once per process, on stderr, that the job helpers have no runtime to
+ * check with. A cron script or a worker started without `--import` runs
+ * its jobs bare, and nothing else would tell.
+ */
+export function warnNotInstalled(): void {
+  const slots = state().slots;
+  if (slots.has('node.jobs.notInstalled')) return;
+  slots.set('node.jobs.notInstalled', true);
+  process.stderr.write(NOT_INSTALLED);
+}
+
+/**
+ * The values of the request this job was started from, while that request
+ * is still being answered. Past its response, a timer or a queue loop it
+ * started is no longer about that client.
+ */
+function liveRequestValues(): readonly UserValue[] {
+  const parent = currentContext();
+  if (!parent?.res || parent.job !== undefined || parent.res.writableEnded) return [];
+  return valuesOf(parent);
+}
 
 /** A context for a job: no HTTP request, no response to answer on, a name. */
 function jobContext(name: string): RequestContext {
@@ -9,6 +37,7 @@ function jobContext(name: string): RequestContext {
     res: undefined,
     body: { chunks: [], bytes: 0, truncated: false },
     job: name,
+    inherited: liveRequestValues(),
   };
 }
 
@@ -26,10 +55,12 @@ function jobContext(name: string): RequestContext {
  * }));
  * ```
  *
- * A finding is reported with method `JOB` and the job's name as its path;
- * the allow list does not apply to jobs. Called while a request is being
- * served, the handler runs in that request's context, whose values stay
- * relevant. Returns a function with the handler's own signature.
+ * Every run gets a fresh context. A finding is reported with method `JOB`
+ * and the job's name as its path; the allow list does not apply to jobs.
+ * Started while a request is still being answered, the job also checks
+ * that request's values. Without `install()` the handler runs unchecked and
+ * one line says so on stderr. Returns a function with the handler's own
+ * signature.
  */
 export function guardJob<A extends unknown[], R>(
   name: string,
@@ -38,7 +69,8 @@ export function guardJob<A extends unknown[], R>(
   return function guardedJob(this: unknown, ...args: A): R {
     const runtime = getRuntime();
     const run = () => handler.apply(this, args);
-    if (!runtime || runtime.config.mode === 'off' || currentContext()) return run();
+    if (!runtime) warnNotInstalled();
+    if (!runtime || runtime.config.mode === 'off') return run();
     return runWithContext(jobContext(name), run);
   };
 }

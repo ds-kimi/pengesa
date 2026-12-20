@@ -64,7 +64,7 @@ const routes: Record<string, Handler> = {
       res.end('blocked');
     }
   },
-  // A job run while a request is served keeps the request's context.
+  // A job run while a request is served also checks the request's values.
   '/inline-job': (req, res) => {
     const job = guardJob('inline', () => eventsOf(param(req.url, 'name')));
     res.end(String(tryDigest(job)));
@@ -133,8 +133,10 @@ describe('round 6: second-order injection', () => {
 
   it('prod-x-109 a job started while a request is served is judged with the request', async () => {
     const res = await app.get(`/inline-job?name=${encodeURIComponent(ATTACK)}`);
-    expect(res.status).toBe(403);
-    expect(app.events[0]?.request.path).toBe('/inline-job');
+    expect(await res.text()).toBe('PENGESA_BLOCKED');
+    // The job reports as itself (round 7, prod-x-114), with the request's value.
+    expect(app.events[0]?.request).toEqual({ method: 'JOB', path: '/inline' });
+    expect(app.events[0]?.findings[0]).toMatchObject({ source: 'query', value: ATTACK });
   });
 });
 

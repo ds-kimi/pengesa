@@ -32,6 +32,8 @@ export interface RequestContext {
   readonly local?: { address: string | undefined; port: number | undefined };
   /** Set for a context started by `guardJob()`: its name, and no HTTP request. */
   readonly job?: string;
+  /** For a job started while a request was answered: that request's values. */
+  readonly inherited?: readonly UserValue[];
   /**
    * Values handed to `untrusted()`: read back from storage, or a job's
    * input. The client wrote them earlier, so they are checked like the
