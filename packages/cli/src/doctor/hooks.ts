@@ -11,6 +11,12 @@ import { declares } from '../project/manifest.ts';
  */
 function hookLine(hook: StatusSnapshot['hooks'][number], project: Project): Line | undefined {
   const text = `${hook.name}: ${describeHook(hook)}`;
+  const unseen = (hook.copies ?? 1) > (hook.copiesSeen ?? hook.copies ?? 1);
+  if (hook.status === 'active' && unseen)
+    return {
+      level: 'warn',
+      text: `${text}. A copy with no call is unused, or the app loads it from a path pengesa did not patch: pass its client to guard()`,
+    };
   if (hook.status === 'active') return { level: 'ok', text };
   if (hook.status === 'installed') return { level: 'note', text };
   if (!declares(project.manifest, hook.name)) return undefined;

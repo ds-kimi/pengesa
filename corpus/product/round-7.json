@@ -18,5 +18,7 @@
   {"id": "prod-x-126", "layer": "context", "idea": "a request-layer rule on a raw h2 server: the stream is answered :status 403 before the handler sees it", "outcome": "fixed", "test": "packages/node/test/hardening/http2-stream.test.ts"},
   {"id": "prod-x-127", "layer": "sink", "idea": "fs.globSync / fs.glob / fs.promises.glob with a pattern taken from the request that climbs out of the cwd", "outcome": "fixed", "test": "packages/node/test/fs.test.ts"},
   {"id": "prod-x-128", "layer": "sink", "idea": "fs.globSync with a fixed pattern and a cwd built from the request that climbs", "outcome": "fixed", "test": "packages/node/test/fs.test.ts"},
-  {"id": "prod-x-129", "layer": "sink", "idea": "fs.mkdtemp / fs.readlink with a prefix or link path that climbs out of the directory", "outcome": "fixed", "test": "packages/node/test/fs.test.ts"}
+  {"id": "prod-x-129", "layer": "sink", "idea": "fs.mkdtemp / fs.readlink with a prefix or link path that climbs out of the directory", "outcome": "fixed", "test": "packages/node/test/fs.test.ts"},
+  {"id": "prod-x-130", "layer": "sink", "idea": "an ORM with its own nested copy of pg next to the app copy: only the app copy is called, the report no longer says plain active", "outcome": "fixed", "test": "packages/node/test/driver-copies.test.ts"},
+  {"id": "prod-x-131", "layer": "sink", "idea": "an injection through the nested pg copy is checked, and the report is plain once both copies are called", "outcome": "fixed", "test": "packages/node/test/driver-copies.test.ts"}
 ]

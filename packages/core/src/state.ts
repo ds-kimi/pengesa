@@ -7,6 +7,10 @@ export interface HookRecord {
   name: string;
   status: HookStatus;
   calls: number;
+  /** Copies of the hooked package found on disk, when more than one is counted. */
+  copies?: number;
+  /** How many of those copies a call went through. */
+  copiesSeen?: number;
 }
 
 /**

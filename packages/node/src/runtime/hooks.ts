@@ -25,7 +25,9 @@ export function countNoContext(): void {
 
 /** The state of a hook in the words used everywhere it is shown. */
 export function describeHook(record: HookRecord): string {
-  if (record.status === 'active') return `active (${record.calls} calls seen)`;
+  const { copies = 1, copiesSeen = copies } = record;
+  const unseen = copiesSeen < copies ? `; ${copies} copies on disk, ${copiesSeen} seen` : '';
+  if (record.status === 'active') return `active (${record.calls} calls seen${unseen})`;
   if (record.status === 'installed') return 'installed, not yet seen';
   return 'not on disk: bundled or not installed; use guard()';
 }
