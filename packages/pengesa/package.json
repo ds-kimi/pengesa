@@ -1,6 +1,6 @@
 {
   "name": "pengesa",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "pengesa is a security layer that runs inside your web app and stops attacks at the dangerous call, with no account and no external service.",
   "keywords": [
     "security",
