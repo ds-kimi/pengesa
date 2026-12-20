@@ -53,14 +53,16 @@ export function hooksOf(target: unknown): string[] {
 
 /**
  * Checks a query about to be sent through `target`, an object of a patched
- * class. Returns the error to raise instead of sending it, else undefined.
+ * class, with its bound values when known. Returns the error to raise
+ * instead of sending it, else undefined.
  */
 export function checkSqlOn(
   target: unknown,
   sql: string,
   options: Parameters<typeof checkSql>[2],
+  values?: Parameters<typeof checkSql>[3],
 ): Error | undefined {
   const [hook = 'db', ...others] = hooksOf(target);
   for (const other of others) markSeen(other);
-  return checkSql(sql, hook, options);
+  return checkSql(sql, hook, options, values);
 }

@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { callValues } from '../../../tenant/values.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
 import { checkSqlOn } from '../classes.ts';
 
@@ -48,13 +49,17 @@ function refuse(error: Error, args: unknown[]): unknown {
   return command;
 }
 
-/** Wraps `query`, `execute` or `prepare` so the SQL is checked before it is sent. */
-export function wrapSend(original: AnyMethod): AnyMethod {
+/**
+ * Wraps `query`, `execute` or `prepare` so the SQL is checked before it is
+ * sent. A statement is prepared before its values are known.
+ */
+export function wrapSend(original: AnyMethod, method: string): AnyMethod {
   return standIn(function send(this: unknown, ...args: unknown[]) {
     const text = textOf(args[0]);
     if (text === undefined) return original.apply(this, args);
     const options = { dialect: 'mysql', backslashEscapes: backslashEscapes(this) } as const;
-    const blocked = checkSqlOn(this, text, options);
+    const values = method === 'prepare' ? undefined : callValues(args);
+    const blocked = checkSqlOn(this, text, options, values);
     return blocked ? refuse(blocked, args) : original.apply(this, args);
   }, original);
 }

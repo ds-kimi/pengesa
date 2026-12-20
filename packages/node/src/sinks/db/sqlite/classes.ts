@@ -1,4 +1,5 @@
 import { markHook } from '../../../runtime/hooks.ts';
+import { NO_VALUES } from '../../../tenant/values.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
 import { addHook, checkSqlOn, type Proto, patchMethod } from '../classes.ts';
 import { loadDriver } from '../resolve.ts';
@@ -15,13 +16,15 @@ const PREFIXES: Readonly<Record<string, string>> = { prepare: '', exec: '', prag
  * Wraps a method that compiles SQL. The check is made when a statement is
  * compiled, not each time it runs: its text cannot change afterwards, and
  * bound values never become SQL. The API is synchronous, so a block is
- * thrown.
+ * thrown. Only `exec` runs at once, with no values; a prepared statement's
+ * values come later and are not seen.
  */
-function wrapCompile(original: AnyMethod, prefix: string): AnyMethod {
+function wrapCompile(original: AnyMethod, prefix: string, method: string): AnyMethod {
   return standIn(function compile(this: unknown, ...args: unknown[]) {
     const source = args[0];
     if (typeof source !== 'string') return original.apply(this, args);
-    const blocked = checkSqlOn(this, prefix + source, { dialect: 'sqlite' });
+    const values = method === 'exec' ? NO_VALUES : undefined;
+    const blocked = checkSqlOn(this, prefix + source, { dialect: 'sqlite' }, values);
     if (blocked) throw blocked;
     return original.apply(this, args);
   }, original);
@@ -31,7 +34,7 @@ function wrapCompile(original: AnyMethod, prefix: string): AnyMethod {
 export function patchClass(proto: Proto | undefined, hook: string): void {
   if (!proto) return;
   for (const [method, prefix] of Object.entries(PREFIXES)) {
-    patchMethod(proto, method, (m) => wrapCompile(m, prefix));
+    patchMethod(proto, method, (m) => wrapCompile(m, prefix, method));
   }
   addHook(proto, hook);
 }

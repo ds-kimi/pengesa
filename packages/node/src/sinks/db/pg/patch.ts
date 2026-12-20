@@ -1,4 +1,5 @@
 import { AsyncResource } from 'node:async_hooks';
+import { callValues } from '../../../tenant/values.ts';
 import { type AnyMethod, mark } from '../../patched.ts';
 import { checkSql } from '../../sql.ts';
 import { backslashEscapes } from './settings.ts';
@@ -35,7 +36,7 @@ export function wrapQuery(original: AnyMethod, hook: string, seen?: () => void):
     const text = queryText(args[0]);
     if (text === undefined) return original.apply(this, args);
     const options = { dialect: 'postgres', backslashEscapes: backslashEscapes(this) } as const;
-    const blocked = checkSql(text, hook, options);
+    const blocked = checkSql(text, hook, options, callValues(args));
     return blocked ? refuse(blocked, args) : original.apply(this, args);
   });
 }
