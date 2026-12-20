@@ -39,6 +39,19 @@ describe('path traversal', () => {
     ).toBeUndefined();
   });
 
+  it('finds the climb under up to two names the application added', () => {
+    expect(detectPathTraversal('/srv/app/vendor/x.mjs', candidates('../../vendor'))).toBeDefined();
+    expect(detectPathTraversal('/srv/www/42/a.png', candidates('../../www'))).toBeDefined();
+    expect(detectPathTraversal('/srv/docs/p/1/b.md', candidates('../docs'))).toBeUndefined();
+  });
+
+  it('takes a value of ".." alone only when it climbs twice into a normalised path', () => {
+    expect(detectPathTraversal('/srv/app/.env', candidates('../..'))).toBeDefined();
+    expect(detectPathTraversal('/srv/app/.env', candidates('..\\..\\..'))).toBeDefined();
+    expect(detectPathTraversal('/srv/app/data.json', candidates('..'))).toBeUndefined();
+    expect(detectPathTraversal('/srv/a/../b/.env', candidates('../..'))).toBeUndefined();
+  });
+
   it('takes an absolute value only when it names the file', () => {
     expect(detectPathTraversal('/etc/passwd', candidates('/etc/passwd'))).toBeDefined();
     expect(detectPathTraversal('/etc/passwd.json', candidates('/etc/passwd'))).toBeDefined();
