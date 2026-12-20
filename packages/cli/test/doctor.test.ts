@@ -96,6 +96,16 @@ describe('pengesa doctor', () => {
     expect(trusted.stdout).not.toContain('allow[0]');
   });
 
+  it('warns about a restrict entry while trustProxy is off', async () => {
+    const config = { restrict: [{ path: '/admin/**', ips: ['10.0.0.0/8'] }] };
+    const off = await doctorWith(snapshot({ config }));
+    expect(off.stdout).toContain(
+      'WARN  restrict[0] limits /admin/** by address but trustProxy is off',
+    );
+    const trusted = await doctorWith(snapshot({ config, trustProxy: 1 }));
+    expect(trusted.stdout).not.toContain('restrict[0]');
+  });
+
   it('reports the kill switch, the mode and the rate-limit store', async () => {
     const forced = await doctorWith(
       snapshot({ mode: 'monitor', forcedByEnv: true, rateLimits: 2 }),

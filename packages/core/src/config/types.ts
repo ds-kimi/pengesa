@@ -42,6 +42,14 @@ export interface RateLimitConfig {
   count?: 'all' | 'failures';
 }
 
+/** A path only the listed addresses may reach (rule `ip.restrict`). */
+export interface RestrictEntry {
+  /** Path pattern (see `compilePathPattern`). */
+  path: string;
+  /** Addresses or CIDRs allowed on the path. */
+  ips: readonly string[];
+}
+
 export interface PengesaConfig {
   /** `monitor` (default) only reports; `block` stops attacks; `off` does nothing. */
   mode?: Mode;
@@ -50,6 +58,8 @@ export interface PengesaConfig {
   allow?: readonly AllowEntry[];
   /** Refused clients: addresses/CIDRs, and user ids named by `setUser` (rule `user.deny`). */
   deny?: { ips?: readonly string[]; users?: readonly string[] };
+  /** Paths refused to every address outside their list. */
+  restrict?: readonly RestrictEntry[];
   trustProxy?: TrustProxy;
   rateLimits?: readonly RateLimitConfig[];
   body?: {
@@ -78,6 +88,7 @@ export interface ResolvedConfig {
   allow: readonly AllowEntry[];
   denyIps: readonly string[];
   denyUsers: readonly string[];
+  restrict: readonly RestrictEntry[];
   trustProxy: TrustProxy;
   rateLimits: readonly ResolvedRateLimit[];
   maxBodyBytes: number;
@@ -94,6 +105,7 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set([
   'rules',
   'allow',
   'deny',
+  'restrict',
   'trustProxy',
   'rateLimits',
   'body',

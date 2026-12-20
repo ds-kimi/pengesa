@@ -5,6 +5,7 @@ import { PengesaError } from '../errors.ts';
 import { createEvent } from '../events/event.ts';
 import { type EventSink, emitEvent, stdoutSink } from '../events/sink.ts';
 import { IpList } from '../ip/cidr.ts';
+import { compileRestrict } from '../ip/restrict.ts';
 import { compileRateLimits } from '../ratelimit/limiter.ts';
 import { MemoryStore } from '../ratelimit/memory.ts';
 import type { RateLimitStore } from '../ratelimit/store.ts';
@@ -64,6 +65,7 @@ function buildInspector(config: ResolvedConfig, options: EngineOptions): Inspect
     rules,
     allow: compileAllow(config.allow),
     deny: new IpList(config.denyIps),
+    restrict: compileRestrict(config.restrict),
     denyUsers: new Set(config.denyUsers),
     limits: compileRateLimits(config.rateLimits),
     store: options.store ?? new MemoryStore(),

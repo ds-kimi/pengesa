@@ -1,4 +1,4 @@
-import { allowIpWarnings } from '@pengesa/core';
+import { allowIpWarnings, restrictIpWarnings } from '@pengesa/core';
 import type { StatusSnapshot } from '@pengesa/node/internal';
 import type { Line } from '../output.ts';
 
@@ -52,11 +52,13 @@ function storeLine(snapshot: StatusSnapshot): Line | undefined {
   };
 }
 
-/** Mode, client address, allow entries and rate-limit store, as the running app has them. */
+/** Mode, client address, allow and restrict entries and rate-limit store, as the running app has them. */
 export function settingLines(snapshot: StatusSnapshot): Line[] {
-  const allow = allowIpWarnings(snapshot.config.allow ?? [], snapshot.trustProxy).map(
-    (text): Line => ({ level: 'warn', text }),
-  );
+  const { config, trustProxy } = snapshot;
+  const allow = [
+    ...allowIpWarnings(config.allow ?? [], trustProxy),
+    ...restrictIpWarnings(config.restrict ?? [], trustProxy),
+  ].map((text): Line => ({ level: 'warn', text }));
   return [modeLine(snapshot), trustLine(snapshot), ...allow, storeLine(snapshot)].filter(
     (line): line is Line => line !== undefined,
   );

@@ -1,5 +1,6 @@
 export type { Env } from './env.ts';
-export { allowIpWarnings } from './lists.ts';
+export { allowIpWarnings } from './network/lists.ts';
+export { restrictIpWarnings } from './network/restrict.ts';
 export { resolveConfig } from './resolve.ts';
 export {
   type AllowEntry,
@@ -10,6 +11,7 @@ export {
   type RateLimitConfig,
   type ResolvedConfig,
   type ResolvedRateLimit,
+  type RestrictEntry,
   type RuleSetting,
 } from './types.ts';
 export { parseDuration } from './values.ts';
