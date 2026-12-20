@@ -177,7 +177,7 @@ is read before it runs. A `SELECT`, `UPDATE` or `DELETE` on a checked table
 needs `column = <tenant>` among the conditions joined by `AND` at the top of
 its `WHERE` (or of the `ON` of a join, for the joined table); an `INSERT`
 needs the column in its list, set to the tenant in every row. The value may
-be a literal or a bound parameter: `$1` (pg, postgres.js), `?` (mysql2,
+be a literal or a bound parameter: `$1` (pg, postgres.js), `?` (mysql, mysql2,
 SQLite) and named parameters are read from the values the driver was given.
 A query that misses the filter, or filters on another tenant, is reported
 under `tenant.sink`, and refused once you set `rules: { 'tenant.sink':
