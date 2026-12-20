@@ -1,7 +1,9 @@
 import { getRuntime } from '../../runtime/runtime.ts';
+import { hookLibsql } from './libsql/classes.ts';
 import { hookMongodb } from './mongodb/classes.ts';
 import { hookMysql } from './mysql/classes.ts';
 import { hookMysql2 } from './mysql2/classes.ts';
+import { hookNeon } from './neon/classes.ts';
 import { hookPg } from './pg/auto.ts';
 import { hookPostgres } from './postgres/classes.ts';
 import { hookNodeSqlite } from './sqlite/builtin.ts';
@@ -17,6 +19,8 @@ const DRIVERS = [
   hookNodeSqlite,
   hookPostgres,
   hookMongodb,
+  hookLibsql,
+  hookNeon,
 ];
 
 /**

@@ -1,9 +1,11 @@
 import { getRuntime } from '../../runtime/runtime.ts';
+import { guardLibsql, isLibsql } from './libsql/classes.ts';
 import { guardMongodb, isMongodb } from './mongodb/classes.ts';
 import { guardMysql } from './mysql/classes.ts';
 import { isMysql } from './mysql/shape.ts';
 import { guardMysql2 } from './mysql2/classes.ts';
 import { isMysql2 } from './mysql2/shape.ts';
+import { guardNeonHttp, isNeonHttp } from './neon/classes.ts';
 import { guardPg, isPg } from './pg/guard.ts';
 import { guardPostgres, isPostgres } from './postgres/classes.ts';
 import { guardSqlite, isSqlite } from './sqlite/classes.ts';
@@ -12,7 +14,9 @@ import { guardSqlite3, isSqlite3 } from './sqlite3/classes.ts';
 // Tried in this order: each test is true only for its own driver as long as
 // the ones before it said no (`pg` and `mysql2` both have `query`).
 const KINDS: ReadonlyArray<[(db: object) => boolean, (db: object) => void]> = [
+  [isNeonHttp, guardNeonHttp],
   [isPostgres, guardPostgres],
+  [isLibsql, guardLibsql],
   [isMongodb, guardMongodb],
   [isSqlite3, guardSqlite3],
   [isSqlite, guardSqlite],
@@ -23,7 +27,7 @@ const KINDS: ReadonlyArray<[(db: object) => boolean, (db: object) => void]> = [
 
 const UNSUPPORTED =
   'guard(): unsupported object. Expected a client, pool or database of pg, mysql, ' +
-  'mysql2, better-sqlite3, sqlite3, postgres or mongodb; with an ORM, guard the client you give it.';
+  'mysql2, better-sqlite3, sqlite3, postgres, @libsql/client, @neondatabase/serverless or mongodb; with an ORM, guard the client you give it.';
 
 function guardOne(db: object): void {
   // Drizzle keeps the client it was built on in `$client`.
@@ -47,8 +51,9 @@ function guardOne(db: object): void {
  * throws: an object it does not know is reported and returned as it is.
  *
  * Supported: `pg` (`Pool`, `Client`), `mysql` (connection, pool, cluster),
- * `mysql2` (connection, pool, either API), `better-sqlite3`, `sqlite3` and
- * `node:sqlite`, postgres.js (`sql`), `mongodb`
+ * `mysql2` (connection, pool, either API), `better-sqlite3`, `sqlite3`,
+ * `node:sqlite`, `@libsql/client` (client), `@neondatabase/serverless`
+ * (`Pool`, `Client`, the `sql` of `neon()`), postgres.js (`sql`), `mongodb`
  * (`MongoClient`, `Db`, `Collection`).
  */
 export function guard<T extends object>(db: T): T {
