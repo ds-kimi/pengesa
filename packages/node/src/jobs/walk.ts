@@ -12,21 +12,17 @@ interface Frame {
 }
 
 /**
- * True for an object whose own properties are data an application could
- * have stored: arrays, rows, documents, a job's payload. Binary data, dates
- * and the like are leaves with no text a query could hold.
+ * True for arrays and plain objects: rows, documents, a job's payload. A
+ * class instance (a buffer, a date, a driver's handle) holds state the
+ * application or a library built, not text a client stored, and walking it
+ * would mark that state as client input.
  */
 function isContainer(value: unknown): value is object {
   if (!value || typeof value !== 'object') return false;
-  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return false;
-  return !(
-    value instanceof Date ||
-    value instanceof RegExp ||
-    value instanceof Promise ||
-    value instanceof Error ||
-    value instanceof Map ||
-    value instanceof Set
-  );
+  if (Array.isArray(value)) return true;
+  const proto = Object.getPrototypeOf(value);
+  // Another realm's Object.prototype also has a null prototype.
+  return proto === null || Object.getPrototypeOf(proto) === null;
 }
 
 function frameOf(node: object, path: string): Frame {

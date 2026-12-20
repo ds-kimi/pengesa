@@ -9,7 +9,8 @@ import {
 import { getRuntime } from '../runtime/runtime.ts';
 import { inflateBody } from './capture/inflate.ts';
 import { hiddenLines, hiddenValues } from './capture/repeated.ts';
-import type { RequestContext } from './context.ts';
+import type { RequestContext, RequestPart } from './context.ts';
+import { markedValues } from './marked.ts';
 
 type Cache = NonNullable<RequestContext['cache']>;
 
@@ -34,29 +35,15 @@ function readBoth(context: RequestContext, max: number) {
   return { request: inflated, plain, unread: read === undefined && sniffText(raw) === undefined };
 }
 
-/** True when the cache was computed from what the context holds now. */
-function isCurrent(
-  cached: Cache | undefined,
-  bytes: number,
-  hidden: number,
-  stored: number,
-): cached is Cache {
-  return cached?.bytes === bytes && cached.hidden === hidden && cached.stored === stored;
-}
-
-/** Normalises the head with the body captured so far; cached until more arrives. */
-export function refresh(context: RequestContext): Cache {
+/** The request alone: its head, the body captured so far, hidden header lines. */
+function requestPart(context: RequestContext, hidden: number): RequestPart {
   const { body, incoming } = context;
-  const cached = context.cache;
-  const hidden = incoming ? hiddenLines(incoming) : 0;
-  const stored = context.stored ?? [];
-  if (isCurrent(cached, body.bytes, hidden, stored.length)) return cached;
   const max = getRuntime()?.config.maxBodyBytes ?? body.bytes;
   const { request, plain, unread } = readBoth(context, max);
   const more = incoming && hidden > 0 ? hiddenValues(incoming) : [];
   // A job's path is its name, which the application chose.
   const segments = context.job === undefined ? pathSegments(request.rawPath) : [];
-  const values = [...request.values, ...plain, ...more, ...segments, ...stored];
+  const values = [...request.values, ...plain, ...more, ...segments];
   const candidates = buildCandidates(values);
   // Each source stops at MAX_FIELDS values, so a request with that many may
   // have lost some. It is a sign, not a count: the cost of being wrong is
@@ -65,9 +52,31 @@ export function refresh(context: RequestContext): Cache {
     unread ||
     request.bodyTruncated ||
     request.values.length >= MAX_FIELDS ||
-    candidates.length >= MAX_CANDIDATES ||
-    Boolean(context.storedFull);
-  const fresh = { bytes: body.bytes, hidden, stored: stored.length, values, request, candidates };
-  context.cache = { ...fresh, incomplete };
+    candidates.length >= MAX_CANDIDATES;
+  return { bytes: body.bytes, hidden, request, values, candidates, incomplete };
+}
+
+/**
+ * Normalises the head with the body captured so far, and adds the values
+ * marked by `untrusted()`. Each part is cached until it changes, so a job
+ * that marks rows one by one does not read the request again.
+ */
+export function refresh(context: RequestContext): Cache {
+  const { body, incoming } = context;
+  const cached = context.cache;
+  const hidden = incoming ? hiddenLines(incoming) : 0;
+  const version = context.storedVersion ?? 0;
+  const same = cached?.base.bytes === body.bytes && cached.base.hidden === hidden;
+  if (same && cached.stored === version) return cached;
+  const base = same ? cached.base : requestPart(context, hidden);
+  const marked = markedValues(context);
+  context.cache = {
+    base,
+    stored: version,
+    request: base.request,
+    values: marked.values.length ? [...base.values, ...marked.values] : base.values,
+    candidates: marked.values.length ? [...base.candidates, ...marked.candidates] : base.candidates,
+    incomplete: base.incomplete || Boolean(context.storedFull),
+  };
   return context.cache;
 }

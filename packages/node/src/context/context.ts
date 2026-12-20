@@ -9,6 +9,17 @@ export interface CapturedBody {
   truncated: boolean;
 }
 
+/** The values of the request itself, kept until more of it arrives. */
+export interface RequestPart {
+  bytes: number;
+  /** Header lines beyond `req.headers` when the values were computed. */
+  hidden: number;
+  request: NormalizedRequest;
+  values: readonly UserValue[];
+  candidates: readonly Candidate[];
+  incomplete: boolean;
+}
+
 /** What pengesa knows about the request being served, kept for its whole life. */
 export interface RequestContext {
   readonly head: RequestLike;
@@ -24,20 +35,21 @@ export interface RequestContext {
   /**
    * Values handed to `untrusted()`: read back from storage, or a job's
    * input. The client wrote them earlier, so they are checked like the
-   * request's own.
+   * request's own. Keyed by text, oldest first; at most 1,000.
    */
-  stored?: UserValue[];
-  /** True once `untrusted()` was given more values than are kept. */
+  stored?: Map<string, UserValue>;
+  /** Changes whenever the set of stored texts changes. */
+  storedVersion?: number;
+  /** True once one `untrusted()` call was given more values than are kept. */
   storedFull?: boolean;
   /** Values computed from the head and the body captured at that time. */
   cache?: {
-    bytes: number;
-    /** Number of stored values when the values were computed. */
+    /** The request alone, before any stored value. */
+    base: RequestPart;
+    /** `storedVersion` when the values were computed. */
     stored: number;
     /** Every value of the request, its stored values included. */
     values: readonly UserValue[];
-    /** Header lines beyond `req.headers` when the values were computed. */
-    hidden: number;
     request: NormalizedRequest;
     candidates: readonly Candidate[];
     /** True when the request holds input that is in none of the candidates. */

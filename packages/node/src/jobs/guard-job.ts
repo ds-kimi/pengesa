@@ -9,7 +9,6 @@ function jobContext(name: string): RequestContext {
     res: undefined,
     body: { chunks: [], bytes: 0, truncated: false },
     job: name,
-    stored: [],
   };
 }
 
