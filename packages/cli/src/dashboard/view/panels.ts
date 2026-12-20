@@ -55,5 +55,5 @@ export function topList(
     (row) =>
       html`<li><a href="${linkTo(filter, { [key]: row.key })}"><code>${row.key}</code><span>${row.count}</span></a></li>`,
   );
-  return html`<section class="top"><h2>${title}</h2>${rows.length ? html`<ol>${items}</ol>` : html`<p class="muted">Nothing yet.</p>`}</section>`;
+  return html`<section class="top"><h2>${title}</h2>${rows.length ? html`<ol>${items}</ol>` : html`<p class="muted">None in these events.</p>`}</section>`;
 }
