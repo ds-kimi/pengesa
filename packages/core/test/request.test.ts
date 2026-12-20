@@ -117,9 +117,9 @@ describe('bodies', () => {
   });
 
   it('finds a value however deep the JSON is nested', () => {
-    let deep: unknown = 'x';
-    for (let i = 0; i < 5000; i++) deep = [deep];
-    expect(bodyValues(JSON.stringify(deep), 'application/json').map((v) => v.value)).toEqual(['x']);
+    // Written out: `JSON.stringify` recurses, and overflows a worker's stack on Node 22 and 24.
+    const deep = `${'['.repeat(5000)}"x"${']'.repeat(5000)}`;
+    expect(bodyValues(deep, 'application/json').map((v) => v.value)).toEqual(['x']);
   });
 
   it('reads a body without a telling type every way it could be parsed', () => {

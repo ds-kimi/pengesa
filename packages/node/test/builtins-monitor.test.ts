@@ -11,7 +11,9 @@ import type { Handler } from './support/server.ts';
 
 const root = fs.mkdtempSync(join(tmpdir(), 'pengesa-monitor-'));
 const pub = join(root, 'public');
-const marker = join(root, 'ran');
+// Forward slashes and `sh` on Windows too: see test/shell.test.ts.
+const marker = join(root, 'ran').replaceAll('\\', '/');
+const SH: { shell?: string } = process.platform === 'win32' ? { shell: 'sh' } : {};
 fs.mkdirSync(pub);
 fs.writeFileSync(join(root, 'secret.txt'), 'SECRET');
 let app: TestApp;
@@ -32,7 +34,7 @@ const text =
   };
 
 const routes: Record<string, Handler> = {
-  '/exec': text((v) => childProcess.execSync(`echo ${v}`)),
+  '/exec': text((v) => childProcess.execSync(`echo ${v}`, SH)),
   '/read': text((v) => fs.readFileSync(join(pub, v))),
   '/fetch': text(async (v) => (await fetch(v)).text()),
 };

@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { afterEach } from 'vitest';
 import { run } from '../../src/index.ts';
 
@@ -29,13 +29,13 @@ export function project(files: Record<string, string>): string {
   return root;
 }
 
-/** Every file under `root` with its content, to compare before and after. */
+/** Every file under `root` with its content, keyed by its `/` path, to compare before and after. */
 export function snapshotFiles(root: string, dir: string = root): Record<string, string> {
   const files: Record<string, string> = {};
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) Object.assign(files, snapshotFiles(root, path));
-    else files[relative(root, path)] = readFileSync(path, 'utf8');
+    else files[relative(root, path).split(sep).join('/')] = readFileSync(path, 'utf8');
   }
   return files;
 }

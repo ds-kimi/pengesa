@@ -9,8 +9,13 @@ import { param, startApp, type TestApp } from './support/app.ts';
 import type { Handler } from './support/server.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'pengesa-shell-'));
-const marker = join(dir, 'pwned');
+// Forward slashes: a POSIX shell reads `\` as an escape, and Windows takes `/` too.
+const marker = join(dir, 'pwned').replaceAll('\\', '/');
 const INJECT = `x; touch ${marker}`;
+// The check reads POSIX `sh` syntax (docs/limits.md), so the commands run in
+// `sh` everywhere: on Windows Node would start `cmd.exe`, and Git's `sh` is on
+// the runner's PATH.
+const SH: { shell?: string } = process.platform === 'win32' ? { shell: 'sh' } : {};
 let app: TestApp;
 
 const text =
@@ -23,7 +28,7 @@ const routes: Record<string, Handler> = {
   '/exec': text(
     (v) =>
       new Promise((resolve, reject) => {
-        childProcess.exec(`echo ${v}`, (error, stdout) =>
+        childProcess.exec(`echo ${v}`, SH, (error, stdout) =>
           error ? reject(error) : resolve(stdout),
         );
       }),
@@ -31,21 +36,23 @@ const routes: Record<string, Handler> = {
   '/imported': text(
     (v) =>
       new Promise((resolve, reject) => {
-        importedExec(`echo ${v}`, (error, stdout) => (error ? reject(error) : resolve(stdout)));
+        importedExec(`echo ${v}`, SH, (error, stdout) => (error ? reject(error) : resolve(stdout)));
       }),
   ),
-  '/promisified': text(async (v) => (await promisify(childProcess.exec)(`echo ${v}`)).stdout),
-  '/execSync': text((v) => childProcess.execSync(`echo ${v}`).toString()),
-  '/quoted': text((v) => childProcess.execSync(`echo '${v.replaceAll("'", "'\\''")}'`).toString()),
+  '/promisified': text(async (v) => (await promisify(childProcess.exec)(`echo ${v}`, SH)).stdout),
+  '/execSync': text((v) => childProcess.execSync(`echo ${v}`, SH).toString()),
+  '/quoted': text((v) =>
+    childProcess.execSync(`echo '${v.replaceAll("'", "'\\''")}'`, SH).toString(),
+  ),
   '/spawn-shell': text((v) =>
-    childProcess.spawnSync('echo', [v], { shell: true }).stdout.toString(),
+    childProcess.spawnSync('echo', [v], { shell: SH.shell ?? true }).stdout.toString(),
   ),
   '/sh-c': text((v) => childProcess.spawnSync('sh', ['-c', `echo ${v}`]).stdout.toString()),
   '/argv': text((v) => childProcess.execFileSync('echo', ['listing', v]).toString()),
   '/argv-end': text((v) => childProcess.execFileSync('echo', ['--', v]).toString()),
   '/caught': text((v) => {
     try {
-      return childProcess.execSync(`echo ${v}`).toString();
+      return childProcess.execSync(`echo ${v}`, SH).toString();
     } catch (error) {
       return `caught blocked=${isBlockedError(error)}`;
     }
@@ -121,7 +128,7 @@ describe('child_process: argument injection', () => {
 
 describe('child_process outside a request', () => {
   it('changes nothing', () => {
-    expect(childProcess.execSync(`echo ${INJECT}`).toString()).toBe('x\n');
+    expect(childProcess.execSync(`echo ${INJECT}`, SH).toString()).toBe('x\n');
     expect(existsSync(marker)).toBe(true);
     expect(app.events).toEqual([]);
   });

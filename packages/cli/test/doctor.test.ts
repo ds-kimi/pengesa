@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { StatusSnapshot } from '@pengesa/node/internal';
 import { describe, expect, it } from 'vitest';
 import { cli, installed, json, project } from './support/project.ts';
@@ -46,11 +46,13 @@ async function doctorWith(status: StatusSnapshot, next = '16.5.3') {
 
 describe('pengesa doctor', () => {
   it('warns about a vulnerable Next and says which release fixes it', async () => {
-    const { code, stdout } = await cli(app('15.2.2'), 'doctor', '--status', '/nonexistent');
+    const root = app('15.2.2');
+    const { code, stdout } = await cli(root, 'doctor', '--status', '/nonexistent');
     expect(code).toBe(1);
     expect(stdout).toContain('WARN  next 15.2.2 is open to CVE-2025-29927');
     expect(stdout).toContain('Upgrade to 15.2.3 or later.');
-    expect(stdout).toContain('No running app found (/nonexistent)');
+    // Printed resolved from the project: `C:\nonexistent` on Windows.
+    expect(stdout).toContain(`No running app found (${resolve(root, '/nonexistent')})`);
   });
 
   it('passes a patched Next with no running app', async () => {
