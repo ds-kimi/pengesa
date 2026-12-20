@@ -4,6 +4,8 @@ export {
   batchSink,
   discordSink,
   type EventSink,
+  type OtlpSinkOptions,
+  otlpSink,
   type SecurityEvent,
   STATE_KEY,
   slackSink,
