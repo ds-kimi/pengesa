@@ -1,6 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Duplex } from 'node:stream';
 import { bindEvents } from '../context/bind.ts';
 import { tapBody } from '../context/capture/body.ts';
+import { isWebSocket, tapWebSocket } from '../context/capture/websocket/tap.ts';
 import { createContext, type RequestContext, runWithContext } from '../context/context.ts';
 import { getRuntime, type Runtime } from '../runtime/runtime.ts';
 import { noteRequest } from '../runtime/traffic.ts';
@@ -56,20 +58,33 @@ export function handleRequest(
   return true;
 }
 
+/** Binds what comes on the socket after the handshake; failing here costs only that. */
+function followSocket(req: IncomingMessage, socket: unknown, context: RequestContext, max: number) {
+  if (!(socket instanceof Duplex)) return;
+  if (isWebSocket(req)) tapWebSocket(socket, context, max);
+  else bindEvents(socket, context);
+}
+
 /**
  * Called when a client asks an HTTP server for another protocol (`upgrade`,
  * which is how a WebSocket starts) or for a tunnel (`connect`). There is no
  * response to answer with, so nothing is blocked here: the listener runs
- * inside a context made from the handshake, and the sinks decide. Messages
- * sent on the socket afterwards are not part of any request.
+ * inside a context made from the handshake, and the sinks decide. The
+ * messages of a WebSocket each get a context with their own values; the
+ * listeners of any other socket keep the handshake's, its bytes unread.
  */
-export function handleHandshake(req: IncomingMessage, emit: () => boolean): boolean {
+export function handleHandshake(
+  req: IncomingMessage,
+  socket: unknown,
+  emit: () => boolean,
+): boolean {
   let context: RequestContext | undefined;
   const runtime = getRuntime();
   try {
     if (runtime && runtime.config.mode !== 'off') {
       context = createContext(req);
       noteRequest(req.headers);
+      followSocket(req, socket, context, runtime.config.maxBodyBytes);
     }
   } catch (error) {
     runtime?.onError(error);

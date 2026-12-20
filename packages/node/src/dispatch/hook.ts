@@ -24,7 +24,7 @@ function wrapEmit(original: Emit): Emit {
     }
     if (HANDSHAKE_EVENTS.has(event)) {
       markSeen(HOOK);
-      return handleHandshake(args[0] as http.IncomingMessage, forward);
+      return handleHandshake(args[0] as http.IncomingMessage, args[1], forward);
     }
     return forward();
   };
