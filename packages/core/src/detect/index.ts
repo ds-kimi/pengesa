@@ -10,5 +10,6 @@ export * from './shell/index.ts';
 export * from './sql/index.ts';
 export * from './ssrf/index.ts';
 export * from './template/index.ts';
+export * from './tenant/index.ts';
 export { base64Text, jsonLeaves, MAX_TRANSFORM_LENGTH, transforms } from './transforms.ts';
 export * from './xss/index.ts';

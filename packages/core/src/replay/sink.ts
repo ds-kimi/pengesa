@@ -9,11 +9,12 @@ import { detectShellInjection } from '../detect/shell/inject.ts';
 import { detectSqlInjection } from '../detect/sql/inject.ts';
 import { detectSsrf } from '../detect/ssrf/detect.ts';
 import { detectTemplateInjection } from '../detect/template/inject.ts';
+import { checkTenantSql } from '../detect/tenant/check.ts';
 import { detectReflectedXss } from '../detect/xss/reflect.ts';
 import type { NormalizedRequest } from '../request/types.ts';
 import type { SinkCall } from './types.ts';
 
-type TextSink = Extract<SinkCall, { argument: string }>['kind'];
+type TextSink = Exclude<Extract<SinkCall, { argument: string }>['kind'], 'tenant'>;
 
 const TEXT_SINKS: Record<
   Exclude<TextSink, 'sql'>,
@@ -32,11 +33,19 @@ function candidatesOf(request: NormalizedRequest): Candidate[] {
   return buildCandidates([...request.values, ...pathSegments(request.rawPath)]);
 }
 
+/** A tenant problem the check is sure of; an unsure one is never blocked. */
+function tenantProblem(call: Extract<SinkCall, { kind: 'tenant' }>): string | undefined {
+  const { argument, tenant, column, dialect = 'postgres', values } = call;
+  const problem = checkTenantSql(argument, { dialect, tenant, column, values });
+  return problem?.sure ? problem.reason : undefined;
+}
+
 /**
  * Runs the sink check of `call` against the values of `request`, as the
  * sink layer would. Returns the reason when the call is reported.
  */
 export function checkSinkCall(call: SinkCall, request: NormalizedRequest): string | undefined {
+  if (call.kind === 'tenant') return tenantProblem(call);
   if (call.kind === 'nosql') return detectNoSqlInjection(call.argument, request.values)?.reason;
   if (call.kind === 'assign')
     return detectPrototypePollution(call.argument, request.values)?.reason;
