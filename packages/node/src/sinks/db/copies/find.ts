@@ -1,5 +1,5 @@
 import { readdirSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { resolveDriver } from '../resolve.ts';
 
 /** Sub-folders of `dir`, or none when it cannot be read. */
@@ -20,6 +20,18 @@ function realPath(dir: string): string | undefined {
   }
 }
 
+/**
+ * The folder of package `id` that holds `file`. Walked with `node:path`,
+ * not by searching for `/node_modules/`: Windows paths use `\\`, and a
+ * search for `/` there found no copy at all, so `pg` went unhooked.
+ */
+function packageDir(file: string, id: string): string | undefined {
+  for (let dir = dirname(file); dir !== dirname(dir); dir = dirname(dir)) {
+    if (basename(dir) === id && basename(dirname(dir)) === 'node_modules') return dir;
+  }
+  return undefined;
+}
+
 /** The packages one level inside `modules`, scoped ones included. */
 function packagesIn(modules: string): string[] {
   return list(modules).flatMap((dir) =>
@@ -37,12 +49,11 @@ function packagesIn(modules: string): string[] {
  */
 export function driverCopies(root: string, id: string): string[] {
   const file = resolveDriver(root, id);
-  const at = file?.lastIndexOf(`/node_modules/${id}/`) ?? -1;
-  const main = file && at >= 0 ? file.slice(0, at + id.length + 14) : undefined;
+  const main = file && packageDir(file, id);
   const modules = join(root, 'node_modules');
   const nested = packagesIn(modules).map((dir) => join(dir, 'node_modules', id));
   const store = list(join(modules, '.pnpm'))
-    .filter((dir) => dir.slice(dir.lastIndexOf('/') + 1).startsWith(`${id}@`))
+    .filter((dir) => basename(dir).startsWith(`${id}@`))
     .map((dir) => join(dir, 'node_modules', id));
   const byRealPath = new Map<string, string>();
   for (const dir of [main, ...nested, ...store]) {
