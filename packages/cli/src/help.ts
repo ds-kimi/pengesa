@@ -9,6 +9,7 @@ Commands:
   doctor     Check versions, hooks and settings of this app
   replay     Replay recorded requests and show what would be blocked
   dashboard  Watch events live on a local page
+  routes     List the routes the app served and the sinks they reach
   report     Write a Markdown summary of a period
   ai         Optional model help: explain, triage, suggest, report
   help       Show this help, or the help of a command: pengesa help init

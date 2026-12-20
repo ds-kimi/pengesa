@@ -264,6 +264,14 @@ behind a proxy needs `trustProxy`, as for every address rule.
 - **Unix sockets and pipes are not checked**; they lead nowhere on the network.
 - **`doctor` keeps the first 200 hosts** the process connected to, per process.
 
+## Routes inventory
+
+- **Node HTTP/1 servers only.** HTTP/2 (compatibility servers and raw streams, gRPC), WebSocket messages and jobs are not recorded.
+- **Recorded when the response finishes.** A request whose connection drops first is not counted.
+- **Id folding is a guess.** Digits, UUIDs and hex strings of 8 or more characters holding both digits and letters become `:id`; a slug or a name stays as sent, so `/posts/my-title` is its own route until 500 routes are kept.
+- **JSON bodies only**, read from what was captured (up to `maxBodyBytes`); a cut body adds no keys. Form bodies add nothing; their names show only through query parameters.
+- **Per process, memory only**, and only written where the status file is.
+
 ## Tenant isolation
 
 - **Checked only where `setTenant` was called**, through a hooked driver, and only for the tables `tenant` names. A query from an ORM's own connection that pengesa does not hook is not seen.

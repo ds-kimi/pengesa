@@ -7,6 +7,7 @@ import { INIT_HELP, init } from './init/init.ts';
 import type { Io } from './output.ts';
 import { REPLAY_HELP, replay } from './replay/replay.ts';
 import { REPORT_HELP, report } from './report/report.ts';
+import { ROUTES_HELP, routes } from './routes/routes.ts';
 
 export type { Io } from './output.ts';
 
@@ -18,6 +19,7 @@ const COMMANDS: Record<string, [Command, string]> = {
   replay: [replay, REPLAY_HELP],
   dashboard: [dashboard, DASHBOARD_HELP],
   report: [report, REPORT_HELP],
+  routes: [routes, ROUTES_HELP],
   ai: [ai, AI_HELP],
 };
 

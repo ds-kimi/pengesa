@@ -4,6 +4,7 @@ export { requestOf } from './context/candidates.ts';
 export { createContext } from './context/context.ts';
 export { handleRequest } from './dispatch/handle.ts';
 export { respondBlocked } from './dispatch/respond.ts';
+export type { RouteRecord } from './runtime/routes/record.ts';
 export { getRuntime, type Runtime } from './runtime/runtime.ts';
 export type { StatusSnapshot } from './runtime/status.ts';
 export { statusFileFor } from './runtime/status-file.ts';

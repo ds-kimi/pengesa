@@ -97,6 +97,32 @@ and point a `webhookSink` at `http://<your machine>:4319/ingest` with the
 same `secret`. Use a tunnel you control; the port is not meant to be
 exposed to the internet.
 
+## Routes
+
+```sh
+npx pengesa routes            # or --json
+```
+
+While the app runs outside production and tests (or with
+`PENGESA_STATUS_FILE` set), pengesa keeps an inventory of the routes it
+served and writes it to the status file `doctor` reads. Per route (method,
+and the path with numeric, UUID and hex id segments folded to `:id`): hits,
+status classes, the hooks of the dangerous calls it reached (`pg`, `fs`,
+`child_process`, …), the names of its query parameters and the key paths of
+its JSON body with their JSON type. Values are never recorded.
+
+```text
+POST /users/:id  2 hits (2xx 1, 4xx 1)
+  sinks:  pg
+  query:  expand
+  body:   name: string, tags[].id: number
+```
+
+Routes that reach a sink come first: they are the ones to watch before you
+turn block mode on. `pengesa dashboard`, run in the app's folder, shows the
+same list in a Routes panel. At most 500 routes and 50 names per route are
+kept.
+
 ## Report
 
 ```sh

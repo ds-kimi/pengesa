@@ -1,4 +1,5 @@
 import { count, type HookRecord, type HookStatus } from '@pengesa/core';
+import { noteReached } from './routes/record.ts';
 import { state } from './runtime.ts';
 
 /** Records that a hook was put in place, or that its target was not found. */
@@ -16,6 +17,7 @@ export function markSeen(name: string): void {
   record.status = 'active';
   record.calls++;
   hooks.set(name, record);
+  if (name !== 'http.dispatch') noteReached(name);
 }
 
 /** Counts a sink call that ran outside any request. */
