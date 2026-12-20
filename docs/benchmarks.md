@@ -92,6 +92,10 @@ A query is tokenized only when a request value is found in its text. The benchma
 
 **Once per request**, when the first query runs: turning the request values into the forms that are looked for takes 0.013 ms for a typical request and 0.20 ms for one with 200 body fields.
 
+**Marked values** (`untrusted()`): marking 1,000 rows of three columns takes about 1.6 ms at once and 1.8 ms row by row; the forms of a mark are computed once (about 0.5 µs a value). A loop over 2,000 rows running one SQLite query each costs about 0.09 ms a row.
+
+**WebSocket messages** (`packages/node/bench/websocket.bench.ts`): reading a small message adds about 0.6 µs (budget 5 µs), a 16 kB one about 13 µs (budget 50 µs).
+
 **In an application.** Payload as above, two servers side by side, one in block mode and one with `PENGESA_MODE=off`, requests alternating between them so that drift affects both alike. 6,000 sequential requests each after 600 to warm up, two runs:
 
 | Route | Off, mean | Block mode, mean | Off, p99 | Block mode, p99 |

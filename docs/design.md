@@ -53,6 +53,8 @@ Reason: silent partial protection is the worst outcome for a security tool. "Hoo
 
 How others do it, for comparison: Zen and Patchborn rewrite modules as they load (`module.registerHooks`, `import-in-the-middle`), which needs a preload flag on the start command and, for Zen, standalone output on Next. Zen checks SSRF by wrapping the `lookup` option of each request and patching undici. Pengesa's bet is that patching builtins plus an explicit wrapper covers the same ground from `instrumentation.ts`, with no flag.
 
+**Amended 2026-12-20 (copies).** "Seen" was counted per driver, so with two copies of `pg` on disk the report read `active` once either fired, even when the routes used the unhooked one. It is now counted per patched copy: every `pg` copy found from the app root is patched, plus each copy `guard()` meets, and the report says `active (2 copies on disk, 1 seen)` until each has fired. A copy loaded through a path pengesa never resolved stays out of reach, and only `pg` is scanned for copies (`limits.md`, Database drivers).
+
 ## D3. Request context through AsyncLocalStorage
 
 The adapter stores the request's user-controlled values (query, path params, headers, cookies, parsed body) in an `AsyncLocalStorage`. Sinks read it. If there is no context (cron job, startup), sinks do nothing.
@@ -64,6 +66,8 @@ The context starts at HTTP dispatch on Node, with no user code. Body values are 
 Known ways to lose the context, each tested and documented: batching layers such as DataLoader, job queues, worker threads, and callbacks registered before the request started. Where a sink is reached with no context it does nothing, and `doctor` can report how many sink calls ran without one.
 
 **Amended 2026-12-20.** Work with no request (queues, cron jobs) can now have a context of its own: `guardJob()` (D19). Without it, the above still holds.
+
+**Amended 2026-12-20 (structural gaps).** A context is no longer one per HTTP request only. After a WebSocket handshake, each read that completes a client message runs its listeners in a context of the handshake's values plus that message; a compressed message is not inflated but marks the context incomplete. HTTP/2's raw `stream` event starts a context from the pseudo-headers and the stream body. Other upgrades and `connect` tunnels keep the handshake's context, payload unread.
 
 ## D4. Hand-written tokenizers, held to outside evidence
 
@@ -240,9 +244,10 @@ Reason: D1 says each layer blocks only what it can be sure of, and the developer
 Details:
 
 - A job's event has the method `JOB`, which no HTTP parser accepts, and the job's name as its path. The allow list does not apply to jobs: an entry for a job's name would also open an HTTP route of that path. `allowEntryFor` proposes nothing for a job event.
-- A job started while a request is served keeps that request's context, whose values stay relevant.
-- At most 1,000 marked values per request or job (`MAX_FIELDS`); past that, `input.untracked` reports the next sink call, as for a request over its caps.
-- `untrusted()` outside any context checks nothing, and says so once through `onError`.
+- A job always runs in a context of its own. Started while a request is served, it takes that request's values as candidates, never its allow list, cap or identity (amended 2026-12-20: it used to keep the request's whole context for the life of the process).
+- Marks are kept per request or job, the 1,000 most recent distinct texts; one `untrusted()` call that loses its own marks is reported once under `input.untracked` (amended 2026-12-20: the cap used to be a total that filled and stayed full). Only arrays and plain objects are walked; driver result wrappers are unwrapped to their rows.
+- `untrusted()` outside any context checks nothing, and says so once through `onError`. In a process where pengesa was never installed, `guardJob()` and `untrusted()` say so once on stderr (amended 2026-12-20).
+- Values fetched by the server (OAuth profiles, API responses) and session data are the same case as stored values and are marked the same way. Outbound response bodies are not marked automatically: that would break D1.
 - Evidence (D18): the reviewer's case and five variants are round 6 of the bypass log. The external payload sets of the SQLite differential are stored, read back in a job and judged by SQLite: the verdict in the job equals the verdict in the request in all 694,096 cases (`benchmarks.md`).
 
 ## Context and hooks: what works where

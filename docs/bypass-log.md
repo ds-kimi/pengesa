@@ -195,7 +195,7 @@ Target: pengesa as a user runs it, not its parts. A real `node:http` server with
 |---|---|---|---|
 | 1 | Context | a query run from `req.on('end')`, from a microtask queued there, or after reading the body with `readable` and `read()` | The listeners of the request and the response run in the context of their request. Node emits these events from the socket, which belongs to no request. |
 | 2 | Context | the second request on a kept-alive socket | Follows from 1: each request's events run in its own context, not the first one's. |
-| 3 | Context | an `http2` server, and a body on it (HTTP/2 has no `Content-Length`) | `http2` servers are hooked like `http` ones, and a body is captured whether or not its length is announced. |
+| 3 | Context | an `http2` server, and a body on it (HTTP/2 has no `Content-Length`) | `http2` servers are hooked like `http` ones, and a body is captured whether or not its length is announced. That held for the compat `request` event only; the raw `stream` event was added in round 7 (`prod-x-124`). |
 | 4 | Context | a query from the `upgrade` listener of a WebSocket handshake, or from `checkContinue` | `upgrade`, `connect`, `checkContinue` and `checkExpectation` start a context like `request`. |
 | 5 | Reading | JSON sent as `text/plain`, `application/octet-stream` or an image type, to a parser that takes any type | A body is read by what it is, not only by what its header says. |
 | 6 | Reading | plain JSON under `Content-Encoding: gzip`, to a handler that ignores the header | A body with an encoding is read inflated and as sent. |
@@ -289,3 +289,48 @@ Beyond the reviewer's case, the payload sets of the SQLite differential test (li
 | `prod-x-108` | a stored value used in a later request without `untrusted()` |
 
 Both are in `limits.md`, under "The value has to come from the current request".
+
+## Round 7: structural gaps (2026-12-20)
+
+An audit of the assumptions under the sink check rather than of the detectors: is the request in context wherever a sink runs, is a marked value always checked, does a hook that fired cover every call of its kind. It found ten gaps at release 0.2.0. Three of them bypassed the round-6 fix itself: the 1,000-value cap on marks was a per-job total, so a digest over about 166 users of three columns stopped checking the rest (500 rows for one `pg` column, whose result metadata was marked too); a `guardJob` started lazily from a request kept that request's context, allow list included, for the life of the process; and `guardJob`/`untrusted` in a process that never called `install()` did nothing and said nothing. The others: WebSocket messages ran with no context; HTTP/2's raw `stream` API got none; `path.join(base, value, 'file')` hid any climb behind the app's file name; `fs.glob`, `mkdtemp` and `readlink` were not hooked; a second copy of `pg` made the report read `active` while the copy in use was unhooked; and an `ip` allow entry behind a same-host proxy without `trustProxy` turned every check off for every client. The record is `corpus/product/round-7.json`, each entry naming the test that makes it.
+
+| # | Layer | Attempt | Outcome |
+|---|---|---|---|
+| `prod-x-110` | second-order | structural gaps F1: a digest over 400 users of three columns, marked at once, with the attacker signed up last | Fixed |
+| `prod-x-111` | second-order | the same digest marking row by row over 2,000 users, the attacker first, in the middle or last | Fixed |
+| `prod-x-112` | second-order | the guide's example as written: untrusted() on a whole pg result of 600 rows, whose metadata filled the marks | Fixed |
+| `prod-x-113` | second-order | one untrusted() call with 5,000 values: the last 1,000 are kept and the rest is reported once under input.untracked | Caught |
+| `prod-x-114` | second-order | structural gaps F4: a scheduler started on first use by an allow-listed request ran every job in that request's context, its allow list included | Fixed |
+| `prod-x-115` | second-order | a long-lived scheduler whose runs piled their marks into the first request's cap until it filled | Fixed |
+| `prod-x-116` | second-order | structural gaps F5: a cron script run without install() or --import calls guardJob and untrusted: nothing is checked, and one stderr line now says so | Fixed |
+| `prod-x-117` | sink | structural gaps F9: path.join(themes, theme, '.env') with theme "../..": the climb was applied and the app's own file name hid what it left | Fixed |
+| `prod-x-118` | sink | an upload folder "../../vendor" from the request and a generated .mjs name from the app: written next to loaded code | Fixed |
+| `prod-x-119` | context | structural gaps F2: a ws message handler inlines a field of the message, which ran with no context at all | Fixed |
+| `prod-x-120` | context | the attack only in the upgrade URL, read back from the handshake request inside a message handler | Fixed |
+| `prod-x-121` | context | the message split in two fragments, sent as a binary frame, or padded to 200 kB (64-bit length) | Fixed |
+| `prod-x-122` | context | the message compressed with permessage-deflate: not inflated, reported under input.untracked | Caught |
+| `prod-x-123` | context | a non-WebSocket upgrade whose socket data listener runs the query with the handshake's value | Fixed |
+| `prod-x-124` | context | structural gaps F7: an http2 server answering with the core stream event inlines a value of :path; no context, dispatch never seen | Fixed |
+| `prod-x-125` | context | the same stream API with the value in the stream body, read with data and end listeners | Fixed |
+| `prod-x-126` | context | a request-layer rule on a raw h2 server: the stream is answered :status 403 before the handler sees it | Fixed |
+| `prod-x-127` | sink | fs.globSync / fs.glob / fs.promises.glob with a pattern taken from the request that climbs out of the cwd | Fixed |
+| `prod-x-128` | sink | fs.globSync with a fixed pattern and a cwd built from the request that climbs | Fixed |
+| `prod-x-129` | sink | fs.mkdtemp / fs.readlink with a prefix or link path that climbs out of the directory | Fixed |
+| `prod-x-130` | sink | an ORM with its own nested copy of pg next to the app copy: only the app copy is called, the report no longer says plain active | Fixed |
+| `prod-x-131` | sink | an injection through the nested pg copy is checked, and the report is plain once both copies are called | Fixed |
+| `prod-x-132` | config | an allow entry by ip with no rules while trustProxy is off: behind a proxy it skips every rule for every client; now a startup and doctor warning | Fixed |
+
+How each was closed: marks are kept per context as the 1,000 most recent distinct texts, driver result wrappers are unwrapped and only plain data is walked; a job always gets a context of its own and borrows only a request's values; a process without pengesa says so once on stderr; WebSocket frames are read from the socket and each completed message gets its own context (D3, amended); raw HTTP/2 streams start a context; the path check finds the climb on segment boundaries with up to two app-added names after it; the missing `fs` functions are hooked; `pg` copies are counted one by one (D2, amended); and an `ip` allow entry without `trustProxy` is a startup and `doctor` warning.
+
+One gap is documentation only: a value the server fetched or kept (an OAuth profile, a session, a fetched page) is not one of the request's values, inside a live request too. Marking outbound responses automatically would break D1, so `limits.md` lists these next to storage and shows `untrusted()` on them.
+
+### What is left, as limits
+
+| Case | What gets through |
+|---|---|
+| `prod-x-113` | one `untrusted()` call over more than 1,000 distinct texts with the attacker's early: only the `input.untracked` flag |
+| `prod-x-122` | a WebSocket message compressed with `permessage-deflate`: reported under `input.untracked`, not read |
+| beyond `prod-x-117` | a climb followed by three or more app-added names, or a single `..` |
+| beyond `prod-x-130` | a driver copy loaded through a path pengesa never resolved; copies of drivers other than `pg` |
+
+All are in `limits.md`. Also listed there, not proven: Next.js `'use cache'` and revalidation, Socket.IO long-polling, statement caches keyed by SQL text, and the status file shared by every process of one app.

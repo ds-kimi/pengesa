@@ -50,7 +50,8 @@ function http2Servers(): object[] {
 
 /**
  * Puts pengesa in front of every HTTP, HTTPS and HTTP/2 server of the
- * process, by wrapping `emit` for the events that carry a request. It runs
+ * process, by wrapping `emit` for the events that carry a request (HTTP/2's
+ * raw `stream` event included). It runs
  * before any framework code and cannot be skipped by a route matcher. Safe
  * to call twice.
  */

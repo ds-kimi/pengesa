@@ -33,10 +33,23 @@ input with `untrusted()`:
 import { guardJob, untrusted } from 'pengesa/node'; // or pengesa/express...
 
 const weeklyDigest = guardJob('weekly-digest', async () => {
-  const rows = untrusted(await db.query('select name from users where digest = true'));
-  // ...each row is now checked like a request value at every sink
+  const { rows } = await db.query('select name from users where digest = true');
+  for (const row of untrusted(rows)) {
+    // row.name is now checked like a request value at every sink
+  }
 });
 ```
+
+A job or request keeps the 1,000 most recent distinct marked texts, so
+marking row by row inside the loop keeps the current row checked however
+many rows there are. Only plain objects and arrays are walked (a `pg`
+result and a `mysql2` `[rows, fields]` pair are unwrapped to their rows);
+pass ORM documents as plain data (`.lean()`, `toObject()`). The same
+applies to values that did not come from storage: mark a fetched profile
+or API response (`untrusted(await res.json())`) and session data
+(`untrusted(req.session.filter)`) before building a query from them.
+`guardJob()` checks nothing in a process where pengesa was not installed
+(`install()` or `--import`); it says so once on stderr.
 
 In production, `doctor` needs `PENGESA_STATUS_FILE` set on the server and
 `--status <file>` on the command line.

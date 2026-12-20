@@ -92,7 +92,7 @@ Consequences for pengesa:
 | SQL the tokenizer cannot classify, containing request input | sink | `sqli.sink.unparsed` | preview until measured on real apps |
 | NoSQL operator injection | sink | `nosqli.sink` | request value becomes an operator object (`$ne`, `$where`) in a filter |
 | Shell command injection | sink | `shell.sink` | request value adds operators, substitutions or arguments to a command line |
-| Path traversal, absolute path injection | sink | `path.sink` | preview: `fs` is on the framework's hot path |
+| Path traversal, absolute path injection | sink | `path.sink` | preview: `fs` is on the framework's hot path. After `join`/`resolve`, found when at most two names follow the climb (`limits.md`, File paths) |
 | SSRF to private, loopback, link-local and metadata addresses | sink | `ssrf.sink` | decided on the address dialled, so DNS rebinding and redirects are covered |
 | Known-CVE exploit shapes | request | `cve.*` | act when the installed version is vulnerable |
 | Framework-internal headers from outside | request | `protocol.internal-header` | |
