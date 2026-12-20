@@ -1,8 +1,8 @@
-import { parseCidr } from '../ip/cidr.ts';
-import type { TrustProxy } from '../ip/client.ts';
-import { checkPathPattern } from '../request/paths.ts';
-import type { AllowEntry } from './types.ts';
-import { isObject, isStringList, show } from './values.ts';
+import { parseCidr } from '../../ip/cidr.ts';
+import type { TrustProxy } from '../../ip/client.ts';
+import { checkPathPattern } from '../../request/paths.ts';
+import type { AllowEntry } from '../types.ts';
+import { isObject, isStringList, show } from '../values.ts';
 
 function allowEntryProblems(entry: unknown, where: string): string[] {
   if (!isObject(entry)) return [`${where} must be an object with path, ip and/or rules`];

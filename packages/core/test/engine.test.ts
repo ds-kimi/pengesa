@@ -112,6 +112,41 @@ describe('allow and deny lists', () => {
   });
 });
 
+describe('restrict', () => {
+  const restrict = [{ path: '/admin/**', ips: ['10.0.0.0/8', 'fd00::/8'] }];
+  const at = (url: string, socketIp: string) => ({ method: 'GET', url, headers: {}, socketIp });
+
+  it('refuses a restricted path from outside, allows inside, IPv4 and IPv6 CIDRs', async () => {
+    const { engine } = setup({ mode: 'block', restrict });
+    const outside = await engine.inspect(at('/admin/users', '8.8.8.8'));
+    expect(outside.blockedBy?.ruleId).toBe('ip.restrict');
+    expect((await engine.inspect(at('/admin/users', '10.1.2.3'))).action).toBe('allow');
+    expect((await engine.inspect(at('/admin/users', 'fd00::1'))).action).toBe('allow');
+    expect((await engine.inspect(at('/admin/x', '2001:db8::1'))).blockedBy?.ruleId).toBe(
+      'ip.restrict',
+    );
+    expect((await engine.inspect(at('/shop', '8.8.8.8'))).action).toBe('allow');
+  });
+
+  it('matches the canonical path and the address behind a trusted proxy', async () => {
+    const { engine } = setup({ mode: 'block', restrict, trustProxy: 1 });
+    const encoded = at('/public/..%2fadmin/x', '8.8.8.8');
+    expect((await engine.inspect(encoded)).blockedBy?.ruleId).toBe('ip.restrict');
+    const via = (client: string) => ({
+      ...at('/admin/x', '10.0.0.9'),
+      headers: { 'x-forwarded-for': client },
+    });
+    expect((await engine.inspect(via('8.8.8.8'))).blockedBy?.ruleId).toBe('ip.restrict');
+    expect((await engine.inspect(via('10.1.1.1'))).action).toBe('allow');
+  });
+
+  it('only reports in monitor mode', async () => {
+    const { engine, events } = setup({ restrict });
+    expect((await engine.inspect(at('/admin', '8.8.8.8'))).action).toBe('flag');
+    expect(events[0]?.findings[0]?.ruleId).toBe('ip.restrict');
+  });
+});
+
 describe('rate limits', () => {
   it('blocks past the limit, keyed on the resolved client address', async () => {
     let now = 0;

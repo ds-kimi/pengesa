@@ -38,9 +38,14 @@ export interface Rule {
 
 /** Rule ids that belong to the engine itself. */
 export const ENGINE_RULES: Readonly<
-  Record<'ipDeny' | 'rateLimit' | 'origin' | 'userDeny', { id: string; level: Level }>
+  Record<
+    'ipDeny' | 'ipRestrict' | 'rateLimit' | 'origin' | 'userDeny',
+    { id: string; level: Level }
+  >
 > = {
   ipDeny: { id: 'ip.deny', level: 'stable' },
+  // An address outside the list of a `restrict` path.
+  ipRestrict: { id: 'ip.restrict', level: 'stable' },
   rateLimit: { id: 'ratelimit', level: 'stable' },
   // A server action or route posted from another site (cross-site request
   // forgery), as checked by the framework guards.

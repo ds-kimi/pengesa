@@ -1,6 +1,7 @@
 import type { ResolvedConfig } from '../config/types.ts';
 import type { IpList } from '../ip/cidr.ts';
 import type { ParsedIp } from '../ip/parse.ts';
+import type { RestrictCheck } from '../ip/restrict.ts';
 import type { RateLimitWho } from '../ratelimit/key.ts';
 import { type CompiledRateLimit, checkRateLimits } from '../ratelimit/limiter.ts';
 import type { RateLimitStore } from '../ratelimit/store.ts';
@@ -13,6 +14,7 @@ import { ENGINE_RULES } from '../rules/rule.ts';
 export interface EngineChecks {
   config: ResolvedConfig;
   deny: IpList;
+  restrict: RestrictCheck;
   denyUsers: ReadonlySet<string>;
   limits: readonly CompiledRateLimit[];
   store: RateLimitStore;
@@ -31,6 +33,37 @@ export function denyFinding(
     reason: 'client address is on the deny list',
     value: ipText,
   });
+}
+
+/**
+ * `restrict` as a finding. A request without a known address is not
+ * refused: nothing proves it comes from outside.
+ */
+export function restrictFinding(
+  checks: EngineChecks,
+  path: string,
+  ip: ParsedIp | null,
+  ipText: string | undefined,
+  skips: Skips,
+): Finding | undefined {
+  if (!ip || isSkipped(skips, ENGINE_RULES.ipRestrict.id)) return undefined;
+  const broken = checks.restrict(path, ip);
+  if (!broken) return undefined;
+  return toFinding(checks.config, ENGINE_RULES.ipRestrict, {
+    reason: `client address is not allowed on ${broken.path}`,
+    value: ipText,
+  });
+}
+
+/** `deny.ips`, then `restrict`: the checks on the client address alone. */
+export function addressFinding(
+  checks: EngineChecks,
+  path: string,
+  ip: ParsedIp | null,
+  ipText: string | undefined,
+  skips: Skips,
+): Finding | undefined {
+  return denyFinding(checks, ip, ipText, skips) ?? restrictFinding(checks, path, ip, ipText, skips);
 }
 
 /** Counts the request against the rate limits; a finding when one is exceeded. */

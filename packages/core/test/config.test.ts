@@ -96,6 +96,31 @@ describe('resolveConfig', () => {
     }
   });
 
+  it('validates restrict and warns when trustProxy is off', () => {
+    const message = problems({
+      restrict: [
+        { path: 'admin', ips: ['x'] },
+        { path: '/a' },
+        { path: '/b', ips: [], extra: 1 },
+        2,
+      ],
+    });
+    for (const part of [
+      'restrict[0].path must start',
+      'restrict[0].ips[0] is not an address',
+      'restrict[1].ips must be a non-empty list',
+      'restrict[2] has unknown keys: extra',
+      'restrict[3] must be an object',
+    ])
+      expect(message).toContain(part);
+    expect(problems({ restrict: {} })).toContain('restrict must be a list');
+    const restrict = [{ path: '/admin/**', ips: ['10.0.0.0/8'] }];
+    expect(resolveConfig({ restrict }, {}).warnings.join()).toContain(
+      'restrict[0] limits /admin/**',
+    );
+    expect(resolveConfig({ restrict, trustProxy: 1 }, {}).warnings).toEqual([]);
+  });
+
   it('rejects wrong section types', () => {
     expect(problems(null)).toContain('must be an object');
     const message = problems({

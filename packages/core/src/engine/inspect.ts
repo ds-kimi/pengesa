@@ -8,7 +8,7 @@ import { type Decision, decide, type Finding } from '../rules/decision.ts';
 import { createRuleContext, type EvaluateOptions, evaluateRules } from '../rules/evaluate.ts';
 import type { Phase, Rule } from '../rules/rule.ts';
 import { createBudget } from './budget.ts';
-import { denyFinding, type EngineChecks, rateLimitFinding, userDenyFinding } from './checks.ts';
+import { addressFinding, type EngineChecks, rateLimitFinding, userDenyFinding } from './checks.ts';
 
 export interface Inspector extends EngineChecks {
   rules: readonly Rule[];
@@ -67,7 +67,7 @@ export async function inspectRequest(
   const parsed = ip === undefined ? null : parseIp(ip);
   const skips = inspector.allow(request.path, parsed);
   const findings: Finding[] = [];
-  const denied = denyFinding(inspector, parsed, ip, skips);
+  const denied = addressFinding(inspector, request.path, parsed, ip, skips);
   if (denied) findings.push(denied);
   const limited = phases.includes('request')
     ? await rateLimitFinding(inspector, request, { ip }, skips)
