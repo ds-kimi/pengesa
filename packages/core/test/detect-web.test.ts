@@ -44,6 +44,40 @@ describe('path traversal', () => {
     expect(detectPathTraversal('/etc/passwd.json', candidates('/etc/passwd'))).toBeDefined();
     expect(detectPathTraversal('/usr/lib/x.js', candidates('/usr'))).toBeUndefined();
   });
+
+  // `fs` gets `new URL(value)`; the hook sees its `href`.
+  it('reads a file: URL the way the URL parser does', () => {
+    const href = 'file:///C:/Users/me/AppData/Local/Temp/x/secret.txt';
+    expect(
+      detectPathTraversal(
+        href,
+        candidates('file://C:\\Users\\me\\AppData\\Local\\Temp\\x\\secret.txt'),
+      ),
+    ).toBeDefined();
+    expect(
+      detectPathTraversal(href, candidates('file:///C:/Users/me/AppData/Local/Temp/x/secret.txt')),
+    ).toBeDefined();
+    expect(
+      detectPathTraversal('file:///etc/passwd', candidates('file:///srv/www/../../etc/passwd')),
+    ).toBeDefined();
+    expect(
+      detectPathTraversal('file:///tmp/a%20b/secret', candidates('/tmp/a b/secret')),
+    ).toBeDefined();
+    expect(
+      detectPathTraversal('file:///etc/passwd', candidates('file:///etc/passwd')),
+    ).toBeDefined();
+    expect(detectPathTraversal('file:///usr/lib/x.js', candidates('file:///usr'))).toBeUndefined();
+  });
+
+  it('takes "\\" and "/" alike in a Windows path', () => {
+    expect(
+      detectPathTraversal('C:/app/secret.txt', candidates('C:\\app\\secret.txt')),
+    ).toBeDefined();
+    expect(
+      detectPathTraversal('C:\\app\\secret.txt', candidates('C:\\app\\secret.txt')),
+    ).toBeDefined();
+    expect(detectPathTraversal('C:\\app\\public\\x.txt', candidates('C:\\app'))).toBeUndefined();
+  });
 });
 
 describe('SSRF targets', () => {

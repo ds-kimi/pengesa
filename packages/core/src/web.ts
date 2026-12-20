@@ -10,6 +10,10 @@ interface WebGlobals {
   ) => { decode(input?: Uint8Array): string };
   performance?: { now(): number };
   atob(data: string): string;
+  /** WHATWG URL parsing, as `fs` and `fetch` apply it. */
+  URL: new (
+    input: string,
+  ) => { pathname: string };
   /** Used only by stores and event sinks that speak HTTP, and only when called. */
   fetch?: unknown;
   setTimeout(callback: () => void, ms: number): unknown;

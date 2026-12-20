@@ -1,3 +1,4 @@
+import { web } from '../../web.ts';
 import type { Candidate } from '../candidates.ts';
 import type { SinkMatch } from '../match.ts';
 import { escapedTail, isAbsolute, segmentsOf } from './segments.ts';
@@ -29,17 +30,35 @@ function climbs(path: string, value: string): string | undefined {
  * request for the URL `/usr` does not make every read under it suspect.
  */
 function replacesRoot(path: string, value: string): string | undefined {
-  if (!isAbsolute(value) || !path.startsWith(value)) return undefined;
-  const rest = path.slice(value.length);
-  return /[\\/]/.test(rest) ? undefined : 'value is an absolute path that names the file';
+  // Windows takes `\` and `/` alike: `C:\x` from the request names `C:/x`.
+  const [target, root] = [path, value].map((p) => p.replaceAll('\\', '/')) as [string, string];
+  if (!isAbsolute(value) || !target.startsWith(root)) return undefined;
+  const rest = target.slice(root.length);
+  return rest.includes('/') ? undefined : 'value is an absolute path that names the file';
 }
 
 /**
  * `fs` accepts a `file:` URL object, so `new URL(value)` from a request
- * names a file by its path part.
+ * names a file by its path part. Both sides are read the way the URL parser
+ * and `fs` read them: `\` is `/`, `.` and `..` are applied, `%xx` is
+ * decoded, and a drive letter loses the slash before it, so
+ * `file://C:\x\y`, `file:///C:/x/y` and `C:/x/y` are one file.
  */
 function withoutFileScheme(value: string): string {
-  return value.replace(/^file:(?:\/\/[^/]*)?(?=\/)/i, '');
+  if (!/^file:/i.test(value)) return value;
+  let pathname: string;
+  try {
+    pathname = new web.URL(value).pathname;
+  } catch {
+    return value;
+  }
+  let path = pathname;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    // A stray `%`: `fs` refuses such a URL, so the path as written will do.
+  }
+  return /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path;
 }
 
 /**
