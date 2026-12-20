@@ -1,4 +1,5 @@
 import { buildCandidates, type Candidate, pathSegments } from '../detect/candidates.ts';
+import { detectCodeInjection } from '../detect/code/inject.ts';
 import { detectJndiLookup } from '../detect/jndi/lookup.ts';
 import { detectNoSqlInjection } from '../detect/nosql/inject.ts';
 import { detectPathTraversal } from '../detect/path/traversal.ts';
@@ -23,6 +24,7 @@ const TEXT_SINKS: Record<
   html: detectReflectedXss,
   template: detectTemplateInjection,
   log: detectJndiLookup,
+  code: detectCodeInjection,
 };
 
 /** The candidates a sink hook builds for a request. */

@@ -1,4 +1,5 @@
 export { buildCandidates, type Candidate, MAX_CANDIDATES, pathSegments } from './candidates.ts';
+export * from './code/index.ts';
 export * from './jndi/index.ts';
 export { firstMatch, isInert, offsetsOf, type SinkMatch } from './match.ts';
 export * from './nosql/index.ts';

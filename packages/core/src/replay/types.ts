@@ -9,8 +9,8 @@ import type { RequestLike } from '../request/types.ts';
  */
 export type SinkCall =
   | { kind: 'sql'; argument: string; dialect?: SqlDialect; backslashEscapes?: boolean }
-  /** A command line, a file path, an HTML response, a template source, a log line. */
-  | { kind: 'shell' | 'path' | 'html' | 'template' | 'log'; argument: string }
+  /** A command line, a file path, an HTML response, a template source, a log line, JavaScript source. */
+  | { kind: 'shell' | 'path' | 'html' | 'template' | 'log' | 'code'; argument: string }
   /** A MongoDB filter, pipeline or update. */
   | { kind: 'nosql'; argument: unknown }
   | { kind: 'outbound'; argument: OutboundTarget }

@@ -12,6 +12,7 @@ import { hookDispatch } from './dispatch/hook.ts';
 import { hookReport } from './runtime/hooks.ts';
 import { getRuntime, type Runtime, setRuntime } from './runtime/runtime.ts';
 import { keepStatus } from './runtime/status.ts';
+import { hookCode, hookEval } from './sinks/code/patch.ts';
 import { hookDrivers } from './sinks/db/auto.ts';
 import { hookFs } from './sinks/fs/patch.ts';
 import { hookOutbound } from './sinks/outbound/index.ts';
@@ -26,9 +27,18 @@ export interface InstallOptions extends EngineOptions {
    * Hooks on Node's own modules, all on by default. `fs` is a preview: set
    * it to `false` to leave the file system untouched. `dispatch: false`
    * leaves HTTP servers alone; requests are then seen only where the app
-   * wraps a handler (`guardRoute`, `guardAction`, an adapter).
+   * wraps a handler (`guardRoute`, `guardAction`, an adapter). `code`
+   * hooks `Function` and `vm`. `eval` is off by default: replacing it turns
+   * every direct `eval` in the application into an indirect one.
    */
-  hooks?: { dispatch?: boolean; childProcess?: boolean; outbound?: boolean; fs?: boolean };
+  hooks?: {
+    dispatch?: boolean;
+    childProcess?: boolean;
+    outbound?: boolean;
+    fs?: boolean;
+    code?: boolean;
+    eval?: boolean;
+  };
   /**
    * Chooses the answer to a blocked request. Default: JSON for API clients,
    * a short HTML page for browsers, both with status 403.
@@ -49,15 +59,18 @@ export interface InstallOptions extends EngineOptions {
  */
 function installHooks(runtime: Runtime, options: InstallOptions): void {
   const { dispatch = true, childProcess = true, outbound = true, fs = true } = options.hooks ?? {};
+  const { code = true, eval: evaluate = false } = options.hooks ?? {};
   const steps: Array<[boolean, () => void]> = [
     [dispatch, hookDispatch],
     [true, () => hookDrivers(options.root)],
     [childProcess, hookChildProcess],
     [outbound, hookOutbound],
     [fs, hookFs],
+    [code, hookCode],
+    [evaluate, hookEval],
     // `import { exec } from 'node:child_process'` reads a copy of the
     // export taken when the module was first loaded.
-    [childProcess || fs || outbound, syncBuiltinESMExports],
+    [childProcess || fs || outbound || code, syncBuiltinESMExports],
   ];
   for (const [wanted, step] of steps) {
     try {
