@@ -45,7 +45,7 @@ Use the app, then ask which hooks have seen a real call:
 npx pengesa doctor
 ```
 
-Monitor mode blocks nothing. Each attack it sees is one JSON line on stdout:
+Monitor mode blocks nothing, unless a rule is set to `'block'` in `rules`: a per-rule setting wins over the mode, and only `PENGESA_MODE` overrides both. Each attack it sees is one JSON line on stdout:
 
 ```json
 {"pengesa":{"schema":1,"type":"flag","mode":"monitor","request":{"method":"GET","path":"/api/file"},"findings":[{"ruleId":"path.sink","level":"preview","action":"flag","wouldBlock":false,"reason":"path traversal: path is where the \"..\" segments of a value lead (fs)","source":"query","key":"name","value":"../.secret"}]}}
@@ -57,7 +57,7 @@ When the reports look right, turn blocking on for the rules you have watched. De
 pengesa({ mode: 'block', rules: { 'sqli.sink': 'block', 'path.sink': 'block' } });
 ```
 
-A bad block is undone without a deploy: set `PENGESA_MODE=off` (or `monitor`) and restart.
+A bad block is undone without a deploy: set `PENGESA_MODE=off` (or `monitor`) and restart. The environment variable wins over per-rule settings; the `mode` option does not.
 
 `init` also knows Express, Fastify, Hono and plain Node servers: there it writes `pengesa.mjs`, loaded with `node --import ./pengesa.mjs`. The [guides](docs/guides/README.md) cover each framework, and [going from monitor to block](docs/guides/monitor-to-block.md) step by step.
 
@@ -99,7 +99,8 @@ From [`docs/limits.md`](docs/limits.md), which lists every limit with an example
 - Supply-chain attacks and committed secrets.
 - Edge runtimes get the request layer only. The sink layer needs Node.
 - Transformed input. The sink check looks for a request value inside the call. pengesa follows the common transforms (URL and base64 decoding, JSON, case, whitespace); an app that splits, reverses or rebuilds the value can hide it.
-- Second-order injection. A value stored today and used in a query tomorrow has no request attached, so it is checked only where the app marks it: `untrusted(row)` in a request, or in a job run through `guardJob()`. Unmarked, it gets through.
+- Second-order injection, and any value the server got from somewhere other than the request: a row read back from storage, a session, an OAuth profile, a page or an API response it fetched. It is checked only where the app marks it: `untrusted(row)` in a request, or in a job run through `guardJob()` in a process where pengesa is installed. Unmarked, it gets through. Marking keeps the 1,000 most recent distinct texts per request or job, plain objects and arrays only.
+- Some paths stay partial: a climb followed by three or more names the app added (`join(base, value, a, b, c)`), WebSocket messages compressed with `permessage-deflate` (reported, not read), and bytes on non-WebSocket upgrades and `connect` tunnels.
 - Code already running in the process can unhook everything. pengesa is not a sandbox.
 
 Every bypass attempt made so far, including the ones that worked and how each was fixed or why it is a documented limit, is in [`docs/bypass-log.md`](docs/bypass-log.md).
