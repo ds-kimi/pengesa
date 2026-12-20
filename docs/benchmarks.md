@@ -160,7 +160,7 @@ About 30 ms of each is loading and compiling the module, and 14 ms of that on No
 | `pengesa/hono` (Edge build) | 51.4 kB | 19.5 kB |
 | `pengesa/fetch` | 50.4 kB | 19.1 kB |
 
-**What CI holds.** The job `budgets` runs `pnpm bench`, whose files assert the limits quoted above, then `pnpm budgets` on the built package: 60 kB gzip per Edge entry, 150 ms to start on Node and 100 ms on Edge. The time limits are set several times above what a laptop measures, because a shared runner is slower and uneven: they catch a change that doubles a cost, not one that adds a tenth.
+**What CI holds.** The job `budgets` runs `pnpm bench`, whose files assert the limits quoted above, then `pnpm budgets` on the built package: 60 kB gzip per Edge entry, 75 ms to start on Node and 60 ms on Edge, about twice what the laptop measures. A shared runner is slower and uneven: it measured the benchmarks above three to six times slower than the laptop. So when `CI` is set, the time limits are held at three times the value quoted: 1.5 ms at p99 for an ordinary request, 0.3 ms for the first query of a request, 225 ms and 180 ms to start. They catch a change that doubles a cost, not one that adds a tenth; the limits quoted are checked on a laptop by running `pnpm bench` there.
 
 Not measured: throughput under concurrent load, memory, Node 22 and 24, Linux, the `child_process` and connect hooks on their own (a process start or a TCP handshake costs a thousand times what the check does), and a cold start inside a real Edge runtime, which adds the host's own start to the numbers above.
 

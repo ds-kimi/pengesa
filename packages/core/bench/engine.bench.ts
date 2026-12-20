@@ -54,8 +54,13 @@ const encodedAttack = {
   url: '/search?q=%253Cscript%253Ealert(1)%253C%252Fscript%253E',
 };
 
+// The budgets below are set against a laptop. A shared CI runner measures
+// three to six times slower (docs/benchmarks.md), so CI holds them at three
+// times their value: a change that doubles a cost still fails there.
+const RUNNER = process.env.CI ? 3 : 1;
+
 // D5: the request layer must stay under 0.5 ms p99 on a normal request.
-const P99_BUDGET_MS = 0.5;
+const P99_BUDGET_MS = 0.5 * RUNNER;
 
 describe('request layer', () => {
   test('normal GET stays within the p99 budget', async ({ bench }) => {

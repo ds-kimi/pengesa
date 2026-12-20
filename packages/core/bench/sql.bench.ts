@@ -30,9 +30,14 @@ const QUOTED = `SELECT id, name FROM users WHERE name = 'O''Brien' ORDER BY crea
 const INJECTED = `SELECT id, name FROM users WHERE name = '' OR 1=1 --' LIMIT 20`;
 const LONG_QUERY = `SELECT ${Array.from({ length: 120 }, (_, i) => `"t"."column_${i}"`).join(', ')} FROM "t" WHERE "t"."id" = $1`;
 
+// The budgets below are set against a laptop. A shared CI runner measures
+// three to six times slower (docs/benchmarks.md), so CI holds them at three
+// times their value: a change that doubles a cost still fails there.
+const RUNNER = process.env.CI ? 3 : 1;
+
 // A query that carries nothing from the request is the common case and has
 // to cost next to nothing: an ORM sends dozens of them per page.
-const PARAMETERISED_BUDGET_MS = 0.05;
+const PARAMETERISED_BUDGET_MS = 0.05 * RUNNER;
 
 describe('sink layer, one query', () => {
   const few = buildCandidates(typical);

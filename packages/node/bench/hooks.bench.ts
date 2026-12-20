@@ -45,11 +45,16 @@ function request(url: string): IncomingMessage {
 const context = createContext(request("/search?q=O'Brien&sort=-createdAt&page=2"));
 const withPath = createContext(request('/files?name=reports/2026/summary.txt&page=2'));
 
+// The budgets below are set against a laptop. A shared CI runner measures
+// three to six times slower (docs/benchmarks.md), so CI holds them at three
+// times their value: a change that doubles a cost still fails there.
+const RUNNER = process.env.CI ? 3 : 1;
+
 // An ORM sends dozens of queries per page; each may cost this much more.
-const QUERY_BUDGET_MS = 0.005;
-const READ_BUDGET_MS = 0.005;
+const QUERY_BUDGET_MS = 0.005 * RUNNER;
+const READ_BUDGET_MS = 0.005 * RUNNER;
 // Paid once per request, by the first call that has to look at its values.
-const FIRST_CALL_BUDGET_MS = 0.1;
+const FIRST_CALL_BUDGET_MS = 0.1 * RUNNER;
 
 describe('sink layer, hooked calls inside a request', () => {
   test('a query and a file read cost little more than without the hook', async ({ bench }) => {

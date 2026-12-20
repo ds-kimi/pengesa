@@ -67,10 +67,15 @@ const attack = {
   url: '/search?q=%2527%2520OR%25201%253D1%2520--%2520&file=..%2F..%2Fetc%2Fpasswd',
 };
 
+// The budgets below are set against a laptop. A shared CI runner measures
+// three to six times slower (docs/benchmarks.md), so CI holds them at three
+// times their value: a change that doubles a cost still fails there.
+const RUNNER = process.env.CI ? 3 : 1;
+
 // D5: the request layer stays under 0.5 ms at p99 on a normal request.
-const P99_BUDGET_MS = 0.5;
+const P99_BUDGET_MS = 0.5 * RUNNER;
 // A body of 200 fields is the size past which the budget is not promised.
-const LARGE_P99_BUDGET_MS = 5;
+const LARGE_P99_BUDGET_MS = 5 * RUNNER;
 
 describe('request layer, default rules', () => {
   test('ordinary requests stay within the p99 budget', async ({ bench }) => {

@@ -15,8 +15,11 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'packages', 'pe
 const EDGE_GZIP_BUDGET = 60 * 1024;
 const EDGE_ENTRIES = ['next-edge.js', 'hono-edge.js', 'fetch.js'];
 
-// Milliseconds on a CI runner, which is several times slower than a laptop.
-const COLD_START_BUDGET_MS = { node: 150, edge: 100 };
+// Milliseconds on a laptop, about twice what one measures. A shared CI
+// runner measures three to four times slower (docs/benchmarks.md), so CI
+// holds them at three times their value, as the benchmark files do.
+const RUNNER = process.env.CI ? 3 : 1;
+const COLD_START_BUDGET_MS = { node: 75 * RUNNER, edge: 60 * RUNNER };
 
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} kB`;
 
