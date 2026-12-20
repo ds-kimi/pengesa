@@ -1,6 +1,8 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { count } from '@pengesa/core';
-import { state } from './runtime.ts';
+import type { RequestContext } from '../context/context.ts';
+import { recordRoute } from './routes/record.ts';
+import { getRuntime, state } from './runtime.ts';
 
 /**
  * Counts a request seen at dispatch, and whether it came through a proxy
@@ -12,4 +14,20 @@ export function noteRequest(headers: IncomingHttpHeaders): void {
   const shared = state();
   count(shared, 'request.seen');
   if (headers['x-forwarded-for'] !== undefined) count(shared, 'request.forwarded');
+}
+
+/**
+ * Adds the request to the routes inventory once its response finishes,
+ * when the status code and every sink it reached are known.
+ */
+export function watchRoute(context: RequestContext): void {
+  const res = context.res;
+  if (!res) return;
+  res.once('finish', () => {
+    try {
+      recordRoute(context, res.statusCode);
+    } catch (error) {
+      getRuntime()?.onError(error);
+    }
+  });
 }

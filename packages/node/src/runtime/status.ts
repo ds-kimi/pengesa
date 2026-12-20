@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { type HookRecord, type PengesaConfig, VERSION } from '@pengesa/core';
 import type { InstallOptions } from '../install.ts';
 import { seenHosts } from '../sinks/outbound/allowed.ts';
+import { type RouteRecord, routeList } from './routes/record.ts';
 import { type Runtime, state } from './runtime.ts';
 import { statusTarget } from './status-file.ts';
 
@@ -42,16 +43,18 @@ export interface StatusSnapshot {
   requests: { seen: number; forwarded: number };
   /** Hosts the app connected to, as `host:port`, bounded (see `outbound.allow`). */
   outboundHosts?: string[];
+  /** Routes seen, with the sinks they reached and their parameter names (see `pengesa routes`). */
+  routes?: RouteRecord[];
 }
 
 type Fixed = Omit<
   StatusSnapshot,
-  'updatedAt' | 'hooks' | 'callsWithoutContext' | 'requests' | 'outboundHosts'
+  'updatedAt' | 'hooks' | 'callsWithoutContext' | 'requests' | 'outboundHosts' | 'routes'
 >;
 
 function live(): Pick<
   StatusSnapshot,
-  'hooks' | 'callsWithoutContext' | 'requests' | 'outboundHosts'
+  'hooks' | 'callsWithoutContext' | 'requests' | 'outboundHosts' | 'routes'
 > {
   const { hooks, counters } = state();
   return {
@@ -62,6 +65,7 @@ function live(): Pick<
       forwarded: counters.get('request.forwarded') ?? 0,
     },
     outboundHosts: [...seenHosts()],
+    routes: routeList(),
   };
 }
 

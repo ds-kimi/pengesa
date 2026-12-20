@@ -86,6 +86,8 @@ export interface RequestContext {
   tenant?: string;
   /** The last query whose tenant filter was checked, so one call is checked once. */
   tenantChecked?: { sql: string; values: unknown };
+  /** Hooks of the dangerous calls this request made, for the routes inventory. */
+  reached?: Set<string>;
   /** File paths already checked: one open goes through several hooked functions. */
   pathsChecked?: Set<string>;
 }

@@ -5,7 +5,7 @@ import { tapBody } from '../context/capture/body.ts';
 import { isWebSocket, tapWebSocket } from '../context/capture/websocket/tap.ts';
 import { createContext, type RequestContext, runWithContext } from '../context/context.ts';
 import { getRuntime, type Runtime } from '../runtime/runtime.ts';
-import { noteRequest } from '../runtime/traffic.ts';
+import { noteRequest, watchRoute } from '../runtime/traffic.ts';
 import { watchFailures } from '../user/failures.ts';
 import { type BlockCause, respondBlocked } from './respond.ts';
 import { compatContext } from './stream.ts';
@@ -52,6 +52,7 @@ export function handleRequest(
     if (runtime && runtime.config.mode !== 'off' && !shared) {
       context = createContext(req, res);
       noteRequest(req.headers);
+      watchRoute(context);
       tapBody(req, context.body, runtime.config.maxBodyBytes);
       bindEvents(req, context);
       bindEvents(res, context);
