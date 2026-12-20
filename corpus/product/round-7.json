@@ -1,0 +1,6 @@
+[
+  {"id": "prod-x-110", "layer": "second-order", "idea": "structural gaps F1: a digest over 400 users of three columns, marked at once, with the attacker signed up last", "outcome": "fixed", "test": "packages/node/test/hardening/marked-values.test.ts"},
+  {"id": "prod-x-111", "layer": "second-order", "idea": "the same digest marking row by row over 2,000 users, the attacker first, in the middle or last", "outcome": "fixed", "test": "packages/node/test/hardening/marked-values.test.ts"},
+  {"id": "prod-x-112", "layer": "second-order", "idea": "the guide's example as written: untrusted() on a whole pg result of 600 rows, whose metadata filled the marks", "outcome": "fixed", "test": "packages/node/test/hardening/marked-values.test.ts"},
+  {"id": "prod-x-113", "layer": "second-order", "idea": "one untrusted() call with 5,000 values: the last 1,000 are kept and the rest is reported once under input.untracked", "outcome": "caught", "test": "packages/node/test/hardening/marked-values.test.ts"}
+]
