@@ -47,6 +47,31 @@ memory leak.
 
 A sink is any object with a `name` and `write(event)`; see `EventSink` in `pengesa`.
 
+## Attack waves
+
+A scanner tries hundreds of paths (`/.env`, `/.git/config`, `/wp-admin/`, …)
+in a minute, and each one is a probe finding. When one address reaches 15
+distinct probe paths within 60 seconds, the request that crosses the line
+also carries a `wave.scan` finding (preview) naming the probe rules and the
+paths. It is raised once per address per window, so a sink that only wants
+the summary can filter on `wave.scan` and get one message per scan instead
+of hundreds. The probe events themselves are still sent.
+
+The count is kept in memory, per instance, for the 10,000 most recently seen
+addresses. Two instances behind a load balancer each see half the scan.
+
+To refuse an address for a while after its wave, set both:
+
+```js
+export default {
+  waves: { block: '10m' },
+  rules: { 'wave.scan': 'block' },
+};
+```
+
+The refusal holds in this instance only and ends on restart; it is never
+shared between instances.
+
 ## Dashboard
 
 ```sh

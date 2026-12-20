@@ -41,6 +41,7 @@ const config: PengesaConfig = {
 | `rateLimits` | `[]` | Sliding-window limits, under the stable rule `ratelimit`. `window` is milliseconds or `'30s'`, `'1m'`, `'1h'`. `key` is what a request is counted under: `'ip'` (default), `'user'` (the id given to `setUser`, Node), or a function `(request) => string \| undefined`; `undefined` means not counted. `count: 'failures'` counts only responses of 400 or more (see below). |
 | `body.maxBytes` | 1 MiB | How much of a body is read for inspection. A request past it that then reaches a sink is reported under `input.untracked` (preview; set it to `'block'` to refuse those). |
 | `timeBudgetMs` | 20 | Inspection gives up after this long and allows. |
+| `waves.block` | not set | With `rules: { 'wave.scan': 'block' }`, refuses an address that ran an attack wave for this long (`'10m'`), in this instance only. See [attack waves](events-and-dashboard.md#attack-waves). |
 
 ### Rule levels
 
