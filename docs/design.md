@@ -465,3 +465,13 @@ Changes it forced:
 - Redaction before anything leaves the machine, on top of the event redaction (D5): token shapes, credentials in query strings, emails (by a linear scan from each `@`; the usual regular expression backtracks quadratically on payload-shaped input and the ReDoS test caught it), strings of 40 or more token characters, and client addresses replaced by `client-1`, `client-2`... so the model can still tell repeat clients apart. `--dry-run` prints the exact request with keys masked and needs no key.
 - Prompt injection: events are passed inside `<events>` as one JSON object per line with `<` escaped, so a payload cannot close the block, and the instructions say the block is data. The defence that matters is downstream: `triage` and `suggest` answers are parsed into a fixed shape and anything else is dropped; `suggest` takes only a verdict from the model and builds the config change itself from the event (a narrow allow entry, `'block'` for a preview rule that only reported, or block mode). Free text from the model is printed with control characters removed, since escape sequences in a terminal can rewrite the screen.
 - `ai suggest` proposes; it never edits a file. Writing the change is the human's step.
+
+### Parity amendments (2026-12-20)
+
+- Rule levels: rules that only apply a list or limit the user wrote (`user.deny`, `ip.restrict`, `ua.deny`, `outbound.deny`) ship `stable`, since they do nothing until configured. Rules that judge a value (`code.sink`, `code.request`, `tenant.sink`, `wave.scan`) ship `preview`.
+- New rule ids: `user.deny`, `ip.restrict`, `ua.deny`, `wave.scan`, `outbound.deny`, `code.sink`, `code.request`, `tenant.sink`.
+- Rate-limit refusals answer 429 with `Retry-After` and the IETF `RateLimit` headers; other blocks keep 403. A custom `blockResponse` receives the status and headers.
+- `setUser({ id })` and `setTenant(id)` attach identity to the request context (Node). Events carry only `user.id`. `deny.users` is checked at `setUser` and at each sink, since the request layer runs before the app knows the user.
+- Tenant checks never block on SQL the parser cannot follow: `reason: unsure`, report only.
+- Attack waves and `waves.block` are per instance and in memory, for the reason D17 gives against a shared ban list.
+- The routes inventory stores names and JSON types, never values, bounded to 500 routes and 50 keys per route.
