@@ -38,6 +38,7 @@ pengesa(config, {
 | `fileSink({ path, maxBytes, keep })` | The same lines in a file, created owner-only, rotated by renaming. Node only, from `pengesa/node`. |
 | `webhookSink({ url, secret, format })` | POSTs `{ schema, events }` per batch, `Authorization: Bearer <secret>` |
 | `slackSink`, `discordSink` | A few short lines per batch to an incoming webhook. Attacker text is escaped, mentions are off. |
+| `otlpSink({ url, headers, resource })` | OpenTelemetry log records over OTLP/HTTP JSON to `<url>/v1/logs` (an OTel Collector, Grafana, Honeycomb…). Blocks and errors are WARN, flags INFO; request fields map to semantic-convention attributes and the whole event sits in `pengesa.event`. |
 
 Every sink but stdout queues and sends in the background, one batch at a
 time. A slow or dead endpoint never adds time to a request. Past 1,000
