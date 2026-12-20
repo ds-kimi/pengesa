@@ -1,7 +1,15 @@
-import { MAX_FIELDS } from '@pengesa/core';
+import { MAX_FIELDS, type UserValue } from '@pengesa/core';
 import { currentContext } from '../context/context.ts';
 import { getRuntime } from '../runtime/runtime.ts';
+import { addMarks } from './marks.ts';
+import { unwrapResult } from './unwrap.ts';
 import { storedValues } from './walk.ts';
+
+/**
+ * Leaves read from one value at most. The last 1,000 distinct ones are kept;
+ * the bound only stops a huge value from costing a walk of all of it.
+ */
+const MAX_WALK = 50 * MAX_FIELDS;
 
 const OUTSIDE =
   'untrusted() was called outside a request and outside guardJob(): its values are not ' +
@@ -19,8 +27,12 @@ const OUTSIDE =
  * wrote itself, such as a stored SQL fragment, is reported when it shapes a
  * query, and that is a false positive.
  *
- * Up to 1,000 values per request or job are kept. Past that the call is
- * reported under `input.untracked` the next time a sink runs.
+ * The last 1,000 distinct texts marked in a request or job are kept, the
+ * oldest dropped first, so marking rows one by one in a loop keeps the
+ * current row checked. A single call that holds more than that keeps its
+ * last 1,000 and is reported under `input.untracked` the next time a sink
+ * runs. A `pg` result or a mysql2 `[rows, fields]` pair is read as its rows;
+ * class instances inside a value are skipped.
  */
 export function untrusted<T>(value: T): T {
   try {
@@ -31,9 +43,11 @@ export function untrusted<T>(value: T): T {
       warnOutside(runtime.onError);
       return value;
     }
-    context.stored ??= [];
-    const kept = context.stored.length < MAX_FIELDS;
-    if (!kept || !storedValues(value, context.stored, MAX_FIELDS)) context.storedFull = true;
+    const leaves: UserValue[] = [];
+    const whole = storedValues(unwrapResult(value), leaves, MAX_WALK);
+    if (!addMarks(context, leaves) || !whole) context.storedFull = true;
+    // A query that passed before these marks has not been compared with them.
+    delete context.lastPassedSql;
   } catch (error) {
     getRuntime()?.onError(error);
   }

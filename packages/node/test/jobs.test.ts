@@ -60,8 +60,8 @@ describe('in monitor mode', () => {
     let stored: unknown;
     guardJob('walk', () => {
       untrusted(row);
-      stored = currentContext()
-        ?.stored?.filter((v) => !v.isKey)
+      stored = [...(currentContext()?.stored?.values() ?? [])]
+        .filter((v) => !v.isKey)
         .map((v) => [v.key, v.value]);
     })();
     expect(stored).toEqual([

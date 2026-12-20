@@ -126,6 +126,25 @@ describe.skipIf(!dockerAvailable())('postgres.js against a real Postgres', () =>
     }
   });
 
+  // Round 7: the guide's example unchanged, `untrusted()` on the `pg` result
+  // itself, over 600 rows with the attacker last. Its metadata used to fill
+  // the marks before the rows did.
+  it('prod-x-112 a pg result of 600 rows marked whole blocks the last row', async () => {
+    const pool = guard(new pg.Pool({ connectionString: url, max: 1 }));
+    try {
+      await sql`CREATE TABLE crowd (id serial, name text)`;
+      await sql`INSERT INTO crowd (name) SELECT 'user ' || g FROM generate_series(1, 599) g`;
+      await sql`INSERT INTO crowd (name) VALUES (${ATTACK})`;
+      const job = guardJob('weekly-digest', async () => {
+        const result = untrusted(await pool.query('SELECT name FROM crowd ORDER BY id'));
+        for (const r of result.rows) await pool.query(unsafe(r.name));
+      });
+      await expect(job()).rejects.toMatchObject({ code: 'PENGESA_BLOCKED' });
+    } finally {
+      await pool.end();
+    }
+  });
+
   it('reports both hooks as active, with no internal error', () => {
     const byName = Object.fromEntries(hookReport().hooks.map((h) => [h.name, h.status]));
     expect(byName.postgres).toBe('active');
