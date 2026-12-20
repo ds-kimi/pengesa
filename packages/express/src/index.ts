@@ -1,6 +1,12 @@
 export type { BlockedRequest, BlockedResponse, BlockResponder, PengesaConfig } from '@pengesa/core';
 export { isBlockedError } from '@pengesa/core';
-export { guard, hookReport, type InstallOptions } from '@pengesa/node';
+export {
+  guard,
+  guardJob,
+  hookReport,
+  type InstallOptions,
+  untrusted,
+} from '@pengesa/node';
 export { pengesaErrors } from './errors.ts';
 export { pengesa } from './middleware.ts';
 export { engineVersion, part } from './part.ts';

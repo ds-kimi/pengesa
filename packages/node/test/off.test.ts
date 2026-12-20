@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs';
 import http from 'node:http';
 import { afterAll, describe, expect, it } from 'vitest';
-import { currentContext, guard, hookReport, install } from '../src/index.ts';
+import { currentContext, guard, guardJob, hookReport, install, untrusted } from '../src/index.ts';
 import { fakeApp } from './support/fake-pg.ts';
 import { startServer } from './support/server.ts';
 
@@ -39,5 +39,13 @@ describe('PENGESA_MODE=off', () => {
     expect(res.status).toBe(200);
     expect(seen).toBeUndefined();
     expect(app.pg.Client.sent).toHaveLength(1);
+  });
+
+  it('runs a guarded job as it is, with no context, and untrusted() returns its value', () => {
+    const value = { name: "x' OR '1'='1" };
+    expect(guardJob('job', () => [currentContext(), untrusted(value)])()).toEqual([
+      undefined,
+      value,
+    ]);
   });
 });

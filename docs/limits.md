@@ -2,7 +2,7 @@
 
 What pengesa does not do, and where the things it does stop working. Each limit of the SQL check below is pinned by a test, so a change in behaviour is noticed. The attempts that led to this list are in [`bypass-log.md`](bypass-log.md).
 
-This file covers what exists today: the request context on a Node server, the SQL check (Postgres through `pg` and postgres.js, MySQL through `mysql2`, SQLite through `better-sqlite3` and `node:sqlite`), the check of MongoDB filters through `mongodb`, the hooks on `child_process`, on outbound connections and on `fs`, and the detectors for HTML, templates, prototype pollution and JNDI lookups, which no hook calls yet. It grows with every sink.
+This file covers what exists today: the request context on a Node server, the SQL check (Postgres through `pg` and postgres.js, MySQL through `mysql2`, SQLite through `better-sqlite3` and `node:sqlite`), the check of MongoDB filters through `mongodb`, the hooks on `child_process`, on outbound connections and on `fs`, `guardJob()` and `untrusted()` for values that come back from storage, and the detectors for HTML, templates, prototype pollution and JNDI lookups, which no hook calls yet. It grows with every sink.
 
 ## Out of scope
 
@@ -45,9 +45,15 @@ A body the server inflates is covered for `gzip`, `deflate` and `br` when the re
 
 ## The value has to come from the current request
 
-- **Second-order injection.** A value stored by one request and written into a query by a later one has no link to the request that sent it.
-- **Job queues.** A query that runs in a job has no request around it. The sink does nothing and counts the call; the count is in `hookReport().callsWithoutContext`.
-- **Worker threads.** A worker is another JavaScript realm: it has its own copy of every builtin, none of them hooked, and no request context. A command, a query or a file read made inside a worker with a value the main thread handed it is not seen and not counted (`prod-x-016`). Check the value before it is posted to the worker.
+On its own, the sink layer knows the values of the request being served and nothing else. Two helpers let the application say what else is client input; where it does not, the cases below get through.
+
+- **Second-order injection.** A value stored by one request and written into a query later, by a job or by another request, has no link to the request that sent it. As written, the reviewer's case gets through: a name stored with a bound insert, then concatenated into a query by a digest job, returns every row (`prod-x-104`). So does the same name shown by a later request (`prod-x-108`). pengesa cannot tell on its own which stored columns a user wrote, so it does not guess. The application says so with `untrusted(value)`. That adds the text of a row, a list of rows, a document or a payload to the current request or job, and every sink then checks it like a value of the request, under the same rules (`prod-x-105`, `prod-x-107`). The value is checked as it was read back, so what storage did to it on the way (truncation, a character set, a normaliser) does not hide it. What it does not cover:
+  - **A value used without `untrusted()`.** Same as before: not seen.
+  - **A value the application wrote itself and then marked.** A stored SQL fragment, a column name or a file path the application chose is reported when it shapes the call. That is a false positive of the marking, not of the check. Mark the fields users wrote, not whole tables.
+  - **More than 1,000 marked values in one request or job.** The rest are not kept, and the next sink call is reported under `input.untracked`, as for a request over its caps.
+  - **Leaves only.** Strings, numbers and object keys of arrays and objects are read. Dates, binary data, `Map` and `Set` contents are not, and neither is the content of a value the application parses after marking it (a JSON string it decodes later is looked for decoded too, like a request value; a CSV cell is not).
+- **Job queues, cron jobs and other work with no request.** On its own, a sink call there does nothing and is counted in `hookReport().callsWithoutContext`, which `doctor` shows. `guardJob(name, handler)` runs a handler in a context of its own, so the sink checks run in it (`prod-x-106`). A job checks only what was marked `untrusted()` inside it: a job that marks nothing checks nothing. A finding there carries the method `JOB` and the job's name as its path. The allow list does not apply to a job: an entry for its name would also open an HTTP route of the same path. A job started while a request is served runs in that request's context and is reported under it (`prod-x-109`).
+- **Worker threads.** A worker is another JavaScript realm: it has its own copy of every builtin, none of them hooked, and no request context. A command, a query or a file read made inside a worker with a value the main thread handed it is not seen and not counted (`prod-x-016`). Check the value before it is posted to the worker. Calling `install()` and `guardJob()` inside the worker has not been tested.
 - **Batching across requests.** A batching layer such as DataLoader runs the query in the context of the request that opened the batch. A value from another request in the same batch is not seen. A batch opened by the attacking request is checked.
 - **Callbacks registered before the request began** run in the context they were created in.
 
@@ -105,6 +111,7 @@ Two tokens are enough to be reported: `1 OR`, `id--`, `1)`.
 - **SQLite statements are checked when they are compiled.** A statement prepared at startup and run during a request is not checked again; its text cannot change and bound values never become SQL. `db.function()`, `loadExtension()` and `backup()` are not hooked.
 - **MySQL modes per driver.** A `mysql2` connection knows `NO_BACKSLASH_ESCAPES` from the server status and the check follows it. A pool query is checked before a connection is chosen, with what the pool's configuration says. `ANSI_QUOTES` is not reported by the server to the driver and is taken as off.
 - **MongoDB.** Inserted documents and the replacement of `replaceOne` are not checked. `bulkWrite` operations are walked as one filter. Commands sent with `db.command()` and `runCommand` are not hooked.
+- **Values read back from storage** and marked with `untrusted()`, in a request or in a `guardJob()`, are checked by every hook in this table, under `sqli.sink` and `nosqli.sink`. Each driver is tried with the reviewer's case: in `pnpm test` the two SQLite drivers against real databases and the others at their own boundary (`packages/node/test/hardening/second-order.test.ts`), and in `pnpm test:e2e` `pg`, postgres.js, `mysql2` and `mongodb` against Postgres 17, MySQL 8.4 and MongoDB 8 in Docker.
 - **Not hooked at all:** `mysql`, `mariadb`, `sqlite3`, `@libsql/client`, `@neondatabase/serverless`, `@vercel/postgres`, `oracledb`, `tedious`, Redis clients, and any database reached over HTTP.
 
 ## MySQL and SQLite specifics
@@ -174,7 +181,7 @@ The check runs where the connection is dialled, in `net.Socket.prototype.connect
 No hook writes responses through this check yet; it is what a `guard` helper and the replay suite call. HTML is reported when a request value is found in it and adds markup, leaves an attribute value, sits in an event handler or `srcdoc`, starts a `javascript:` URL, or writes CSS in a `style` attribute.
 
 - **Inside `<script>`.** A value that stays within a script block is not reported. Frameworks put request data into inline scripts as JSON on every page, and telling a string that was broken out of from one that was not needs a JavaScript parser. `';alert(1);//` in `var q = '...'` gets through.
-- **Stored XSS** has no request to match, like every second-order attack.
+- **Stored XSS** has no request to match. `untrusted()` would give it one, but no hook writes responses through this check.
 - **DOM XSS** happens in the browser and never passes the server.
 
 ## Templates, prototype pollution, JNDI

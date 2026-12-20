@@ -29,6 +29,19 @@ export function guard<T extends object>(db: T): T {
   return db;
 }
 
+/** On the Edge runtime no sink is hooked, so a job is only run; see `pengesa/next`. */
+export function guardJob<A extends unknown[], R>(
+  _name: string,
+  handler: (...args: A) => R,
+): (...args: A) => R {
+  return handler;
+}
+
+/** On the Edge runtime no sink is hooked; returns its argument. */
+export function untrusted<T>(value: T): T {
+  return value;
+}
+
 /** `guardAction` on Edge: schema and `auth` only, see `pengesa/next`. */
 export const guardAction: GuardAction = createGuardAction(edgeScope);
 

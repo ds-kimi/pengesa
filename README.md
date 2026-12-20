@@ -67,7 +67,7 @@ Three layers, and each one blocks only what it can be sure of ([`docs/design.md`
 
 - The request layer runs on every request, on Node and on Edge. It blocks what is unambiguous: exploit shapes of known CVEs, scanner probes, protocol abuse, rate limits, deny lists. A request that only *looks* like an injection is flagged, never blocked here: `O'Brien` and a SQL tutorial are not attacks.
 - The sink layer (Node only) hooks the calls an attack needs: database drivers, `child_process`, `fs`, outbound connections. It blocks when a value from the current request is in the call and changes its structure: it closes a quoted string, adds a shell operator, walks out of a folder with `../`, makes the server connect to a private address. A parameterised query, or a value the app escaped, passes whatever it contains.
-- The developer layer is `guardAction` and `guardRoute`, for Next.js server actions and route handlers. They add an origin check, a rate limit, an `auth` callback and input validation with any Standard Schema (zod, valibot, arktype). `guard(db)` protects a database client the automatic hooks cannot reach.
+- The developer layer is `guardAction` and `guardRoute`, for Next.js server actions and route handlers. They add an origin check, a rate limit, an `auth` callback and input validation with any Standard Schema (zod, valibot, arktype). `guard(db)` protects a database client the automatic hooks cannot reach. `guardJob` and `untrusted` cover work with no request, such as queues and cron jobs, and values that come back from storage.
 
 When pengesa blocks at a sink, the dangerous call doesn't happen. The query is never sent, or the command never runs, and the request gets a 403.
 
@@ -99,7 +99,7 @@ From [`docs/limits.md`](docs/limits.md), which lists every limit with an example
 - Supply-chain attacks and committed secrets.
 - Edge runtimes get the request layer only. The sink layer needs Node.
 - Transformed input. The sink check looks for a request value inside the call. pengesa follows the common transforms (URL and base64 decoding, JSON, case, whitespace); an app that splits, reverses or rebuilds the value can hide it.
-- Second-order injection. A value stored today and used in a query tomorrow has no request attached.
+- Second-order injection. A value stored today and used in a query tomorrow has no request attached, so it is checked only where the app marks it: `untrusted(row)` in a request, or in a job run through `guardJob()`. Unmarked, it gets through.
 - Code already running in the process can unhook everything. pengesa is not a sandbox.
 
 Every bypass attempt made so far, including the ones that worked and how each was fixed or why it is a documented limit, is in [`docs/bypass-log.md`](docs/bypass-log.md).

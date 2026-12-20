@@ -6,7 +6,13 @@ import { nodeScope } from './scope/node/scope.ts';
 
 export type { BlockedRequest, BlockedResponse, BlockResponder, PengesaConfig } from '@pengesa/core';
 export { isBlockedError } from '@pengesa/core';
-export { guard, hookReport, type InstallOptions } from '@pengesa/node';
+export {
+  guard,
+  guardJob,
+  hookReport,
+  type InstallOptions,
+  untrusted,
+} from '@pengesa/node';
 export type { ActionOptions, GuardAction } from './guard/action.ts';
 export type { GuardRateLimit } from './guard/caller/limit.ts';
 export type { Refusal } from './guard/refusal.ts';

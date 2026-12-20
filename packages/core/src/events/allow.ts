@@ -1,5 +1,5 @@
 import type { AllowEntry } from '../config/types.ts';
-import type { SecurityEvent } from './event.ts';
+import { JOB_METHOD, type SecurityEvent } from './event.ts';
 
 // A segment with "*" in it is not a valid pattern segment; widening it to a
 // whole-segment wildcard keeps the entry valid as pasted.
@@ -22,7 +22,9 @@ export function allowEntryFor(
   event: SecurityEvent,
 ): (AllowEntry & { path: string; rules: string[] }) | undefined {
   const rules = [...new Set(event.findings.map((finding) => finding.ruleId))];
-  if (!rules.length) return undefined;
+  // A job has a name, not a path, and the allow list does not apply to it:
+  // an entry for its name would open an HTTP route of the same path.
+  if (!rules.length || event.request.method === JOB_METHOD) return undefined;
   return { path: patternFor(event.request.path), rules };
 }
 

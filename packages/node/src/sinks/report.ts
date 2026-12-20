@@ -27,7 +27,9 @@ export function reportSinkMatch(
 ): Finding | undefined {
   const request = requestOf(context);
   const ip = clientIp(request, runtime.config.trustProxy);
-  if (isSkipped(runtime.allow(request.path, ip), rule.id)) return undefined;
+  // A job has a name, not a path: an allow entry is for HTTP routes only.
+  if (context.job === undefined && isSkipped(runtime.allow(request.path, ip), rule.id))
+    return undefined;
   const finding = toFinding(runtime.config, rule, match);
   if (!finding) return undefined;
   const event = createEvent(decide([finding], { ip }), request, runtime.config.mode);

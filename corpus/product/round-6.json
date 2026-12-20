@@ -1,0 +1,8 @@
+[
+  {"id": "prod-x-104", "layer": "second-order", "idea": "outside reviewer: a name stored by a bound insert, concatenated into a query by a digest job with no request (the job as written)", "outcome": "limit", "test": "packages/node/test/hardening/second-order.test.ts"},
+  {"id": "prod-x-105", "layer": "second-order", "idea": "the same digest run through guardJob() with the rows marked untrusted()", "outcome": "fixed", "test": "packages/node/test/hardening/second-order.test.ts"},
+  {"id": "prod-x-106", "layer": "second-order", "idea": "a queue payload that came from a request, used unsafely by its consumer in guardJob()", "outcome": "fixed", "test": "packages/node/test/hardening/second-order.test.ts"},
+  {"id": "prod-x-107", "layer": "second-order", "idea": "a later request that reads the stored name, marks it untrusted() and concatenates it", "outcome": "fixed", "test": "packages/node/test/hardening/second-order.test.ts"},
+  {"id": "prod-x-108", "layer": "second-order", "idea": "the same later request without untrusted()", "outcome": "limit", "test": "packages/node/test/hardening/second-order.test.ts"},
+  {"id": "prod-x-109", "layer": "second-order", "idea": "a job started inside a request is judged with that request's values", "outcome": "caught", "test": "packages/node/test/hardening/second-order.test.ts"}
+]

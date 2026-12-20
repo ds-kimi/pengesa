@@ -1,5 +1,11 @@
 export { allowEntryFor, allowSource } from './allow.ts';
-export { createEvent, EVENT_SCHEMA, type EventFinding, type SecurityEvent } from './event.ts';
+export {
+  createEvent,
+  EVENT_SCHEMA,
+  type EventFinding,
+  JOB_METHOD,
+  type SecurityEvent,
+} from './event.ts';
 export {
   isSensitiveKey,
   MASK,

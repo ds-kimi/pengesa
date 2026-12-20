@@ -1,11 +1,12 @@
 import { sql as dsql } from 'drizzle-orm';
 import { pgTable, text } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
+import pg from 'pg';
 import postgres from 'postgres';
 import postgres3 from 'postgres3';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dockerAvailable, startPostgres } from '../../../../tests/support/postgres.ts';
-import { guard, hookReport } from '../../src/index.ts';
+import { guard, guardJob, hookReport, untrusted } from '../../src/index.ts';
 import { param, startApp, type TestApp } from '../support/app.ts';
 import { ATTACK, AWKWARD, expectAllowed, expectBlocked, send } from '../support/probe.ts';
 import type { Handler } from '../support/server.ts';
@@ -23,6 +24,7 @@ let app: TestApp;
 let stop = () => {};
 let sql: postgres.Sql;
 let old: postgres3.Sql;
+let url = '';
 
 const rows =
   (run: (value: string) => PromiseLike<unknown>): Handler =>
@@ -54,6 +56,7 @@ describe.skipIf(!dockerAvailable())('postgres.js against a real Postgres', () =>
   beforeAll(async () => {
     const db = await startPostgres(SEED);
     stop = db.stop;
+    url = db.url;
     app = await startApp({ mode: 'block', rules: { 'sqli.sink': 'block' } }, routes);
     sql = postgres(db.url, { max: 2, onnotice: () => {} });
     old = guard(postgres3(db.url, { max: 2, onnotice: () => {} }));
@@ -96,6 +99,31 @@ describe.skipIf(!dockerAvailable())('postgres.js against a real Postgres', () =>
   it('keeps serving after blocks', async () => {
     for (let i = 0; i < 6; i++) await send(app, '/begin', ATTACK);
     expect(await (await send(app, '/begin', 'ada')).json()).toEqual([{ name: 'ada' }]);
+  });
+
+  // Round 6: the reviewer's case against the real engine, for both
+  // Postgres drivers. A name stored with a bound insert is read back by a
+  // job and concatenated into a query.
+  it('second order: a job blocks a stored name once it marks it, through postgres.js and pg', async () => {
+    const pool = guard(new pg.Pool({ connectionString: url, max: 1 }));
+    try {
+      await sql`CREATE TABLE digest (name text)`;
+      await sql`INSERT INTO digest VALUES (${ATTACK})`;
+      const job = (mark: boolean, run: (name: string) => Promise<unknown[]>) =>
+        guardJob('digest', async () => {
+          const rows = [...(await sql`SELECT name FROM digest`)] as unknown as { name: string }[];
+          const [row] = mark ? untrusted(rows) : rows;
+          return run((row as { name: string }).name);
+        })();
+      const viaPostgres = (name: string) => sql.unsafe(unsafe(name));
+      const viaPg = async (name: string) => (await pool.query(unsafe(name))).rows;
+      for (const run of [viaPostgres, viaPg]) {
+        expect(await job(false, run)).toHaveLength(3);
+        await expect(job(true, run)).rejects.toMatchObject({ code: 'PENGESA_BLOCKED' });
+      }
+    } finally {
+      await pool.end();
+    }
   });
 
   it('reports both hooks as active, with no internal error', () => {

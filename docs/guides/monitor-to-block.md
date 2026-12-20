@@ -24,7 +24,19 @@ export const db = guard(new Pool());
 
 `doctor` also lists sink calls made with no request attached
 (`callsWithoutContext`): background jobs are expected there; a route
-handler is not, and means its request was not seen.
+handler is not, and means its request was not seen. A job that builds
+queries from stored user input (a name, a payload that came from a
+request) is checked only when it runs through `guardJob()` and marks that
+input with `untrusted()`:
+
+```ts
+import { guardJob, untrusted } from 'pengesa/node'; // or pengesa/express...
+
+const weeklyDigest = guardJob('weekly-digest', async () => {
+  const rows = untrusted(await db.query('select name from users where digest = true'));
+  // ...each row is now checked like a request value at every sink
+});
+```
 
 In production, `doctor` needs `PENGESA_STATUS_FILE` set on the server and
 `--status <file>` on the command line.

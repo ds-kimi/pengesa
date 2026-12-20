@@ -63,6 +63,8 @@ The context starts at HTTP dispatch on Node, with no user code. Body values are 
 
 Known ways to lose the context, each tested and documented: batching layers such as DataLoader, job queues, worker threads, and callbacks registered before the request started. Where a sink is reached with no context it does nothing, and `doctor` can report how many sink calls ran without one.
 
+**Amended 2026-12-20.** Work with no request (queues, cron jobs) can now have a context of its own: `guardJob()` (D19). Without it, the above still holds.
+
 ## D4. Hand-written tokenizers, held to outside evidence
 
 SQL (Postgres, MySQL, SQLite), shell and path checks use small tokenizers in TypeScript. Request-layer signatures may use regex, but only linear-time ones, checked by a fuzz test.
@@ -174,7 +176,7 @@ Reason: permissive like MIT, plus an explicit patent grant and a clear inbound c
 It also states the limits of the technique itself:
 
 - **Transformed input.** The sink check looks for a request value inside the sink argument. If the app decodes, parses, re-encodes, lowercases or splits the value on the way, the match can be missed. The sink layer also matches the common transforms of each value (URL-decoded, base64-decoded, JSON-unwrapped, case-folded, trimmed), and the limit beyond those is documented with examples.
-- **Second-order injection.** A value stored today and used in a query tomorrow has no request context.
+- **Second-order injection.** A value stored today and used in a query tomorrow has no request context. Amended 2026-12-20: checked where the application marks it with `untrusted()` (D19), and still a limit where it does not.
 - **Context loss** (D3).
 - **Code execution.** An attacker who already runs code in the process can unhook everything. Pengesa tries to stop them getting there; it is not a sandbox.
 
@@ -215,6 +217,33 @@ A corpus written by the person who wrote the detector proves little. Before a de
 Reason: this is the answer to "why trust this over the other new projects", and it is the only one that counts. No project read for `docs/research.md` checks its SQL verdicts against a database engine, and the newest one says in its own limits file that every test case was written by the rule author.
 
 **Amended 2026-12-19.** The payload sets are now named, with licences checked (`docs/research.md`, "External payload sets"): the libinjection test corpus (BSD-3-Clause), PayloadsAllTheThings and SecLists (MIT) and the Core Rule Set regression tests (Apache-2.0) may be committed with their notices. sqlmap is GPL: its tamper output is generated at test time by running sqlmap from outside the repository, and neither the tool nor its output is committed. `payloadbox/sql-injection-payload-list`, the set Zen uses, is no longer reachable and is dropped.
+
+## D19. Second-order input is marked by the application, not guessed
+
+*Added 2026-12-20, after an outside reviewer's report: a name stored by a bound insert and concatenated into a query by a weekly digest job, with no request in scope, returned every row.*
+
+Two helpers in the developer layer, exported from `pengesa/node` and every Node adapter:
+
+- `guardJob(name, handler)` runs work that has no request (a queue consumer, a cron job, a worker's message handler) in a context of its own, so the sink checks run there.
+- `untrusted(value)` adds the text leaves of a value (a row, rows, a document, a job's payload) to the current request or job, with the new value source `stored`. Every sink then checks them like the request's own values, under the same rule ids.
+
+Nothing else changes: no new rule, no hook, no configuration. A job marks nothing by default, so a job that is only wrapped checks nothing.
+
+Options weighed and set aside:
+
+- **Remember the request values the application writes** (the parameters of an `INSERT` or `UPDATE`) and look for them in later queries. A finding would be certain, since the value came from a client. But the memory lives in one process and is lost on restart, and a weekly job usually runs after a deploy, often in another process. That is the reviewer's case exactly. Nobody could tell whether a value was still remembered, which is the silent partial protection D2 calls the worst outcome. It also needs parameter hooks on five drivers and adds work to every write.
+- **Treat every value read from the database as client input.** This would catch the reviewer's case anywhere, but it is not sure of anything: stored SQL fragments, catalogue reads and ORM schema tools (Payload pushes its schema at startup) build queries from values they read. It would cost time on every result set, need result hooks on six drivers (cursors and iterators included), and could never leave `preview` without breaking D1.
+- **Documentation only.** A sure, cheap tool exists, so the limit should not be left as it was.
+
+Reason: D1 says each layer blocks only what it can be sure of, and the developer layer exists for "what no library can infer". Which stored columns a user wrote is that kind of fact. Once the application states it, the check is the existing one with its existing evidence. A value marked after it was read back is checked as storage returned it, so truncation, charset conversion or normalisation by the database cannot hide it, which neither automatic option could promise. The price is that an application has to call the helpers. `doctor` points at them whenever sink calls ran with no context, and the README and `limits.md` say that an unmarked value still gets through.
+
+Details:
+
+- A job's event has the method `JOB`, which no HTTP parser accepts, and the job's name as its path. The allow list does not apply to jobs: an entry for a job's name would also open an HTTP route of that path. `allowEntryFor` proposes nothing for a job event.
+- A job started while a request is served keeps that request's context, whose values stay relevant.
+- At most 1,000 marked values per request or job (`MAX_FIELDS`); past that, `input.untracked` reports the next sink call, as for a request over its caps.
+- `untrusted()` outside any context checks nothing, and says so once through `onError`.
+- Evidence (D18): the reviewer's case and five variants are round 6 of the bypass log. The external payload sets of the SQLite differential are stored, read back in a job and judged by SQLite: the verdict in the job equals the verdict in the request in all 694,096 cases (`benchmarks.md`).
 
 ## Context and hooks: what works where
 

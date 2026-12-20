@@ -120,7 +120,7 @@ Stated here and in `docs/limits.md`, because a security tool that implies more t
 | Stored XSS, output encoding | the fix is in the template |
 | Volumetric DDoS | has to be stopped before the process |
 | Denial of service through framework or decoder bugs | upgrade |
-| Second-order injection | the stored value has no request context when it is used |
+| Second-order injection, unless marked | the stored value has no request context when it is used; `untrusted()` in a request or a `guardJob()` makes it one, and nothing else does |
 | Secrets in the repository or the client bundle | not a runtime matter |
 | Anything on a runtime with no sink layer | Edge and Workers have the request layer only |
 
@@ -136,7 +136,7 @@ Each of these is a test class in the corpus and an entry in the public bypass lo
 4. **Split payloads.** Two parameters that are harmless alone and join into an injection. The token comparison is run per value and for the values together when more than one appears in the same sink argument.
 5. **Short payloads.** A one-character value is never judged: too many false matches. Structure that can be changed with one character (a lone quote that breaks a query) produces a database error, not an injection, and is left alone.
 6. **Tokenizer disagreement.** The database reads the query differently from the tokenizer: MySQL conditional comments and `NO_BACKSLASH_ESCAPES`, Postgres dollar quoting and `E''` strings, SQLite's tolerance of an unclosed comment. The differential test against the real engines exists for this. When the tokenizer cannot classify a query that contains request input, `sqli.sink.unparsed` fires.
-7. **Context loss.** A sink reached with no request context does nothing. Known causes: batching layers such as DataLoader, job queues, worker threads, callbacks registered before the request. `doctor` reports how many sink calls ran without a context.
+7. **Context loss.** A sink reached with no request context does nothing. Known causes: batching layers such as DataLoader, job queues, worker threads, callbacks registered before the request. `doctor` reports how many sink calls ran without a context. A job run through `guardJob()` has a context of its own, but it checks only what was marked `untrusted()` in it.
 8. **A sink that is not hooked.** A bundled driver, an unsupported driver, a native addon. The hook is reported active only after a real call passed through it, and `guard()` is the fix.
 9. **Unhooking.** Code execution inside the process can remove every hook. Pengesa is not a sandbox.
 10. **Spoofed client address.** Rate limits keyed on `X-Forwarded-For` are bypassed by changing the header. The IP comes from the platform or the socket unless `trustProxy` is set.

@@ -3,7 +3,7 @@ import mysqlPromise from 'mysql2/promise';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startMysql } from '../../../../tests/support/mysql.ts';
 import { dockerAvailable } from '../../../../tests/support/postgres.ts';
-import { hookReport } from '../../src/index.ts';
+import { guardJob, hookReport, untrusted } from '../../src/index.ts';
 import { param, startApp, type TestApp } from '../support/app.ts';
 import { ATTACK, AWKWARD, expectAllowed, expectBlocked, send } from '../support/probe.ts';
 import type { Handler } from '../support/server.ts';
@@ -96,6 +96,22 @@ describe.skipIf(!dockerAvailable())('mysql2 against a real MySQL', () => {
   it('really was an injection: outside a request, where nothing is checked, every row comes back', async () => {
     const direct = await promised.query(unsafe(ATTACK));
     expect(direct[0]).toHaveLength(3);
+  });
+
+  // Round 6: the reviewer's case against the real engine.
+  it('second order: a job blocks a stored name once it marks it', async () => {
+    await promised.query('CREATE TABLE digest (name VARCHAR(64))');
+    await promised.execute('INSERT INTO digest VALUES (?)', [ATTACK]);
+    const job = (mark: boolean) =>
+      guardJob('digest', async () => {
+        const [rows] = (await promised.query('SELECT name FROM digest')) as unknown as [
+          { name: string }[],
+        ];
+        const [row] = mark ? untrusted(rows) : rows;
+        return (await promised.query(unsafe((row as { name: string }).name)))[0];
+      })();
+    expect(await job(false)).toHaveLength(3);
+    await expect(job(true)).rejects.toMatchObject({ code: 'PENGESA_BLOCKED' });
   });
 
   it.each(['/placeholder', '/bound'])(

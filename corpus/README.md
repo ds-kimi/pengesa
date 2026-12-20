@@ -51,7 +51,7 @@ The detectors `cve`, `protocol` and `probe` have no sink: for them the request r
 
 ## Attempts against the product
 
-`product/` holds the rounds that attack pengesa the way it is installed: a running server, its hooks, an adapter. Such an attempt is a request and what the application does with it, so it lives in a test, not in a replayable case. The file is the index: `id` (`prod-x-<n>`), `layer`, the `idea`, the `outcome` (`caught`, `fixed` after it got through, or `limit`) and the `test` file that makes the attempt under that id. `tests/hardening/catalogue.test.ts` fails when an entry has no test, or a limit is missing from `docs/bypass-log.md`.
+`product/` holds the rounds that attack pengesa the way it is installed: a running server, its hooks, an adapter, and since round 6 a value that is stored and used later with no request (second-order injection), which no replayable case can express, since a case always has its request. Such an attempt is a request and what the application does with it, so it lives in a test, not in a replayable case. The file is the index: `id` (`prod-x-<n>`), `layer`, the `idea`, the `outcome` (`caught`, `fixed` after it got through, or `limit`) and the `test` file that makes the attempt under that id. `tests/hardening/catalogue.test.ts` reads every round file and fails when an entry has no test, or a limit is missing from `docs/bypass-log.md`.
 
 ## Misses stay in
 

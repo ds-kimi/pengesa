@@ -250,3 +250,42 @@ Each is in `limits.md` with the reason, and each has a test that pins it, so the
 The false-positive run that followed the round found one: `nosqli.sink` blocked a session lookup of connect-mongo, `expires: { $gt: new Date() }`, for any request that held JSON text with a `$gt` key. The story and the numbers are in [`benchmarks.md`](benchmarks.md); the fix is that an operand holding a `Date` or another instance belongs to the application.
 
 Wrapping `dns.lookup` lost the custom form `util.promisify` gives it: `promisify(dns.lookup)` answered with the address alone instead of `{ address, family }`. The wrapper now carries the original's promisified form.
+
+## Round 6: second-order injection (2026-12-20)
+
+Reported by an outside reviewer. pengesa's sink check blocks only when a value from the current request is in the call, and the request is tracked through async context. So a request value stops being one once it is written down and read back. The record is `corpus/product/round-6.json`; the attempts are in `packages/node/test/hardening/second-order.test.ts`.
+
+The reviewer's case: a signup route stores a name with a parameterised insert, which is safe, and nothing is reported. A weekly digest job later reads the column and builds SQL by concatenation, with no request in scope:
+
+```js
+await db.query('insert into users(name) values($1)', [req.body.name]);
+// later, in a job
+const rows = await db.query('select name from users where digest = true');
+for (const r of rows) {
+  await db.query(`select * from events where actor = '${r.name}'`);
+}
+```
+
+An account named `x' or '1'='1` makes the second query return every row.
+
+| # | Attempt | Outcome |
+|---|---|---|
+| `prod-x-104` | the digest job as written | **Limit.** Every row returned; the call is only counted in `callsWithoutContext` |
+| `prod-x-105` | the same job through `guardJob()`, with the rows marked `untrusted()` | Fixed by D19: blocked, reported with method `JOB`, source `stored` |
+| `prod-x-106` | a queue payload that came from a request, used unsafely by its consumer | Fixed by D19, with `untrusted(job.data)` |
+| `prod-x-107` | a later request that reads the stored name and concatenates it, with `untrusted(row)` | Fixed by D19: 403 |
+| `prod-x-108` | the same later request without `untrusted()` | **Limit.** Every row returned |
+| `prod-x-109` | a job started while a request is served | Caught: it runs in the request's context |
+
+The fix makes the stored value checkable, but it does not find it unprompted. Why pengesa does not guess which stored values a user wrote, and what was weighed instead, is D19 in [`design.md`](design.md). The same job was run through every supported driver against a real engine: `better-sqlite3` and `node:sqlite` in `pnpm test`, and `pg`, postgres.js, `mysql2` and `mongodb` (a stored `{ "$ne": null }` used as a filter) against Postgres 17, MySQL 8.4 and MongoDB 8 in `pnpm test:e2e`. Unmarked, each returned every row; marked, each was blocked. In `pnpm test`, each correctly escaped or bound variant reached the driver.
+
+Beyond the reviewer's case, the payload sets of the SQLite differential test (libinjection, PayloadsAllTheThings, sqlmap's tamper output, our own attempts and benign text) were stored with a bound insert and read back in a job: same verdicts as in a request, in all 694,096 cases ([`benchmarks.md`](benchmarks.md)).
+
+### What is left, as limits
+
+| Case | What gets through |
+|---|---|
+| `prod-x-104` | a stored value used in a job that is not run through `guardJob()`, or that does not mark the value |
+| `prod-x-108` | a stored value used in a later request without `untrusted()` |
+
+Both are in `limits.md`, under "The value has to come from the current request".

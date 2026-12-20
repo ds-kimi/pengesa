@@ -2,7 +2,7 @@ import { type Collection, MongoClient } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startMongo } from '../../../../tests/support/mongo.ts';
 import { dockerAvailable } from '../../../../tests/support/postgres.ts';
-import { guard, hookReport } from '../../src/index.ts';
+import { guard, guardJob, hookReport, untrusted } from '../../src/index.ts';
 import { startApp, type TestApp } from '../support/app.ts';
 import { type Handler, readBody } from '../support/server.ts';
 
@@ -101,6 +101,21 @@ describe.skipIf(!dockerAvailable())('mongodb against a real MongoDB', () => {
     const res = await post('/as-text', { name: NE });
     expect([res.status, await res.text()]).toEqual([200, 'null']);
     expect(app.events).toEqual([]);
+  });
+
+  // Round 6: a profile stored from a JSON body keeps its operator, and a job
+  // later uses the stored field as a filter.
+  it('second order: a job blocks a stored operator once it marks the document', async () => {
+    const profiles = client.db().collection('profiles');
+    await profiles.insertOne({ owner: 'eve', name: { $ne: null } });
+    const job = (mark: boolean) =>
+      guardJob('digest', async () => {
+        const found = await profiles.findOne({ owner: 'eve' }, { projection: { _id: 0 } });
+        const profile = (mark ? untrusted(found) : found) as unknown as { name: unknown };
+        return users.findOne({ name: profile.name });
+      })();
+    expect(await job(false)).toMatchObject({ name: 'ada' });
+    await expect(job(true)).rejects.toMatchObject({ code: 'PENGESA_BLOCKED' });
   });
 
   it('reports both hooks as active, with no internal error', () => {

@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Candidate, NormalizedRequest, RequestLike } from '@pengesa/core';
+import type { Candidate, NormalizedRequest, RequestLike, UserValue } from '@pengesa/core';
 import { contextStore } from '../runtime/runtime.ts';
 
 /** The part of the request body captured so far. */
@@ -19,9 +19,23 @@ export interface RequestContext {
   readonly incoming?: IncomingMessage;
   /** Where this server received the request; absent outside HTTP dispatch. */
   readonly local?: { address: string | undefined; port: number | undefined };
+  /** Set for a context started by `guardJob()`: its name, and no HTTP request. */
+  readonly job?: string;
+  /**
+   * Values handed to `untrusted()`: read back from storage, or a job's
+   * input. The client wrote them earlier, so they are checked like the
+   * request's own.
+   */
+  stored?: UserValue[];
+  /** True once `untrusted()` was given more values than are kept. */
+  storedFull?: boolean;
   /** Values computed from the head and the body captured at that time. */
   cache?: {
     bytes: number;
+    /** Number of stored values when the values were computed. */
+    stored: number;
+    /** Every value of the request, its stored values included. */
+    values: readonly UserValue[];
     /** Header lines beyond `req.headers` when the values were computed. */
     hidden: number;
     request: NormalizedRequest;

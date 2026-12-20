@@ -7,6 +7,13 @@ import { maskSecrets, redactValue, truncate } from './redact.ts';
 /** Version of the event JSON. Changes follow semver (D15). */
 export const EVENT_SCHEMA = 1;
 
+/**
+ * The method of an event raised in a job started by `guardJob()`, which has
+ * no HTTP request. Its path is the job's name. No HTTP parser accepts this
+ * method, so an event that carries it cannot come from a client.
+ */
+export const JOB_METHOD = 'JOB';
+
 export interface EventFinding {
   ruleId: string;
   level: Finding['level'];

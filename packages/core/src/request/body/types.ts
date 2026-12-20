@@ -1,5 +1,9 @@
-/** A value the client controls, with where it came from. */
-export type ValueSource = 'path' | 'query' | 'header' | 'cookie' | 'body' | 'param';
+/**
+ * A value the client controls, with where it came from. `stored` is a value
+ * the application read back from storage, or a job's input, and handed to
+ * `untrusted()`: the client wrote it earlier, in another request.
+ */
+export type ValueSource = 'path' | 'query' | 'header' | 'cookie' | 'body' | 'param' | 'stored';
 
 export interface UserValue {
   source: ValueSource;

@@ -31,7 +31,7 @@ export function hookLines(snapshot: StatusSnapshot, project: Project): Line[] {
   if (without)
     lines.push({
       level: 'note',
-      text: `${without} sink call(s) ran outside any request (startup, timers, queues) and were not checked.`,
+      text: `${without} sink call(s) ran outside any request (startup, timers, queues) and were not checked. Run jobs that use stored user input through guardJob() and mark that input with untrusted().`,
     });
   return lines;
 }

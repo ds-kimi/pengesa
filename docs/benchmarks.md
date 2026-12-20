@@ -1,6 +1,6 @@
 # Measurements
 
-Numbers behind the claims, with the command that produces each. All of them were taken on 2026-12-19 on an Apple M5 laptop, Node 26.3, Postgres 17 in Docker. The first three sections cover the SQL check for Postgres and the `pg` hook; the last two cover the MySQL and SQLite tokenizers and the replay corpus.
+Numbers behind the claims, with the command that produces each. All of them were taken on 2026-12-19 on an Apple M5 laptop, Node 26.3, Postgres 17 in Docker, except the section on stored values, taken on 2026-12-20 on the same machine. The first three sections cover the SQL check for Postgres and the `pg` hook; the last two cover the MySQL and SQLite tokenizers and the replay corpus.
 
 ## Does the tokenizer agree with Postgres?
 
@@ -195,6 +195,30 @@ The Postgres column is the run of round 1 again with the new values; it gained o
 - SQLite's bytecode does not show what compiles to nothing: a comment, a pair of parentheses, `COLLATE`, an operand the optimizer folds (`0 AND 3`). 96 cases.
 
 The test sets these aside with a rule per kind and fails on any report outside them. For the values written bare in SQLite, the rule is a pattern for "one constant or one name" that shares nothing with the tokenizer: a report is accepted only when the value is more than that. This makes SQLite's oracle the weakest of the three on false positives; on bypasses it is as strict as the others.
+
+## Does a value read back from storage get the verdict it gets in a request?
+
+D19 lets an application mark a stored value as client input with `untrusted()`, inside a request or a `guardJob()`. The check is the same, so the question is whether storing the value, reading it back and judging it in a job changes any verdict.
+
+```
+PENGESA_DIFF_FULL=1 pnpm vitest run -c vitest.e2e.config.ts packages/node/test/e2e/second-order.e2e.ts
+```
+
+Every value of the SQLite differential's input (the external payload sets above, plus our own attempts and benign text) is inserted into a real SQLite database with a bound parameter. Then, in a job, it is read back, marked `untrusted()`, written into each of the 16 SQLite query contexts and prepared on the hooked `node:sqlite` driver. SQLite's compiled program is the ground truth, as in the differential.
+
+| | |
+|---|---|
+| Values × places | 43,381 × 16 |
+| Cases | 694,096 |
+| Blocked in the job | 227,682 |
+| Job verdict different from the request verdict for the same value | **0** |
+| Engine: changed. Check: silent, more than one token (**a bypass**) | **0** |
+| Engine: changed. Check: silent, one token | 370 |
+| Engine: unchanged. Check: reported | 90, the bytecode blind spots described above |
+| Reports where the application escaped correctly | 0 of 130,155 |
+| Values that storage changed on the way | 0 |
+
+**Cost** (Apple M5, Node 26, a scratch measurement, not a CI benchmark). Requests that do not call the helpers run the same code as before plus one comparison when their values are cached; `pnpm bench` holds its budgets. A job that marks nothing adds 0.003 ms per call, for creating its context. Marking 20 rows of three text columns costs 0.16 ms, paid once by the first query that follows, the same work as a request with that many values. Each later query costs about 0.01 ms.
 
 ## What do the detectors find in the corpus?
 
