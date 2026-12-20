@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { RouteRecord } from '@pengesa/node/internal';
 import { parseFilter } from '../view/filter.ts';
 import { renderMain, renderPage } from '../view/page.ts';
 import { isLocalHost, secureHeaders } from './guard.ts';
@@ -12,6 +13,8 @@ export interface ServerOptions {
   sources: string;
   /** Ingest is off without a secret. */
   secret: string | undefined;
+  /** Routes of the running app, read from its status file at each render. */
+  routes?: (() => RouteRecord[]) | undefined;
 }
 
 // Server-sent events: one line per change, no payload. The page fetches the
@@ -27,9 +30,10 @@ function page(url: URL, res: ServerResponse, options: ServerOptions): void {
   const nonce = randomBytes(16).toString('base64');
   secureHeaders(res, nonce);
   const filter = parseFilter(url.searchParams);
+  const routes = options.routes?.() ?? [];
   const body = url.searchParams.has('fragment')
-    ? renderMain(options.store.all(), filter).html
-    : renderPage(options.store.all(), filter, options.sources, nonce);
+    ? renderMain(options.store.all(), filter, routes).html
+    : renderPage(options.store.all(), filter, options.sources, nonce, routes);
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
   res.end(body);
 }

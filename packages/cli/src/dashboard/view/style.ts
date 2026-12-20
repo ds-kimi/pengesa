@@ -23,6 +23,7 @@ a{color:inherit}
 .top h2,.timeline h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px}
 .top ol{list-style:none;margin:0;padding:0}.top li a{display:flex;justify-content:space-between;gap:8px;padding:3px 0;text-decoration:none}
 .top li code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.routes{margin-bottom:12px;overflow-x:auto}.routes table{width:100%;border-collapse:collapse;font-size:12px}.routes th{text-align:left;color:var(--muted);font-weight:normal}.routes td,.routes th{padding:3px 8px 3px 0;vertical-align:top}
 .event{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--flag);border-radius:4px;margin-bottom:4px}
 .event.block{border-left-color:var(--block)}.event.would{border-left-color:var(--would)}.event.error{border-left-color:var(--error)}
 summary{display:grid;grid-template-columns:110px 90px minmax(0,1fr) minmax(0,220px) 130px;gap:12px;padding:7px 10px;cursor:pointer;align-items:baseline}

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Server } from 'node:http';
+import { readStatus } from '../doctor/status.ts';
 import { readEvents } from '../events/read/files.ts';
 import { follow } from '../events/read/follow.ts';
 import { startServer } from './server/http.ts';
@@ -13,6 +14,8 @@ export interface DashboardOptions {
   port: number;
   /** Turns on `POST /ingest` with this bearer secret. */
   secret?: string | undefined;
+  /** Folder of the app whose status file gives the routes panel. */
+  root?: string;
 }
 
 export interface Dashboard {
@@ -39,7 +42,12 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
   const stops = options.files.map((file) => follow(file, (events) => store.add(events)));
   const names = (options.labels ?? options.files).join(', ');
   const sources = [names, options.secret ? 'ingest port' : ''].filter(Boolean).join(' + ');
-  const server = await startServer({ store, sources, secret: options.secret }, options.port);
+  const root = options.root;
+  const routes = root ? () => readStatus(root).snapshot?.routes ?? [] : undefined;
+  const server = await startServer(
+    { store, sources, secret: options.secret, routes },
+    options.port,
+  );
   const address = server.address();
   const port = typeof address === 'object' && address ? address.port : options.port;
   return {

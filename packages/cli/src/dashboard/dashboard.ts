@@ -61,7 +61,7 @@ export async function dashboard(argv: readonly string[], io: Io, cwd: string): P
     values.secret ??
     (values.ingest ? (process.env.PENGESA_DASHBOARD_SECRET ?? newSecret()) : undefined);
   const files = labels.map((file) => resolve(cwd, file));
-  const running = await startDashboard({ files, labels, port, secret });
+  const running = await startDashboard({ files, labels, port, secret, root: cwd });
   io.out(howTo(running, labels, secret));
   await new Promise<void>((done) => {
     process.once('SIGINT', done);
