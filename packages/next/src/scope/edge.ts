@@ -14,5 +14,5 @@ function edgeSession(headers: HeaderReader): GuardSession {
 export const edgeScope: Scope = {
   route: (request, fn) => fn(edgeSession(request.headers)),
   action: async (_args, fn) => fn(edgeSession((await actionHeaders()) ?? NO_HEADERS)),
-  blocked: (request, ruleId) => blockedFetchResponse(request, ruleId, undefined),
+  blocked: (request, ruleId, retry) => blockedFetchResponse(request, ruleId, undefined, retry),
 };

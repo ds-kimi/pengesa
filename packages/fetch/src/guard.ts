@@ -62,7 +62,12 @@ export function pengesa(config: PengesaConfig = {}, options: FetchOptions = {}):
     async check(request, address) {
       const decision = await inspect(request, address);
       if (decision.action !== 'block') return undefined;
-      return blockedFetchResponse(request, decision.blockedBy?.ruleId, options.blockResponse);
+      return blockedFetchResponse(
+        request,
+        decision.blockedBy?.ruleId,
+        options.blockResponse,
+        decision.blockedBy?.retry,
+      );
     },
     fetch: (request, fetcher = platformFetch) =>
       guardFetch(fetcher, () => normalized(request), report),

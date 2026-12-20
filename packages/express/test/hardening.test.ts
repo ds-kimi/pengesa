@@ -154,6 +154,6 @@ describe.each(Object.entries(versions))('round 5: %s', (_name, make) => {
     const statuses: number[] = [];
     for (const path of ['/login', '/LOGIN', '/login/', '/Login', '/LOGIN/', '/login'])
       statuses.push((await post(path, '', 'text/plain')).status);
-    expect(statuses.slice(3)).toEqual([403, 403, 403]);
+    expect(statuses.slice(3)).toEqual([429, 429, 429]);
   });
 });

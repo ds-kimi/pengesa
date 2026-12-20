@@ -3,7 +3,7 @@ import { formatIp } from '../ip/format.ts';
 import { parseIp } from '../ip/parse.ts';
 import { compilePathPattern } from '../request/paths.ts';
 import type { NormalizedRequest } from '../request/types.ts';
-import { type RateLimitStore, slidingCount } from './store.ts';
+import { msUntilFree, type RateLimitStore, slidingCount } from './store.ts';
 
 export interface RateLimitHit {
   id: string;
@@ -11,6 +11,8 @@ export interface RateLimitHit {
   /** Estimated requests in the sliding window, this one included. */
   count: number;
   windowMs: number;
+  /** Milliseconds until the window frees a slot. */
+  resetMs: number;
 }
 
 export interface CompiledRateLimit extends ResolvedRateLimit {
@@ -61,8 +63,9 @@ export async function checkRateLimits(
     if (!limit.matches(request)) continue;
     const counts = await store.hit(`${limit.id}|${key}`, limit.windowMs, now);
     const count = slidingCount(counts, limit.windowMs, now);
-    if (count > limit.limit)
-      return { id: limit.id, limit: limit.limit, count, windowMs: limit.windowMs };
+    if (count <= limit.limit) continue;
+    const resetMs = msUntilFree(counts, limit.windowMs, limit.limit, now);
+    return { id: limit.id, limit: limit.limit, count, windowMs: limit.windowMs, resetMs };
   }
   return undefined;
 }

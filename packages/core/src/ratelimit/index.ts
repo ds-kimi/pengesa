@@ -9,6 +9,7 @@ export {
 } from './limiter.ts';
 export { MemoryStore, type MemoryStoreOptions } from './memory.ts';
 export {
+  msUntilFree,
   type RateLimitStore,
   rollWindow,
   slidingCount,

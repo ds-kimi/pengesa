@@ -106,10 +106,12 @@ describe('guardRoute without dispatch', () => {
       rateLimit: { limit: 2, window: '1m' },
     });
     const from = (ip: string) => post('/limited', {}, { 'x-forwarded-for': ip });
-    const statuses: number[] = [];
+    const answers: Response[] = [];
     for (const ip of ['192.0.2.1', '192.0.2.1', '192.0.2.1', '192.0.2.2'])
-      statuses.push(((await limited(from(ip), {})) as Response).status);
-    expect(statuses).toEqual([200, 200, 403, 200]);
+      answers.push((await limited(from(ip), {})) as Response);
+    expect(answers.map((res) => res.status)).toEqual([200, 200, 429, 200]);
+    expect(Number(answers[2]?.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(answers[2]?.headers.get('ratelimit-policy')).toBe('2;w=60');
     expect(events.map((event) => event.findings[0]?.ruleId)).toEqual(['ratelimit']);
   });
 });

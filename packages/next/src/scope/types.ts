@@ -1,4 +1,4 @@
-import type { Level, RuleMatch } from '@pengesa/core';
+import type { Level, RateLimitRetry, RuleMatch } from '@pengesa/core';
 
 /** Header lookup by lowercase name. */
 export interface HeaderReader {
@@ -28,5 +28,5 @@ export interface Scope {
   /** Runs `fn` for a server action called with `args`. */
   action<T>(args: readonly unknown[], fn: (session: GuardSession) => Promise<T>): Promise<T>;
   /** The answer to a request blocked at a sink inside `route`. */
-  blocked(request: Request, ruleId: string | undefined): Response;
+  blocked(request: Request, ruleId: string | undefined, retry?: RateLimitRetry): Response;
 }

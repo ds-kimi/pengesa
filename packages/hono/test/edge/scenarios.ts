@@ -61,7 +61,7 @@ export const EXPECTED: Record<string, unknown> = {
   home: 200,
   probe: 403,
   echo: 'a=1&b=2',
-  limits: [200, 200, 403],
+  limits: [200, 200, 429],
   publicFetch: 200,
   metadata: 403,
   remote: ['https://example.org/'],

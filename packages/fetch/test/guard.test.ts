@@ -70,7 +70,11 @@ describe('pengesa/fetch guard', () => {
     const hit = (ip?: string) => guard.check(new Request(`${ORIGIN}/api`), ip);
     expect(await hit('203.0.113.7')).toBeUndefined();
     expect(await hit('203.0.113.7')).toBeUndefined();
-    expect((await hit('203.0.113.7'))?.status).toBe(403);
+    const refused = await hit('203.0.113.7');
+    expect(refused?.status).toBe(429);
+    expect(Number(refused?.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(refused?.headers.get('ratelimit-policy')).toBe('2;w=60');
+    expect(refused?.headers.get('ratelimit')).toMatch(/^limit=2, remaining=0, reset=\d+$/);
     expect(await hit('203.0.113.8')).toBeUndefined();
     expect(await hit()).toBeUndefined();
   });
