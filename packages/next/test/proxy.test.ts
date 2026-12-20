@@ -30,6 +30,17 @@ describe('withPengesa on the Edge runtime', () => {
     expect(events[0]).toMatchObject({ type: 'block' });
   });
 
+  it('answers a rate limit with 429 and retry headers', async () => {
+    const limits = { mode: 'block' as const, rateLimits: [{ id: 'a', limit: 1, window: '30s' }] };
+    const proxy = withPengesa(undefined, limits, { sinks: [], clientIp: () => '192.0.2.4' });
+    const ask = () => proxy(new Request(`${ORIGIN}/x`));
+    await ask();
+    const res = (await ask()) as Response;
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(res.headers.get('ratelimit-policy')).toBe('1;w=30');
+  });
+
   it('answers JSON to an API client, without naming the rule', async () => {
     const proxy = withPengesa(undefined, BLOCK, { sinks: [] });
     const res = (await proxy(

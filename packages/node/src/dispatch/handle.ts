@@ -6,25 +6,25 @@ import { isWebSocket, tapWebSocket } from '../context/capture/websocket/tap.ts';
 import { createContext, type RequestContext, runWithContext } from '../context/context.ts';
 import { getRuntime, type Runtime } from '../runtime/runtime.ts';
 import { noteRequest } from '../runtime/traffic.ts';
-import { respondBlocked } from './respond.ts';
+import { type BlockCause, respondBlocked } from './respond.ts';
 import { compatContext } from './stream.ts';
 
 /**
  * Runs the request layer, then hands the request to the server, or calls
- * `respond` to answer 403 (false when it could not, and the request goes on).
+ * `respond` to answer the block (false when it could not, and the request goes on).
  */
 export function inspectThenEmit(
   runtime: Runtime,
   context: RequestContext,
   emit: () => boolean,
-  respond: (ruleId: string | undefined) => boolean,
+  respond: (cause: BlockCause | undefined) => boolean,
   onBlocked?: () => void,
 ): void {
   const proceed = () => {
     runWithContext(context, emit);
   };
   runtime.engine.inspect(context.head, ['request']).then((decision) => {
-    if (decision.action !== 'block' || !respond(decision.blockedBy?.ruleId)) return proceed();
+    if (decision.action !== 'block' || !respond(decision.blockedBy)) return proceed();
     onBlocked?.();
   }, proceed);
 }
@@ -62,7 +62,7 @@ export function handleRequest(
   if (!runtime || !context) return emit();
   if (!runtime.inspectsRequests) return runWithContext(context, emit);
   const started = context;
-  inspectThenEmit(runtime, context, emit, (id) => respondBlocked(started, id), onBlocked);
+  inspectThenEmit(runtime, context, emit, (cause) => respondBlocked(started, cause), onBlocked);
   return true;
 }
 

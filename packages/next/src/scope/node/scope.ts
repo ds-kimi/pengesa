@@ -1,4 +1,4 @@
-import { blockedError } from '@pengesa/core';
+import { blockedError, rateLimitedError } from '@pengesa/core';
 import { blockedFetchResponse, requestLikeOf } from '@pengesa/fetch';
 import { currentContext, runWithContext } from '@pengesa/node';
 import { getRuntime } from '@pengesa/node/internal';
@@ -20,8 +20,8 @@ export const nodeScope: Scope = {
       headers: request.headers,
     }));
     const entered = await enter(runtime, like);
-    if (typeof entered === 'string')
-      return blockedFetchResponse(request, entered, runtime.blockResponse);
+    if (!('head' in entered))
+      return blockedFetchResponse(request, entered.ruleId, runtime.blockResponse, entered.retry);
     return runWithContext(entered, () => fn(sessionOf(runtime, entered, request.headers)));
   },
   async action(args, fn) {
@@ -30,8 +30,12 @@ export const nodeScope: Scope = {
     if (!runtime || existing || runtime.config.mode === 'off')
       return fn(sessionOf(runtime, existing, (await actionHeaders()) ?? NO_HEADERS));
     const entered = await enter(runtime, await actionRequest(args));
-    if (typeof entered === 'string') throw blockedError(entered, 'refused by the request layer');
+    if (!('head' in entered))
+      throw entered.retry
+        ? rateLimitedError(entered.ruleId, entered.retry)
+        : blockedError(entered.ruleId, 'refused by the request layer');
     return runWithContext(entered, () => fn(sessionOf(runtime, entered, NO_HEADERS)));
   },
-  blocked: (request, ruleId) => blockedFetchResponse(request, ruleId, getRuntime()?.blockResponse),
+  blocked: (request, ruleId, retry) =>
+    blockedFetchResponse(request, ruleId, getRuntime()?.blockResponse, retry),
 };

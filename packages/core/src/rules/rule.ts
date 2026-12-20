@@ -1,5 +1,6 @@
 import type { ValueSource } from '../request/body/types.ts';
 import type { NormalizedRequest } from '../request/types.ts';
+import type { RateLimitRetry } from './answer/limited.ts';
 
 /**
  * `stable` rules block in block mode. `preview` rules only flag until they
@@ -17,6 +18,8 @@ export interface RuleMatch {
   key?: string | undefined;
   /** The offending value; truncated and redacted before it is logged. */
   value?: string | undefined;
+  /** Set by a rate limit: when the client may come back. */
+  retry?: RateLimitRetry | undefined;
 }
 
 export interface RuleContext {

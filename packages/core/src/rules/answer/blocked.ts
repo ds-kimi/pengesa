@@ -1,8 +1,12 @@
+import { type RateLimitRetry, rateLimitHeaders } from './limited.ts';
+
 /** What a blocked request is answered with. */
 export interface BlockedResponse {
   status: number;
   contentType: string;
   body: string;
+  /** Extra response headers, lowercase names (`retry-after` on a rate limit). */
+  headers?: Record<string, string> | undefined;
 }
 
 /** What is known about a blocked request when its answer is chosen. */
@@ -12,6 +16,12 @@ export interface BlockedRequest {
   headers: { get(name: string): string | null | undefined };
   /** Rule that decided the block, when there is one. */
   ruleId: string | undefined;
+  /** Set when a rate limit refused the request. */
+  retry?: RateLimitRetry | undefined;
+  /** Status pengesa would answer with: 429 for a rate limit, else 403. Set for `blockResponse`. */
+  status?: number | undefined;
+  /** Headers pengesa would add, as `BlockedResponse.headers`. Set for `blockResponse`. */
+  responseHeaders?: Record<string, string> | undefined;
 }
 
 /**
@@ -20,13 +30,18 @@ export interface BlockedRequest {
  */
 export type BlockResponder = (request: BlockedRequest) => BlockedResponse | undefined;
 
-const HTML = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>403 Forbidden</title>
+function page(title: string, text: string): string {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>${title}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem">
-<h1>403 Forbidden</h1><p>This request was refused for security reasons.</p>
+<h1>${title}</h1><p>${text}</p>
 </body></html>
 `;
+}
+
+const FORBIDDEN = page('403 Forbidden', 'This request was refused for security reasons.');
+const LIMITED = page('429 Too Many Requests', 'Too many requests. Try again later.');
 
 /**
  * True when the client is a program rather than a browser page. A server
@@ -46,14 +61,16 @@ function wantsJson(request: BlockedRequest): boolean {
  * work around; it is in the event.
  */
 export function defaultBlockedResponse(request: BlockedRequest): BlockedResponse {
+  const limited = request.retry !== undefined;
+  const status = limited ? 429 : 403;
+  const headers = request.retry ? rateLimitHeaders(request.retry) : undefined;
   if (wantsJson(request)) {
-    return {
-      status: 403,
-      contentType: 'application/json; charset=utf-8',
-      body: '{"error":"forbidden","code":"PENGESA_BLOCKED"}\n',
-    };
+    const error = limited ? 'too many requests' : 'forbidden';
+    const body = `{"error":"${error}","code":"PENGESA_BLOCKED"}\n`;
+    return { status, contentType: 'application/json; charset=utf-8', body, headers };
   }
-  return { status: 403, contentType: 'text/html; charset=utf-8', body: HTML };
+  const body = limited ? LIMITED : FORBIDDEN;
+  return { status, contentType: 'text/html; charset=utf-8', body, headers };
 }
 
 /**
@@ -65,11 +82,17 @@ export function blockedResponse(
   request: BlockedRequest,
   responder: BlockResponder | undefined,
 ): BlockedResponse {
+  const fallback = defaultBlockedResponse(request);
+  if (!responder) return fallback;
   try {
-    const chosen = responder?.(request);
+    const chosen = responder({
+      ...request,
+      status: fallback.status,
+      responseHeaders: { ...fallback.headers },
+    });
     if (chosen && typeof chosen.body === 'string') return chosen;
   } catch {
     // Fall through to the default answer.
   }
-  return defaultBlockedResponse(request);
+  return fallback;
 }

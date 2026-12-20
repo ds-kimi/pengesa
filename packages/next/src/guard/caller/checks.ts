@@ -1,5 +1,6 @@
-import { blockedError, ENGINE_RULES, PengesaError } from '@pengesa/core';
+import { blockedError, ENGINE_RULES, PengesaError, rateLimitedError } from '@pengesa/core';
 import type { GuardSession } from '../../scope/types.ts';
+import type { GuardLimiter } from './limit.ts';
 import { refusedOrigin } from './origin.ts';
 
 export interface CallerChecks {
@@ -7,7 +8,7 @@ export interface CallerChecks {
   origin?: boolean;
   /** Hosts besides the request's own that may post to this guard. */
   allowedOrigins?: readonly string[] | undefined;
-  limiter?: ((session: GuardSession) => Promise<boolean>) | undefined;
+  limiter?: GuardLimiter | undefined;
   auth?: (() => boolean | Promise<boolean>) | undefined;
 }
 
@@ -19,8 +20,8 @@ export interface CallerChecks {
 export async function checkCaller(session: GuardSession, checks: CallerChecks): Promise<void> {
   if (checks.origin !== false && refusedOrigin(session, checks.allowedOrigins))
     throw blockedError(ENGINE_RULES.origin.id, 'request from another site');
-  if (checks.limiter && (await checks.limiter(session)))
-    throw blockedError(ENGINE_RULES.rateLimit.id, 'too many calls');
+  const retry = await checks.limiter?.(session);
+  if (retry) throw rateLimitedError(ENGINE_RULES.rateLimit.id, retry);
   if (checks.auth && !(await checks.auth()))
     throw new PengesaError('PENGESA_UNAUTHORIZED', 'Refused by the auth check of the guard');
 }

@@ -52,7 +52,12 @@ export function createWithPengesa(inspected: () => boolean): WithPengesa {
           .then((like) => engine.inspect(like))
           .catch(() => undefined);
         if (decision?.action === 'block')
-          return blockedFetchResponse(request, decision.blockedBy?.ruleId, options.blockResponse);
+          return blockedFetchResponse(
+            request,
+            decision.blockedBy?.ruleId,
+            options.blockResponse,
+            decision.blockedBy?.retry,
+          );
       }
       // `await` unwraps a promise R, which the declared type says as `Awaited<R>`.
       return (handler ? await handler(request, ...rest) : undefined) as never;

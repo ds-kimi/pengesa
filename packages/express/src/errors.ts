@@ -26,6 +26,6 @@ export function pengesaErrors(): ErrorMiddleware {
     if (res.writableEnded) return;
     // Part of the page went out before the block: a 403 cannot follow it.
     if (res.headersSent) return next(error);
-    respondBlocked(createContext(req, res), ruleIdOf(error));
+    respondBlocked(createContext(req, res), { ruleId: ruleIdOf(error) });
   };
 }

@@ -5,7 +5,13 @@ export {
   type BlockResponder,
   blockedResponse,
   defaultBlockedResponse,
-} from './blocked.ts';
+} from './answer/blocked.ts';
+export {
+  type RateLimitRetry,
+  rateLimitedError,
+  rateLimitHeaders,
+  retryOf,
+} from './answer/limited.ts';
 export { type Action, ALLOW, actionFor, type Decision, decide, type Finding } from './decision.ts';
 export { createRuleContext, type EvaluateOptions, evaluateRules, toFinding } from './evaluate.ts';
 export {

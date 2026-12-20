@@ -90,10 +90,22 @@ The second argument. On Node adapters (`pengesa/next` `register`,
 | `store` | memory | Rate-limit counters. See [stores](rate-limit-stores.md). |
 | `rules` | the default pack | Replaces the rule list. Rarely needed. |
 | `hooks` | all on | `{ dispatch, childProcess, outbound, fs }`, each `false` to leave that part of Node alone. |
-| `blockResponse` | JSON or HTML 403 | Chooses the answer to a blocked request. |
+| `blockResponse` | JSON or HTML 403 (429 on a rate limit) | Chooses the answer to a blocked request. It receives the `status` and `responseHeaders` pengesa would use; return `undefined` to keep them. |
 | `log` | `console.log` | Where the start-up line goes; `false` for none. |
 | `status` | dev only | File `pengesa doctor` reads. In production set `PENGESA_STATUS_FILE` to opt in. |
 | `onError` | `console.error` | Internal errors (pengesa failed open) and sink failures. |
+
+## Rate-limit answer
+
+A request refused by `ratelimit` (in `rateLimits` or a guard's `rateLimit`)
+gets **429**, not 403, with:
+
+- `Retry-After`: seconds until the window frees a slot, rounded up;
+- `RateLimit-Policy: <limit>;w=<window seconds>` and
+  `RateLimit: limit=<n>, remaining=0, reset=<seconds>` (IETF draft headers).
+
+Every other block keeps 403. A server action has no response to carry them:
+it throws the block as before, with a `retry` field on the error.
 
 ## Environment
 

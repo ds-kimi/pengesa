@@ -54,9 +54,7 @@ export function handleStream(
   if (!runtime || !context) return emit();
   if (!runtime.inspectsRequests) return runWithContext(context, emit);
   const started = context;
-  inspectThenEmit(runtime, context, emit, (ruleId) =>
-    respondStreamBlocked(stream, started, ruleId),
-  );
+  inspectThenEmit(runtime, context, emit, (cause) => respondStreamBlocked(stream, started, cause));
   return true;
 }
 

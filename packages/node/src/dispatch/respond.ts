@@ -1,6 +1,13 @@
 import type { ServerResponse } from 'node:http';
 import type { ServerHttp2Stream } from 'node:http2';
-import { blockedResponse } from '@pengesa/core';
+import { blockedResponse, type RateLimitRetry } from '@pengesa/core';
+
+/** What decided a block: its rule, and a rate limit's retry. */
+export interface BlockCause {
+  ruleId: string | undefined;
+  retry?: RateLimitRetry | undefined;
+}
+
 import type { RequestContext } from '../context/context.ts';
 import { getRuntime } from '../runtime/runtime.ts';
 import { makeInert } from './inert.ts';
@@ -11,29 +18,30 @@ function headerOf(context: RequestContext, name: string): string | undefined {
 }
 
 /** What a blocked request is answered with: the default page or `blockResponse`. */
-function answerFor(context: RequestContext, ruleId: string | undefined) {
+function answerFor(context: RequestContext, { ruleId, retry }: BlockCause = { ruleId: undefined }) {
   const path = (context.head.url.split('?')[0] ?? '/').replace(/^[a-z]+:\/\/[^/]*/i, '') || '/';
   return blockedResponse(
-    { path, headers: { get: (name) => headerOf(context, name) }, ruleId },
+    { path, headers: { get: (name) => headerOf(context, name) }, ruleId, retry },
     getRuntime()?.blockResponse,
   );
 }
 
 /**
  * Answers a blocked request and closes the response for good: JSON for API
- * clients, a short page for browsers, or what `blockResponse` chose.
+ * clients, a short page for browsers, 429 with retry headers on a rate limit, or what `blockResponse` chose.
  * Returns false when the response has already started, in which case
  * nothing is written.
  */
-export function respondBlocked(context: RequestContext, ruleId: string | undefined): boolean {
+export function respondBlocked(context: RequestContext, cause?: BlockCause): boolean {
   const res: ServerResponse | undefined = context.res;
   if (!res || res.headersSent || res.writableEnded || res.destroyed) return false;
-  const answer = answerFor(context, ruleId);
+  const answer = answerFor(context, cause);
   for (const name of res.getHeaderNames()) res.removeHeader(name);
   res.statusCode = answer.status;
   res.setHeader('content-type', answer.contentType);
   res.setHeader('cache-control', 'no-store');
   res.setHeader('connection', 'close');
+  for (const [name, value] of Object.entries(answer.headers ?? {})) res.setHeader(name, value);
   res.end(answer.body);
   makeInert(res);
   return true;
@@ -46,11 +54,12 @@ export function respondBlocked(context: RequestContext, ruleId: string | undefin
 export function respondStreamBlocked(
   stream: ServerHttp2Stream,
   context: RequestContext,
-  ruleId: string | undefined,
+  cause?: BlockCause,
 ): boolean {
   if (stream.headersSent || stream.destroyed || stream.closed) return false;
-  const answer = answerFor(context, ruleId);
+  const answer = answerFor(context, cause);
   stream.respond({
+    ...answer.headers,
     ':status': answer.status,
     'content-type': answer.contentType,
     'cache-control': 'no-store',

@@ -37,7 +37,7 @@ function refusedResponse(scope: Scope, request: Request, error: unknown): Respon
   if (refusal.code === 'PENGESA_UNAUTHORIZED') return json(401, { error: 'unauthorized' });
   if (refusal.code === 'PENGESA_INVALID_INPUT')
     return json(400, { error: 'invalid input', issues: refusal.issues ?? [] });
-  return scope.blocked(request, refusal.ruleId);
+  return scope.blocked(request, refusal.ruleId, refusal.retry);
 }
 
 export type GuardRoute = <C, R, S extends StandardSchema | undefined = undefined>(

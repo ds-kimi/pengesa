@@ -17,14 +17,21 @@ let app: TestApp;
 
 beforeAll(async () => {
   app = await startApp(
-    { mode: 'block' },
-    { '/ok': (_req, res) => void res.end('ok') },
+    { mode: 'block', rateLimits: [{ id: 'tight', path: '/limited', limit: 1, window: '1m' }] },
+    { '/ok': (_req, res) => void res.end('ok'), '/limited': (_req, res) => void res.end('ok') },
     {
       rules: [refuseBad],
-      blockResponse: (request) =>
-        request.headers.get('x-custom')
+      blockResponse: (request) => {
+        if (request.headers.get('x-echo'))
+          return {
+            status: request.status ?? 0,
+            contentType: 'text/plain',
+            body: `${request.status} ${request.responseHeaders?.['retry-after']}`,
+          };
+        return request.headers.get('x-custom')
           ? { status: 451, contentType: 'text/plain', body: `custom ${request.ruleId}` }
-          : undefined,
+          : undefined;
+      },
     },
   );
 });
@@ -55,6 +62,27 @@ describe('answer to a blocked request', () => {
     const res = await fetch(`${app.server.url}/bad`, { headers: { 'x-custom': '1' } });
     expect(res.status).toBe(451);
     expect(await res.text()).toBe('custom test.bad');
+  });
+
+  it('is 429 with retry headers on a rate limit', async () => {
+    const url = `${app.server.url}/limited`;
+    expect((await fetch(url)).status).toBe(200);
+    const res = await fetch(url, { headers: { accept: 'application/json' } });
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(res.headers.get('ratelimit-policy')).toBe('1;w=60');
+    expect(res.headers.get('ratelimit')).toMatch(/^limit=1, remaining=0, reset=\d+$/);
+    expect(await res.json()).toEqual({ error: 'too many requests', code: 'PENGESA_BLOCKED' });
+    const page = await fetch(url, { headers: { accept: 'text/html' } });
+    expect(await page.text()).toContain('429 Too Many Requests');
+  });
+
+  it('hands blockResponse the status and headers it would have used', async () => {
+    const res = await fetch(`${app.server.url}/limited`, { headers: { 'x-echo': '1' } });
+    expect(res.status).toBe(429);
+    expect(await res.text()).toMatch(/^429 \d+$/);
+    const other = await fetch(`${app.server.url}/bad`, { headers: { 'x-echo': '1' } });
+    expect(await other.text()).toBe('403 undefined');
   });
 
   it('leaves other requests alone', async () => {

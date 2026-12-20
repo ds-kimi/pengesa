@@ -44,5 +44,6 @@ export async function rateLimitFinding(
   return toFinding(checks.config, ENGINE_RULES.rateLimit, {
     reason: `rate limit "${hit.id}" exceeded: ${Math.ceil(hit.count)} requests for ${hit.limit} per ${hit.windowMs} ms`,
     key: hit.id,
+    retry: { limit: hit.limit, windowMs: hit.windowMs, resetMs: hit.resetMs },
   });
 }
