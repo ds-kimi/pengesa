@@ -12,5 +12,8 @@
   {"id": "prod-x-120", "layer": "context", "idea": "the attack only in the upgrade URL, read back from the handshake request inside a message handler", "outcome": "fixed", "test": "packages/node/test/hardening/websocket.test.ts"},
   {"id": "prod-x-121", "layer": "context", "idea": "the message split in two fragments, sent as a binary frame, or padded to 200 kB (64-bit length)", "outcome": "fixed", "test": "packages/node/test/hardening/websocket.test.ts"},
   {"id": "prod-x-122", "layer": "context", "idea": "the message compressed with permessage-deflate: not inflated, reported under input.untracked", "outcome": "caught", "test": "packages/node/test/hardening/websocket.test.ts"},
-  {"id": "prod-x-123", "layer": "context", "idea": "a non-WebSocket upgrade whose socket data listener runs the query with the handshake's value", "outcome": "fixed", "test": "packages/node/test/hardening/websocket.test.ts"}
+  {"id": "prod-x-123", "layer": "context", "idea": "a non-WebSocket upgrade whose socket data listener runs the query with the handshake's value", "outcome": "fixed", "test": "packages/node/test/hardening/websocket.test.ts"},
+  {"id": "prod-x-124", "layer": "context", "idea": "structural gaps F7: an http2 server answering with the core stream event inlines a value of :path; no context, dispatch never seen", "outcome": "fixed", "test": "packages/node/test/hardening/http2-stream.test.ts"},
+  {"id": "prod-x-125", "layer": "context", "idea": "the same stream API with the value in the stream body, read with data and end listeners", "outcome": "fixed", "test": "packages/node/test/hardening/http2-stream.test.ts"},
+  {"id": "prod-x-126", "layer": "context", "idea": "a request-layer rule on a raw h2 server: the stream is answered :status 403 before the handler sees it", "outcome": "fixed", "test": "packages/node/test/hardening/http2-stream.test.ts"}
 ]
