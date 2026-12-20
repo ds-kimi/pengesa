@@ -1,0 +1,23 @@
+{
+  "name": "@pengesa/koa",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Koa adapter.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@pengesa/core": "workspace:*",
+    "@pengesa/node": "workspace:*",
+    "@pengesa/rules": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/koa": "3.0.6",
+    "koa": "3.3.1",
+    "koa2": "npm:koa@2.16.4"
+  }
+}

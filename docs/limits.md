@@ -313,6 +313,11 @@ The check is built so that a value the application escaped correctly is never re
 - **The configuration of the first install wins.** A preload file (`node --import ./pengesa.mjs`) installs first; `pengesa(config)` in the app then keeps that installation and does not read its own `config`.
 - **NestJS on Fastify** is documented but not covered by a test.
 
+## Koa adapter
+
+- **Middleware mounted before `pengesa()`** that reaches a sink still blocks with a 403, but the block escapes to Koa: its `error` event fires and the default handler logs it. The same happens with a preload file and no `app.use(pengesa())`.
+- **A block after part of the body was streamed** cannot become a 403; it goes on to Koa as an error.
+
 ## Hono adapter and the Fetch entry
 
 Where each build has been run:

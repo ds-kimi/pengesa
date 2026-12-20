@@ -4,7 +4,7 @@ import { defineConfig } from 'tsdown';
 // stay external. The published package has no runtime dependencies.
 // Platform is neutral so nothing Node-specific is injected into the Edge
 // entries; Node code always imports builtins with the `node:` prefix.
-const external = [/^node:/, 'next', /^next\//, 'express', 'fastify', 'hono', /^hono\//];
+const external = [/^node:/, 'next', /^next\//, 'express', 'fastify', 'hono', /^hono\//, 'koa'];
 
 export default defineConfig([
   {
@@ -19,6 +19,7 @@ export default defineConfig([
       node: 'src/node.ts',
       express: 'src/express.ts',
       fastify: 'src/fastify.ts',
+      koa: 'src/koa.ts',
       ai: 'src/ai.ts',
     },
     format: ['esm', 'cjs'],

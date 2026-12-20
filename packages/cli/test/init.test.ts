@@ -108,6 +108,21 @@ describe('pengesa init on a Node server', () => {
     expect(stdout).not.toContain('npm install pengesa');
   });
 
+  it('detects Koa and writes the same preload file', async () => {
+    const root = project({
+      'package.json': json({
+        type: 'module',
+        scripts: { start: 'node app.js' },
+        dependencies: { koa: '^3.0.0', pengesa: '^1.0.0' },
+      }),
+      ...installed('koa', '3.3.1'),
+    });
+    const { stdout } = await cli(root, 'init');
+    expect(stdout).toContain('Koa 3.3.1, npm, JavaScript');
+    expect(snapshotFiles(root)['pengesa.mjs']).toContain("install({ mode: 'monitor' });");
+    expect(stdout).toContain('"start": "node --import ./pengesa.mjs app.js"');
+  });
+
   it('fails without a package.json', async () => {
     const { code, stderr } = await cli(project({}), 'init');
     expect(code).toBe(1);

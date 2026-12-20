@@ -1,0 +1,13 @@
+{
+  "name": "pengesa-example-koa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "13.2.0",
+    "koa": "3.3.1",
+    "pengesa": "file:../../packages/pengesa"
+  }
+}

@@ -8,6 +8,7 @@ const LABELS: Record<string, string> = {
   express: 'Express',
   fastify: 'Fastify',
   hono: 'Hono',
+  koa: 'Koa',
   node: 'Node',
 };
 

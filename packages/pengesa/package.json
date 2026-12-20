@@ -10,6 +10,7 @@
     "express",
     "fastify",
     "hono",
+    "koa",
     "sql-injection",
     "ssrf"
   ],
@@ -122,6 +123,16 @@
         "default": "./dist/fastify.cjs"
       }
     },
+    "./koa": {
+      "import": {
+        "types": "./dist/koa.d.ts",
+        "default": "./dist/koa.js"
+      },
+      "require": {
+        "types": "./dist/koa.d.cts",
+        "default": "./dist/koa.cjs"
+      }
+    },
     "./ai": {
       "import": {
         "types": "./dist/ai.d.ts",
@@ -151,7 +162,8 @@
     "next": ">=15.0.0",
     "express": ">=4.0.0",
     "fastify": ">=4.0.0",
-    "hono": ">=4.0.0"
+    "hono": ">=4.0.0",
+    "koa": ">=2.0.0"
   },
   "peerDependenciesMeta": {
     "next": {
@@ -165,6 +177,9 @@
     },
     "hono": {
       "optional": true
+    },
+    "koa": {
+      "optional": true
     }
   },
   "devDependencies": {
@@ -176,6 +191,7 @@
     "@pengesa/express": "workspace:*",
     "@pengesa/fastify": "workspace:*",
     "@pengesa/hono": "workspace:*",
+    "@pengesa/koa": "workspace:*",
     "@pengesa/ai": "workspace:*",
     "@pengesa/cli": "workspace:*",
     "tsdown": "0.23.11"

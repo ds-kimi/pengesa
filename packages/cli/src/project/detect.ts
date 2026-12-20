@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { type PackageManager, packageManagerOf } from './manager.ts';
 import { declares, installedVersion, type Manifest, readManifest } from './manifest.ts';
 
-export type Framework = 'next' | 'fastify' | 'express' | 'hono' | 'node';
+export type Framework = 'next' | 'fastify' | 'express' | 'hono' | 'koa' | 'node';
 
 export interface Project {
   root: string;
@@ -21,7 +21,7 @@ export interface Project {
 
 // Next first: a Next app may also list express for a custom server, and the
 // Next entry covers that server too.
-const FRAMEWORKS: readonly Framework[] = ['next', 'fastify', 'express', 'hono'];
+const FRAMEWORKS: readonly Framework[] = ['next', 'fastify', 'express', 'hono', 'koa'];
 
 /**
  * Where Next looks for `instrumentation.ts`: next to `app/` or `pages/`,
