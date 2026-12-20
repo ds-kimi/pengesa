@@ -39,6 +39,17 @@ describe('rate-limit answer', () => {
     expect(blockedResponse(base, undefined)).toMatchObject({ status: 403, headers: undefined });
   });
 
+  it('gives browsers a page that follows their colour scheme and leaks no rule', () => {
+    const browser = { get: (name: string) => (name === 'accept' ? 'text/html' : undefined) };
+    const base = { path: '/x', headers: browser, ruleId: 'sqli.sink' };
+    const page = blockedResponse(base, undefined).body;
+    expect(page).toContain('<meta name="color-scheme" content="light dark">');
+    expect(page).toContain('contact the site owner');
+    expect(page).not.toContain('sqli');
+    const limited = { limit: 1, windowMs: 1000, resetMs: 1 };
+    expect(blockedResponse({ ...base, retry: limited }, undefined).body).toContain('try again');
+  });
+
   it('lets a custom responder win, telling it the status and headers', () => {
     const retry = { limit: 1, windowMs: 1000, resetMs: 1500 };
     const seen: unknown[] = [];

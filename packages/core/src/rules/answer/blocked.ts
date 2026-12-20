@@ -33,15 +33,22 @@ export type BlockResponder = (request: BlockedRequest) => BlockedResponse | unde
 function page(title: string, text: string): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>${title}</title>
-<meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark"></head>
+<body style="font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem">
 <h1>${title}</h1><p>${text}</p>
 </body></html>
 `;
 }
 
-const FORBIDDEN = page('403 Forbidden', 'This request was refused for security reasons.');
-const LIMITED = page('429 Too Many Requests', 'Too many requests. Try again later.');
+const FORBIDDEN = page(
+  '403 Forbidden',
+  'This request was refused for security reasons. If you think that is a mistake, contact the site owner.',
+);
+const LIMITED = page(
+  '429 Too Many Requests',
+  'Too many requests in a short time. Wait a little, then try again.',
+);
 
 /**
  * True when the client is a program rather than a browser page. A server

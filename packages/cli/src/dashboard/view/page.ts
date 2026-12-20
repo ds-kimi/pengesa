@@ -15,9 +15,9 @@ function chips(filter: Filter): Html {
   if (!set.length) return html``;
   const links = set.map(
     ([key, value]) =>
-      html`<a href="${linkTo(filter, { [key]: undefined })}" title="Remove">${key}: ${value} ×</a>`,
+      html`<a href="${linkTo(filter, { [key]: undefined })}" aria-label="Remove filter ${key}: ${value}">${key}: ${value} ×</a>`,
   );
-  return html`<nav class="filters">${links}<a href="/">clear all</a></nav>`;
+  return html`<nav class="filters">${links}<a href="/">Clear filters</a></nav>`;
 }
 
 /** The part of the page that live updates replace. */
@@ -31,7 +31,7 @@ export function renderMain(
   const stats = summarize(plain);
   return html`${chips(filter)}${cards(stats, filter)}
     <div class="grid">${activity(plain)}${topList('Top rules', stats.rules, 'rule', filter)}${topList('Top sources', stats.sources, 'ip', filter)}</div>
-    ${routesPanel(routes)}${timeline(events)}`;
+    ${routesPanel(routes)}${timeline(events, Object.values(filter).some(Boolean))}`;
 }
 
 /** The whole page. `sources` says where events come from, shown in the header. */
@@ -45,7 +45,7 @@ export function renderPage(
   return html`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>pengesa dashboard</title>
 <style nonce="${nonce}">${raw(STYLE)}</style></head>
-<body><header><h1>pengesa</h1><span class="muted">${sources} · ${VERSION}</span><span class="live">connecting</span></header>
+<body><header><h1>pengesa</h1><span class="muted">${sources} · ${VERSION}</span><span class="live" role="status">connecting</span></header>
 <main>${renderMain(all, filter, routes)}</main>
 <script nonce="${nonce}">${raw(SCRIPT)}</script></body></html>`.html;
 }

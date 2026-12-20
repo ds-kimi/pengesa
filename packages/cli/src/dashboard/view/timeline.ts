@@ -45,10 +45,15 @@ function row({ id, event }: StoredEvent): Html {
   </details>`;
 }
 
+function empty(filtered: boolean): Html {
+  if (filtered)
+    return html`<p class="empty">No events match these filters. <a href="/">Clear filters</a></p>`;
+  return html`<p class="empty">No events yet. Each request pengesa flags or blocks shows up here as it happens.</p>`;
+}
+
 /** Newest first, each row opening on its findings, matched values and allow snippet. */
-export function timeline(events: readonly StoredEvent[]): Html {
-  if (!events.length)
-    return html`<p class="empty">No events match. Attacks show up here as they happen.</p>`;
+export function timeline(events: readonly StoredEvent[], filtered = false): Html {
+  if (!events.length) return empty(filtered);
   const shown = events.slice(-SHOWN).reverse();
   const more = events.length - shown.length;
   return html`<section class="timeline">${shown.map(row)}${more > 0 ? html`<p class="muted">${more} older events not shown.</p>` : ''}</section>`;

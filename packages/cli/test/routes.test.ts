@@ -61,12 +61,13 @@ describe('pengesa routes', () => {
 });
 
 describe('dashboard routes panel', () => {
-  it('renders routes escaped, sink routes first, and nothing without routes', () => {
+  it('renders routes escaped, sink routes first, and says when there are none', () => {
     const out = routesPanel(ROUTES).html;
     expect(out).toContain('<h2>Routes</h2>');
     expect(out.indexOf('/users/:id')).toBeLessThan(out.indexOf('/health'));
     expect(out).toContain('&lt;b&gt;: number');
     expect(out).not.toContain('<b>');
-    expect(routesPanel([]).html).toBe('');
+    expect(out).toContain('<td class="num">9</td>');
+    expect(routesPanel([]).html).toContain('No routes served yet');
   });
 });
