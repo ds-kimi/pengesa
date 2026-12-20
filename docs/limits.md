@@ -2,7 +2,7 @@
 
 What pengesa does not do, and where the things it does stop working. Each limit of the SQL check below is pinned by a test, so a change in behaviour is noticed. The attempts that led to this list are in [`bypass-log.md`](bypass-log.md).
 
-This file covers what exists today: the request context on a Node server, the SQL check (Postgres through `pg` and postgres.js, MySQL through `mysql2` and `mysql`, SQLite through `better-sqlite3`, `sqlite3` and `node:sqlite`), the check of MongoDB filters through `mongodb`, the hooks on `child_process`, on outbound connections and on `fs`, `guardJob()` and `untrusted()` for values that come back from storage, and the detectors for HTML, templates, prototype pollution and JNDI lookups, which no hook calls yet. It grows with every sink.
+This file covers what exists today: the request context on a Node server, the SQL check (Postgres through `pg` and postgres.js, MySQL through `mysql2` and `mysql`, SQLite through `better-sqlite3`, `sqlite3`, `node:sqlite` and `@libsql/client`, Neon through `@neondatabase/serverless`), the check of MongoDB filters through `mongodb`, the hooks on `child_process`, on outbound connections and on `fs`, `guardJob()` and `untrusted()` for values that come back from storage, and the detectors for HTML, templates, prototype pollution and JNDI lookups, which no hook calls yet. It grows with every sink.
 
 ## Out of scope
 
@@ -107,6 +107,8 @@ Two tokens are enough to be reported: `1 OR`, `id--`, `1)`.
 | `mysql` | `Connection` (so pools and clusters too) | a connection, a pool or a cluster | `query` |
 | `better-sqlite3` | `Database` | the database | `prepare`, `exec`, `pragma` |
 | `sqlite3` | `Database` | the database | `prepare`, `run`, `get`, `all`, `each`, `map`, `exec` |
+| `@libsql/client` | the client and transaction classes of every transport (file, HTTP, WebSocket), both builds | a client (and the transactions it opens) | `execute`, `batch`, `executeMultiple`, `migrate` |
+| `@neondatabase/serverless` | `Pool`, `Client`, the query promise of `neon()`, both builds | a `Pool` or `Client` (as `pg`), or the `sql` of `neon()` | `query`; `neon()` queries when awaited |
 | `node:sqlite` | `DatabaseSync`, on Node 26 and later | the `DatabaseSync` | `prepare`, `exec` |
 | `mongodb` | `Collection` | a `MongoClient`, a `Db` or a `Collection` | the filter, pipeline and update of the read, update and delete methods |
 
@@ -121,7 +123,8 @@ Two tokens are enough to be reported: `1 OR`, `id--`, `1)`.
 - **MongoDB.** Inserted documents and the replacement of `replaceOne` are not checked. `bulkWrite` operations are walked as one filter. Commands sent with `db.command()` and `runCommand` are not hooked.
 - **Values read back from storage** and marked with `untrusted()`, in a request or in a `guardJob()`, are checked by every hook in this table, under `sqli.sink` and `nosqli.sink`. Each driver is tried with the reviewer's case: in `pnpm test` the two SQLite drivers against real databases and the others at their own boundary (`packages/node/test/hardening/second-order.test.ts`), and in `pnpm test:e2e` `pg`, postgres.js, `mysql2` and `mongodb` against Postgres 17, MySQL 8.4 and MongoDB 8 in Docker.
 - **`mysql` and `sqlite3`.** The classic `mysql` fills `?` on the client like `mysql2`, and the check reads the text before that; it is taken with backslash escapes on, the server default, since the driver does not report `NO_BACKSLASH_ESCAPES`. `sqlite3` statements are checked when a `Database` method receives the SQL; `new sqlite3.Statement(db, sql)` called directly is not hooked. Both run in `pnpm test` (`sqlite3` in process) and `pnpm test:e2e` (`mysql` against MySQL 8.4 with `mysql_native_password`, which the driver needs).
-- **Not hooked at all:** `mariadb`, `@libsql/client`, `@neondatabase/serverless`, `@vercel/postgres`, `oracledb`, `tedious`, Redis clients, and any database reached over HTTP.
+- **`@libsql/client` and `@neondatabase/serverless`.** `@libsql/client` is run in `pnpm test` in local file mode; its HTTP and WebSocket classes are patched the same way but were not run against a server. A Neon proxy cannot run here: `neon()` is tested with a fake fetch endpoint (a blocked query sends nothing) and `Pool` up to the point where it connects, so neither was run against a real Neon or Postgres (unverified). Queries passed to `sql.transaction([...])` of `neon()` are sent without being awaited one by one and are not checked; `Pool` and `Client` transactions are.
+- **Not hooked at all:** `mariadb`, `@vercel/postgres`, `oracledb`, `tedious`, Redis clients, and any database reached over HTTP.
 
 ## MySQL and SQLite specifics
 
@@ -370,7 +373,7 @@ In block mode the query is not sent, the command is not started, the file is not
 
 The application sees an error with `code: 'PENGESA_BLOCKED'`, delivered the way the call reports its own failures:
 
-- a query: through the callback, or as a rejected promise. `mysql2` without a callback throws at the call, as do `better-sqlite3` and `node:sqlite`, which are synchronous. A `mysql` query without a callback emits `error`. `sqlite3` without a callback, and its `prepare`, throw at the call. A postgres.js query rejects where it is awaited. MongoDB methods reject, except `find`, `aggregate` and `watch`, which return a cursor and throw instead;
+- a query: through the callback, or as a rejected promise. `mysql2` without a callback throws at the call, as do `better-sqlite3` and `node:sqlite`, which are synchronous. A `mysql` query without a callback emits `error`. `@libsql/client` and `neon()` queries reject. `sqlite3` without a callback, and its `prepare`, throw at the call. A postgres.js query rejects where it is awaited. MongoDB methods reject, except `find`, `aggregate` and `watch`, which return a cursor and throw instead;
 - `child_process`: thrown at the call, for the callback forms too, because they return a `ChildProcess` and there is none to return. Node throws from the same functions for an argument it refuses. The promise forms of `util.promisify` reject;
 - `fs`: through the callback, as a rejected promise from `fs/promises`, thrown by the `Sync` functions and by `createReadStream` and `createWriteStream`;
 - a connection: as the `error` event of the socket, which `http.request` passes on as the `error` of the request and `fetch` as `TypeError: fetch failed` with the error in `cause`. `isBlockedError()` looks at both.
