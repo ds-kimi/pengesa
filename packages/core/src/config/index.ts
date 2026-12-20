@@ -1,4 +1,5 @@
 export type { Env } from './env.ts';
+export { allowIpWarnings } from './lists.ts';
 export { resolveConfig } from './resolve.ts';
 export {
   type AllowEntry,

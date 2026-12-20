@@ -32,7 +32,7 @@ const config: PengesaConfig = {
 |---|---|---|
 | `mode` | `'monitor'` | `monitor` reports and blocks nothing. `block` blocks on **stable** rules, and on any rule set to `'block'` in `rules`. `off` does nothing. |
 | `rules` | `{}` | Per-rule setting by id: `'off'`, `'monitor'` or `'block'`. A rule set to `'block'` blocks in monitor mode too. |
-| `allow` | `[]` | Skip rules for matching requests. Each entry has `path`, `ip` and `rules`; every field given must match. Without `rules`, every rule is skipped there, so name them. |
+| `allow` | `[]` | Skip rules for matching requests. Each entry has `path`, `ip` and `rules`; every field given must match. Without `rules`, every rule is skipped there, so name them. An entry with `ip` needs `trustProxy` behind a proxy, or it matches every client through the proxy; pengesa warns at startup and in `doctor`. |
 | `deny.ips` | `[]` | Addresses or CIDR ranges refused under the stable rule `ip.deny`. |
 | `trustProxy` | `false` | How many proxies in front of the app may set `X-Forwarded-For`: `false`, a count, `true` (any), or a list of proxy addresses. See below. |
 | `rateLimits` | `[]` | Fixed-window limits per client address, under the stable rule `ratelimit`. `window` is milliseconds or `'30s'`, `'1m'`, `'1h'`. |

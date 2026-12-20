@@ -1,6 +1,6 @@
 import { PengesaError } from '../errors.ts';
 import { applyEnvMode, type Env } from './env.ts';
-import { readAllow, readDeny, readTrustProxy } from './lists.ts';
+import { allowIpWarnings, readAllow, readDeny, readTrustProxy } from './lists.ts';
 import { readRateLimits } from './ratelimits.ts';
 import {
   DEFAULT_MAX_BODY_BYTES,
@@ -82,6 +82,6 @@ export function resolveConfig(input: PengesaConfig = {}, env?: Env): ResolvedCon
       `Invalid pengesa config:\n  - ${problems.join('\n  - ')}`,
     );
   }
-  const warnings: string[] = [];
+  const warnings = allowIpWarnings(config.allow, config.trustProxy);
   return { ...applyEnvMode(mode, env, warnings), ...config, warnings };
 }

@@ -20,5 +20,6 @@
   {"id": "prod-x-128", "layer": "sink", "idea": "fs.globSync with a fixed pattern and a cwd built from the request that climbs", "outcome": "fixed", "test": "packages/node/test/fs.test.ts"},
   {"id": "prod-x-129", "layer": "sink", "idea": "fs.mkdtemp / fs.readlink with a prefix or link path that climbs out of the directory", "outcome": "fixed", "test": "packages/node/test/fs.test.ts"},
   {"id": "prod-x-130", "layer": "sink", "idea": "an ORM with its own nested copy of pg next to the app copy: only the app copy is called, the report no longer says plain active", "outcome": "fixed", "test": "packages/node/test/driver-copies.test.ts"},
-  {"id": "prod-x-131", "layer": "sink", "idea": "an injection through the nested pg copy is checked, and the report is plain once both copies are called", "outcome": "fixed", "test": "packages/node/test/driver-copies.test.ts"}
+  {"id": "prod-x-131", "layer": "sink", "idea": "an injection through the nested pg copy is checked, and the report is plain once both copies are called", "outcome": "fixed", "test": "packages/node/test/driver-copies.test.ts"},
+  {"id": "prod-x-132", "layer": "config", "idea": "an allow entry by ip with no rules while trustProxy is off: behind a proxy it skips every rule for every client; now a startup and doctor warning", "outcome": "fixed", "test": "packages/core/test/config.test.ts"}
 ]

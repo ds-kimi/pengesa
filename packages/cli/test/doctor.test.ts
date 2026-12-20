@@ -87,6 +87,15 @@ describe('pengesa doctor', () => {
     );
   });
 
+  it('warns about an allow entry by ip while trustProxy is off', async () => {
+    const config = { allow: [{ ip: '10.0.0.0/8' }] };
+    const off = await doctorWith(snapshot({ config }));
+    expect(off.stdout).toContain('WARN  allow[0] matches ip 10.0.0.0/8 but trustProxy is off');
+    expect(off.stdout).toContain('every rule, sink rules included, is skipped');
+    const trusted = await doctorWith(snapshot({ config, trustProxy: 1 }));
+    expect(trusted.stdout).not.toContain('allow[0]');
+  });
+
   it('reports the kill switch, the mode and the rate-limit store', async () => {
     const forced = await doctorWith(
       snapshot({ mode: 'monitor', forcedByEnv: true, rateLimits: 2 }),

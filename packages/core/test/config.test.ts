@@ -183,3 +183,17 @@ describe('parseDuration', () => {
     );
   });
 });
+
+describe('allow entries by ip', () => {
+  it('prod-x-132: warns when trustProxy is off, naming what is skipped', () => {
+    const all = resolveConfig({ allow: [{ ip: '10.0.0.0/8' }] }).warnings;
+    expect(all).toEqual([expect.stringContaining('every rule, sink rules included, is skipped')]);
+    const some = resolveConfig({ allow: [{ ip: '10.0.0.1', rules: ['sqli.request'] }] }).warnings;
+    expect(some[0]).toContain('rules sqli.request are skipped');
+  });
+
+  it('stays quiet with trustProxy set or with no ip', () => {
+    expect(resolveConfig({ allow: [{ ip: '10.0.0.1' }], trustProxy: 1 }).warnings).toEqual([]);
+    expect(resolveConfig({ allow: [{ path: '/health' }] }).warnings).toEqual([]);
+  });
+});
