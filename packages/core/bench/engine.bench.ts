@@ -16,9 +16,18 @@ const probe: Rule = {
   },
 };
 
+// Shaped like the probe rules, so a scan feeds the attack-wave tracker.
+const scan: Rule = {
+  id: 'probe.bench',
+  level: 'preview',
+  phase: 'request',
+  description: 'matches a probe path',
+  check: (req) => (req.path.endsWith('/.env') ? { reason: 'probe' } : null),
+};
+
 const engine = createEngine(
   { mode: 'block', rateLimits: [{ id: 'api', path: '/api/**', limit: 1_000_000, window: '1m' }] },
-  { env: {}, rules: [probe, { ...probe, id: 'bench.body', phase: 'body' }], sinks: [] },
+  { env: {}, rules: [probe, { ...probe, id: 'bench.body', phase: 'body' }, scan], sinks: [] },
 );
 
 const headers = {
@@ -57,6 +66,17 @@ const encodedAttack = {
 // The budgets below are set against a laptop. A shared CI runner measures
 // three to six times slower (docs/benchmarks.md), so CI holds them at three
 // times their value: a change that doubles a cost still fails there.
+let scanned = 0;
+// A scan from many addresses at once: every request reaches the wave tracker.
+const scanProbe = () => {
+  scanned++;
+  return {
+    ...normalGet,
+    url: `/site${scanned & 1023}/.env`,
+    socketIp: `198.51.${(scanned >> 8) & 255}.${scanned & 255}`,
+  };
+};
+
 const RUNNER = process.env.CI ? 3 : 1;
 
 // D5: the request layer must stay under 0.5 ms p99 on a normal request.
@@ -68,8 +88,10 @@ describe('request layer', () => {
       bench('normal GET, full inspection', () => engine.inspect(normalGet)),
       bench('JSON POST, full inspection', () => engine.inspect(jsonPost)),
       bench('double-encoded attack, full inspection', () => engine.inspect(encodedAttack)),
+      bench('probe scan, wave tracking', () => engine.inspect(scanProbe())),
     );
     expect(result.get('normal GET, full inspection').latency.p99).toBeLessThan(P99_BUDGET_MS);
+    expect(result.get('probe scan, wave tracking').latency.p99).toBeLessThan(P99_BUDGET_MS);
   });
 
   test('building blocks', async ({ bench }) => {

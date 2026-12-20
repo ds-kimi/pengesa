@@ -15,6 +15,7 @@ import { compileAllow } from '../rules/allow.ts';
 import { ALLOW, type Decision } from '../rules/decision.ts';
 import { checkRule, type Phase, type Rule } from '../rules/rule.ts';
 import { runtimeProblems } from '../rules/startup.ts';
+import { WaveTracker } from '../waves/tracker.ts';
 import { web } from '../web.ts';
 import { type Inspector, inspectRequest, inspectUser, recordFailure } from './inspect.ts';
 import { checker } from './run.ts';
@@ -70,6 +71,7 @@ function buildInspector(config: ResolvedConfig, options: EngineOptions): Inspect
     denyUsers: new Set(config.denyUsers),
     limits: compileRateLimits(config.rateLimits),
     store: options.store ?? new MemoryStore(),
+    waves: new WaveTracker(),
     now: options.now ?? Date.now,
   };
 }

@@ -1,4 +1,5 @@
 import { PengesaError } from '../errors.ts';
+import { readWaves } from '../waves/config.ts';
 import { applyEnvMode, type Env } from './env.ts';
 import { readAllow, readDeny, readTrustProxy } from './network/lists.ts';
 import { ipWarnings, readRestrict } from './network/restrict.ts';
@@ -80,6 +81,7 @@ export function resolveConfig(input: PengesaConfig = {}, env?: Env): ResolvedCon
     rateLimits: readRateLimits(raw.rateLimits, problems),
     maxBodyBytes: readMaxBody(raw.body, problems),
     timeBudgetMs: readTimeBudget(raw.timeBudgetMs, problems),
+    waveBlockMs: readWaves(raw.waves, problems),
   };
   if (problems.length) {
     throw new PengesaError(

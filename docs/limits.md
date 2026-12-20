@@ -235,6 +235,15 @@ These rules look at the request alone. All of them are `preview`.
 - **`Google-Extended` and `Applebot-Extended` are robots.txt tokens**, not user agents those companies send; they stay in the group for crawlers that copy them, and `robots.txt` is the way to opt out of them.
 - **`/robots.txt` and `/.well-known/*` are never refused**, so a crawler can still read that it is not welcome.
 
+## Attack waves
+
+`wave.scan` counts probe findings per address in one process. Behind several
+instances each sees part of a scan, so a scan spread over enough instances
+never crosses the threshold, and a block from `waves.block` holds only where
+the wave was seen. Only the 10,000 most recently seen addresses are kept; a
+scan from more rotating addresses than that is not summarised. An address
+behind a proxy needs `trustProxy`, as for every address rule.
+
 ## The request layer only flags
 
 The rules that look at request values (`sqli.request`, `shell.request`, `nosqli.request`, `ssti.request`, `jndi.request`, `xss.request`, `path.request`, `proto.pollution`, `ssrf.request`) are `preview` and never block, in any mode, unless a rule is set to `block` by name. They are signatures: a post that quotes an attack is flagged like the attack, and an attack written to avoid the signatures is not flagged. The corpus shows both (see `corpus/` and the replay numbers in [`benchmarks.md`](benchmarks.md)). Do not set them to `block` on routes that accept prose or code.

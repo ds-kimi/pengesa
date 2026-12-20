@@ -76,6 +76,12 @@ export interface PengesaConfig {
   };
   /** Time after which request inspection gives up and allows. Default 20 ms. */
   timeBudgetMs?: number;
+  /**
+   * Attack waves (rule `wave.scan`). `block` refuses an address that ran a
+   * wave, in this instance only, for that long (`'10m'`), once `wave.scan`
+   * is set to `block`.
+   */
+  waves?: { block?: number | string };
 }
 
 export interface ResolvedRateLimit {
@@ -102,6 +108,8 @@ export interface ResolvedConfig {
   rateLimits: readonly ResolvedRateLimit[];
   maxBodyBytes: number;
   timeBudgetMs: number;
+  /** How long an address that ran an attack wave is refused; 0 when not set. */
+  waveBlockMs: number;
   /** Notes for the startup line, such as an ignored `PENGESA_MODE` value. */
   warnings: readonly string[];
 }
@@ -119,4 +127,5 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set([
   'rateLimits',
   'body',
   'timeBudgetMs',
+  'waves',
 ]);
