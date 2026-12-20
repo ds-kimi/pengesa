@@ -7,15 +7,18 @@ import type { Phase, Rule, RuleContext, RuleMatch } from './rule.ts';
 
 export interface EvaluateOptions {
   config: Pick<ResolvedConfig, 'mode' | 'rules' | 'forcedByEnv'>;
+  /** `deny.userAgents`, handed to the rules through their context. */
+  denyUserAgents?: readonly string[];
   skips: Skips;
   /** True once the time budget is spent; checked between rules. */
   overBudget(): boolean;
 }
 
 /** A rule context whose decoded variants are computed once per value. */
-export function createRuleContext(): RuleContext {
+export function createRuleContext(denyUserAgents: readonly string[] = []): RuleContext {
   const cache = new Map<string, readonly string[]>();
   return {
+    denyUserAgents,
     variants(value) {
       let found = cache.get(value);
       if (!found) {

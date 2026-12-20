@@ -228,6 +228,13 @@ These rules look at the request alone. All of them are `preview`.
 - **Paths match the canonical path**, as `allow` does, so `/x/..%2fadmin` is checked as `/admin`. A route the router reaches under another spelling than the decoded path (a framework that does not decode `%2f`) is restricted under the decoded one.
 - **It is a request-layer check.** It does not replace authentication on the restricted routes.
 
+## User-agent deny list
+
+- **A user agent is whatever the client writes.** `deny.userAgents` stops crawlers that announce themselves; a crawler sending a browser's user agent passes. It is a list you opt into, not bot detection: no reputation, no fingerprinting.
+- **Groups are substrings of the crawler's token**, kept short so new versions match (`GPTBot/1.3`). A browser or app user agent that happened to contain one would be refused; the benign corpus holds 30+ real browser and in-app user agents that match no group.
+- **`Google-Extended` and `Applebot-Extended` are robots.txt tokens**, not user agents those companies send; they stay in the group for crawlers that copy them, and `robots.txt` is the way to opt out of them.
+- **`/robots.txt` and `/.well-known/*` are never refused**, so a crawler can still read that it is not welcome.
+
 ## The request layer only flags
 
 The rules that look at request values (`sqli.request`, `shell.request`, `nosqli.request`, `ssti.request`, `jndi.request`, `xss.request`, `path.request`, `proto.pollution`, `ssrf.request`) are `preview` and never block, in any mode, unless a rule is set to `block` by name. They are signatures: a post that quotes an attack is flagged like the attack, and an attack written to avoid the signatures is not flagged. The corpus shows both (see `corpus/` and the replay numbers in [`benchmarks.md`](benchmarks.md)). Do not set them to `block` on routes that accept prose or code.

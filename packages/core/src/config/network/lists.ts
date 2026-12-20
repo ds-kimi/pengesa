@@ -4,6 +4,8 @@ import { checkPathPattern } from '../../request/paths.ts';
 import type { AllowEntry } from '../types.ts';
 import { isObject, isStringList, show } from '../values.ts';
 
+const DENY_KEYS = ['ips', 'users', 'userAgents'];
+
 function allowEntryProblems(entry: unknown, where: string): string[] {
   if (!isObject(entry)) return [`${where} must be an object with path, ip and/or rules`];
   const { path, ip, rules } = entry;
@@ -42,10 +44,13 @@ export function readDeny(raw: unknown, problems: string[]): string[] {
     problems.push('deny must be an object like { ips: [...] }');
     return [];
   }
-  const unknown = Object.keys(raw).filter((key) => key !== 'ips' && key !== 'users');
+  const unknown = Object.keys(raw).filter((key) => !DENY_KEYS.includes(key));
   if (unknown.length) problems.push(`deny has unknown keys: ${unknown.join(', ')}`);
   if (raw.users !== undefined && !isStringList(raw.users))
     problems.push(`deny.users must be a list of user ids (got ${show(raw.users)})`);
+  const agents = raw.userAgents;
+  if (agents !== undefined && (!isStringList(agents) || agents.some((a) => !a.trim())))
+    problems.push(`deny.userAgents must be a list of non-empty strings (got ${show(agents)})`);
   if (raw.ips === undefined) return [];
   if (!Array.isArray(raw.ips)) {
     problems.push('deny.ips must be a list');

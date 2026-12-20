@@ -35,6 +35,7 @@ const config: PengesaConfig = {
 | `allow` | `[]` | Skip rules for matching requests. Each entry has `path`, `ip` and `rules`; every field given must match. Without `rules`, every rule is skipped there, so name them. An entry with `ip` needs `trustProxy` behind a proxy, or it matches every client through the proxy; pengesa warns at startup and in `doctor`. |
 | `deny.ips` | `[]` | Addresses or CIDR ranges refused under the stable rule `ip.deny`. |
 | `deny.users` | `[]` | User ids refused under the stable rule `user.deny`, once `setUser` names them (Node). Checked when `setUser` runs and at every sink after it. |
+| `deny.userAgents` | `[]` | User agents refused under the stable rule `ua.deny`: case-insensitive substrings (`'badclient'`), or the named groups `'group:ai-crawlers'` (GPTBot, ClaudeBot, CCBot, PerplexityBot, Bytespider, Amazonbot, meta-externalagent, …) and `'group:seo-crawlers'` (AhrefsBot, SemrushBot, MJ12bot, DotBot, …). Only crawlers that announce themselves; `/robots.txt` and `/.well-known/*` are always served. An unknown group stops the app at startup. |
 | `restrict` | `[]` | Paths only some addresses may reach: `[{ path: '/admin/**', ips: ['10.0.0.0/8', 'fd00::/8'] }]`. A request to a matching path from an address outside `ips` is refused under the stable rule `ip.restrict`. Needs `trustProxy` behind a proxy; pengesa warns at startup and in `doctor`. |
 | `trustProxy` | `false` | How many proxies in front of the app may set `X-Forwarded-For`: `false`, a count, `true` (any), or a list of proxy addresses. See below. |
 | `rateLimits` | `[]` | Sliding-window limits, under the stable rule `ratelimit`. `window` is milliseconds or `'30s'`, `'1m'`, `'1h'`. `key` is what a request is counted under: `'ip'` (default), `'user'` (the id given to `setUser`, Node), or a function `(request) => string \| undefined`; `undefined` means not counted. `count: 'failures'` counts only responses of 400 or more (see below). |
@@ -49,7 +50,7 @@ by name. It is promoted in a later release, after it has run against the
 corpus and real traffic. So a patch release that adds a rule never starts
 blocking your traffic overnight.
 
-Stable today: `ip.deny`, `ip.restrict`, `user.deny`, `ratelimit`, `csrf.origin`. Every detection rule
+Stable today: `ip.deny`, `ip.restrict`, `ua.deny`, `user.deny`, `ratelimit`, `csrf.origin`. Every detection rule
 (`sqli.sink`, `shell.sink`, `path.sink`, `ssrf.sink`, `nosqli.sink`, the
 request rules, the CVE and probe rules) is preview.
 

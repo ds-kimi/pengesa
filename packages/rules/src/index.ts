@@ -1,4 +1,5 @@
 import { type Rule, VERSION } from '@pengesa/core';
+import { uaDeny } from './agents/ua-deny.ts';
 import { cveRules, type Versions } from './cve/index.ts';
 import { jndiRequest } from './injection/jndi.ts';
 import { nosqliRequest } from './injection/nosqli.ts';
@@ -41,7 +42,7 @@ export const injectionRules: readonly Rule[] = [
  * left out.
  */
 export function rulesFor(versions: Versions = {}): Rule[] {
-  return [...cveRules(versions), ...protocolRules, ...probeRules, ...injectionRules];
+  return [uaDeny, ...cveRules(versions), ...protocolRules, ...probeRules, ...injectionRules];
 }
 
 /**
@@ -51,6 +52,7 @@ export function rulesFor(versions: Versions = {}): Rule[] {
  * only to Next; elsewhere they would be flags about nothing.
  */
 export const serverRules: readonly Rule[] = [
+  uaDeny,
   ...protocolRules.filter((rule) => rule.id !== 'protocol.internal-header'),
   ...probeRules,
   ...injectionRules,
@@ -59,6 +61,8 @@ export const serverRules: readonly Rule[] = [
 /** The rules a default installation runs when it knows no versions. */
 export const defaultRules: readonly Rule[] = rulesFor();
 
+export { AGENT_GROUPS } from './agents/groups.ts';
+export { uaDeny } from './agents/ua-deny.ts';
 export {
   cveRules,
   type FlightScanner,

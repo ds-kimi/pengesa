@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { defaultRules } from '../src/index.ts';
 
 // The request layer as it ships: every rule of the default pack, a rate
-// limit and an allow list, on the requests an application mostly gets.
+// limit, an allow list, a restricted path and both user-agent groups, on the requests an application mostly gets.
 // The numbers quoted in docs/benchmarks.md come from this file.
 
 const engine = createEngine(
@@ -11,6 +11,8 @@ const engine = createEngine(
     mode: 'block',
     rateLimits: [{ id: 'api', path: '/api/**', limit: 1_000_000_000, window: '1m' }],
     allow: [{ path: '/health' }],
+    restrict: [{ path: '/admin/**', ips: ['10.0.0.0/8'] }],
+    deny: { userAgents: ['group:ai-crawlers', 'group:seo-crawlers'] },
   },
   { env: {}, rules: [...defaultRules], sinks: [] },
 );
