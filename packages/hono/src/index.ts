@@ -11,7 +11,7 @@ import type { HonoContext, HonoOptions, Middleware } from './shapes.ts';
 export type { BlockResponder, PengesaConfig } from '@pengesa/core';
 export { isBlockedError } from '@pengesa/core';
 export type { ClientAddress, Fetch } from '@pengesa/fetch';
-export { guard, guardJob, hookReport, untrusted } from '@pengesa/node';
+export { guard, guardJob, hookReport, setUser, untrusted } from '@pengesa/node';
 export { type ErrorHandler, pengesaErrors } from './errors.ts';
 export { engineVersion, part } from './part.ts';
 export type { HonoContext, HonoOptions, Middleware, Next } from './shapes.ts';

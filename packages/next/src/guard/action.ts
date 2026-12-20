@@ -1,13 +1,16 @@
 import { splitArgs } from '../scope/args.ts';
 import type { Scope } from '../scope/types.ts';
-import { checkCaller } from './caller/checks.ts';
+import { type AuthResult, checkCaller } from './caller/checks.ts';
 import { type GuardRateLimit, rateLimiter } from './caller/limit.ts';
 import { type Refusal, refusalOf } from './refusal.ts';
 import { type InferOutput, type StandardSchema, validate } from './schema.ts';
 
 export interface ActionOptions<F = never> {
-  /** Called before the action; `false` refuses the call with `PENGESA_UNAUTHORIZED`. */
-  auth?: () => boolean | Promise<boolean>;
+  /**
+   * Called before the action; falsy refuses the call with `PENGESA_UNAUTHORIZED`.
+   * Return the user (an object with `id`) to name it, as `setUser` does.
+   */
+  auth?: () => AuthResult | Promise<AuthResult>;
   rateLimit?: GuardRateLimit;
   /** Hosts besides the app's own that may call the action, such as `'app.example.com'`. */
   allowedOrigins?: readonly string[];

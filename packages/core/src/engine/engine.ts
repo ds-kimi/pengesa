@@ -14,7 +14,8 @@ import { compileAllow } from '../rules/allow.ts';
 import { ALLOW, type Decision } from '../rules/decision.ts';
 import { checkRule, type Phase, type Rule } from '../rules/rule.ts';
 import { web } from '../web.ts';
-import { type Inspector, inspectRequest } from './inspect.ts';
+import { type Inspector, inspectRequest, inspectUser } from './inspect.ts';
+import { checker } from './run.ts';
 
 export interface EngineOptions {
   rules?: readonly Rule[];
@@ -32,6 +33,11 @@ export interface Engine {
   readonly config: ResolvedConfig;
   /** Inspects a request. Never throws and never rejects: on error it allows. */
   inspect(request: RequestLike, phases?: readonly Phase[]): Promise<Decision>;
+  /**
+   * Runs the checks that need the user (`deny.users`, rate limits keyed by
+   * user) once the application named it. Never rejects: on error it allows.
+   */
+  inspectUser(request: RequestLike, user: string): Promise<Decision>;
 }
 
 function buildInspector(config: ResolvedConfig, options: EngineOptions): Inspector {
@@ -44,39 +50,11 @@ function buildInspector(config: ResolvedConfig, options: EngineOptions): Inspect
     rules,
     allow: compileAllow(config.allow),
     deny: new IpList(config.denyIps),
+    denyUsers: new Set(config.denyUsers),
     limits: compileRateLimits(config.rateLimits),
     store: options.store ?? new MemoryStore(),
     now: options.now ?? Date.now,
   };
-}
-
-function report(onError: (error: unknown) => void, error: unknown): void {
-  try {
-    onError(error);
-  } catch {
-    // An error reporter that throws must not break the request either.
-  }
-}
-
-/** Reports rule errors and sends the event for a flag, a block or an error. */
-async function publish(
-  decision: Decision,
-  request: NormalizedRequest,
-  config: ResolvedConfig,
-  sinks: readonly EventSink[],
-  onError: (error: unknown) => void,
-): Promise<void> {
-  try {
-    if (decision.ruleErrors)
-      report(onError, new Error(`rules failed: ${decision.ruleErrors.join('; ')}`));
-    if (!decision.findings.length && !decision.error) return;
-    const event = createEvent(decision, request, config.mode);
-    await emitEvent(sinks, event, (sink, error) =>
-      report(onError, new Error(`sink ${sink}: ${String(error)}`)),
-    );
-  } catch (error) {
-    report(onError, error);
-  }
 }
 
 /**
@@ -88,23 +66,12 @@ export function createEngine(input: PengesaConfig = {}, options: EngineOptions =
   const inspector = buildInspector(config, options);
   const sinks = options.sinks ?? [stdoutSink()];
   const onError = options.onError ?? ((error: unknown) => web.console.error('[pengesa]', error));
-  const inspect = async (request: RequestLike, phases: readonly Phase[] = ['request', 'body']) => {
-    if (config.mode === 'off') return ALLOW;
-    let normalized: NormalizedRequest | undefined;
-    let decision: Decision;
-    try {
-      normalized = normalizeRequest(request);
-      decision = await inspectRequest(inspector, normalized, phases);
-    } catch (error) {
-      report(onError, error);
-      decision = {
-        action: 'allow',
-        findings: [],
-        error: String((error as Error)?.message ?? error),
-      };
-    }
-    if (normalized) await publish(decision, normalized, config, sinks, onError);
-    return decision;
+  const run = checker(config, sinks, onError);
+  return {
+    config,
+    inspect: (request, phases = ['request', 'body']) =>
+      run(request, (normalized) => inspectRequest(inspector, normalized, phases)),
+    inspectUser: (request, user) =>
+      run(request, (normalized) => inspectUser(inspector, normalized, user)),
   };
-  return { config, inspect };
 }

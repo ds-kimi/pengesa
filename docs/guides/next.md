@@ -84,6 +84,10 @@ A refused action throws an error with a `code`: `PENGESA_BLOCKED`,
 `onRefused` to return a value instead, which suits `useActionState`. A
 refused route answers 403, 400 with the issues, or 401.
 
+When `auth` returns the user (any object with an `id`) instead of `true`,
+the guard calls `setUser` with it on Node: events carry the id and
+`deny.users` refuses that user. On Edge the id is not used.
+
 The origin and the rate limit follow the mode: in monitor mode a
 cross-site call is reported and runs. The schema and `auth` are your
 rules and always apply.

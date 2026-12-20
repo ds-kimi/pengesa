@@ -19,6 +19,7 @@ export interface CompiledRateLimit extends ResolvedRateLimit {
   matches(request: NormalizedRequest): boolean;
 }
 
+/** Compiles the path pattern of each limit once. */
 export function compileRateLimits(limits: readonly ResolvedRateLimit[]): CompiledRateLimit[] {
   return limits.map((limit) => {
     const path = limit.path === undefined ? undefined : compilePathPattern(limit.path);
@@ -45,22 +46,44 @@ export function clientKey(ip: string): string {
   return `${formatIp({ version: 6, bytes: network })}/64`;
 }
 
+/** Who is counting: the request layer (address and function keys) or `setUser` (user keys). */
+export interface RateLimitWho {
+  ip: string | undefined;
+  /** Set only for the pass made when the user becomes known. */
+  user?: string | undefined;
+}
+
 /**
- * Counts the request against every matching limit, keyed by client address,
- * and returns the first one exceeded. Without a client address nothing is
- * counted: a shared key would let one client lock out everyone.
+ * The store key of `request` under `limit` for this pass, or undefined when
+ * it is not counted here. A key function that throws counts nothing (fail open).
+ */
+function keyFor(limit: CompiledRateLimit, request: NormalizedRequest, who: RateLimitWho) {
+  if ((limit.key === 'user') !== (who.user !== undefined)) return undefined;
+  if (limit.key === 'user') return `u:${who.user}`;
+  if (limit.key === 'ip') return who.ip === undefined ? undefined : clientKey(who.ip);
+  try {
+    const key = limit.key(request);
+    return typeof key === 'string' ? `f:${key}` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Counts the request against every matching limit and returns the first
+ * one exceeded. Without a key nothing is counted: a shared key would let
+ * one client lock out everyone.
  */
 export async function checkRateLimits(
   limits: readonly CompiledRateLimit[],
   store: RateLimitStore,
   request: NormalizedRequest,
-  ip: string | undefined,
+  who: RateLimitWho,
   now: number,
 ): Promise<RateLimitHit | undefined> {
-  if (ip === undefined) return undefined;
-  const key = clientKey(ip);
   for (const limit of limits) {
-    if (!limit.matches(request)) continue;
+    const key = limit.matches(request) ? keyFor(limit, request, who) : undefined;
+    if (key === undefined) continue;
     const counts = await store.hit(`${limit.id}|${key}`, limit.windowMs, now);
     const count = slidingCount(counts, limit.windowMs, now);
     if (count <= limit.limit) continue;

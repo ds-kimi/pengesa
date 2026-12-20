@@ -1,0 +1,22 @@
+import { ENGINE_RULES, type Finding } from '@pengesa/core';
+import type { RequestContext } from '../context/context.ts';
+import type { Runtime } from '../runtime/runtime.ts';
+import { reportSinkMatch } from '../sinks/report.ts';
+
+/**
+ * The `user.deny` finding when the user of `context` is on `deny.users`.
+ * Reported once per request and user; every later call gets the same
+ * answer, so one denied request does not send an event per sink.
+ */
+export function deniedUser(runtime: Runtime, context: RequestContext): Finding | undefined {
+  const id = context.user?.id;
+  if (id === undefined || !runtime.config.denyUsers.includes(id)) return undefined;
+  if (context.userChecked !== id) {
+    context.userChecked = id;
+    context.userDenied = reportSinkMatch(runtime, context, ENGINE_RULES.userDeny, {
+      reason: 'user is on the deny list',
+      value: id,
+    });
+  }
+  return context.userDenied;
+}

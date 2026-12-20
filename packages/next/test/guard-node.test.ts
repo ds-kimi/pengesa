@@ -26,7 +26,7 @@ function post(path: string, body: unknown, headers: Record<string, string> = {})
 
 beforeAll(() => {
   register(
-    { mode: 'block', rules: SINK_RULES, trustProxy: true },
+    { mode: 'block', rules: SINK_RULES, trustProxy: true, deny: { users: ['mallory'] } },
     {
       log: false,
       hooks: { dispatch: false, childProcess: false, outbound: false, fs: false },
@@ -141,5 +141,27 @@ describe('guardAction without dispatch', () => {
       },
     );
     expect(await safe({ name: ATTACK })).toEqual({ refused: 'sqli.sink' });
+  });
+});
+
+describe('guard auth naming the user', () => {
+  const route = guardRoute(
+    async (request: Request) => {
+      const { name } = (await request.json()) as { name: string };
+      return Response.json(findUnsafe(name));
+    },
+    { auth: (request) => ({ id: request.headers.get('x-user') ?? '' }) },
+  );
+
+  it('puts the id from auth on events', async () => {
+    const res = (await route(post('/u', { name: ATTACK }, { 'x-user': 'ada' }), {})) as Response;
+    expect(res.status).toBe(403);
+    expect(events.at(-1)?.user).toEqual({ id: 'ada' });
+  });
+
+  it('refuses a user on deny.users before the handler runs', async () => {
+    const res = (await route(post('/u', { name: 'ada' }, { 'x-user': 'mallory' }), {})) as Response;
+    expect(res.status).toBe(403);
+    expect(events.map((e) => e.findings[0]?.ruleId)).toEqual(['user.deny']);
   });
 });

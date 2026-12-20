@@ -6,7 +6,7 @@ import { type Decision, decide, type Finding } from '../rules/decision.ts';
 import { createRuleContext, type EvaluateOptions, evaluateRules } from '../rules/evaluate.ts';
 import type { Phase, Rule } from '../rules/rule.ts';
 import { createBudget } from './budget.ts';
-import { denyFinding, type EngineChecks, rateLimitFinding } from './checks.ts';
+import { denyFinding, type EngineChecks, rateLimitFinding, userDenyFinding } from './checks.ts';
 
 export interface Inspector extends EngineChecks {
   rules: readonly Rule[];
@@ -68,7 +68,7 @@ export async function inspectRequest(
   const denied = denyFinding(inspector, parsed, ip, skips);
   if (denied) findings.push(denied);
   const limited = phases.includes('request')
-    ? await rateLimitFinding(inspector, request, ip, skips)
+    ? await rateLimitFinding(inspector, request, { ip }, skips)
     : undefined;
   if (limited) findings.push(limited);
   const rules = runPhases(
@@ -83,4 +83,26 @@ export async function inspectRequest(
     timedOut: rules.timedOut || undefined,
     ruleErrors: rules.errors.length ? rules.errors : undefined,
   });
+}
+
+/**
+ * The checks that wait for the user: `deny.users`, then the rate limits
+ * keyed by user. Runs when `setUser` names the user, since the request
+ * layer runs before the application knows who is calling.
+ */
+export async function inspectUser(
+  inspector: Inspector,
+  request: NormalizedRequest,
+  user: string,
+): Promise<Decision> {
+  const ip = clientIp(request, inspector.config.trustProxy);
+  const skips = inspector.allow(request.path, null);
+  const findings: Finding[] = [];
+  const denied = userDenyFinding(inspector, user, skips);
+  if (denied) findings.push(denied);
+  const limited = denied
+    ? undefined
+    : await rateLimitFinding(inspector, request, { ip, user }, skips);
+  if (limited) findings.push(limited);
+  return decide(findings, { ip, user });
 }

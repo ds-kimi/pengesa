@@ -1,5 +1,5 @@
 import { clientIp } from '@pengesa/core';
-import type { RequestContext } from '@pengesa/node';
+import { type RequestContext, setUser } from '@pengesa/node';
 import { type Runtime, reportSinkMatch, requestOf } from '@pengesa/node/internal';
 import type { GuardSession, HeaderReader } from '../types.ts';
 
@@ -15,5 +15,6 @@ export function sessionOf(
     headers: request.headers,
     ip: clientIp(request, runtime.config.trustProxy),
     report: (rule, match) => reportSinkMatch(runtime, context, rule, match) !== undefined,
+    setUser: (id) => setUser({ id }),
   };
 }

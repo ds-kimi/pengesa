@@ -11,6 +11,7 @@ export {
   guardJob,
   hookReport,
   type InstallOptions,
+  setUser,
   untrusted,
 } from '@pengesa/node';
 export type { ActionOptions, GuardAction } from './guard/action.ts';

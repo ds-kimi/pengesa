@@ -48,28 +48,75 @@ describe('MemoryStore', () => {
 
 describe('checkRateLimits', () => {
   const limits = compileRateLimits([
-    { id: 'login', path: '/login', methods: ['POST'], limit: 2, windowMs: 60_000 },
+    { id: 'login', path: '/login', methods: ['POST'], limit: 2, windowMs: 60_000, key: 'ip' },
   ]);
   const post = normalizeRequest({ method: 'POST', url: '/login' });
 
   it('flags the request past the limit, per address', async () => {
     const store = new MemoryStore();
-    expect(await checkRateLimits(limits, store, post, '1.1.1.1', 0)).toBeUndefined();
-    expect(await checkRateLimits(limits, store, post, '1.1.1.1', 1)).toBeUndefined();
-    expect(await checkRateLimits(limits, store, post, '1.1.1.1', 2)).toMatchObject({
+    expect(await checkRateLimits(limits, store, post, { ip: '1.1.1.1' }, 0)).toBeUndefined();
+    expect(await checkRateLimits(limits, store, post, { ip: '1.1.1.1' }, 1)).toBeUndefined();
+    expect(await checkRateLimits(limits, store, post, { ip: '1.1.1.1' }, 2)).toMatchObject({
       id: 'login',
       count: 3,
     });
-    expect(await checkRateLimits(limits, store, post, '2.2.2.2', 3)).toBeUndefined();
+    expect(await checkRateLimits(limits, store, post, { ip: '2.2.2.2' }, 3)).toBeUndefined();
   });
 
   it('skips other paths, other methods and unknown clients', async () => {
     const store = new MemoryStore();
     const get = normalizeRequest({ method: 'GET', url: '/login' });
     for (let i = 0; i < 5; i++) {
-      expect(await checkRateLimits(limits, store, get, '1.1.1.1', i)).toBeUndefined();
-      expect(await checkRateLimits(limits, store, post, undefined, i)).toBeUndefined();
+      expect(await checkRateLimits(limits, store, get, { ip: '1.1.1.1' }, i)).toBeUndefined();
+      expect(await checkRateLimits(limits, store, post, { ip: undefined }, i)).toBeUndefined();
     }
     expect(store.entries.size).toBe(0);
+  });
+
+  it('counts a user key only in the pass that names the user', async () => {
+    const byUser = compileRateLimits([
+      { id: 'u', path: undefined, methods: undefined, limit: 1, windowMs: 60_000, key: 'user' },
+    ]);
+    const store = new MemoryStore();
+    for (let i = 0; i < 3; i++)
+      expect(await checkRateLimits(byUser, store, post, { ip: '1.1.1.1' }, i)).toBeUndefined();
+    expect(
+      await checkRateLimits(byUser, store, post, { ip: '1.1.1.1', user: 'a' }, 0),
+    ).toBeUndefined();
+    expect(
+      await checkRateLimits(byUser, store, post, { ip: '9.9.9.9', user: 'a' }, 1),
+    ).toMatchObject({ id: 'u' });
+    expect(
+      await checkRateLimits(byUser, store, post, { ip: '1.1.1.1', user: 'b' }, 2),
+    ).toBeUndefined();
+  });
+
+  it('counts under a function key, and not at all when it returns undefined or throws', async () => {
+    const tenant = (r: { headers: { get(n: string): string | null | undefined } }) =>
+      r.headers.get('x-tenant') ?? undefined;
+    const limits = compileRateLimits([
+      { id: 't', path: undefined, methods: undefined, limit: 1, windowMs: 60_000, key: tenant },
+      {
+        id: 'x',
+        path: '/boom',
+        methods: undefined,
+        limit: 1,
+        windowMs: 60_000,
+        key: () => {
+          throw new Error('x');
+        },
+      },
+    ]);
+    const store = new MemoryStore();
+    const as = (tenantId?: string, url = '/') =>
+      normalizeRequest({ method: 'GET', url, headers: tenantId ? { 'x-tenant': tenantId } : {} });
+    expect(await checkRateLimits(limits, store, as('acme'), { ip: '1.1.1.1' }, 0)).toBeUndefined();
+    expect(await checkRateLimits(limits, store, as('acme'), { ip: '2.2.2.2' }, 1)).toMatchObject({
+      id: 't',
+    });
+    for (let i = 0; i < 3; i++)
+      expect(
+        await checkRateLimits(limits, store, as(undefined, '/boom'), { ip: '1.1.1.1' }, i),
+      ).toBeUndefined();
   });
 });

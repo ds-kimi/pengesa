@@ -33,6 +33,8 @@ export interface SecurityEvent {
   type: 'block' | 'flag' | 'error';
   mode: Mode;
   request: { method: string; path: string; ip?: string; userAgent?: string };
+  /** Only the id given to `setUser`, never other user fields. */
+  user?: { id: string };
   findings: EventFinding[];
   timedOut?: true;
   error?: string;
@@ -77,6 +79,7 @@ export function createEvent(
     request: info,
     findings: decision.findings.map(eventFinding),
   };
+  if (decision.user !== undefined) event.user = { id: truncate(decision.user, 100) };
   if (decision.timedOut) event.timedOut = true;
   if (decision.error) event.error = truncate(decision.error);
   return event;
