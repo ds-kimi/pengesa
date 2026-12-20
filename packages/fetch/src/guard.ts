@@ -1,5 +1,6 @@
 import {
   type BlockResponder,
+  compileOutboundAllow,
   createEngine,
   type Decision,
   type EngineOptions,
@@ -56,6 +57,8 @@ export function pengesa(config: PengesaConfig = {}, options: FetchOptions = {}):
   const engine = createEngine(config, { ...options, sinks, onError, rules });
   const report = createReporter(engine.config, sinks, onError);
   const { inspect, normalized, read } = createInspection(engine, onError);
+  const list = engine.config.outboundAllow;
+  const outboundAllow = list && compileOutboundAllow(list);
   return {
     config: engine.config,
     inspect,
@@ -70,7 +73,7 @@ export function pengesa(config: PengesaConfig = {}, options: FetchOptions = {}):
       );
     },
     fetch: (request, fetcher = platformFetch) =>
-      guardFetch(fetcher, () => normalized(request), report),
+      guardFetch(fetcher, () => normalized(request), report, outboundAllow),
     read,
   };
 }

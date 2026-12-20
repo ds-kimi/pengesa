@@ -1,3 +1,4 @@
+import { compileOutboundAllow } from '@pengesa/core';
 import { describeHook } from '@pengesa/node';
 import type { StatusSnapshot } from '@pengesa/node/internal';
 import type { Line } from '../output.ts';
@@ -40,4 +41,31 @@ export function hookLines(snapshot: StatusSnapshot, project: Project): Line[] {
       text: `${without} sink call(s) ran outside any request (startup, timers, queues) and were not checked. Run jobs that use stored user input through guardJob() and mark that input with untrusted().`,
     });
   return lines;
+}
+
+/**
+ * The hosts the app connected to, against `outbound.allow` when it is set,
+ * so the list can be written from what the app really does.
+ */
+export function outboundLines(snapshot: StatusSnapshot): Line[] {
+  const hosts = snapshot.outboundHosts ?? [];
+  const list = snapshot.config.outbound?.allow;
+  if (!list)
+    return hosts.length
+      ? [
+          {
+            level: 'note',
+            text: `seen: ${hosts.join(', ')}. outbound.allow is not set: no host is checked.`,
+          },
+        ]
+      : [];
+  const allow = compileOutboundAllow(list);
+  const outside = hosts.filter((entry) => {
+    const at = entry.lastIndexOf(':');
+    const port = Number(entry.slice(at + 1));
+    return at > 0 && port ? !allow(entry.slice(0, at), port) : !allow(entry, undefined);
+  });
+  if (!outside.length)
+    return [{ level: 'ok', text: `${hosts.length} host(s) seen, all on outbound.allow.` }];
+  return [{ level: 'warn', text: `not on outbound.allow: ${outside.join(', ')}` }];
 }

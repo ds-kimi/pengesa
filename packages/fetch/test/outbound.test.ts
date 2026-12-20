@@ -68,3 +68,44 @@ describe('pengesa/fetch outbound check', () => {
     expect(isBlockedError(error)).toBe(true);
   });
 });
+
+describe('pengesa/fetch outbound.allow', () => {
+  async function listed(config: PengesaConfig) {
+    const { events, sinks } = capture();
+    const guard = pengesa(config, { sinks });
+    const request = new Request(`${ORIGIN}/page`, { headers: { host: 'app.example' } });
+    await guard.inspect(request);
+    const remote = recorder();
+    return { events, remote, call: guard.fetch(request, remote.fetch) };
+  }
+
+  it('refuses a host missing from the list in block mode, lets a listed one through', async () => {
+    const config = {
+      mode: 'block' as const,
+      outbound: { allow: ['*.stripe.com', 'api.example:8443'] },
+    };
+    const { events, remote, call } = await listed(config);
+    await call('https://api.stripe.com/v1/charges');
+    await call('https://api.example:8443/x');
+    const error = await call('https://api.example/x').catch((e: unknown) => e);
+    expect(isBlockedError(error)).toBe(true);
+    expect(remote.calls).toEqual([
+      'https://api.stripe.com/v1/charges',
+      'https://api.example:8443/x',
+    ]);
+    expect(events.at(-1)?.findings[0]).toMatchObject({ ruleId: 'outbound.deny', action: 'block' });
+  });
+
+  it('only reports in monitor mode, and checks nothing when not set', async () => {
+    const monitored = await listed({ outbound: { allow: [] } });
+    await monitored.call('https://other.example/');
+    expect(monitored.remote.calls).toEqual(['https://other.example/']);
+    expect(monitored.events.at(-1)).toMatchObject({
+      type: 'flag',
+      findings: [{ ruleId: 'outbound.deny' }],
+    });
+    const open = await listed({ mode: 'block' });
+    await open.call('https://other.example/');
+    expect(open.events).toEqual([]);
+  });
+});
