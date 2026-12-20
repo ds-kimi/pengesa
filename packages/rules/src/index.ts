@@ -8,6 +8,7 @@ import { sqliRequest } from './injection/sqli.ts';
 import { sstiRequest } from './injection/ssti.ts';
 import { probeRules } from './probe/index.ts';
 import { protocolRules } from './protocol/index.ts';
+import { codeRequest } from './web/code.ts';
 import { pathRequest } from './web/path.ts';
 import { protoPollution } from './web/proto.ts';
 import { ssrfRequest } from './web/ssrf.ts';
@@ -27,6 +28,7 @@ export const engineVersion: string = VERSION;
 export const injectionRules: readonly Rule[] = [
   ...sqliRequest,
   ...shellRequest,
+  ...codeRequest,
   ...nosqliRequest,
   ...sstiRequest,
   ...jndiRequest,

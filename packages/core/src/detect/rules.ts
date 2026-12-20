@@ -1,6 +1,6 @@
 import type { Level } from '../rules/rule.ts';
 
-type SinkRule = 'sqli' | 'untracked' | 'shell' | 'path' | 'nosqli' | 'ssrf';
+type SinkRule = 'sqli' | 'untracked' | 'shell' | 'path' | 'nosqli' | 'ssrf' | 'code';
 
 /**
  * Rules decided at a sink. Their ids are permanent. A sink rule stays
@@ -19,4 +19,5 @@ export const SINK_RULES: Readonly<Record<SinkRule, { id: string; level: Level }>
   path: { id: 'path.sink', level: 'preview' },
   nosqli: { id: 'nosqli.sink', level: 'preview' },
   ssrf: { id: 'ssrf.sink', level: 'preview' },
+  code: { id: 'code.sink', level: 'preview' },
 };

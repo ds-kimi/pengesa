@@ -23,7 +23,7 @@ describe('rules', () => {
     for (const rule of defaultRules) expect(checkRule(rule)).toBeUndefined();
     const keys = defaultRules.map((rule) => `${rule.id}/${rule.phase}`);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(new Set(injectionRules.map((rule) => rule.id)).size).toBe(9);
+    expect(new Set(injectionRules.map((rule) => rule.id)).size).toBe(10);
   });
 
   it('ships every injection rule as preview, so none blocks on its own', async () => {
