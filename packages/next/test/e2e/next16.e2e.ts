@@ -209,7 +209,7 @@ describe.skipIf(!hasDocker)('Next 16 with pg', () => {
         statuses.push(
           (await postJson(server, '/api/guarded', { name: 'bob' }, '198.51.100.2')).status,
         );
-      expect(statuses).toEqual([200, 200, 200, 403]);
+      expect(statuses).toEqual([200, 200, 200, 429]);
       const other = await postJson(server, '/api/guarded', { name: 'bob' }, '198.51.100.3');
       expect(other.status).toBe(200);
     });

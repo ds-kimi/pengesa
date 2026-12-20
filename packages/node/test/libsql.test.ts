@@ -62,7 +62,11 @@ afterAll(async () => {
   await app.server.close();
   db.close();
   guarded.close();
-  rmSync(dir, { recursive: true, force: true });
+  // Windows releases the database files a moment after close(): retry, and
+  // leave the temp folder behind rather than fail the run if it stays locked.
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  } catch {}
 });
 
 describe('@libsql/client in local file mode', () => {
