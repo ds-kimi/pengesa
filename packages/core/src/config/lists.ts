@@ -70,3 +70,22 @@ export function readTrustProxy(raw: unknown, problems: string[]): TrustProxy {
   );
   return false;
 }
+
+/**
+ * Warnings for `allow` entries with an `ip` while `trustProxy` is off.
+ * Behind a proxy every client then has the proxy's address, so the entry
+ * matches every request through it. Not refused: such a config is valid
+ * for an app that clients reach directly.
+ */
+export function allowIpWarnings(allow: readonly AllowEntry[], trustProxy: TrustProxy): string[] {
+  if (trustProxy !== false) return [];
+  return allow.flatMap((entry, i) => {
+    if (entry.ip === undefined) return [];
+    const skipped = entry.rules
+      ? `rules ${entry.rules.join(', ')} are skipped`
+      : 'every rule, sink rules included, is skipped';
+    return [
+      `allow[${i}] matches ip ${entry.ip} but trustProxy is off: behind a proxy every client has the proxy's address, and ${skipped} for all of them. Set trustProxy to the number of proxies.`,
+    ];
+  });
+}
