@@ -53,7 +53,8 @@ describe('routes inventory', () => {
       'tags[].id': 'number',
       ok: 'boolean',
     });
-    for (const value of ['sekritquery', 'sekritname', '550e8400', '"31"', '42']) {
+    // Not a bare '42': a pid or a port in the file may hold those digits.
+    for (const value of ['sekritquery', 'sekritname', '550e8400', '"31"', '/users/42']) {
       expect(raw()).not.toContain(value);
     }
   }, 10_000);
