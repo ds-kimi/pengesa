@@ -4,6 +4,7 @@ import { addHook, type Proto, patchMethod } from '../classes.ts';
 import { loadDriver } from '../resolve.ts';
 import { checkFilters } from './check.ts';
 import { CURSOR_METHODS, FILTER_ARGUMENTS } from './filters.ts';
+import { checkTenantOn } from './tenant.ts';
 
 const HOOK = 'mongodb';
 const GUARD = 'guard:mongodb';
@@ -15,7 +16,9 @@ const GUARD = 'guard:mongodb';
 function wrapMethod(original: AnyMethod, method: string, positions: readonly number[]) {
   return standIn(function call(this: unknown, ...args: unknown[]) {
     const filters = positions.map((at) => args[at]).filter((arg) => arg && typeof arg === 'object');
-    const blocked = filters.length ? checkFilters(this, method, filters) : undefined;
+    const blocked =
+      (filters.length ? checkFilters(this, method, filters) : undefined) ??
+      checkTenantOn(this, method, args[positions[0] ?? 0]);
     if (!blocked) return original.apply(this, args);
     if (CURSOR_METHODS.has(method)) throw blocked;
     return Promise.reject(blocked);

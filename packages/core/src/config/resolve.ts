@@ -1,5 +1,6 @@
 import { PengesaError } from '../errors.ts';
 import { readOutbound } from '../outbound/hosts.ts';
+import { readTenant } from '../tenant/config.ts';
 import { readWaves } from '../waves/config.ts';
 import { applyEnvMode, type Env } from './env.ts';
 import { readAllow, readDeny, readTrustProxy } from './network/lists.ts';
@@ -61,7 +62,8 @@ function readTimeBudget(raw: unknown, problems: string[]): number {
 /**
  * Validates the user config, applies defaults and the `PENGESA_MODE` kill
  * switch (see `applyEnvMode`). Throws one `PENGESA_CONFIG` error listing every
- * problem.
+ * problem. Problems with `deny.users` and `deny.userAgents` are reported by
+ * `readDeny`.
  */
 export function resolveConfig(input: PengesaConfig = {}, env?: Env): ResolvedConfig {
   const raw: unknown = input;
@@ -73,7 +75,6 @@ export function resolveConfig(input: PengesaConfig = {}, env?: Env): ResolvedCon
     rules: readRules(raw.rules, problems),
     allow: readAllow(raw.allow, problems),
     denyIps: readDeny(raw.deny, problems),
-    // Problems with these two lists are reported by `readDeny`.
     denyUsers: stringsOf(isObject(raw.deny) ? raw.deny.users : undefined),
     denyUserAgents: stringsOf(isObject(raw.deny) ? raw.deny.userAgents : undefined),
     restrict: readRestrict(raw.restrict, problems),
@@ -83,6 +84,7 @@ export function resolveConfig(input: PengesaConfig = {}, env?: Env): ResolvedCon
     timeBudgetMs: readTimeBudget(raw.timeBudgetMs, problems),
     waveBlockMs: readWaves(raw.waves, problems),
     outboundAllow: readOutbound(raw.outbound, problems),
+    tenant: readTenant(raw.tenant, problems),
   };
   if (problems.length) {
     throw new PengesaError(

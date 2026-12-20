@@ -20,7 +20,7 @@ interface Mysql2 {
 /** Patches one class of the driver; `onConnection` as in `wrapGetConnection`. */
 function patchClass(proto: Proto | undefined, hook: string, onConnection = (_: unknown) => {}) {
   if (!proto) return;
-  for (const method of SENDERS) patchMethod(proto, method, wrapSend);
+  for (const method of SENDERS) patchMethod(proto, method, (m) => wrapSend(m, method));
   patchMethod(proto, 'getConnection', (m) => wrapGetConnection(m, onConnection));
   addHook(proto, hook);
 }

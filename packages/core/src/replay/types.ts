@@ -17,7 +17,16 @@ export type SinkCall =
   /** The argument list of a program started without a shell. */
   | { kind: 'argv'; argument: readonly string[] }
   /** The key path of a deep set or merge. */
-  | { kind: 'assign'; argument: readonly string[] };
+  | { kind: 'assign'; argument: readonly string[] }
+  /** A query made for `tenant`, whose rows are told apart by `column`. */
+  | {
+      kind: 'tenant';
+      argument: string;
+      tenant: string;
+      column: string;
+      dialect?: SqlDialect;
+      values?: readonly unknown[];
+    };
 
 export type RequestOutcome = 'flag' | 'allow';
 export type SinkOutcome = 'block' | 'allow';

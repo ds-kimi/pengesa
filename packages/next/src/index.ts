@@ -11,8 +11,10 @@ export {
   guardJob,
   hookReport,
   type InstallOptions,
+  setTenant,
   setUser,
   untrusted,
+  withoutTenant,
 } from '@pengesa/node';
 export type { ActionOptions, GuardAction } from './guard/action.ts';
 export type { GuardRateLimit } from './guard/caller/limit.ts';

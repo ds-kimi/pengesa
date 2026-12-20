@@ -5,8 +5,10 @@ export {
   guardJob,
   hookReport,
   type InstallOptions,
+  setTenant,
   setUser,
   untrusted,
+  withoutTenant,
 } from '@pengesa/node';
 export { pengesaErrors } from './errors.ts';
 export { pengesa } from './middleware.ts';

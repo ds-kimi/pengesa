@@ -82,6 +82,10 @@ export interface RequestContext {
   /** The user id whose deny-list check was reported, and its finding when it blocks. */
   userChecked?: string;
   userDenied?: Finding | undefined;
+  /** Set by `setTenant`: the tenant queries must stay within. */
+  tenant?: string;
+  /** The last query whose tenant filter was checked, so one call is checked once. */
+  tenantChecked?: { sql: string; values: unknown };
   /** File paths already checked: one open goes through several hooked functions. */
   pathsChecked?: Set<string>;
 }

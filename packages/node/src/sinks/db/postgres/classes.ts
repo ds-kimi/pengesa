@@ -1,5 +1,6 @@
 import { dirname, join } from 'node:path';
 import { markHook } from '../../../runtime/hooks.ts';
+import { templateValues } from '../../../tenant/values.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
 import { addHook, checkSqlOn, type Proto, patchMethod } from '../classes.ts';
 import { loadFile, resolveDriver } from '../resolve.ts';
@@ -14,6 +15,7 @@ const postgresOptions = { dialect: 'postgres' } as const;
 
 interface Query {
   executed?: boolean;
+  args?: unknown;
   reject?: (error: Error) => void;
 }
 
@@ -27,7 +29,9 @@ function wrapHandle(original: AnyMethod): AnyMethod {
   return standIn(function handle(this: Query, ...args: unknown[]) {
     if (this.executed || typeof this.reject !== 'function') return original.apply(this, args);
     const text = queryText(this);
-    const blocked = text === undefined ? undefined : checkSqlOn(this, text, postgresOptions);
+    const values = templateValues(this.args);
+    const blocked =
+      text === undefined ? undefined : checkSqlOn(this, text, postgresOptions, values);
     if (!blocked) return original.apply(this, args);
     this.executed = true;
     this.reject(blocked);

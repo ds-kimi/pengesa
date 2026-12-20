@@ -1,5 +1,6 @@
 import type { TrustProxy } from '../ip/client.ts';
 import type { NormalizedRequest } from '../request/types.ts';
+import type { ResolvedTenant } from '../tenant/config.ts';
 
 export type Mode = 'off' | 'monitor' | 'block';
 export type RuleSetting = 'off' | 'monitor' | 'block';
@@ -88,6 +89,13 @@ export interface PengesaConfig {
    * Not set: outbound hosts are not checked.
    */
   outbound?: { allow?: readonly string[] };
+  /**
+   * Tenant isolation (rule `tenant.sink`, Node): in a request with a tenant
+   * set by `setTenant`, a query on a checked table must filter `column` on
+   * that tenant. `tables` limits the check (all tables when absent);
+   * `ignore` leaves tables out.
+   */
+  tenant?: { column: string; tables?: readonly string[]; ignore?: readonly string[] };
 }
 
 export interface ResolvedRateLimit {
@@ -118,6 +126,8 @@ export interface ResolvedConfig {
   waveBlockMs: number;
   /** `outbound.allow`; undefined when outbound hosts are not checked. */
   outboundAllow: readonly string[] | undefined;
+  /** `tenant`; undefined when tenant isolation is not checked. */
+  tenant: ResolvedTenant | undefined;
   /** Notes for the startup line, such as an ignored `PENGESA_MODE` value. */
   warnings: readonly string[];
 }
@@ -137,4 +147,5 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set([
   'timeBudgetMs',
   'waves',
   'outbound',
+  'tenant',
 ]);

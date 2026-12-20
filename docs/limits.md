@@ -264,6 +264,18 @@ behind a proxy needs `trustProxy`, as for every address rule.
 - **Unix sockets and pipes are not checked**; they lead nowhere on the network.
 - **`doctor` keeps the first 200 hosts** the process connected to, per process.
 
+## Tenant isolation
+
+- **Checked only where `setTenant` was called**, through a hooked driver, and only for the tables `tenant` names. A query from an ORM's own connection that pengesa does not hook is not seen.
+- **What is read:** the `AND` chain at the top of `WHERE` and of each `ON`, through parentheses that wrap a whole term. A test is `column = value` in either order, with an optional `::type` cast; `IN`, `LIKE`, `<>` or a function around the column do not count. An unqualified column counts only when the statement names one table; with a join, qualify it (`i.tenant_id`). Names are compared without case, quoted or not.
+- **Unsure is never refused.** Subqueries, CTEs, `UNION`/`INTERSECT`/`EXCEPT`, a top-level `OR`, an `INSERT` with no column list, `INSERT ... SELECT`, a cell computed by an expression, and a parameter with no bound value are reported with `unsure` and run.
+- **Values written are not checked.** `UPDATE invoices SET tenant_id = 'other' WHERE tenant_id = 'mine'` moves rows to another tenant and passes; so does `ON CONFLICT DO UPDATE SET` on the column. MySQL's `INSERT ... SET` is unsure.
+- **Prepared statements in SQLite.** `better-sqlite3` and `node:sqlite` are checked when a statement is compiled, before its values are bound, so a parameter on the tenant column is accepted without comparing its value; a literal is compared. `mysql2`'s `prepare` is the same; `query` and `execute` are compared.
+- **postgres.js fragments.** A query built with fragments or helpers (`sql(object)`, `sql.unsafe` inside a template) has its parameters renumbered by the driver; its values are then not compared, as for a prepared statement.
+- **`withoutTenant` covers what runs inside it.** Lazy query builders (postgres.js, Drizzle) send the query when awaited: await them inside the callback.
+- **MongoDB:** inserts, `bulkWrite` and change streams are not checked; an `aggregate` is read by its first `$match` only.
+- **The tenant is a string.** A number set with `setTenant(42)` matches `42` and `'42'`.
+
 ## The request layer only flags
 
 The rules that look at request values (`sqli.request`, `shell.request`, `code.request`, `nosqli.request`, `ssti.request`, `jndi.request`, `xss.request`, `path.request`, `proto.pollution`, `ssrf.request`) are `preview` and never block, in any mode, unless a rule is set to `block` by name. They are signatures: a post that quotes an attack is flagged like the attack, and an attack written to avoid the signatures is not flagged. The corpus shows both (see `corpus/` and the replay numbers in [`benchmarks.md`](benchmarks.md)). Do not set them to `block` on routes that accept prose or code.

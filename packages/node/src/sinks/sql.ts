@@ -2,6 +2,7 @@ import {
   blockedError,
   detectSqlInjection,
   type Finding,
+  type QueryValues,
   SINK_RULES,
   type SqlCheckOptions,
   type SqlDialect,
@@ -11,10 +12,16 @@ import { candidatesOf } from '../context/candidates.ts';
 import { currentContext, type RequestContext } from '../context/context.ts';
 import { countNoContext, markSeen } from '../runtime/hooks.ts';
 import { getRuntime, type Runtime } from '../runtime/runtime.ts';
+import { checkTenantQuery } from '../tenant/sql.ts';
 import { reportSinkMatch } from './report.ts';
 import { reportUntracked } from './untracked.ts';
 
-function inspectSql(sql: string, hook: string, options: SqlCheckOptions): Finding | undefined {
+function inspectSql(
+  sql: string,
+  hook: string,
+  options: SqlCheckOptions,
+  values: QueryValues,
+): Finding | undefined {
   markSeen(hook);
   const runtime = getRuntime();
   if (!runtime || runtime.config.mode === 'off') return undefined;
@@ -23,14 +30,16 @@ function inspectSql(sql: string, hook: string, options: SqlCheckOptions): Findin
     countNoContext();
     return undefined;
   }
-  if (context.lastPassedSql === sql) return undefined;
-  const found = detectSqlInjection(sql, candidatesOf(context), options);
   const dialect = options.dialect ?? 'postgres';
-  const blocked = found
-    ? reportMatch(runtime, context, found, hook, dialect)
-    : reportUntracked(runtime, context, `a query ran (${hook})`);
-  if (!blocked) context.lastPassedSql = sql;
-  return blocked;
+  if (context.lastPassedSql !== sql) {
+    const found = detectSqlInjection(sql, candidatesOf(context), options);
+    const blocked = found
+      ? reportMatch(runtime, context, found, hook, dialect)
+      : reportUntracked(runtime, context, `a query ran (${hook})`);
+    if (blocked) return blocked;
+    context.lastPassedSql = sql;
+  }
+  return checkTenantQuery(runtime, context, { sql, values, dialect, hook });
 }
 
 function reportMatch(
@@ -50,14 +59,20 @@ function reportMatch(
 }
 
 /**
- * Checks a query about to be sent by the hook `hook`. Returns the error to
- * raise instead of running the query when it must be blocked, else
- * undefined. An internal failure lets the query run.
+ * Checks a query about to be sent by the hook `hook`, with the values bound
+ * to it when the driver passes them along. Returns the error to raise
+ * instead of running the query when it must be blocked, else undefined. An
+ * internal failure lets the query run.
  */
-export function checkSql(sql: string, hook: string, options: SqlCheckOptions): Error | undefined {
+export function checkSql(
+  sql: string,
+  hook: string,
+  options: SqlCheckOptions,
+  values?: QueryValues,
+): Error | undefined {
   let blocked: Finding | undefined;
   try {
-    blocked = inspectSql(sql, hook, options);
+    blocked = inspectSql(sql, hook, options, values);
   } catch (error) {
     getRuntime()?.onError(error);
   }
