@@ -6,14 +6,22 @@ export const SCRIPT = `
 const main = document.querySelector('main');
 const live = document.querySelector('.live');
 let waiting = false;
+// A failed update keeps the rows on screen and says so; the next event retries.
 async function refresh() {
   const open = [...document.querySelectorAll('details[open]')].map((d) => d.id);
   const query = new URLSearchParams(location.search);
   query.set('fragment', '1');
-  const res = await fetch('/?' + query.toString());
-  if (res.ok) main.innerHTML = await res.text();
-  for (const id of open) document.getElementById(id)?.setAttribute('open', '');
-  waiting = false;
+  try {
+    const res = await fetch('/?' + query.toString());
+    if (!res.ok) throw new Error(String(res.status));
+    main.innerHTML = await res.text();
+    for (const id of open) document.getElementById(id)?.setAttribute('open', '');
+    if (source.readyState === 1) live.textContent = 'live';
+  } catch {
+    live.textContent = 'update failed, retrying on the next event';
+  } finally {
+    waiting = false;
+  }
 }
 const source = new EventSource('/live');
 source.onopen = () => { live.classList.add('on'); live.textContent = 'live'; };
@@ -26,9 +34,14 @@ source.onmessage = () => {
 document.addEventListener('click', (e) => {
   const button = e.target.closest('[data-copy]');
   if (!button) return;
-  navigator.clipboard.writeText(button.dataset.copy).then(() => {
-    button.textContent = 'Copied';
-    setTimeout(() => { button.textContent = 'Copy'; }, 1500);
-  });
+  button.disabled = true;
+  const done = (text) => {
+    button.textContent = text;
+    setTimeout(() => { button.textContent = 'Copy'; button.disabled = false; }, 1500);
+  };
+  navigator.clipboard.writeText(button.dataset.copy).then(
+    () => done('Copied'),
+    () => done('Copy failed, select the text'),
+  );
 });
 `;
