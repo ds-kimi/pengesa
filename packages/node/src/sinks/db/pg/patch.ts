@@ -25,9 +25,13 @@ function refuse(error: Error, args: unknown[]): unknown {
   return Promise.reject(error);
 }
 
-/** Wraps a `query` method so the SQL is checked before the driver runs it. */
-export function wrapQuery(original: AnyMethod, hook: string): AnyMethod {
+/**
+ * Wraps a `query` method so the SQL is checked before the driver runs it.
+ * `seen` records a call through this copy of the driver.
+ */
+export function wrapQuery(original: AnyMethod, hook: string, seen?: () => void): AnyMethod {
   return mark(function query(this: unknown, ...args: unknown[]) {
+    seen?.();
     const text = queryText(args[0]);
     if (text === undefined) return original.apply(this, args);
     const options = { dialect: 'postgres', backslashEscapes: backslashEscapes(this) } as const;
