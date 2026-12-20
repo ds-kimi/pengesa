@@ -67,7 +67,7 @@ describe('a driver that is not on disk', () => {
     expect(pg?.status).toBe('not-on-disk');
     expect(lines[0]).toContain('mode monitor');
     expect(lines[0]).toContain(
-      'pg, mysql2, better-sqlite3, postgres, mongodb: not on disk: bundled or not installed; use guard()',
+      'pg, mysql2, mysql, better-sqlite3, sqlite3, postgres, mongodb: not on disk: bundled or not installed; use guard()',
     );
   });
 

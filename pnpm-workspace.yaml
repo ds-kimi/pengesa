@@ -2,6 +2,7 @@ packages:
   - packages/*
 allowBuilds:
   better-sqlite3: true
+  sqlite3: true
   workerd: true
 minimumReleaseAgeExclude:
   - rolldown-plugin-dts@0.31.3
