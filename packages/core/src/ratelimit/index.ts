@@ -5,6 +5,7 @@ export {
   type CompiledRateLimit,
   checkRateLimits,
   compileRateLimits,
+  countFailures,
   type RateLimitHit,
 } from './limiter.ts';
 export { MemoryStore, type MemoryStoreOptions } from './memory.ts';

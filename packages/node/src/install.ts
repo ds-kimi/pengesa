@@ -70,15 +70,20 @@ function installHooks(runtime: Runtime, options: InstallOptions): void {
 
 function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime {
   const sinks = options.sinks ?? [stdoutSink()];
-  const engine = createEngine(config, { ...options, sinks });
+  const engine = createEngine(config, { ...options, sinks, countsFailures: true });
   const allow = compileAllow(engine.config.allow);
   const { denyIps } = engine.config;
   const rateLimits = engine.config.rateLimits.filter((limit) => limit.key !== 'user');
+  const failures = engine.config.rateLimits.some((limit) => limit.count === 'failures');
   return {
     engine,
     config: engine.config,
     sinks,
-    inspectsRequests: Boolean(options.rules?.length || rateLimits.length || denyIps.length),
+    // A failures limit keyed by user still needs dispatch to watch the response.
+    inspectsRequests: Boolean(
+      options.rules?.length || rateLimits.length || denyIps.length || failures,
+    ),
+    countsFailures: failures,
     allow: (path, ip) => allow(path, ip === undefined ? null : parseIp(ip)),
     blockResponse: options.blockResponse,
     onError: options.onError ?? ((error) => console.error('[pengesa]', error)),

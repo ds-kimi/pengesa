@@ -34,6 +34,12 @@ export interface RateLimitConfig {
   window: number | string;
   /** Default `'ip'`. `'user'` counts only once `setUser` named the user (Node). */
   key?: RateLimitKey;
+  /**
+   * `'all'` (default) counts every request. `'failures'` counts a request
+   * only when its response status is 400 or more (login brute force); Node
+   * and the Next guards only, a config error elsewhere.
+   */
+  count?: 'all' | 'failures';
 }
 
 export interface PengesaConfig {
@@ -61,6 +67,7 @@ export interface ResolvedRateLimit {
   limit: number;
   windowMs: number;
   key: RateLimitKey;
+  count: 'all' | 'failures';
 }
 
 export interface ResolvedConfig {

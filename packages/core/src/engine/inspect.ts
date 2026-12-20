@@ -1,6 +1,8 @@
 import { resolveClientIp } from '../ip/client.ts';
 import { parseIp } from '../ip/parse.ts';
-import type { NormalizedRequest } from '../request/types.ts';
+import { countFailures } from '../ratelimit/limiter.ts';
+import { normalizeRequest } from '../request/normalize.ts';
+import type { NormalizedRequest, RequestLike } from '../request/types.ts';
 import type { Skips } from '../rules/allow.ts';
 import { type Decision, decide, type Finding } from '../rules/decision.ts';
 import { createRuleContext, type EvaluateOptions, evaluateRules } from '../rules/evaluate.ts';
@@ -105,4 +107,22 @@ export async function inspectUser(
     : await rateLimitFinding(inspector, request, { ip, user }, skips);
   if (limited) findings.push(limited);
   return decide(findings, { ip, user });
+}
+
+/**
+ * Counts a failed response (status 400 or more) against the `failures`
+ * limits: under the address and function keys, and the user's when known.
+ */
+export async function recordFailure(
+  inspector: Inspector,
+  request: RequestLike,
+  user: string | undefined,
+): Promise<void> {
+  if (inspector.config.mode === 'off') return;
+  const normalized = normalizeRequest(request);
+  const ip = clientIp(normalized, inspector.config.trustProxy);
+  const { limits, store } = inspector;
+  await countFailures(limits, store, normalized, { ip }, inspector.now());
+  if (user !== undefined)
+    await countFailures(limits, store, normalized, { ip, user }, inspector.now());
 }

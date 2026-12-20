@@ -1,11 +1,8 @@
 import type { ResolvedConfig } from '../config/types.ts';
 import type { IpList } from '../ip/cidr.ts';
 import type { ParsedIp } from '../ip/parse.ts';
-import {
-  type CompiledRateLimit,
-  checkRateLimits,
-  type RateLimitWho,
-} from '../ratelimit/limiter.ts';
+import type { RateLimitWho } from '../ratelimit/key.ts';
+import { type CompiledRateLimit, checkRateLimits } from '../ratelimit/limiter.ts';
 import type { RateLimitStore } from '../ratelimit/store.ts';
 import type { NormalizedRequest } from '../request/types.ts';
 import { isSkipped, type Skips } from '../rules/allow.ts';

@@ -6,6 +6,7 @@ import { isWebSocket, tapWebSocket } from '../context/capture/websocket/tap.ts';
 import { createContext, type RequestContext, runWithContext } from '../context/context.ts';
 import { getRuntime, type Runtime } from '../runtime/runtime.ts';
 import { noteRequest } from '../runtime/traffic.ts';
+import { watchFailures } from '../user/failures.ts';
 import { type BlockCause, respondBlocked } from './respond.ts';
 import { compatContext } from './stream.ts';
 
@@ -21,6 +22,7 @@ export function inspectThenEmit(
   onBlocked?: () => void,
 ): void {
   const proceed = () => {
+    watchFailures(runtime, context);
     runWithContext(context, emit);
   };
   runtime.engine.inspect(context.head, ['request']).then((decision) => {

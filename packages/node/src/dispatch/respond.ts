@@ -36,6 +36,7 @@ export function respondBlocked(context: RequestContext, cause?: BlockCause): boo
   const res: ServerResponse | undefined = context.res;
   if (!res || res.headersSent || res.writableEnded || res.destroyed) return false;
   const answer = answerFor(context, cause);
+  context.refused = true;
   for (const name of res.getHeaderNames()) res.removeHeader(name);
   res.statusCode = answer.status;
   res.setHeader('content-type', answer.contentType);

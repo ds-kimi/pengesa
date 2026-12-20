@@ -26,7 +26,7 @@ export interface CallerChecks {
 export async function checkCaller(session: GuardSession, checks: CallerChecks): Promise<void> {
   if (checks.origin !== false && refusedOrigin(session, checks.allowedOrigins))
     throw blockedError(ENGINE_RULES.origin.id, 'request from another site');
-  const retry = await checks.limiter?.(session);
+  const retry = await checks.limiter?.check(session);
   if (retry) throw rateLimitedError(ENGINE_RULES.rateLimit.id, retry);
   const who = checks.auth ? await checks.auth() : true;
   if (!who)

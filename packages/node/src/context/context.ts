@@ -75,6 +75,8 @@ export interface RequestContext {
     /** Addresses that a name the request chose was resolved to by the application. */
     resolved: Candidate[];
   };
+  /** Set once pengesa answered the request itself (a block or a rate limit). */
+  refused?: boolean;
   /** Set by `setUser`: only the id. */
   user?: { id: string };
   /** The user id whose deny-list check was reported, and its finding when it blocks. */
