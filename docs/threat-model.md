@@ -111,7 +111,7 @@ Stated here and in `docs/limits.md`, because a security tool that implies more t
 
 | What | Why |
 |---|---|
-| Broken access control, IDOR (OWASP A01) | needs to know who may see what; only the app knows |
+| Broken access control, IDOR (OWASP A01) | needs to know who may see what; only the app knows. Partly covered when configured: `tenant` reports SQL queries not scoped to the current tenant (`tenant.sink`, preview) |
 | Business logic abuse (A06) | same |
 | Security misconfiguration (A02) | `doctor` catches a few cases (vulnerable versions, proxy trust); the rest is the app's |
 | Supply-chain compromise (A03, A08) | a malicious dependency runs with the process's rights and can unhook anything |

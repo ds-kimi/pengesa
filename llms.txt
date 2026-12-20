@@ -2,12 +2,12 @@
 
 > pengesa is a security layer that runs inside your web app and stops attacks at the dangerous call, with no account and no external service.
 
-It watches the calls an attack needs (SQL and NoSQL queries, shell commands, file paths, outbound requests) and blocks one only when a value from the request changes what the call does. It sets up with one command (`npx pengesa init`) for Next.js 15 and 16, Express, Fastify and Hono, on Node 22, 24 and 26 and on Edge runtimes (request layer only). It starts in monitor mode, fails open, has zero runtime dependencies, sends no telemetry, and is open source under Apache-2.0.
+It watches the calls an attack needs (SQL and NoSQL queries, shell commands, file paths, outbound requests) and blocks one only when a value from the request changes what the call does. It sets up with one command (`npx pengesa init`) for Next.js 15 and 16, Express, Fastify, Hono and Koa, on Node 22, 24 and 26 and on Edge runtimes (request layer only). Opt-in local features: rate limits keyed by user with 429 answers, user, user-agent and per-route address lists, an outbound host allow list, code-injection checks at eval/Function/vm, tenant isolation at the SQL sink, attack-wave grouping, a routes inventory (`pengesa routes`) and an OpenTelemetry sink. It starts in monitor mode, fails open, has zero runtime dependencies, sends no telemetry, and is open source under Apache-2.0.
 
 ## Docs
 
 - [README](README.md): install, first run, what works where
-- [Guides](docs/guides/README.md): configuration, monitor to block, Next.js, Express, Fastify, Hono, Fetch API servers, rate-limit stores, events and dashboard, AI tooling
+- [Guides](docs/guides/README.md): configuration, monitor to block, Next.js, Express, Fastify, Hono, Koa, Fetch API servers, rate-limit stores, events and dashboard, AI tooling
 - [Design](docs/design.md): the decisions and the reason for each
 - [Threat model](docs/threat-model.md): what is defended, against whom
 - [Limits](docs/limits.md): what it does not catch, one case at a time

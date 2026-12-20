@@ -121,7 +121,24 @@ What pengesa has to do better, stated plainly:
 5. **Unparseable SQL with user input in it is not silently allowed.** Zen allows it unless a flag is set.
 6. **Rate limits and visibility with no account.** In Zen these come from the cloud; in Arcjet everything does.
 
-What the others do that pengesa does not in v1: Zen's IDOR protection and API discovery, Arcjet's bot reputation and email checks, ironwall's breadth of modules, Patchborn's fix pull requests. These are listed in [`roadmap.md`](roadmap.md), with the reason each is out.
+What the others do that pengesa does not in v1: Arcjet's bot reputation and email checks, ironwall's breadth of modules, Patchborn's fix pull requests. These are listed in [`roadmap.md`](roadmap.md), with the reason each is out.
+
+**Parity, 2026-12-20.** Features the others ship that pengesa now answers, all local and opt-in:
+
+| Feature elsewhere | pengesa |
+|---|---|
+| 429 and `RateLimit` headers (express-rate-limit, Arcjet) | `ratelimit` answers 429 with `Retry-After`, `RateLimit-Policy`, `RateLimit` |
+| Rate limit by user, `setUser`, blocked users (Zen) | `rateLimits[].key`, `setUser`, `deny.users` (`user.deny`) |
+| `skipSuccessfulRequests` (express-rate-limit) | `rateLimits[].count: 'failures'` |
+| Per-route IP allow lists (Zen) | `restrict` (`ip.restrict`) |
+| Bot blocking by user agent (Zen, Arcjet) | `deny.userAgents` with named crawler groups (`ua.deny`), no reputation |
+| Attack-wave detection (Zen) | `wave.scan`, per instance |
+| Outbound domain blocking (Zen) | `outbound.allow` (`outbound.deny`) |
+| Code injection / `eval` (Zen, ironwall) | `code.sink`, `code.request` |
+| IDOR protection (Zen) | `tenant`, `setTenant`, `withoutTenant` (`tenant.sink`) |
+| API discovery (Zen) | routes inventory, `pengesa routes`, dashboard panel |
+| OpenTelemetry export (Datadog AAP) | `otlpSink` |
+| Koa, `mysql`, `sqlite3`, libsql, Neon (Zen) | `pengesa/koa` and the four drivers |
 
 ## External payload sets and their licences
 

@@ -2,11 +2,11 @@
 
 Start with the [quick start](../../README.md#quick-start), then:
 
-- [Configuration](configuration.md): every option, with its default and why it is set that way
+- [Configuration](configuration.md): every option, with its default and why it is set that way, including `restrict`, `deny.users`, `deny.userAgents`, `waves`, `outbound` and `tenant`
 - [From monitor to block](monitor-to-block.md): the steps to turn blocking on without breaking anything
 - Frameworks: [Next.js](next.md) · [Express and NestJS](express.md) · [Fastify](fastify.md) · [Hono](hono.md) · [Koa](koa.md) · [Fetch API servers (SvelteKit, React Router, Nuxt, Astro, Workers)](fetch.md)
 - [Rate-limit stores](rate-limit-stores.md): memory, Redis, Upstash, Workers KV
-- [Events, dashboard and report](events-and-dashboard.md): where events go and how to read them
+- [Events, dashboard and report](events-and-dashboard.md): where events go (including OpenTelemetry), how to read them, and the routes inventory
 - [AI tooling](ai.md): optional help to read events, never in the request path
 
 What pengesa does not do, and every known way around it, is in

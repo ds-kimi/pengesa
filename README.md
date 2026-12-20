@@ -11,7 +11,7 @@
 
 *The same SQL injection against a Next.js demo shop, without pengesa and in block mode. The query never runs, and the event names the parameter, the value and the reason. A real run, rebuilt by `pnpm media`.*
 
-pengesa is a security layer that runs inside your web app. You don't need an account, and it talks to no outside service. It watches the calls an attack needs (SQL and NoSQL queries, shell commands, file paths, outbound requests) and blocks one only when a value from the request changes what the call does. One command sets it up for Next.js, Express, Fastify or Hono. It starts in monitor mode, and it's open source under Apache-2.0.
+pengesa is a security layer that runs inside your web app. You don't need an account, and it talks to no outside service. It watches the calls an attack needs (SQL and NoSQL queries, shell commands, file paths, outbound requests) and blocks one only when a value from the request changes what the call does. One command sets it up for Next.js, Express, Fastify, Hono or Koa. It starts in monitor mode, and it's open source under Apache-2.0.
 
 ## Quick start
 
@@ -59,7 +59,7 @@ pengesa({ mode: 'block', rules: { 'sqli.sink': 'block', 'path.sink': 'block' } }
 
 A bad block is undone without a deploy: set `PENGESA_MODE=off` (or `monitor`) and restart. The environment variable wins over per-rule settings; the `mode` option does not.
 
-`init` also knows Express, Fastify, Hono and plain Node servers: there it writes `pengesa.mjs`, loaded with `node --import ./pengesa.mjs`. The [guides](docs/guides/README.md) cover each framework, and [going from monitor to block](docs/guides/monitor-to-block.md) step by step.
+`init` also knows Express, Fastify, Hono, Koa and plain Node servers: there it writes `pengesa.mjs`, loaded with `node --import ./pengesa.mjs`. The [guides](docs/guides/README.md) cover each framework, and [going from monitor to block](docs/guides/monitor-to-block.md) step by step.
 
 ## How it decides
 
@@ -68,6 +68,16 @@ Three layers, and each one blocks only what it can be sure of ([`docs/design.md`
 - The request layer runs on every request, on Node and on Edge. It blocks what is unambiguous: exploit shapes of known CVEs, scanner probes, protocol abuse, rate limits, deny lists. A request that only *looks* like an injection is flagged, never blocked here: `O'Brien` and a SQL tutorial are not attacks.
 - The sink layer (Node only) hooks the calls an attack needs: database drivers, `child_process`, `fs`, outbound connections. It blocks when a value from the current request is in the call and changes its structure: it closes a quoted string, adds a shell operator, walks out of a folder with `../`, makes the server connect to a private address. A parameterised query, or a value the app escaped, passes whatever it contains.
 - The developer layer is `guardAction` and `guardRoute`, for Next.js server actions and route handlers. They add an origin check, a rate limit, an `auth` callback and input validation with any Standard Schema (zod, valibot, arktype). `guard(db)` protects a database client the automatic hooks cannot reach. `guardJob` and `untrusted` cover work with no request, such as queues and cron jobs, and values that come back from storage.
+
+Beyond the three layers, all local and off until configured:
+
+- Rate limits answer 429 with `Retry-After` and `RateLimit` headers, are keyed by address, by user (`setUser`) or by your own function, and can count only failed responses (`count: 'failures'`) for login forms.
+- Lists you write: `deny.users` (`user.deny`), per-route address restriction `restrict` (`ip.restrict`), user-agent substrings and the named groups `group:ai-crawlers` and `group:seo-crawlers` (`ua.deny`), and an outbound host allow list `outbound.allow` (`outbound.deny`).
+- Code injection at `eval`, `Function` and `vm` (`code.sink`, `code.request`).
+- Tenant isolation: with `tenant` set and `setTenant(id)` called, a SQL query on a tenant table without `tenant_id = <id>` is reported as `tenant.sink` (`withoutTenant(fn)` for admin work).
+- Attack waves: many probes from one address become one `wave.scan` event, and `waves.block` refuses that address in this instance for a while.
+- A routes inventory (`pengesa routes`, dashboard panel): which routes reach which sink, with parameter names and never values.
+- `otlpSink` sends events to any OpenTelemetry collector.
 
 When pengesa blocks at a sink, the dangerous call doesn't happen. The query is never sent, or the command never runs, and the request gets a 403.
 
@@ -83,19 +93,20 @@ pengesa reports a hook as active only after a real call has gone through it. Whe
 | Express 4 and 5 | Node | yes | yes | `guard(db)` | `pengesa/express` |
 | Fastify 4 and 5 | Node | yes | yes | `guard(db)` | `pengesa/fastify` |
 | Hono 4 and 5 | Node (`@hono/node-server`) | yes | yes | `guard(db)` | `pengesa/hono` |
+| Koa 2 and 3 | Node | yes | yes | `guard(db)` | `pengesa/koa` |
 | Hono 4 and 5 | Bun, Deno, Cloudflare Workers | yes | no (`safeFetch` for outbound calls) | no | `pengesa/hono` |
 | SvelteKit, React Router, Nuxt, Astro, any Fetch server | Node or Edge | yes | on Node, with `--import ./pengesa.mjs` | no | `pengesa/fetch` |
 | NestJS | Node, on Express | yes | yes | `guard(db)` | recipe in [`examples/nest`](examples/nest) |
 
-"Unverified" means built for and documented, never run there: no deployment was made. Node 22, 24 and 26. Database drivers: `pg`, `postgres`, `mysql2`, `better-sqlite3`, `node:sqlite`, `mongodb`. Rate-limit stores: memory (default), Redis, Upstash, Workers KV.
+"Unverified" means built for and documented, never run there: no deployment was made. Node 22, 24 and 26. Database drivers: `pg`, `postgres`, `mysql2`, `mysql`, `better-sqlite3`, `sqlite3`, `node:sqlite`, `@libsql/client`, `@neondatabase/serverless`, `mongodb`. Rate-limit stores: memory (default), Redis, Upstash, Workers KV.
 
 ## What it does not do
 
 From [`docs/limits.md`](docs/limits.md), which lists every limit with an example:
 
-- Broken access control, IDOR and business logic bugs. A well-formed query for someone else's row looks like any other query.
+- Broken access control and business logic bugs. A well-formed query for someone else's row looks like any other query, unless tenant isolation is configured and the row is keyed by tenant.
 - Volumetric DDoS. The rate limiter runs inside the process it protects.
-- Stored XSS output encoding, security headers, CSP, bots, CAPTCHA and IP reputation are out of scope on purpose ([`docs/roadmap.md`](docs/roadmap.md)).
+- Stored XSS output encoding, security headers, CSP, bot fingerprinting, CAPTCHA and IP reputation are out of scope on purpose ([`docs/roadmap.md`](docs/roadmap.md)).
 - Supply-chain attacks and committed secrets.
 - Edge runtimes get the request layer only. The sink layer needs Node.
 - Transformed input. The sink check looks for a request value inside the call. pengesa follows the common transforms (URL and base64 decoding, JSON, case, whitespace); an app that splits, reverses or rebuilds the value can hide it.
@@ -126,7 +137,7 @@ From [`docs/research.md`](docs/research.md), where each line links to the source
 | coraza-node | Apache-2.0 | yes (OWASP CRS in WASM) | no | middleware; experimental |
 | ironwall | MIT | yes | yes | custom server only |
 
-What the others do that pengesa does not: Zen's IDOR protection and API discovery, Arcjet's bot reputation and email checks, coraza's Core Rule Set coverage. See [`docs/roadmap.md`](docs/roadmap.md).
+What the others do that pengesa does not: Arcjet's bot reputation and email checks, Zen's cross-instance blocking, coraza's Core Rule Set coverage. pengesa's tenant check and routes inventory answer Zen's IDOR protection and API discovery, locally. See [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Safe by default
 
