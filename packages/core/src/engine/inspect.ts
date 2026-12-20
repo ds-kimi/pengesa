@@ -34,13 +34,15 @@ export function clientIp(
 
 /** Runs the rules phase by phase into `findings`, until one blocks. */
 function runPhases(
-  rules: readonly Rule[],
+  inspector: Inspector,
   phases: readonly Phase[],
   request: NormalizedRequest,
-  options: EvaluateOptions,
+  limits: Pick<EvaluateOptions, 'skips' | 'overBudget'>,
   findings: Finding[],
 ): { timedOut: boolean; errors: string[] } {
-  const context = createRuleContext();
+  const { config, rules } = inspector;
+  const options = { ...limits, config, denyUserAgents: config.denyUserAgents };
+  const context = createRuleContext(config.denyUserAgents);
   const errors: string[] = [];
   let timedOut = false;
   for (const phase of phases) {
@@ -73,13 +75,7 @@ export async function inspectRequest(
     ? await rateLimitFinding(inspector, request, { ip }, skips)
     : undefined;
   if (limited) findings.push(limited);
-  const rules = runPhases(
-    inspector.rules,
-    phases,
-    request,
-    { config: inspector.config, skips, overBudget },
-    findings,
-  );
+  const rules = runPhases(inspector, phases, request, { skips, overBudget }, findings);
   return decide(findings, {
     ip,
     timedOut: rules.timedOut || undefined,

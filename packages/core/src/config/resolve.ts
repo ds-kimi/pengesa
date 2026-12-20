@@ -1,7 +1,7 @@
 import { PengesaError } from '../errors.ts';
 import { applyEnvMode, type Env } from './env.ts';
-import { allowIpWarnings, readAllow, readDeny, readTrustProxy } from './network/lists.ts';
-import { readRestrict, restrictIpWarnings } from './network/restrict.ts';
+import { readAllow, readDeny, readTrustProxy } from './network/lists.ts';
+import { ipWarnings, readRestrict } from './network/restrict.ts';
 import { readRateLimits } from './ratelimits.ts';
 import {
   DEFAULT_MAX_BODY_BYTES,
@@ -13,7 +13,7 @@ import {
   type ResolvedConfig,
   type RuleSetting,
 } from './types.ts';
-import { isObject, isStringList, show } from './values.ts';
+import { isObject, show, stringsOf } from './values.ts';
 
 function readMode(raw: unknown, problems: string[]): Mode {
   if (raw === undefined) return 'monitor';
@@ -72,7 +72,9 @@ export function resolveConfig(input: PengesaConfig = {}, env?: Env): ResolvedCon
     rules: readRules(raw.rules, problems),
     allow: readAllow(raw.allow, problems),
     denyIps: readDeny(raw.deny, problems),
-    denyUsers: isObject(raw.deny) && isStringList(raw.deny.users) ? [...raw.deny.users] : [],
+    // Problems with these two lists are reported by `readDeny`.
+    denyUsers: stringsOf(isObject(raw.deny) ? raw.deny.users : undefined),
+    denyUserAgents: stringsOf(isObject(raw.deny) ? raw.deny.userAgents : undefined),
     restrict: readRestrict(raw.restrict, problems),
     trustProxy: readTrustProxy(raw.trustProxy, problems),
     rateLimits: readRateLimits(raw.rateLimits, problems),
@@ -85,9 +87,6 @@ export function resolveConfig(input: PengesaConfig = {}, env?: Env): ResolvedCon
       `Invalid pengesa config:\n  - ${problems.join('\n  - ')}`,
     );
   }
-  const warnings = [
-    ...allowIpWarnings(config.allow, config.trustProxy),
-    ...restrictIpWarnings(config.restrict, config.trustProxy),
-  ];
+  const warnings = ipWarnings(config);
   return { ...applyEnvMode(mode, env, warnings), ...config, warnings };
 }

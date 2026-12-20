@@ -20,7 +20,7 @@ describe('default pack', () => {
   it('holds valid rules that all ship as preview', () => {
     for (const rule of defaultRules) {
       expect(checkRule(rule), rule.id).toBeUndefined();
-      expect(rule.level, rule.id).toBe('preview');
+      expect(rule.level, rule.id).toBe(rule.id === 'ua.deny' ? 'stable' : 'preview');
     }
   });
 

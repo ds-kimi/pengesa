@@ -14,6 +14,7 @@ import type { NormalizedRequest, RequestLike } from '../request/types.ts';
 import { compileAllow } from '../rules/allow.ts';
 import { ALLOW, type Decision } from '../rules/decision.ts';
 import { checkRule, type Phase, type Rule } from '../rules/rule.ts';
+import { runtimeProblems } from '../rules/startup.ts';
 import { web } from '../web.ts';
 import { type Inspector, inspectRequest, inspectUser, recordFailure } from './inspect.ts';
 import { checker } from './run.ts';
@@ -54,11 +55,11 @@ function buildInspector(config: ResolvedConfig, options: EngineOptions): Inspect
   const bad = rules.map(checkRule).filter((p): p is string => p !== undefined);
   if (bad.length)
     throw new PengesaError('PENGESA_CONFIG', `Invalid rules:\n  - ${bad.join('\n  - ')}`);
-  const failures = config.rateLimits.findIndex((limit) => limit.count === 'failures');
-  if (failures >= 0 && !options.countsFailures)
+  const problems = runtimeProblems(config, rules, options.countsFailures === true);
+  if (problems.length)
     throw new PengesaError(
       'PENGESA_CONFIG',
-      `Invalid pengesa config:\n  - rateLimits[${failures}].count "failures" needs to see the response status, which only Node does (install, register, the adapters on Node); use count "all" here`,
+      `Invalid pengesa config:\n  - ${problems.join('\n  - ')}`,
     );
   return {
     config,

@@ -1,8 +1,9 @@
 import { parseCidr } from '../../ip/cidr.ts';
 import type { TrustProxy } from '../../ip/client.ts';
 import { checkPathPattern } from '../../request/paths.ts';
-import type { RestrictEntry } from '../types.ts';
+import type { ResolvedConfig, RestrictEntry } from '../types.ts';
 import { isObject, show } from '../values.ts';
+import { allowIpWarnings } from './lists.ts';
 
 function entryProblems(entry: unknown, where: string): string[] {
   if (!isObject(entry)) return [`${where} must be an object with path and ips`];
@@ -52,4 +53,14 @@ export function restrictIpWarnings(
     (entry, i) =>
       `restrict[${i}] limits ${entry.path} by address but trustProxy is off: behind a proxy every client has the proxy's address. Set trustProxy to the number of proxies.`,
   );
+}
+
+/** Startup warnings for every list matched on the client address. */
+export function ipWarnings(
+  config: Pick<ResolvedConfig, 'allow' | 'restrict' | 'trustProxy'>,
+): string[] {
+  return [
+    ...allowIpWarnings(config.allow, config.trustProxy),
+    ...restrictIpWarnings(config.restrict, config.trustProxy),
+  ];
 }

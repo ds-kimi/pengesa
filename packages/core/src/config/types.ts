@@ -57,7 +57,15 @@ export interface PengesaConfig {
   rules?: Readonly<Record<string, RuleSetting>>;
   allow?: readonly AllowEntry[];
   /** Refused clients: addresses/CIDRs, and user ids named by `setUser` (rule `user.deny`). */
-  deny?: { ips?: readonly string[]; users?: readonly string[] };
+  deny?: {
+    ips?: readonly string[];
+    users?: readonly string[];
+    /**
+     * User agents refused under `ua.deny`: case-insensitive substrings, or
+     * a named group such as `'group:ai-crawlers'`.
+     */
+    userAgents?: readonly string[];
+  };
   /** Paths refused to every address outside their list. */
   restrict?: readonly RestrictEntry[];
   trustProxy?: TrustProxy;
@@ -88,6 +96,7 @@ export interface ResolvedConfig {
   allow: readonly AllowEntry[];
   denyIps: readonly string[];
   denyUsers: readonly string[];
+  denyUserAgents: readonly string[];
   restrict: readonly RestrictEntry[];
   trustProxy: TrustProxy;
   rateLimits: readonly ResolvedRateLimit[];

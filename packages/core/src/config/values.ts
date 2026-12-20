@@ -15,6 +15,11 @@ export function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((x) => typeof x === 'string');
 }
 
+/** The value when it is a list of strings, else an empty list. */
+export function stringsOf(value: unknown): string[] {
+  return isStringList(value) ? [...value] : [];
+}
+
 const UNIT_MS: Readonly<Record<string, number>> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000 };
 
 /** Parses `250`, `'500ms'`, `'30s'`, `'1m'`, `'1h'` into milliseconds. */

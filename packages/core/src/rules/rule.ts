@@ -1,3 +1,4 @@
+import type { ResolvedConfig } from '../config/types.ts';
 import type { ValueSource } from '../request/body/types.ts';
 import type { NormalizedRequest } from '../request/types.ts';
 import type { RateLimitRetry } from './answer/limited.ts';
@@ -25,6 +26,8 @@ export interface RuleMatch {
 export interface RuleContext {
   /** Decoded variants of a value (see `variants`), cached for the request. */
   variants(value: string): readonly string[];
+  /** `deny.userAgents` from the config, for the rule that applies it. */
+  denyUserAgents?: readonly string[];
 }
 
 export interface Rule {
@@ -34,6 +37,8 @@ export interface Rule {
   readonly phase: Phase;
   readonly description: string;
   check(request: NormalizedRequest, context: RuleContext): RuleMatch | null | undefined;
+  /** Problems with the config as this rule reads it; checked at startup. */
+  checkConfig?(config: ResolvedConfig): readonly string[];
 }
 
 /** Rule ids that belong to the engine itself. */
