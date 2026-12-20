@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createEngine,
   DEFAULT_MAX_BODY_BYTES,
   type PengesaConfig,
   parseDuration,
@@ -42,7 +43,15 @@ describe('resolveConfig', () => {
       env,
     );
     expect(c.rateLimits).toEqual([
-      { id: 'login', path: '/login', methods: ['POST'], limit: 5, windowMs: 60_000, key: 'ip' },
+      {
+        id: 'login',
+        path: '/login',
+        methods: ['POST'],
+        limit: 5,
+        windowMs: 60_000,
+        key: 'ip',
+        count: 'all',
+      },
     ]);
     expect(c.maxBodyBytes).toBe(0);
   });
@@ -204,7 +213,7 @@ describe('user keys and deny.users', () => {
     const config = resolveConfig({
       deny: { users: ['42'] },
       rateLimits: [
-        { id: 'a', limit: 1, window: '1m', key: 'user' },
+        { id: 'a', limit: 1, window: '1m', key: 'user', count: 'all' },
         { id: 'b', limit: 1, window: '1m', key },
       ],
     });
@@ -225,5 +234,24 @@ describe('user keys and deny.users', () => {
     expect(message).toContain('rateLimits[0].key must be "ip", "user" or a function');
     expect(message).toContain('deny has unknown keys: people');
     expect(message).toContain('deny.users must be a list of user ids');
+  });
+});
+
+describe('failure-only limits', () => {
+  const config = {
+    rateLimits: [{ id: 'login', limit: 5, window: '1m', count: 'failures' as const }],
+  };
+
+  it('is a config error where the response status is not seen', () => {
+    expect(() => createEngine(config, { sinks: [] })).toThrow(
+      /rateLimits\[0\]\.count "failures" needs to see the response status/,
+    );
+    expect(() => createEngine(config, { sinks: [], countsFailures: true })).not.toThrow();
+  });
+
+  it('names a bad count', () => {
+    expect(() =>
+      resolveConfig({ rateLimits: [{ id: 'a', limit: 1, window: 1, count: 'some' as never }] }),
+    ).toThrow(/rateLimits\[0\]\.count must be "all" or "failures"/);
   });
 });

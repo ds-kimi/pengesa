@@ -165,3 +165,19 @@ describe('guard auth naming the user', () => {
     expect(events.map((e) => e.findings[0]?.ruleId)).toEqual(['user.deny']);
   });
 });
+
+describe('guard limit counting failures', () => {
+  const route = guardRoute(async () => new Response('ok'), {
+    rateLimit: { limit: 2, window: '1m', count: 'failures' },
+    auth: (request) => request.headers.get('x-pass') === 'yes',
+  });
+  const from = (pass: string) =>
+    post('/f', {}, { 'x-forwarded-for': '198.51.100.9', 'x-pass': pass });
+
+  it('counts refused calls only, then refuses with 429', async () => {
+    const statuses: number[] = [];
+    for (const pass of ['yes', 'yes', 'no', 'yes', 'no', 'yes', 'yes'])
+      statuses.push(((await route(from(pass), {})) as Response).status);
+    expect(statuses).toEqual([200, 200, 401, 200, 401, 429, 429]);
+  });
+});

@@ -36,7 +36,7 @@ const config: PengesaConfig = {
 | `deny.ips` | `[]` | Addresses or CIDR ranges refused under the stable rule `ip.deny`. |
 | `deny.users` | `[]` | User ids refused under the stable rule `user.deny`, once `setUser` names them (Node). Checked when `setUser` runs and at every sink after it. |
 | `trustProxy` | `false` | How many proxies in front of the app may set `X-Forwarded-For`: `false`, a count, `true` (any), or a list of proxy addresses. See below. |
-| `rateLimits` | `[]` | Sliding-window limits, under the stable rule `ratelimit`. `window` is milliseconds or `'30s'`, `'1m'`, `'1h'`. `key` is what a request is counted under: `'ip'` (default), `'user'` (the id given to `setUser`, Node), or a function `(request) => string \| undefined`; `undefined` means not counted. |
+| `rateLimits` | `[]` | Sliding-window limits, under the stable rule `ratelimit`. `window` is milliseconds or `'30s'`, `'1m'`, `'1h'`. `key` is what a request is counted under: `'ip'` (default), `'user'` (the id given to `setUser`, Node), or a function `(request) => string \| undefined`; `undefined` means not counted. `count: 'failures'` counts only responses of 400 or more (see below). |
 | `body.maxBytes` | 1 MiB | How much of a body is read for inspection. A request past it that then reaches a sink is reported under `input.untracked` (preview; set it to `'block'` to refuse those). |
 | `timeBudgetMs` | 20 | Inspection gives up after this long and allows. |
 
@@ -113,6 +113,26 @@ carry `user: { id }`, only the id. A user on `deny.users` is refused there
 sink after it. Rate limits with `key: 'user'` are counted when `setUser`
 runs, since the request layer runs before your auth code; await it so a
 429 can still replace your answer. Outside a request it does nothing.
+
+## Counting failures only
+
+```js
+rateLimits: [{ id: 'login', path: '/api/login', limit: 5, window: '15m', count: 'failures' }]
+```
+
+With `count: 'failures'` a request is counted when its response finishes
+with a status of 400 or more; the check before the handler only reads
+the count. Five failed sign-ins refuse the sixth request, right password
+or not, until the window frees a slot; successful sign-ins never count.
+pengesa's own refusals (403, 429) are not counted. Works with any `key`,
+`'user'` included.
+
+Node only (`install`, `register`, the adapters on Node), because the
+response status must be seen. In `pengesa/fetch`, `withPengesa` and on
+Edge such a limit stops the app at start-up with a config error. The
+Next guards take `rateLimit: { count: 'failures' }` too: there a failure
+is a response of 400 or more other than 429, or a thrown error, a refused
+`auth` included.
 
 ## Rate-limit answer
 

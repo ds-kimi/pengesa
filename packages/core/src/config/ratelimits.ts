@@ -14,7 +14,7 @@ function idProblem(id: unknown, ids: Set<string>): string | undefined {
 }
 
 function entryProblems(entry: Record<string, unknown>, ids: Set<string>): string[] {
-  const { id, path, methods, limit, window, key } = entry;
+  const { id, path, methods, limit, window, key, count } = entry;
   const out: string[] = [];
   const badId = idProblem(id, ids);
   if (badId) out.push(badId);
@@ -30,6 +30,8 @@ function entryProblems(entry: Record<string, unknown>, ids: Set<string>): string
   }
   if (key !== undefined && key !== 'ip' && key !== 'user' && typeof key !== 'function')
     out.push(`key must be "ip", "user" or a function (got ${show(key)})`);
+  if (count !== undefined && count !== 'all' && count !== 'failures')
+    out.push(`count must be "all" or "failures" (got ${show(count)})`);
   return out;
 }
 
@@ -63,6 +65,7 @@ export function readRateLimits(raw: unknown, problems: string[]): ResolvedRateLi
       limit: entry.limit as number,
       windowMs: windowOf(entry.window) as number,
       key: (entry.key as RateLimitKey | undefined) ?? 'ip',
+      count: entry.count === 'failures' ? 'failures' : 'all',
     });
   }
   return out;

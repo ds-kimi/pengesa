@@ -62,6 +62,15 @@ describe('pengesa/fetch guard', () => {
     expect(errors).toHaveLength(1);
   });
 
+  it("refuses count: 'failures' at start-up, since no response is seen here", () => {
+    const config = {
+      rateLimits: [{ id: 'login', limit: 5, window: '1m', count: 'failures' as const }],
+    };
+    expect(() => pengesa(config, { sinks: [] })).toThrow(
+      /count "failures" needs to see the response status/,
+    );
+  });
+
   it('counts rate limits on the address the platform gives', async () => {
     const guard = pengesa(
       { mode: 'block', rateLimits: [{ id: 'api', limit: 2, window: '1m' }] },

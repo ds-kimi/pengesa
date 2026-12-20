@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   checkRateLimits,
   compileRateLimits,
+  countFailures,
   MemoryStore,
   normalizeRequest,
   rollWindow,
@@ -48,7 +49,15 @@ describe('MemoryStore', () => {
 
 describe('checkRateLimits', () => {
   const limits = compileRateLimits([
-    { id: 'login', path: '/login', methods: ['POST'], limit: 2, windowMs: 60_000, key: 'ip' },
+    {
+      id: 'login',
+      path: '/login',
+      methods: ['POST'],
+      limit: 2,
+      windowMs: 60_000,
+      key: 'ip',
+      count: 'all',
+    },
   ]);
   const post = normalizeRequest({ method: 'POST', url: '/login' });
 
@@ -75,7 +84,15 @@ describe('checkRateLimits', () => {
 
   it('counts a user key only in the pass that names the user', async () => {
     const byUser = compileRateLimits([
-      { id: 'u', path: undefined, methods: undefined, limit: 1, windowMs: 60_000, key: 'user' },
+      {
+        id: 'u',
+        path: undefined,
+        methods: undefined,
+        limit: 1,
+        windowMs: 60_000,
+        key: 'user',
+        count: 'all',
+      },
     ]);
     const store = new MemoryStore();
     for (let i = 0; i < 3; i++)
@@ -95,7 +112,15 @@ describe('checkRateLimits', () => {
     const tenant = (r: { headers: { get(n: string): string | null | undefined } }) =>
       r.headers.get('x-tenant') ?? undefined;
     const limits = compileRateLimits([
-      { id: 't', path: undefined, methods: undefined, limit: 1, windowMs: 60_000, key: tenant },
+      {
+        id: 't',
+        path: undefined,
+        methods: undefined,
+        limit: 1,
+        windowMs: 60_000,
+        key: tenant,
+        count: 'all',
+      },
       {
         id: 'x',
         path: '/boom',
@@ -105,6 +130,7 @@ describe('checkRateLimits', () => {
         key: () => {
           throw new Error('x');
         },
+        count: 'all',
       },
     ]);
     const store = new MemoryStore();
@@ -118,5 +144,28 @@ describe('checkRateLimits', () => {
       expect(
         await checkRateLimits(limits, store, as(undefined, '/boom'), { ip: '1.1.1.1' }, i),
       ).toBeUndefined();
+  });
+
+  it('refuses a failures limit once the counted failures reach it, without counting itself', async () => {
+    const login = compileRateLimits([
+      {
+        id: 'f',
+        path: '/login',
+        methods: undefined,
+        limit: 2,
+        windowMs: 60_000,
+        key: 'ip',
+        count: 'failures',
+      },
+    ]);
+    const store = new MemoryStore();
+    const who = { ip: '1.1.1.1' };
+    for (let i = 0; i < 4; i++)
+      expect(await checkRateLimits(login, store, post, who, i)).toBeUndefined();
+    await countFailures(login, store, post, who, 5);
+    expect(await checkRateLimits(login, store, post, who, 6)).toBeUndefined();
+    await countFailures(login, store, post, who, 7);
+    expect(await checkRateLimits(login, store, post, who, 8)).toMatchObject({ id: 'f', limit: 2 });
+    expect(await checkRateLimits(login, store, post, { ip: '2.2.2.2' }, 9)).toBeUndefined();
   });
 });

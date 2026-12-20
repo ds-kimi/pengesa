@@ -18,6 +18,8 @@ export interface Runtime {
   readonly sinks: readonly EventSink[];
   /** True when the request layer has something to decide at dispatch. */
   readonly inspectsRequests: boolean;
+  /** True when a `count: 'failures'` limit needs finished responses counted. */
+  readonly countsFailures: boolean;
   allow(path: string, ip: string | undefined): Skips;
   /** Chooses the answer to a blocked request; the default is used without it. */
   readonly blockResponse: BlockResponder | undefined;

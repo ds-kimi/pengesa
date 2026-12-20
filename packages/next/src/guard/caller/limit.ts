@@ -6,6 +6,7 @@ import {
   parseDuration,
   type RateLimitRetry,
   type RateLimitStore,
+  retryOf,
   slidingCount,
 } from '@pengesa/core';
 import type { GuardSession } from '../../scope/types.ts';
@@ -19,37 +20,98 @@ export interface GuardRateLimit {
   id?: string;
   /** Default: memory, per instance (see the rate-limit guide). */
   store?: RateLimitStore;
+  /**
+   * `'all'` (default) counts every call. `'failures'` counts only calls
+   * that fail: a response of 400 or more (other than 429) or a thrown error,
+   * a refused `auth` included. For sign-in forms.
+   */
+  count?: 'all' | 'failures';
 }
 
-/** Checks one call; the retry to answer with when the call must stop. */
-export type GuardLimiter = (session: GuardSession) => Promise<RateLimitRetry | undefined>;
+/** One guard's limit: the check before the call, and the watch around it. */
+export interface GuardLimiter {
+  /** The retry to answer with when the call must stop. */
+  check(session: GuardSession): Promise<RateLimitRetry | undefined>;
+  /** Runs the guarded call; a `failures` limit counts it when it fails. */
+  watch<T>(session: GuardSession, run: () => Promise<T>): Promise<T>;
+}
+
+interface Spec {
+  id: string;
+  limit: number;
+  windowMs: number;
+  store: RateLimitStore;
+  failures: boolean;
+}
+
+/** Counts (or, for a failures limit, reads) and reports past the limit. */
+async function check(spec: Spec, session: GuardSession): Promise<RateLimitRetry | undefined> {
+  // Without an address every client would share one counter, and one of
+  // them could lock out the rest: nothing is counted.
+  if (session.ip === undefined) return undefined;
+  const now = Date.now();
+  const key = `guard:${spec.id}|${session.ip}`;
+  const counts = spec.failures
+    ? await spec.store.peek(key, spec.windowMs, now)
+    : await spec.store.hit(key, spec.windowMs, now);
+  const count = slidingCount(counts, spec.windowMs, now);
+  if (spec.failures ? count < spec.limit : count <= spec.limit) return undefined;
+  const free = spec.failures ? spec.limit - 1 : spec.limit;
+  const retry = {
+    limit: spec.limit,
+    windowMs: spec.windowMs,
+    resetMs: msUntilFree(counts, spec.windowMs, free, now),
+  };
+  const stops = session.report(ENGINE_RULES.rateLimit, {
+    reason: `rate limit "${spec.id}" exceeded: ${Math.ceil(count)} calls for ${spec.limit} per ${spec.windowMs} ms`,
+    key: spec.id,
+    retry,
+  });
+  return stops ? retry : undefined;
+}
+
+/** Runs the call; counts a failure for a failures limit. The limit's own refusal is not one. */
+async function watch<T>(spec: Spec, session: GuardSession, run: () => Promise<T>): Promise<T> {
+  if (!spec.failures || session.ip === undefined) return run();
+  const key = `guard:${spec.id}|${session.ip}`;
+  let failed = false;
+  try {
+    const out = await run();
+    failed = out instanceof Response && out.status >= 400 && out.status !== 429;
+    return out;
+  } catch (error) {
+    failed = !retryOf(error);
+    throw error;
+  } finally {
+    if (failed) await spec.store.hit(key, spec.windowMs, Date.now());
+  }
+}
 
 /** A checker for one guard's limit; throws `PENGESA_CONFIG` on a bad one. */
 export function rateLimiter(
-  spec: GuardRateLimit | undefined,
+  options: GuardRateLimit | undefined,
   fallbackId: string,
 ): GuardLimiter | undefined {
-  if (!spec) return undefined;
-  const windowMs = parseDuration(spec.window);
-  if (!windowMs || !Number.isInteger(spec.limit) || spec.limit < 1)
-    throw new PengesaError('PENGESA_CONFIG', `Invalid rate limit for ${spec.id ?? fallbackId}`);
-  const id = spec.id ?? fallbackId;
-  const store = spec.store ?? new MemoryStore();
-  return async (session) => {
-    // Without an address every client would share one counter, and one of
-    // them could lock out the rest: nothing is counted.
-    if (session.ip === undefined) return undefined;
-    const now = Date.now();
-    const counts = await store.hit(`guard:${id}|${session.ip}`, windowMs, now);
-    const count = slidingCount(counts, windowMs, now);
-    if (count <= spec.limit) return undefined;
-    const resetMs = msUntilFree(counts, windowMs, spec.limit, now);
-    const retry = { limit: spec.limit, windowMs, resetMs };
-    const stops = session.report(ENGINE_RULES.rateLimit, {
-      reason: `rate limit "${id}" exceeded: ${Math.ceil(count)} calls for ${spec.limit} per ${windowMs} ms`,
-      key: id,
-      retry,
-    });
-    return stops ? retry : undefined;
+  if (!options) return undefined;
+  const windowMs = parseDuration(options.window);
+  const id = options.id ?? fallbackId;
+  const { limit, count } = options;
+  if (
+    !windowMs ||
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    (count && count !== 'all' && count !== 'failures')
+  )
+    throw new PengesaError('PENGESA_CONFIG', `Invalid rate limit for ${id}`);
+  const spec = {
+    id,
+    limit,
+    windowMs,
+    store: options.store ?? new MemoryStore(),
+    failures: count === 'failures',
+  };
+  return {
+    check: (session) => check(spec, session),
+    watch: (session, run) => watch(spec, session, run),
   };
 }

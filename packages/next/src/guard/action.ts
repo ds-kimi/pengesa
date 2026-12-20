@@ -58,10 +58,13 @@ export function createGuardAction(scope: Scope): GuardAction {
     const checks = { allowedOrigins: options.allowedOrigins, limiter, auth: options.auth };
     return async (...args: unknown[]) => {
       try {
-        return await scope.action(args, async (session) => {
-          await checkCaller(session, checks);
-          const { input, before } = splitArgs(args);
-          return action(await validate(schema, input), ...before);
+        return await scope.action(args, (session) => {
+          const run = async () => {
+            await checkCaller(session, checks);
+            const { input, before } = splitArgs(args);
+            return action(await validate(schema, input), ...before);
+          };
+          return limiter ? limiter.watch(session, run) : run();
         });
       } catch (error) {
         const refusal = options.onRefused ? refusalOf(error) : undefined;
