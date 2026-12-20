@@ -3,13 +3,19 @@ import type { GuardSession } from '../../scope/types.ts';
 import type { GuardLimiter } from './limit.ts';
 import { refusedOrigin } from './origin.ts';
 
+/**
+ * What an `auth` callback answers: falsy refuses; an object with an `id`
+ * passes and names the user (`setUser`, Node).
+ */
+export type AuthResult = boolean | { id: string | number } | null | undefined;
+
 export interface CallerChecks {
   /** False skips the origin check, as for a GET that a link may send. Default true. */
   origin?: boolean;
   /** Hosts besides the request's own that may post to this guard. */
   allowedOrigins?: readonly string[] | undefined;
   limiter?: GuardLimiter | undefined;
-  auth?: (() => boolean | Promise<boolean>) | undefined;
+  auth?: (() => AuthResult | Promise<AuthResult>) | undefined;
 }
 
 /**
@@ -22,6 +28,8 @@ export async function checkCaller(session: GuardSession, checks: CallerChecks): 
     throw blockedError(ENGINE_RULES.origin.id, 'request from another site');
   const retry = await checks.limiter?.(session);
   if (retry) throw rateLimitedError(ENGINE_RULES.rateLimit.id, retry);
-  if (checks.auth && !(await checks.auth()))
+  const who = checks.auth ? await checks.auth() : true;
+  if (!who)
     throw new PengesaError('PENGESA_UNAUTHORIZED', 'Refused by the auth check of the guard');
+  if (typeof who === 'object') await session.setUser?.(who.id);
 }

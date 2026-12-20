@@ -15,6 +15,8 @@ export interface GuardSession {
    * rule settings, mode and kill switch. True when the call must stop.
    */
   report(rule: { id: string; level: Level }, match: RuleMatch): boolean;
+  /** Names the user of the call (Node only); throws when `deny.users` blocks it. */
+  setUser?(id: string | number): Promise<void>;
 }
 
 /** How the guards reach the request, which differs between runtimes. */

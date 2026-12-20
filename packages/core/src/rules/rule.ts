@@ -38,13 +38,15 @@ export interface Rule {
 
 /** Rule ids that belong to the engine itself. */
 export const ENGINE_RULES: Readonly<
-  Record<'ipDeny' | 'rateLimit' | 'origin', { id: string; level: Level }>
+  Record<'ipDeny' | 'rateLimit' | 'origin' | 'userDeny', { id: string; level: Level }>
 > = {
   ipDeny: { id: 'ip.deny', level: 'stable' },
   rateLimit: { id: 'ratelimit', level: 'stable' },
   // A server action or route posted from another site (cross-site request
   // forgery), as checked by the framework guards.
   origin: { id: 'csrf.origin', level: 'stable' },
+  // A user id on `deny.users`, once `setUser` named the user.
+  userDeny: { id: 'user.deny', level: 'stable' },
 };
 
 const RULE_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;

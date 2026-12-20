@@ -34,8 +34,9 @@ const config: PengesaConfig = {
 | `rules` | `{}` | Per-rule setting by id: `'off'`, `'monitor'` or `'block'`. A rule set to `'block'` blocks in monitor mode too. |
 | `allow` | `[]` | Skip rules for matching requests. Each entry has `path`, `ip` and `rules`; every field given must match. Without `rules`, every rule is skipped there, so name them. An entry with `ip` needs `trustProxy` behind a proxy, or it matches every client through the proxy; pengesa warns at startup and in `doctor`. |
 | `deny.ips` | `[]` | Addresses or CIDR ranges refused under the stable rule `ip.deny`. |
+| `deny.users` | `[]` | User ids refused under the stable rule `user.deny`, once `setUser` names them (Node). Checked when `setUser` runs and at every sink after it. |
 | `trustProxy` | `false` | How many proxies in front of the app may set `X-Forwarded-For`: `false`, a count, `true` (any), or a list of proxy addresses. See below. |
-| `rateLimits` | `[]` | Fixed-window limits per client address, under the stable rule `ratelimit`. `window` is milliseconds or `'30s'`, `'1m'`, `'1h'`. |
+| `rateLimits` | `[]` | Sliding-window limits, under the stable rule `ratelimit`. `window` is milliseconds or `'30s'`, `'1m'`, `'1h'`. `key` is what a request is counted under: `'ip'` (default), `'user'` (the id given to `setUser`, Node), or a function `(request) => string \| undefined`; `undefined` means not counted. |
 | `body.maxBytes` | 1 MiB | How much of a body is read for inspection. A request past it that then reaches a sink is reported under `input.untracked` (preview; set it to `'block'` to refuse those). |
 | `timeBudgetMs` | 20 | Inspection gives up after this long and allows. |
 
@@ -94,6 +95,24 @@ The second argument. On Node adapters (`pengesa/next` `register`,
 | `log` | `console.log` | Where the start-up line goes; `false` for none. |
 | `status` | dev only | File `pengesa doctor` reads. In production set `PENGESA_STATUS_FILE` to opt in. |
 | `onError` | `console.error` | Internal errors (pengesa failed open) and sink failures. |
+
+## Naming the user
+
+```js
+import { setUser } from 'pengesa/node'; // also from each adapter
+
+app.use(async (req, res, next) => {
+  if (req.session?.userId) await setUser({ id: req.session.userId });
+  next();
+});
+```
+
+`setUser` (Node) attaches a user to the request being served. Events then
+carry `user: { id }`, only the id. A user on `deny.users` is refused there
+(it throws `PENGESA_BLOCKED` and the 403 is already sent) and at every
+sink after it. Rate limits with `key: 'user'` are counted when `setUser`
+runs, since the request layer runs before your auth code; await it so a
+429 can still replace your answer. Outside a request it does nothing.
 
 ## Rate-limit answer
 

@@ -28,6 +28,8 @@ export interface Decision {
   blockedBy?: Finding | undefined;
   /** Client address as resolved for this request, if known. */
   ip?: string | undefined;
+  /** User id set with `setUser`, when known. */
+  user?: string | undefined;
   /** True when the time budget ran out and some rules were skipped. */
   timedOut?: boolean | undefined;
   /** Rules that threw; they were skipped and the rest still ran. */

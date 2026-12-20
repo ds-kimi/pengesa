@@ -2,6 +2,7 @@ import { blockedError, type Finding, type Level, type SinkMatch } from '@pengesa
 import { currentContext, type RequestContext } from '../context/context.ts';
 import { countNoContext, markSeen } from '../runtime/hooks.ts';
 import { getRuntime } from '../runtime/runtime.ts';
+import { deniedUser } from '../user/deny.ts';
 import { reportSinkMatch } from './report.ts';
 import { reportUntracked } from './untracked.ts';
 
@@ -29,6 +30,8 @@ function inspect(check: SinkCheck, context: RequestContext | undefined): Finding
     countNoContext();
     return undefined;
   }
+  const denied = deniedUser(runtime, context);
+  if (denied?.action === 'block') return denied;
   const found = check.detect(context);
   if (!found) return reportUntracked(runtime, context, check.what);
   const { reason, candidate } = found.match;

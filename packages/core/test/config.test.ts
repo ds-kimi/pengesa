@@ -42,7 +42,7 @@ describe('resolveConfig', () => {
       env,
     );
     expect(c.rateLimits).toEqual([
-      { id: 'login', path: '/login', methods: ['POST'], limit: 5, windowMs: 60_000 },
+      { id: 'login', path: '/login', methods: ['POST'], limit: 5, windowMs: 60_000, key: 'ip' },
     ]);
     expect(c.maxBodyBytes).toBe(0);
   });
@@ -195,5 +195,35 @@ describe('allow entries by ip', () => {
   it('stays quiet with trustProxy set or with no ip', () => {
     expect(resolveConfig({ allow: [{ ip: '10.0.0.1' }], trustProxy: 1 }).warnings).toEqual([]);
     expect(resolveConfig({ allow: [{ path: '/health' }] }).warnings).toEqual([]);
+  });
+});
+
+describe('user keys and deny.users', () => {
+  it('reads deny.users and rate-limit keys', () => {
+    const key = () => 'k';
+    const config = resolveConfig({
+      deny: { users: ['42'] },
+      rateLimits: [
+        { id: 'a', limit: 1, window: '1m', key: 'user' },
+        { id: 'b', limit: 1, window: '1m', key },
+      ],
+    });
+    expect(config.denyUsers).toEqual(['42']);
+    expect(config.rateLimits.map((l) => l.key)).toEqual(['user', key]);
+  });
+
+  it('names a bad key, a bad user list and an unknown deny key', () => {
+    let message = '';
+    try {
+      resolveConfig({
+        deny: { users: [42], people: [] } as never,
+        rateLimits: [{ id: 'a', limit: 1, window: '1m', key: 'email' as never }],
+      });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain('rateLimits[0].key must be "ip", "user" or a function');
+    expect(message).toContain('deny has unknown keys: people');
+    expect(message).toContain('deny.users must be a list of user ids');
   });
 });

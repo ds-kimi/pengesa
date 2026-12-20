@@ -1,5 +1,5 @@
 import type { Scope } from '../scope/types.ts';
-import { checkCaller } from './caller/checks.ts';
+import { type AuthResult, checkCaller } from './caller/checks.ts';
 import { type GuardRateLimit, rateLimiter } from './caller/limit.ts';
 import { refusalOf } from './refusal.ts';
 import { type InferOutput, type StandardSchema, validate } from './schema.ts';
@@ -7,8 +7,11 @@ import { type InferOutput, type StandardSchema, validate } from './schema.ts';
 export interface RouteOptions<S extends StandardSchema | undefined = undefined> {
   /** Validates the JSON or form body, or the query of a request without one. */
   schema?: S;
-  /** Called before the handler; `false` answers 401. */
-  auth?: (request: Request) => boolean | Promise<boolean>;
+  /**
+   * Called before the handler; falsy answers 401. Return the user (an
+   * object with `id`) to name it for events, `deny.users` and user rate limits.
+   */
+  auth?: (request: Request) => AuthResult | Promise<AuthResult>;
   rateLimit?: GuardRateLimit;
   /** Hosts besides the app's own that may send unsafe methods to this route. */
   allowedOrigins?: readonly string[];

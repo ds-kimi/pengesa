@@ -42,6 +42,10 @@ export function readDeny(raw: unknown, problems: string[]): string[] {
     problems.push('deny must be an object like { ips: [...] }');
     return [];
   }
+  const unknown = Object.keys(raw).filter((key) => key !== 'ips' && key !== 'users');
+  if (unknown.length) problems.push(`deny has unknown keys: ${unknown.join(', ')}`);
+  if (raw.users !== undefined && !isStringList(raw.users))
+    problems.push(`deny.users must be a list of user ids (got ${show(raw.users)})`);
   if (raw.ips === undefined) return [];
   if (!Array.isArray(raw.ips)) {
     problems.push('deny.ips must be a list');

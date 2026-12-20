@@ -14,6 +14,7 @@ export { untrusted } from './jobs/untrusted.ts';
 export { describeHook, type HookReport, hookReport } from './runtime/hooks.ts';
 export type { Runtime } from './runtime/runtime.ts';
 export { guard } from './sinks/db/guard.ts';
+export { type PengesaUser, setUser } from './user/set-user.ts';
 
 /** Name of this part of pengesa, as shown by `pengesa doctor`. */
 export const part: string = 'node';

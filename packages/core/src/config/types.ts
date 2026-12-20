@@ -1,4 +1,5 @@
 import type { TrustProxy } from '../ip/client.ts';
+import type { NormalizedRequest } from '../request/types.ts';
 
 export type Mode = 'off' | 'monitor' | 'block';
 export type RuleSetting = 'off' | 'monitor' | 'block';
@@ -13,6 +14,13 @@ export interface AllowEntry {
   rules?: readonly string[];
 }
 
+/**
+ * What a rate limit counts a request under: the client address, the user
+ * set with `setUser`, or a function of the request. `undefined` from the
+ * function means not counted, as for a request without an address.
+ */
+export type RateLimitKey = 'ip' | 'user' | ((request: NormalizedRequest) => string | undefined);
+
 export interface RateLimitConfig {
   /** Name shown in events; also part of the store key. */
   id: string;
@@ -24,6 +32,8 @@ export interface RateLimitConfig {
   limit: number;
   /** Window length: milliseconds, or `'30s'`, `'1m'`, `'1h'`. */
   window: number | string;
+  /** Default `'ip'`. `'user'` counts only once `setUser` named the user (Node). */
+  key?: RateLimitKey;
 }
 
 export interface PengesaConfig {
@@ -32,7 +42,8 @@ export interface PengesaConfig {
   /** Per-rule settings by rule id. */
   rules?: Readonly<Record<string, RuleSetting>>;
   allow?: readonly AllowEntry[];
-  deny?: { ips?: readonly string[] };
+  /** Refused clients: addresses/CIDRs, and user ids named by `setUser` (rule `user.deny`). */
+  deny?: { ips?: readonly string[]; users?: readonly string[] };
   trustProxy?: TrustProxy;
   rateLimits?: readonly RateLimitConfig[];
   body?: {
@@ -49,6 +60,7 @@ export interface ResolvedRateLimit {
   methods: readonly string[] | undefined;
   limit: number;
   windowMs: number;
+  key: RateLimitKey;
 }
 
 export interface ResolvedConfig {
@@ -58,6 +70,7 @@ export interface ResolvedConfig {
   rules: Readonly<Record<string, RuleSetting>>;
   allow: readonly AllowEntry[];
   denyIps: readonly string[];
+  denyUsers: readonly string[];
   trustProxy: TrustProxy;
   rateLimits: readonly ResolvedRateLimit[];
   maxBodyBytes: number;

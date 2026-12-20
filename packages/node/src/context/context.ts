@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Candidate, NormalizedRequest, RequestLike, UserValue } from '@pengesa/core';
+import type { Candidate, Finding, NormalizedRequest, RequestLike, UserValue } from '@pengesa/core';
 import { contextStore } from '../runtime/runtime.ts';
 
 /** The part of the request body captured so far. */
@@ -75,6 +75,11 @@ export interface RequestContext {
     /** Addresses that a name the request chose was resolved to by the application. */
     resolved: Candidate[];
   };
+  /** Set by `setUser`: only the id. */
+  user?: { id: string };
+  /** The user id whose deny-list check was reported, and its finding when it blocks. */
+  userChecked?: string;
+  userDenied?: Finding | undefined;
   /** File paths already checked: one open goes through several hooked functions. */
   pathsChecked?: Set<string>;
 }

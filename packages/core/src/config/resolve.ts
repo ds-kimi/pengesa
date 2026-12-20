@@ -12,7 +12,7 @@ import {
   type ResolvedConfig,
   type RuleSetting,
 } from './types.ts';
-import { isObject, show } from './values.ts';
+import { isObject, isStringList, show } from './values.ts';
 
 function readMode(raw: unknown, problems: string[]): Mode {
   if (raw === undefined) return 'monitor';
@@ -71,6 +71,7 @@ export function resolveConfig(input: PengesaConfig = {}, env?: Env): ResolvedCon
     rules: readRules(raw.rules, problems),
     allow: readAllow(raw.allow, problems),
     denyIps: readDeny(raw.deny, problems),
+    denyUsers: isObject(raw.deny) && isStringList(raw.deny.users) ? [...raw.deny.users] : [],
     trustProxy: readTrustProxy(raw.trustProxy, problems),
     rateLimits: readRateLimits(raw.rateLimits, problems),
     maxBodyBytes: readMaxBody(raw.body, problems),

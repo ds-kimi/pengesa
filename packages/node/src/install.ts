@@ -72,7 +72,8 @@ function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime 
   const sinks = options.sinks ?? [stdoutSink()];
   const engine = createEngine(config, { ...options, sinks });
   const allow = compileAllow(engine.config.allow);
-  const { rateLimits, denyIps } = engine.config;
+  const { denyIps } = engine.config;
+  const rateLimits = engine.config.rateLimits.filter((limit) => limit.key !== 'user');
   return {
     engine,
     config: engine.config,

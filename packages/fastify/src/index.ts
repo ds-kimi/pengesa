@@ -5,6 +5,7 @@ export {
   guardJob,
   hookReport,
   type InstallOptions,
+  setUser,
   untrusted,
 } from '@pengesa/node';
 export { engineVersion, part } from './part.ts';

@@ -32,7 +32,11 @@ export function reportSinkMatch(
     return undefined;
   const finding = toFinding(runtime.config, rule, match);
   if (!finding) return undefined;
-  const event = createEvent(decide([finding], { ip }), request, runtime.config.mode);
+  const event = createEvent(
+    decide([finding], { ip, user: context.user?.id }),
+    request,
+    runtime.config.mode,
+  );
   void emitEvent(runtime.sinks, event, (sink, error) =>
     runtime.onError(new Error(`sink ${sink}: ${String(error)}`)),
   );

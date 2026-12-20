@@ -1,5 +1,5 @@
 import { checkPathPattern } from '../request/paths.ts';
-import type { ResolvedRateLimit } from './types.ts';
+import type { RateLimitKey, ResolvedRateLimit } from './types.ts';
 import { isObject, isStringList, parseDuration, show } from './values.ts';
 
 const LIMIT_ID = /^[a-zA-Z0-9._-]{1,64}$/;
@@ -14,7 +14,7 @@ function idProblem(id: unknown, ids: Set<string>): string | undefined {
 }
 
 function entryProblems(entry: Record<string, unknown>, ids: Set<string>): string[] {
-  const { id, path, methods, limit, window } = entry;
+  const { id, path, methods, limit, window, key } = entry;
   const out: string[] = [];
   const badId = idProblem(id, ids);
   if (badId) out.push(badId);
@@ -28,6 +28,8 @@ function entryProblems(entry: Record<string, unknown>, ids: Set<string>): string
   if (windowOf(window) === undefined) {
     out.push(`window must be milliseconds or a duration like "1m" (got ${show(window)})`);
   }
+  if (key !== undefined && key !== 'ip' && key !== 'user' && typeof key !== 'function')
+    out.push(`key must be "ip", "user" or a function (got ${show(key)})`);
   return out;
 }
 
@@ -60,6 +62,7 @@ export function readRateLimits(raw: unknown, problems: string[]): ResolvedRateLi
       methods: (entry.methods as string[] | undefined)?.map((m) => m.toUpperCase()),
       limit: entry.limit as number,
       windowMs: windowOf(entry.window) as number,
+      key: (entry.key as RateLimitKey | undefined) ?? 'ip',
     });
   }
   return out;
