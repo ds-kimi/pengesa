@@ -1,4 +1,5 @@
 import {
+  bodyValues,
   buildCandidates,
   MAX_CANDIDATES,
   MAX_FIELDS,
@@ -44,7 +45,9 @@ function requestPart(context: RequestContext, hidden: number): RequestPart {
   // A job's path is its name, which the application chose.
   const segments = context.job === undefined ? pathSegments(request.rawPath) : [];
   const inherited = context.inherited ?? [];
-  const values = [...request.values, ...plain, ...more, ...segments, ...inherited];
+  // A message has no type: it is read every way an untyped body is.
+  const messages = context.messages?.flatMap((text) => bodyValues(text, '')) ?? [];
+  const values = [...request.values, ...plain, ...more, ...segments, ...inherited, ...messages];
   const candidates = buildCandidates(values);
   // Each source stops at MAX_FIELDS values, so a request with that many may
   // have lost some. It is a sign, not a count: the cost of being wrong is

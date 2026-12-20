@@ -34,6 +34,8 @@ export interface RequestContext {
   readonly job?: string;
   /** For a job started while a request was answered: that request's values. */
   readonly inherited?: readonly UserValue[];
+  /** The WebSocket messages completed by the read whose listeners run in this context. */
+  readonly messages?: readonly string[];
   /**
    * Values handed to `untrusted()`: read back from storage, or a job's
    * input. The client wrote them earlier, so they are checked like the
