@@ -1,6 +1,7 @@
 import { MAX_FIELDS, type UserValue } from '@pengesa/core';
 import { currentContext } from '../context/context.ts';
 import { getRuntime } from '../runtime/runtime.ts';
+import { warnNotInstalled } from './guard-job.ts';
 import { addMarks } from './marks.ts';
 import { unwrapResult } from './unwrap.ts';
 import { storedValues } from './walk.ts';
@@ -32,11 +33,13 @@ const OUTSIDE =
  * current row checked. A single call that holds more than that keeps its
  * last 1,000 and is reported under `input.untracked` the next time a sink
  * runs. A `pg` result or a mysql2 `[rows, fields]` pair is read as its rows;
- * class instances inside a value are skipped.
+ * class instances inside a value are skipped. Without `install()` nothing
+ * is marked, and one line on stderr says so.
  */
 export function untrusted<T>(value: T): T {
   try {
     const runtime = getRuntime();
+    if (!runtime) warnNotInstalled();
     if (!runtime || runtime.config.mode === 'off') return value;
     const context = currentContext();
     if (!context) {
