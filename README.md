@@ -7,13 +7,11 @@
 
 <p align="center"><strong>Stops attacks at the dangerous call.</strong></p>
 
-pengesa is a security layer that runs inside your web app and stops attacks at the dangerous call, with no account and no external service.
-
 ![A terminal sends a SQL injection to a demo shop with pengesa off, and the shop answers with two users' password hashes. npx pengesa init sets pengesa up. The same request in block mode gets a 403, and the shop log says pengesa blocked it at the SQLite query. The local dashboard lists the blocked events and opens the one for the search, showing the rule, the reason and the value. An end card shows four attacks exploited with pengesa off and safe in block mode, with normal traffic going through in both.](docs/media/demo.gif)
 
 *The same SQL injection against a Next.js demo shop, without pengesa and in block mode. The query never runs, and the event names the parameter, the value and the reason. A real run, rebuilt by `pnpm media`.*
 
-pengesa is a security layer that runs inside your web app and stops attacks at the dangerous call, with no account and no external service. It watches the calls an attack needs (SQL and NoSQL queries, shell commands, file paths, outbound requests) and blocks one only when a value from the request changes what the call does. It sets up with one command for Next.js, Express, Fastify and Hono, starts in monitor mode, and is open source under Apache-2.0.
+pengesa is a security layer that runs inside your web app. You don't need an account, and it talks to no outside service. It watches the calls an attack needs (SQL and NoSQL queries, shell commands, file paths, outbound requests) and blocks one only when a value from the request changes what the call does. One command sets it up for Next.js, Express, Fastify or Hono. It starts in monitor mode, and it's open source under Apache-2.0.
 
 ## Quick start
 
@@ -67,13 +65,13 @@ A bad block is undone without a deploy: set `PENGESA_MODE=off` (or `monitor`) an
 
 Three layers, and each one blocks only what it can be sure of ([`docs/design.md`](docs/design.md), D1).
 
-- **Request layer.** Runs on every request, on Node and on Edge. It blocks what is unambiguous: exploit shapes of known CVEs, scanner probes, protocol abuse, rate limits, deny lists. A request that only *looks* like an injection is flagged, never blocked here: `O'Brien` and a SQL tutorial are not attacks.
-- **Sink layer** (Node). Hooks the calls an attack needs: database drivers, `child_process`, `fs`, outbound connections. It blocks when a value from the current request is in the call **and changes its structure**: it closes a quoted string, adds a shell operator, walks out of a folder with `../`, makes the server connect to a private address. A parameterised query, or a value the app escaped, passes whatever it contains.
-- **Developer layer.** `guardAction` and `guardRoute` for Next.js server actions and route handlers: origin check, rate limit, an `auth` callback and input validation with any Standard Schema (zod, valibot, arktype). `guard(db)` protects a database client the automatic hooks cannot reach.
+- The request layer runs on every request, on Node and on Edge. It blocks what is unambiguous: exploit shapes of known CVEs, scanner probes, protocol abuse, rate limits, deny lists. A request that only *looks* like an injection is flagged, never blocked here: `O'Brien` and a SQL tutorial are not attacks.
+- The sink layer (Node only) hooks the calls an attack needs: database drivers, `child_process`, `fs`, outbound connections. It blocks when a value from the current request is in the call and changes its structure: it closes a quoted string, adds a shell operator, walks out of a folder with `../`, makes the server connect to a private address. A parameterised query, or a value the app escaped, passes whatever it contains.
+- The developer layer is `guardAction` and `guardRoute`, for Next.js server actions and route handlers. They add an origin check, a rate limit, an `auth` callback and input validation with any Standard Schema (zod, valibot, arktype). `guard(db)` protects a database client the automatic hooks cannot reach.
 
-Blocking at a sink means the dangerous call does not happen: the query is never sent, the command never runs. The request gets a 403.
+When pengesa blocks at a sink, the dangerous call doesn't happen. The query is never sent, or the command never runs, and the request gets a 403.
 
-A hook is reported active only after a real call went through it. A bundler that inlines the database driver is the usual reason one never does; `doctor` says so, and `guard(db)` is the fix.
+pengesa reports a hook as active only after a real call has gone through it. When one never does, it's usually because a bundler inlined the database driver. `doctor` tells you, and `guard(db)` fixes it.
 
 ## What works where
 
@@ -95,23 +93,23 @@ A hook is reported active only after a real call went through it. A bundler that
 
 From [`docs/limits.md`](docs/limits.md), which lists every limit with an example:
 
-- **Broken access control, IDOR, business logic.** A well-formed query for someone else's row looks like any other query.
-- **Volumetric DDoS.** The rate limiter runs inside the process it protects.
-- **Stored XSS output encoding, security headers, CSP, bots, CAPTCHA, IP reputation.** Out of scope on purpose ([`docs/roadmap.md`](docs/roadmap.md)).
-- **Supply-chain attacks and committed secrets.**
-- **Edge runtimes get the request layer only.** The sink layer needs Node.
-- **Transformed input.** The sink check looks for a request value inside the call. pengesa follows the common transforms (URL and base64 decoding, JSON, case, whitespace); an app that splits, reverses or rebuilds the value can hide it.
-- **Second-order injection.** A value stored today and used in a query tomorrow has no request attached.
-- **Code already running in the process** can unhook everything. pengesa is not a sandbox.
+- Broken access control, IDOR and business logic bugs. A well-formed query for someone else's row looks like any other query.
+- Volumetric DDoS. The rate limiter runs inside the process it protects.
+- Stored XSS output encoding, security headers, CSP, bots, CAPTCHA and IP reputation are out of scope on purpose ([`docs/roadmap.md`](docs/roadmap.md)).
+- Supply-chain attacks and committed secrets.
+- Edge runtimes get the request layer only. The sink layer needs Node.
+- Transformed input. The sink check looks for a request value inside the call. pengesa follows the common transforms (URL and base64 decoding, JSON, case, whitespace); an app that splits, reverses or rebuilds the value can hide it.
+- Second-order injection. A value stored today and used in a query tomorrow has no request attached.
+- Code already running in the process can unhook everything. pengesa is not a sandbox.
 
 Every bypass attempt made so far, including the ones that worked and how each was fixed or why it is a documented limit, is in [`docs/bypass-log.md`](docs/bypass-log.md).
 
 ## Evidence
 
-A test suite written by the person who wrote the detector proves little, so each detector is held to evidence its author did not write ([`docs/benchmarks.md`](docs/benchmarks.md)):
+A test suite written by the detector's own author proves little, so each detector is checked against evidence its author didn't write ([`docs/benchmarks.md`](docs/benchmarks.md)):
 
-- The SQL check was run against **Postgres 17, MySQL 8.4 and SQLite themselves**: 911,085 / 867,680 / 694,128 cases where the engine's own parse decides whether the value changed the query. Injections the engine saw and the check missed: **0** in all three.
-- Three real applications (hackathon-starter, Umami, Payload) driven through their normal flows **in block mode with every sink rule on**: 1,186 requests, **0 blocked**, 0 answers different from a run with pengesa off.
+- The SQL check was run against Postgres 17, MySQL 8.4 and SQLite themselves: 911,085 / 867,680 / 694,128 cases where the engine's own parse decides whether the value changed the query. Injections the engine saw and the check missed: zero, in all three.
+- Three real applications (hackathon-starter, Umami, Payload) driven through their normal flows in block mode with every sink rule on: 1,186 requests, 0 blocked, 0 answers different from a run with pengesa off.
 - Round 5 of the bypass log, against the finished product: 103 attempts, 48 caught, 48 fixed, 7 documented limits.
 - Cost on an Apple M5, Node 26: 0.031 ms for the request layer on a GET, 0.0014 ms added to a `better-sqlite3` `prepare`, 36 ms at start-up, 19.1 to 19.5 kB gzipped on Edge.
 
@@ -131,12 +129,11 @@ What the others do that pengesa does not: Zen's IDOR protection and API discover
 
 ## Safe by default
 
-- **Monitor first.** Nothing blocks until you say so.
-- **Fails open.** An internal error in pengesa lets the request through and reports the error.
-- **Kill switch.** `PENGESA_MODE=off` or `monitor` overrides the config at start-up.
-- **Zero runtime dependencies.** No vendored code either: what `npm audit` sees is all there is.
-- **No telemetry.** No phone-home, no update check. The only outbound calls are the ones you configure (a webhook, an AI provider).
-- **Stable contracts.** Rule ids are permanent, the config is validated at start-up, events carry a schema version.
+Nothing blocks until you say so: pengesa starts in monitor mode. If pengesa itself hits an internal error, it lets the request through and reports the error. `PENGESA_MODE=off` or `monitor` overrides the config at start-up, so you always have a kill switch.
+
+It has no runtime dependencies and no vendored code, so what `npm audit` sees is all there is. It sends no telemetry and never checks for updates; the only outbound calls are the ones you configure, like a webhook or an AI provider.
+
+Rule ids never change, the config is validated at start-up, and every event carries a schema version.
 
 ## Documentation
 
