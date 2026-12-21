@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { buildCandidates, detectSqlInjection } from '../src/index.ts';
+import { buildCandidates, detectSqlInjection, queryShape } from '../src/index.ts';
 
 // Cost of the sink check for one query, and of preparing a request for it.
 // The numbers quoted in docs/benchmarks.md come from this file.
@@ -72,6 +72,20 @@ describe('sink layer, once per request', () => {
       }),
       bench('request with 200 body fields', () => {
         buildCandidates(large);
+      }),
+    );
+  });
+});
+
+// Only an app whose detectors look at the query pays for this.
+describe('query shape', () => {
+  test('of one query', async ({ bench }) => {
+    await bench.compare(
+      bench('parameterised query', () => {
+        queryShape(PARAMETERISED);
+      }),
+      bench('2 kB query', () => {
+        queryShape(LONG_QUERY);
       }),
     );
   });
