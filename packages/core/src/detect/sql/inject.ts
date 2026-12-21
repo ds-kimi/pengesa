@@ -81,7 +81,7 @@ function formsIn(sql: string, candidate: Candidate): string[] {
  * Postgres, the backslash setting is not known and the query holds a
  * backslash.
  */
-function readings(sql: string, options: SqlCheckOptions): Token[][] {
+export function readings(sql: string, options: SqlCheckOptions): Token[][] {
   const dialect = options.dialect ?? 'postgres';
   const tokenize = TOKENIZERS[dialect];
   const ansiQuotes = options.ansiQuotes === true;
