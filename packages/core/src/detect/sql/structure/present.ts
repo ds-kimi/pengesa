@@ -24,8 +24,11 @@ export interface Present {
 }
 
 // Neither the escaped forms nor which candidates are harmless depend on the
-// query, and an ORM sends dozens of queries per request against one list.
+// query, and an ORM sends dozens of queries per request against one list. A
+// job that marks rows one by one has another list for each, of the same
+// candidates, so the forms are kept for each candidate as well.
 const prepared = new WeakMap<readonly Candidate[], Prepared>();
+const known = new WeakMap<Candidate, Written>();
 
 /**
  * True for values that can only ever be part of one word or number. A value
@@ -37,21 +40,25 @@ function cannotInject(text: string): boolean {
   return (text.length < 2 && text !== '\\') || HARMLESS.test(text);
 }
 
+function writtenOf(candidate: Candidate): Written {
+  let written = known.get(candidate);
+  if (!written) {
+    const { text } = candidate;
+    written = { candidate, probe: untouchedRun(text), forms: writtenForms(text) };
+    known.set(candidate, written);
+  }
+  return written;
+}
+
 /** What `candidates` holds for any query, worked out once for each list. */
 export function prepare(candidates: readonly Candidate[]): Prepared {
-  let known = prepared.get(candidates);
-  if (!known) {
-    const written = candidates
-      .filter(({ text }) => !cannotInject(text))
-      .map((candidate) => ({
-        candidate,
-        probe: untouchedRun(candidate.text),
-        forms: writtenForms(candidate.text),
-      }));
-    known = { written, moved: candidates.some(endsInQuote) };
-    prepared.set(candidates, known);
+  let ready = prepared.get(candidates);
+  if (!ready) {
+    const written = candidates.filter(({ text }) => !cannotInject(text)).map(writtenOf);
+    ready = { written, moved: candidates.some(endsInQuote) };
+    prepared.set(candidates, ready);
   }
-  return known;
+  return ready;
 }
 
 /** The candidates that `sql` holds, in the order they were given. */
