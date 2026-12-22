@@ -12,6 +12,8 @@ const LENGTH = 20_000;
 /** Generous for a loaded CI machine, far below what a quadratic match takes. */
 const LIMIT_MS = 250;
 const ALWAYS = [' ', '\t', '\n', 'a', '1', '_', "'", '"', '/', '\\', '.', '-', '$', '{', '<', '('];
+/** What opens a template or a tag: patterns that start with one try nothing without it. */
+const OPENERS = ['{{', '<%', '${', '<a '];
 const ENDINGS = ['', '!', '\u0000', '>', ')', '}'];
 
 /** Characters and words the expression mentions, which is where its loops are. */
@@ -31,7 +33,8 @@ function inputsFor(source: string): string[] {
     const run = unit.repeat(Math.ceil(LENGTH / unit.length));
     // `~` stands for text before the run, without which `^` in one branch
     // matches at once and the slow branch is never tried.
-    for (const lead of ['', '~', ...words.slice(0, 3)]) inputs.push(lead + run);
+    const openers = OPENERS.filter((opener) => source.replaceAll('\\', '').includes(opener.trim()));
+    for (const lead of ['', '~', ...openers, ...words.slice(0, 3)]) inputs.push(lead + run);
   }
   return inputs;
 }

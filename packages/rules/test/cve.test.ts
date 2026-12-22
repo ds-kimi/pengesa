@@ -52,6 +52,15 @@ describe('installed versions', () => {
     expect(cves('16.1.0-canary.12')).not.toContain('CVE-2025-55182');
     expect(cves('15.6.0-canary.60')).toContain('CVE-2026-29057');
   });
+
+  it('takes a prerelease for as open as the release after it', () => {
+    for (const next of ['13.0.0-canary.4', '14.0.0-canary.9', '14.3.0-canary.10', '15.0.0-rc.1'])
+      expect(cves(next)).toContain('CVE-2025-29927');
+    for (const next of ['12.3.5', '13.5.11', '14.2.25', '15.2.3'])
+      expect(cves(next)).not.toContain('CVE-2025-29927');
+    const react = knownVulnerabilities({ reactServerDom: '19.2.0-canary-3fbfb9ba-20250409' });
+    expect(react.map((v) => v.cve)).toEqual(['CVE-2025-55182']);
+  });
 });
 
 describe('cve.2025-29927', () => {

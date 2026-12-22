@@ -5,12 +5,14 @@ import type { Range, Versions } from './versions.ts';
 // `pengesa doctor` warns from the same list, so the two cannot disagree.
 
 // https://github.com/vercel/next.js/security/advisories/GHSA-f82v-jwr5-mffw
-// 11.1.4 to 11.x is affected and has no fixed release.
+// 11.1.4 to 11.x is affected and has no fixed release. The advisory lists
+// releases; the canaries before each of them hold the same code. Those of
+// 14.3 came out before the fix, and nothing on that line has it.
 export const NEXT_MIDDLEWARE_SUBREQUEST: readonly Range[] = [
   ['11.1.4', '12.3.5'],
-  ['13.0.0', '13.5.9'],
-  ['14.0.0', '14.2.25'],
-  ['15.0.0', '15.2.3'],
+  ['13.0.0-canary.0', '13.5.9'],
+  ['14.0.0-canary.0', '14.2.25'],
+  ['14.3.0-canary.0', '15.2.3'],
 ];
 
 // https://github.com/vercel/next.js/security/advisories/GHSA-9qr9-h5gf-34mp
@@ -29,9 +31,9 @@ export const NEXT_FLIGHT: readonly Range[] = [
 
 // https://react.dev/blog/2025/12/03/critical-security-vulnerability-in-react-server-components
 export const REACT_FLIGHT: readonly Range[] = [
-  ['19.0.0', '19.0.1'],
-  ['19.1.0', '19.1.2'],
-  ['19.2.0', '19.2.1'],
+  ['19.0.0-rc.0', '19.0.1'],
+  ['19.1.0-canary.0', '19.1.2'],
+  ['19.2.0-canary.0', '19.2.1'],
 ];
 
 // https://github.com/vercel/next.js/security/advisories/GHSA-ggv3-7p47-pfv8

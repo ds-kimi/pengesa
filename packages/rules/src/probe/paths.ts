@@ -37,5 +37,5 @@ export const serverTools: Rule = pathProbe({
   id: 'probe.server-tools',
   description: 'A request for the admin, debug or shell endpoint of other server software.',
   pattern:
-    /^\/server-(?:status|info)$|(?:^|\/)(?:actuator(?:\/(?:env|heapdump|gateway|mappings|configprops|loggers|jolokia)|$)|manager\/html|jmx-console|_profiler(?:\/|$)|telescope\/requests|solr\/admin|hnap1\/?$|cgi-bin\/|vendor\/phpunit\/|eval-stdin\.php|(?:shell|cmd|c99|r57|wso|alfa)\.(?:php|jsp|aspx?)$|boaform\/|_ignition\/execute-solution|console\/login\/loginform\.jsp)/,
+    /^\/server-(?:status|info)$|(?:^|\/)(?:actuator(?:\/(?:env|heapdump|gateway|mappings|configprops|loggers|jolokia)|$)|manager\/html(?:\/|$)|jmx-console(?:\/|$)|_profiler(?:\/|$)|telescope\/requests|solr\/admin(?:\/|$)|hnap1\/?$|cgi-bin\/|vendor\/phpunit\/|eval-stdin\.php|(?:shell|cmd|c99|r57|wso|alfa)\.(?:php|jsp|aspx?)$|boaform\/|_ignition\/execute-solution|console\/login\/loginform\.jsp)/,
 });

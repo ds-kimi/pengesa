@@ -25,7 +25,7 @@ function singleAt(reader: Reader, command: string, i: number): number {
   const found = command.indexOf("'", i + 1);
   const close = found < 0 ? command.length : found;
   push(reader, 'syntax', i, i + 1);
-  if (reader.levels.includes('backtick')) {
+  if (reader.backticks) {
     const tick = command.slice(i + 1, close).indexOf('`');
     if (tick >= 0) return tick ? push(reader, 'single', i + 1, i + 1 + tick) : i + 1;
   }
@@ -59,7 +59,7 @@ function commandAt(reader: Reader, command: string, i: number): number {
   if (c === "'") return singleAt(reader, command, i);
   const comment = commentAt(reader, command, i);
   if (comment > i) return comment;
-  nest(reader.levels, c);
+  nest(reader, c);
   return push(reader, 'syntax', i, i + 1);
 }
 
@@ -68,14 +68,14 @@ function commandAt(reader: Reader, command: string, i: number): number {
  * never throws; a quote that is not closed runs to the end.
  */
 export function tokenizeShell(command: string): ShellToken[] {
-  const reader: Reader = { tokens: [], levels: ['command'] };
+  const reader: Reader = { tokens: [], levels: ['command'], backticks: 0 };
   let i = 0;
   while (i < command.length) {
     const shared = sharedAt(reader, command, i);
     if (shared > i) i = shared;
     else if (reader.levels.at(-1) !== 'double') i = commandAt(reader, command, i);
     else if (command[i] === '`') {
-      nest(reader.levels, '`');
+      nest(reader, '`');
       i = push(reader, 'syntax', i, i + 1);
     } else i = push(reader, 'double', i, runEnd(command, i, isDoubleChar));
   }
