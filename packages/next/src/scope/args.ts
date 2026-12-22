@@ -6,16 +6,19 @@ const FILE = typeof File === 'function' ? File : undefined;
  * check reads as text.
  */
 export function formObject(form: FormData): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
+  // A map first: on an object, a field named `__proto__` or `constructor` is
+  // not where the schema and the sink checks look for it.
+  const out = new Map<string, unknown>();
   for (const [key, raw] of form.entries()) {
     // Next adds its own `$ACTION_...` fields to a form posted without JavaScript.
     if (key.startsWith('$ACTION_')) continue;
     const value = FILE && raw instanceof FILE ? raw.name : raw;
-    const known = out[key];
-    if (known === undefined) out[key] = value;
-    else out[key] = Array.isArray(known) ? [...known, value] : [known, value];
+    const known = out.get(key);
+    if (known === undefined) out.set(key, value);
+    else if (Array.isArray(known)) known.push(value);
+    else out.set(key, [known, value]);
   }
-  return out;
+  return Object.fromEntries(out);
 }
 
 /**
@@ -29,17 +32,4 @@ export function splitArgs(args: readonly unknown[]): { input: unknown; before: u
   if (args.length > 1 && last instanceof FormData)
     return { input: last, before: args.slice(0, -1) };
   return { input: args[0], before: [] };
-}
-
-/**
- * The arguments of a server action as JSON text, for the sink checks: on a
- * runtime where the request could not be seen at dispatch, these are the
- * values the client controls. Undefined when they cannot be written.
- */
-export function argsAsJson(args: readonly unknown[]): string | undefined {
-  try {
-    return JSON.stringify(args.map((arg) => (arg instanceof FormData ? formObject(arg) : arg)));
-  } catch {
-    return undefined;
-  }
 }
