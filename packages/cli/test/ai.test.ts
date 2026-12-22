@@ -79,7 +79,7 @@ describe('pengesa ai', () => {
     const sent = JSON.stringify(received[0]?.body);
     expect(received[0]?.url).toBe('/v1/messages');
     expect(received[0]?.headers['x-api-key']).toBe('sk-test');
-    expect(sent).toContain('[email]');
+    expect(sent).toContain('[email-1]');
     expect(sent).not.toContain('ana@example.com');
     expect(sent).not.toContain('203.0.113.7');
   });

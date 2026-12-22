@@ -26,13 +26,10 @@ describe('grouping', () => {
     expect(prompts[0]?.user.split('\n')).toHaveLength(5);
   });
 
-  it('needs twice as much news after each verdict that is not an attack', async () => {
+  it('reads a client again when it has twice as many reports, after a verdict of no attack', async () => {
     const { prompts, holds, report } = setup({}, () => answer('unsure'));
-    await report(3);
-    await report(5);
-    expect(prompts).toHaveLength(1);
-    await report(1);
-    expect(prompts).toHaveLength(2);
+    for (let i = 0; i < 12; i++) await report(1);
+    expect(prompts.map((p) => p.user.split('\n').length - 2)).toEqual([3, 6, 12]);
     expect(holds).toEqual([]);
   });
 

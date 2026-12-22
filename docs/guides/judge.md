@@ -27,8 +27,8 @@ per client, as an event with the rule `judge.hold`. Start there.
    model is asked about them, in the background. The request is not delayed.
 3. It answers `attack`, `normal` or `unsure`. Any other answer is dropped.
 4. On `attack` the client is refused for ten minutes, in this instance only.
-   On anything else nothing happens, and it takes twice as many new reports to
-   ask again.
+   On anything else nothing happens, and the client is read again when it has
+   twice as many reports.
 
 No answer, a slow one, an error or an empty budget: nobody is held, and one
 line in the log says so.

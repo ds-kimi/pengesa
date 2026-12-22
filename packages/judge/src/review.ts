@@ -38,8 +38,8 @@ async function readGroup(reviewing: Reviewing, host: ReviewHost, group: Group): 
   group.fresh = 0;
   const verdict = readVerdict(await reviewing.ask(judgePrompt(events)));
   if (!verdict) throw new Error('the answer had no verdict');
-  // Each time it was not an attack, it takes twice as much news to ask again.
-  if (verdict !== 'attack') group.needed *= 2;
+  // Not an attack so far: it is read again once it has twice as many reports.
+  if (verdict !== 'attack') group.needed = events.length;
   else {
     group.events = [];
     group.heldUntil = host.now() + reviewing.holdMs;
