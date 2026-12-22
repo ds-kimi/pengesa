@@ -21,6 +21,9 @@ const RANGES: ReadonlyArray<readonly [HostClass, string]> = [
   ['metadata', '169.254.170.2'],
   ['metadata', '100.100.100.200'],
   ['metadata', 'fd00:ec2::254'],
+  // GCP over IPv6; the Azure platform address, public in form and only reachable inside.
+  ['metadata', 'fd20:ce::254'],
+  ['metadata', '168.63.129.16'],
   ['loopback', '127.0.0.0/8'],
   ['loopback', '::1'],
   ['unspecified', '0.0.0.0/8'],
@@ -30,7 +33,12 @@ const RANGES: ReadonlyArray<readonly [HostClass, string]> = [
   ['private', '192.168.0.0/16'],
   ['private', '100.64.0.0/10'],
   ['private', '198.18.0.0/15'],
+  ['private', '192.0.0.0/24'],
+  ['private', '240.0.0.0/4'],
   ['private', 'fc00::/7'],
+  ['private', 'fec0::/10'],
+  // NAT64 inside one network, RFC 8215.
+  ['private', '64:ff9b:1::/48'],
   ['link-local', '169.254.0.0/16'],
   ['link-local', 'fe80::/10'],
 ];

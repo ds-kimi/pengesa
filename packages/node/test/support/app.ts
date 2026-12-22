@@ -29,7 +29,9 @@ export async function startApp(
     ...options,
   });
   const server = await startServer((req, res) => {
-    const route = routes[(req.url ?? '/').split('?')[0] as string];
+    const path = (req.url ?? '/').split('?')[0] as string;
+    // `/name/` serves everything below it, for tests of a route parameter.
+    const route = routes[path] ?? routes[path.slice(0, path.indexOf('/', 1) + 1)];
     if (route) return route(req, res);
     res.statusCode = 404;
     res.end();

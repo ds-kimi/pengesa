@@ -2,7 +2,7 @@ import { formatIp } from '../../ip/format.ts';
 import type { Candidate } from '../candidates.ts';
 import type { SinkMatch } from '../match.ts';
 import { classifyHost } from './classify.ts';
-import { addressOf } from './host.ts';
+import { addressOf, asciiHost } from './host.ts';
 import { namedIn, targetOf } from './target.ts';
 
 // Schemes that reach something other than a web server through a URL
@@ -38,7 +38,7 @@ export function looksLikeSsrf(value: string): string | undefined {
 /** One spelling for a host: its address in canonical form, or its name. */
 function canonical(host: string): string {
   const ip = addressOf(host);
-  return ip ? formatIp(ip) : host.trim().toLowerCase().replace(/\.$/, '');
+  return ip ? formatIp(ip) : asciiHost(host.trim()).replace(/\.$/, '');
 }
 
 export interface OutboundTarget {

@@ -84,6 +84,30 @@ describe('detectShellInjection', () => {
   });
 });
 
+describe('what the application wrote around the value', () => {
+  it('looks past any number of places where the value is harmless', () => {
+    expect(check(`echo ${"'a;id' ".repeat(40)} a;id`, 'a;id')).toBeDefined();
+  });
+
+  it('does not let an apostrophe in a comment hide the next line', () => {
+    expect(check("# don't stop\nls x;id", 'x;id')).toBeDefined();
+    expect(check("ls # it's x;y", 'x;y')).toBeUndefined();
+    expect(check("echo `ls # it's` x;id", 'x;id')).toBeDefined();
+    expect(check('ls # x\nid', 'x\nid')).toBeDefined();
+  });
+
+  it('leaves a value whose first character was escaped or quoted for the shell', () => {
+    expect(check('echo \\$5', '$5')).toBeUndefined();
+    expect(check('echo \\@bob', '@bob')).toBeUndefined();
+    expect(check("echo ''\\''tis so'", "'tis so")).toBeUndefined();
+    expect(check(`echo ''"'"'tis so'`, "'tis so")).toBeUndefined();
+  });
+
+  it('still finds the rest of a value after an escaped character', () => {
+    expect(check('echo \\$5;id', '$5;id')).toBeDefined();
+  });
+});
+
 describe('arguments of a program started without a shell', () => {
   const found = (args: string[], value: string) =>
     detectArgumentInjection(args, buildCandidates([{ source: 'query', key: 'v', value }]))?.reason;
@@ -102,5 +126,15 @@ describe('arguments of a program started without a shell', () => {
     expect(shellLineOf('/usr/bin/env', ['sh', '-c', 'echo a'])).toBe('echo a');
     expect(shellLineOf('docker', ['exec', 'web', 'bash', '-lc', 'echo a'])).toBe('echo a');
     expect(shellLineOf('git', ['commit', '-c', 'HEAD'])).toBeUndefined();
+    expect(shellLineOf('cmd.exe', ['/d', '/c', 'dir', 'a&b'])).toBe('dir a&b');
+  });
+
+  it('does not take a "--" from the request for the end of the options', () => {
+    const values = ['--', '--evil=1'].map(
+      (value) => ({ source: 'body', key: 'v', value }) as const,
+    );
+    const args = ['-o', '--', '--evil=1'];
+    expect(detectArgumentInjection(args, buildCandidates(values))).toBeDefined();
+    expect(found(['--', '--evil=1'], '--evil=1')).toBeUndefined();
   });
 });

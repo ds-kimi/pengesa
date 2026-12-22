@@ -1,5 +1,6 @@
 import type { Candidate } from '../candidates.ts';
 import { firstMatch, type SinkMatch } from '../match.ts';
+import { quotedRegions } from './quoted/regions.ts';
 import type { ShellToken } from './reader.ts';
 import { tokenizeShell } from './tokenize.ts';
 
@@ -15,14 +16,22 @@ function tokenAt(tokens: readonly ShellToken[], at: number): number {
   return lo;
 }
 
-/** Why the text at `[start, end)` is more than text to the shell. */
+/**
+ * Why the text at `[start, end)` is more than text to the shell. When its
+ * first character follows a backslash that is not part of it (`\$5` for
+ * `$5`), the application escaped that character, and the rest decides.
+ */
 function structureChange(
+  command: string,
   tokens: readonly ShellToken[],
   start: number,
   end: number,
 ): string | undefined {
   const token = tokens[tokenAt(tokens, start)];
   if (!token) return undefined;
+  if (command[token.start] === '\\' && token.kind === 'syntax' && start === token.start + 1) {
+    return end > token.end ? structureChange(command, tokens, token.end, end) : undefined;
+  }
   if (end > token.end) return 'value spans more than one shell word';
   return token.kind === 'syntax' ? 'value holds shell syntax' : undefined;
 }
@@ -44,8 +53,15 @@ export function detectShellInjection(
   let tokens: ShellToken[] | undefined;
   return firstMatch(command, candidates, (text, offsets) => {
     tokens ??= tokenizeShell(command);
+    // Two places the application wrote cannot overlap, so what overlaps a
+    // whole quoted value is part of it, or a chance match beside it.
+    const quoted = quotedRegions(command, tokens, text);
+    let next = 0;
     for (const start of offsets) {
-      const reason = structureChange(tokens, start, start + text.length);
+      const end = start + text.length;
+      while ((quoted[next]?.end ?? end) <= start) next++;
+      if ((quoted[next]?.start ?? end) < end) continue;
+      const reason = structureChange(command, tokens, start, end);
       if (reason) return reason;
     }
     return undefined;

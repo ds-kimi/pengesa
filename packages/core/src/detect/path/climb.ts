@@ -10,11 +10,24 @@ const MAX_SUFFIX = 2;
 // is too common as a stray query value (`?q=..`) to block on its own.
 const MIN_PURE_CLIMB = 2;
 
+/**
+ * True when `segment` is `name`, or `name` with something the application
+ * put after it: `join(base, value + '.json')`, `value + '-small.png'`.
+ */
+function isNamed(segment: string | undefined, name: string): boolean {
+  if (segment === name) return true;
+  return segment?.startsWith(name) === true && '._-'.includes(segment[name.length] as string);
+}
+
 /** True when `tail` sits on segment boundaries with at most MAX_SUFFIX segments after it. */
 function holdsTail(segments: readonly string[], tail: readonly string[]): boolean {
   const last = segments.length - tail.length;
   for (let offset = Math.max(0, last - MAX_SUFFIX); offset <= last; offset++) {
-    if (tail.every((segment, i) => segments[offset + i] === segment)) return true;
+    // Only the last name of the path can have been given an ending.
+    const end = offset === last ? tail.length - 1 : -1;
+    const holds = (name: string, i: number) =>
+      i === end ? isNamed(segments[offset + i], name) : segments[offset + i] === name;
+    if (tail.every(holds)) return true;
   }
   return false;
 }

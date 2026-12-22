@@ -1,4 +1,4 @@
-import { tagAt } from './tag.ts';
+import { commentAt, tagAt } from './tag.ts';
 import type { HtmlToken } from './token.ts';
 
 /** Elements whose content is not parsed as markup until their own end tag. */
@@ -28,10 +28,7 @@ function rawEnd(html: string, from: number, name: string): number {
 
 /** Reads the comment, declaration or tag at `i`; `i` itself when `<` is text. */
 function markupAt(html: string, i: number, tokens: HtmlToken[]): number {
-  if (html.startsWith('<!--', i)) {
-    const close = html.indexOf('-->', i + 4);
-    return push(tokens, 'comment', i, close < 0 ? html.length : close + 3);
-  }
+  if (html.startsWith('<!--', i)) return commentAt(html, i, tokens);
   if (html[i + 1] === '!' || html[i + 1] === '?') {
     const close = html.indexOf('>', i);
     return push(tokens, 'markup', i, close < 0 ? html.length : close + 1);

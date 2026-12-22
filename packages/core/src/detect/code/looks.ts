@@ -17,7 +17,11 @@ const SIGNATURES: ReadonlyArray<readonly [RegExp, string]> = [
   ],
   [/\bimport\s*\(\s*['"`]/, 'dynamic import'],
   [new RegExp(`['"\`][ \\t]*[;,)+][ \\t]*${DANGER}\\b`), 'string closed before code'],
-  [new RegExp(`\\$\\{[^}]{0,200}\\b${DANGER}\\b`), 'template substitution with code'],
+  // Stops at the next `${`, which is tried on its own: a run of them is linear.
+  [
+    new RegExp(`\\$\\{(?:[^}$]|\\$(?!\\{)){0,200}\\b${DANGER}\\b`),
+    'template substitution with code',
+  ],
   [/\b(?:new\s+Function|eval)\s*\(/, 'code compiled at run time'],
 ];
 

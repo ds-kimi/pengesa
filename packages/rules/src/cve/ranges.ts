@@ -21,7 +21,10 @@ export const NEXT_FLIGHT: readonly Range[] = [
   ['15.3.0-canary.0', '15.3.6'],
   ['15.4.0-canary.0', '15.4.8'],
   ['15.5.0-canary.0', '15.5.7'],
+  // Never released: the canary line was fixed on its own, and so was 16.1.
+  ['15.6.0-canary.0', '15.6.0-canary.58'],
   ['16.0.0-canary.0', '16.0.7'],
+  ['16.1.0-canary.0', '16.1.0-canary.12'],
 ];
 
 // https://react.dev/blog/2025/12/03/critical-security-vulnerability-in-react-server-components
@@ -34,7 +37,8 @@ export const REACT_FLIGHT: readonly Range[] = [
 // https://github.com/vercel/next.js/security/advisories/GHSA-ggv3-7p47-pfv8
 export const NEXT_REWRITE_SMUGGLING: readonly Range[] = [
   ['9.5.0', '15.5.13'],
-  ['16.0.0-beta.0', '16.1.7'],
+  // From the 15.6 canaries on, which have no fixed release of their own.
+  ['15.6.0-canary.0', '16.1.7'],
 ];
 
 export interface Advisory {

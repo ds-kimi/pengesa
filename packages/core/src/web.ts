@@ -13,7 +13,7 @@ interface WebGlobals {
   /** WHATWG URL parsing, as `fs` and `fetch` apply it. */
   URL: new (
     input: string,
-  ) => { pathname: string };
+  ) => { hostname: string; pathname: string };
   /** Used only by stores and event sinks that speak HTTP, and only when called. */
   fetch?: unknown;
   setTimeout(callback: () => void, ms: number): unknown;

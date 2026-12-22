@@ -74,7 +74,7 @@ A client picks the headers, so they are not trusted to say what the body is. A b
 
 ## Input that is not tracked
 
-To bound the work per request, pengesa keeps at most 1,000 values per source, 4,000 forms in total, and the first `maxBodyBytes` of the body (1 MB by default). Values longer than 8 kB are looked for as sent, without the transformed forms. Of a value that is itself JSON, every field is looked for as it is and the first 64 also transformed.
+To bound the work per request, pengesa keeps at most 1,000 values per source, 4,000 forms in total, and the first `maxBodyBytes` of the body (1 MB by default). Values longer than 8 kB are looked for as sent and trimmed, without the other transformed forms, unless blanks alone made them that long. Of a value that is itself JSON, every field is looked for as it is and the first 64 also transformed.
 
 Every value is kept as it was sent before any transformed form is, so padding a request with thousands of fields cannot push an untouched payload out. What can be lost is a transformed form (a double-encoded payload after 4,000 other forms) and anything past the body cap.
 
@@ -152,6 +152,7 @@ A command line is reported when a request value is found in it and is more than 
 - **POSIX `sh` only.** `cmd.exe` and PowerShell read `%VAR%`, `^` and `&` their own way; that syntax is not modelled.
 - **Here-documents and `eval`.** A value inside a here-document, or in a string that the command itself evaluates again (`sh -c "$x"`, `eval`, `xargs sh -c`), is read at the outer level only.
 - **A value of one character** is never matched, so `*` or `;` alone gets through, as it does for SQL.
+- **Reported although harmless:** a value that ends in a backslash, escaped as `\\` inside double quotes; a `#` in the middle of a word; a lone `$` or `\` inside double quotes. A value in single quotes, with `'` written as `'\''` or `'"'"'`, is never reported, nor is one whose special character comes first and has a backslash before it.
 
 ## JavaScript code
 
@@ -161,20 +162,20 @@ Code about to be compiled (`Function`, `vm`, and `eval` when opted in) is report
 - **A value the application rewrote.** Escaping quotes without escaping backslashes turns `\'` into `\\'`, which closes the string; the text in the code is no longer the value sent, and it is not found (`code-x-001`).
 - **Direct `eval` cannot be hooked.** `eval(code)` written in the application is a direct eval only when `eval` is the original function; replacing it changes what every direct eval sees (its local scope, `eval('require')` in CommonJS). So `eval` is left alone unless `install(config, { hooks: { eval: true } })`, which makes every `eval` call indirect and checks it.
 - **What is hooked:** `Function` (also reached as `fn.constructor`, through `Function.prototype.constructor`), `vm.Script`, `vm.runInContext`, `vm.runInNewContext`, `vm.runInThisContext` and `vm.compileFunction`. Not hooked: the constructors of async and generator functions, `vm.SourceTextModule`, `import()` of a `data:` URL, `setTimeout` with a string, worker threads given code with `eval: true`.
-- **The tokenizer reads ECMAScript, not every dialect.** A `/` after `}` is read as the start of a regular expression; HTML-like comments (`<!--`) and JSX are not modelled. A misread moves where a literal ends, so a value next to such syntax may be reported or missed.
+- **The tokenizer reads ECMAScript, not every dialect.** A `/` after `}` is read as the start of a regular expression, and one after the `)` of `if (...)` as a division; HTML-like comments (`<!--`) and JSX are not modelled. A misread moves where a literal ends, so a value next to such syntax may be reported or missed.
 - **Outside a request nothing is checked or counted.** Validators and template engines compile code at start-up; those calls are not counted as calls without a context.
 - **The hook can be left out:** `install(config, { hooks: { code: false } })`.
 
 ## File paths
 
-A path is reported when a request value holds `..` segments that climb above the directory it starts in, and the path either still holds the value or holds where the climb leads, on segment boundaries, followed by at most two names the application added (which is how `path.join(base, value, 'file')` or `path.resolve` leaves it). A value made only of `..` segments leaves nothing to find: it is reported when it climbs at least twice and the path holds no `..`, that is, the climb was applied (`prod-x-117`). It is also reported when the value is an absolute path and the path is that value, give or take a suffix without a separator.
+A path is reported when a request value holds `..` segments that climb above the directory it starts in, and the path either still holds the value or holds where the climb leads, on segment boundaries, followed by at most two names the application added (which is how `path.join(base, value, 'file')` or `path.resolve` leaves it) or by an ending that starts with `.`, `-` or `_` (`join(base, value + '.json')`). A value made only of `..` segments leaves nothing to find: it is reported when it climbs at least twice and the path holds no `..`, that is, the climb was applied (`prod-x-117`). It is also reported when the value is an absolute path and the path is that value once both are normalised (`/etc//passwd`, `/x/../etc/passwd`), give or take a suffix without a separator.
 
 - **One `..` alone, and more than two names after the climb.** A value of a single `..` is not reported when the path is normalised: `?q=..` is too common a stray value. A climb followed by three or more names the application added (`join(base, value, user, year, 'x')`) is not found once `join` applied it. A value of `../..` that has nothing to do with the file is reported on every file call of that request; the rule is `preview` for this reason.
 - **A value the application rewrote.** `....//` that becomes `../` after the application strips `../` once is not found: the value sent and the text in the path differ. This is the general limit on transformed input.
 - **Absolute directories.** A request value that names only a directory above the file (`/usr`) is ignored, so that a request for the URL `/usr` does not make every read under `/usr` suspect. An application that lists a directory the request names in full is seen only when the value reaches the last segment.
 - **Symbolic links and Windows short names** are resolved by the file system, after the check.
 - **What is hooked:** in `fs`, their `Sync` forms and `fs/promises`: `readFile`, `writeFile`, `appendFile`, `open` (and so every `FileHandle`), `readdir`, `opendir`, `unlink`, `rm`, `rmdir`, `mkdir`, `truncate`, `rename`, `copyFile`, `cp`, `symlink`, `link`, `chmod`, `chown`, `utimes` and their `l` forms, plus `createReadStream`, `createWriteStream` and `openAsBlob`. A path given as a `Buffer`, a typed array or a `file:` URL is read like a string. Not hooked: `stat`, `lstat`, `access`, `exists`, `realpath`, `watch`. Those are the calls a framework makes most, and what a traversal learns from them is whether a file exists and how large it is (`prod-x-051`).
-- **The path of the request URL does not count as an absolute path.** Every request has one, and it starts with `/`. A server that reads the file the URL path names from the root of the disk is not seen; a URL path with `..` in it is looked at like any other value.
+- **The path of the request URL does not count as an absolute path.** Every request has one, and it starts with `/`. A server that reads the file the URL path names from the root of the disk is not seen; a URL path with `..` in it is looked at like any other value, and so is a single segment with encoded slashes (`/files/%2Fetc%2Fpasswd`).
 - **A module that kept its own reference.** `const { readFile } = require('fs')` evaluated before pengesa was installed holds the original function. Installing from `instrumentation.ts`, or first thing in the entry file, comes before application code. The same goes for `child_process` (`prod-x-047`).
 - **The hook is a preview.** It can be left out: `install(config, { hooks: { fs: false } })`.
 
@@ -190,7 +191,7 @@ A filter is reported when it holds an operator (`$ne`, `$gt`, `$where`...) that 
 
 ## Outbound requests
 
-A connection is reported when it goes to an address that is not public (loopback, private, link-local, a cloud metadata service, an internal name) and a request value names the host. Addresses are read in every spelling a resolver accepts: one decimal number, octal and hexadecimal parts, IPv4-mapped and NAT64 IPv6.
+A connection is reported when it goes to an address that is not public (loopback, private, link-local, a cloud metadata service, an internal name) and a request value names the host. Addresses are read in every spelling a resolver accepts: one decimal number, octal and hexadecimal parts, IPv4-mapped and NAT64 IPv6, and URLs the way the URL parser reads them (`http:10.0.0.5`, `http:///10.0.0.5`, characters that it drops or maps). The Azure platform address `168.63.129.16` counts as a metadata service.
 
 The check runs where the connection is dialled, in `net.Socket.prototype.connect`, with the address the name resolved to. It covers `http`, `https`, `fetch`, and any client library built on Node sockets.
 
@@ -223,7 +224,7 @@ No hook writes responses through this check yet; it is what a `guard` helper and
 
 These rules look at the request alone. All of them are `preview`.
 
-- **Body rules do not run on a live Node server yet.** The hook at HTTP dispatch runs the rules that need only the request line and headers. `cve.2025-55182` and the body half of the value rules run where something hands the engine a body: the replay suite today. The scanner for CVE-2025-55182 is built to be fed the body stream chunk by chunk (`flightScanner` in `packages/rules`), and that wiring is not done.
+- **Body rules do not run on every server.** The hook at HTTP dispatch, which is what Express, Fastify, Koa and plain Node servers have, runs the rules that need only the request line and headers: there `cve.2025-55182` and the body half of the value rules do not run. The same holds for Next.js on a Node server, where dispatch has already looked at the request. They run where dispatch does not: `withPengesa` on Edge, the Fetch entry, a guard on a platform whose server cannot be hooked. The scanner for CVE-2025-55182 can be fed a body stream chunk by chunk (`flightScanner` in `packages/rules`); that wiring is not done.
 - **Installed versions.** `rulesFor({ next, reactServerDom })` leaves out the rule of a vulnerability the installed version has fixed and widens two rules on a version known to be vulnerable. `register()` from `pengesa/next` reads the version of `next`; the version of React's server runtime is not readable (Next vendors it without one) and stays unknown. On Edge nothing is read: pass `versions` to `withPengesa`, or every CVE rule runs in its "any version" form. A version rewritten by hand in `node_modules` is believed.
 - **CVE-2025-55182 is matched by the shape of the public exploits**: a Flight reference (`"$1:..."`) with `__proto__`, `constructor` or `prototype` in its path. An exploit that reaches code without one of these names is not seen. JSON escapes, form encoding and UTF-16 parts are read as the decoder reads them; a part in another character set that busboy accepts is not.
 - **A reply too large to inspect.** The rule sees the body up to the inspection limit (`maxBodyBytes`). Past it, it reports the request only when the installed version is known to be vulnerable; padding the body is the known way around inspection limits, and on an unknown version every large upload would be reported. The stream scanner has no limit.

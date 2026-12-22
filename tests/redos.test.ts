@@ -29,7 +29,9 @@ function inputsFor(source: string): string[] {
   const inputs: string[] = [];
   for (const unit of units) {
     const run = unit.repeat(Math.ceil(LENGTH / unit.length));
-    for (const lead of ['', ...words.slice(0, 3)]) inputs.push(lead + run);
+    // `~` stands for text before the run, without which `^` in one branch
+    // matches at once and the slow branch is never tried.
+    for (const lead of ['', '~', ...words.slice(0, 3)]) inputs.push(lead + run);
   }
   return inputs;
 }

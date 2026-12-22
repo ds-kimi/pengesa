@@ -123,3 +123,23 @@ describe('code injection at the request layer', () => {
     expect(looksLikeCodeInjection('import the CSV file, then export')).toBeUndefined();
   });
 });
+
+describe('places where a value was read as part of something else', () => {
+  const found = (code: string, value: string) =>
+    detectCodeInjection(code, buildCandidates([{ source: 'query', key: 'q', value }]));
+
+  it('reads the "/" after "a++" and after a property as a division', () => {
+    const value = '";process.exit();"';
+    expect(found(`x = a++ / 2 + "${value}" / 3`, value)).toBeDefined();
+    expect(found(`x = o.return / 2 + "${value}" / 3`, value)).toBeDefined();
+    expect(found('x = a++ / 2 + "a//b" / 3', 'a//b')).toBeUndefined();
+  });
+
+  it('takes no Unicode space for a letter', () => {
+    expect(found('return a\u00a0in\u00a0process', 'a\u00a0in\u00a0process')).toBeDefined();
+  });
+
+  it('looks past any number of harmless places', () => {
+    expect(found(`${'"a;b" '.repeat(40)}a;b`, 'a;b')).toBeDefined();
+  });
+});
