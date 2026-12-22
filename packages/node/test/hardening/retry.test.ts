@@ -3,6 +3,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import Database from 'better-sqlite3';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { param, startApp, type TestApp } from '../support/app.ts';
 import type { Handler } from '../support/server.ts';
@@ -16,6 +17,7 @@ let connections = 0;
 inner.on('connection', () => connections++);
 let innerUrl = '';
 let app: TestApp;
+const db = new Database(':memory:');
 
 const thrice =
   (run: (value: string) => unknown): Handler =>
@@ -42,13 +44,14 @@ beforeAll(async () => {
   app = await startApp(
     {
       mode: 'block',
-      rules: { 'ssrf.sink': 'block', 'path.sink': 'block' },
+      rules: { 'ssrf.sink': 'block', 'path.sink': 'block', 'input.untracked': 'block' },
       outbound: { allow: ['api.example.com', '127.0.0.1'] },
     },
     {
       '/fetch': thrice((url) => fetch(url)),
       '/file': thrice((name) => fs.readFileSync(join(root, 'public', name))),
       '/file-promise': thrice((name) => fs.promises.readFile(join(root, 'public', name))),
+      '/untracked': thrice(() => db.prepare('SELECT 1').all()),
       '/unlisted': thrice(() => fetch(innerUrl.replace('127.0.0.1', 'localhost'))),
     },
   );
@@ -57,6 +60,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app.server.close();
   inner.close();
+  db.close();
   fs.rmSync(root, { recursive: true });
 });
 
@@ -65,12 +69,17 @@ it.each([
   ['/file', () => '../secret.txt', 'path.sink'],
   ['/file-promise', () => '../secret.txt', 'path.sink'],
   ['/unlisted', () => '', 'outbound.deny'],
-])('%s refuses every attempt and reports one', async (path, value, rule) => {
-  seen.length = 0;
-  app.events.length = 0;
-  connections = 0;
-  await app.get(`${path}?v=${encodeURIComponent(value())}`);
-  await expect.poll(() => seen).toEqual([['refused', 'refused', 'refused']]);
-  expect(connections).toBe(0);
-  expect(app.events.flatMap((event) => event.findings.map((f) => f.ruleId))).toEqual([rule]);
-});
+  // More fields than are kept.
+  ['/untracked', () => 'x', 'input.untracked', '&a=1'.repeat(1_500)],
+] as [string, () => string, string, string?][])(
+  '%s refuses every attempt and reports one',
+  async (path, value, rule, more = '') => {
+    seen.length = 0;
+    app.events.length = 0;
+    connections = 0;
+    await app.get(`${path}?v=${encodeURIComponent(value())}${more}`);
+    await expect.poll(() => seen).toEqual([['refused', 'refused', 'refused']]);
+    expect(connections).toBe(0);
+    expect(app.events.flatMap((event) => event.findings.map((f) => f.ruleId))).toEqual([rule]);
+  },
+);

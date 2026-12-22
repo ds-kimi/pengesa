@@ -4,8 +4,9 @@ import {
   type QueryValues,
   SINK_RULES,
   type SqlDialect,
+  type TenantProblem,
 } from '@pengesa/core';
-import type { RequestContext } from '../context/context.ts';
+import type { RequestContext, TenantChecked } from '../context/context.ts';
 import type { Runtime } from '../runtime/runtime.ts';
 import { reportSinkMatch } from '../sinks/report.ts';
 import { tenantOf } from './set-tenant.ts';
@@ -17,18 +18,25 @@ export interface TenantQuery {
   hook: string;
 }
 
-/** True when this text and these values were checked last for the request. */
-function checkedBefore(context: RequestContext, query: TenantQuery): boolean {
-  const last = context.tenantChecked;
-  if (last && last.sql === query.sql && last.values === query.values) return true;
-  context.tenantChecked = { sql: query.sql, values: query.values };
-  return false;
+const heldBy = (values: QueryValues): readonly unknown[] => (values ? Object.values(values) : []);
+
+/**
+ * True for the same call seen again: one query goes through several hooks.
+ * The values are compared one by one, because a list filled again with
+ * another tenant's id is still the same list.
+ */
+function isSame(last: TenantChecked, query: TenantQuery, tenant: string): boolean {
+  if (last.sql !== query.sql || last.values !== query.values || last.tenant !== tenant)
+    return false;
+  const held = heldBy(query.values);
+  return held.length === last.held.length && held.every((v, i) => Object.is(v, last.held[i]));
 }
 
 /**
  * Checks that a query keeps to the request's tenant. Returns the finding
  * when it must not run. A query too complex to read is reported, never
- * blocked. One call that goes through several hooks is checked once.
+ * blocked. One call that goes through several hooks is reported once, and
+ * one that was refused is refused again when it is tried again.
  */
 export function checkTenantQuery(
   runtime: Runtime,
@@ -37,21 +45,30 @@ export function checkTenantQuery(
 ): Finding | undefined {
   const config = runtime.config.tenant;
   const tenant = config && tenantOf(context);
-  if (!config || tenant === undefined || checkedBefore(context, query)) return undefined;
-  const problem = checkTenantSql(query.sql, {
-    ...config,
-    ...query,
-    column: config.column.toLowerCase(),
-    tenant,
-  });
-  if (!problem) return undefined;
-  const unsure = problem.sure ? '' : 'unsure: ';
-  const reason = `tenant isolation (${query.hook}): ${unsure}${problem.reason}`;
+  if (!config || tenant === undefined) return undefined;
+  const last = context.tenantChecked;
+  if (last && isSame(last, query, tenant)) return last.refused;
+  const column = config.column.toLowerCase();
+  const problem = checkTenantSql(query.sql, { ...config, ...query, column, tenant });
+  const refused = problem && report(runtime, context, query.hook, problem, tenant);
+  const { sql, values } = query;
+  context.tenantChecked = { sql, values, held: heldBy(values), tenant, refused };
+  return refused;
+}
+
+function report(
+  runtime: Runtime,
+  context: RequestContext,
+  hook: string,
+  { sure, reason }: TenantProblem,
+  tenant: string,
+): Finding | undefined {
+  const text = `tenant isolation (${hook}): ${sure ? '' : 'unsure: '}${reason}`;
   return reportSinkMatch(
     runtime,
     context,
     SINK_RULES.tenant,
-    { reason, value: tenant },
-    !problem.sure,
+    { reason: text, value: tenant },
+    !sure,
   );
 }

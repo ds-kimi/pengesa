@@ -42,11 +42,10 @@ function coverage(
   conditions: Conditions,
   check: TenantSqlCheck,
 ): TenantProblem | undefined {
-  const own = (q: string | undefined) =>
-    q === undefined ? single : q === ref.alias || q === ref.name;
+  const own = (q: string | undefined) => (q === undefined ? single : q === (ref.alias ?? ref.name));
   const matches = new Set<ValueMatch>();
   for (const condition of conditions.found)
-    if (own(condition.qualifier))
+    if (own(condition.qualifier) && ref.at >= condition.filters[0] && ref.at < condition.filters[1])
       matches.add(matchValue(condition.value, check.tenant, check.values));
   if (matches.has('same') || matches.has('unbound')) return undefined;
   const where = `${ref.name}.${check.column}`;
@@ -71,6 +70,7 @@ function statementProblem(
   const first = lexemes[0]?.kind === 'word' ? lexemes[0].text : '';
   if (first === 'with' || derived || isComplex(lexemes))
     return { sure: false, reason: 'the query holds a subquery, a CTE or a set operation' };
+  if (first === 'merge') return { sure: false, reason: 'the query is a MERGE' };
   if (first === 'insert' || first === 'replace') return checkInsert(lexemes, check);
   if (first !== 'select' && first !== 'update' && first !== 'delete') return undefined;
   const conditions = tenantConditions(lexemes, check.column);
@@ -86,7 +86,7 @@ function statementProblem(
  * SELECT, UPDATE or DELETE on a checked table filters it with
  * `column = tenant` at the top level of its WHERE or ON clauses, and each
  * INSERT sets the column to the tenant. Returns the first problem, `sure`
- * false when the query is too complex to read (subqueries, CTEs, OR).
+ * false when the query is too complex to read (subqueries, CTEs, OR, MERGE).
  */
 export function checkTenantSql(sql: string, check: TenantSqlCheck): TenantProblem | undefined {
   const statements = splitTop(lexemesOf(sql, check.dialect), (l) => isPunct(l, ';'));

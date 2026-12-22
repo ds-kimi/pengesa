@@ -1,9 +1,10 @@
 import type { Lexeme } from './params.ts';
-import { isPunct } from './scope.ts';
+import { isPunct, isWord } from './scope.ts';
 
 /**
  * Splits `lexemes` at each top-level piece `at` says is a separator. The
- * parenthesis depth is counted so a separator inside a group is kept.
+ * depth of parentheses, of `ARRAY[1, 2]` and of `CASE ... END` is counted, so
+ * a separator inside one of them is kept.
  */
 export function splitTop(
   lexemes: readonly Lexeme[],
@@ -11,10 +12,14 @@ export function splitTop(
 ): Lexeme[][] {
   const parts: Lexeme[][] = [[]];
   let depth = 0;
+  let cases = 0;
   lexemes.forEach((lexeme, i) => {
-    if (isPunct(lexeme, '(')) depth++;
-    else if (isPunct(lexeme, ')')) depth--;
-    if (depth === 0 && at(lexeme, i)) parts.push([]);
+    const column = isPunct(lexemes[i - 1], '.');
+    if (isPunct(lexeme, '(') || isPunct(lexeme, '[')) depth++;
+    else if (isPunct(lexeme, ')') || isPunct(lexeme, ']')) depth--;
+    else if (isWord(lexeme, 'case') && !column) cases++;
+    else if (isWord(lexeme, 'end') && !column && cases > 0) cases--;
+    if (depth === 0 && cases === 0 && at(lexeme, i)) parts.push([]);
     else parts[parts.length - 1]?.push(lexeme);
   });
   return parts;

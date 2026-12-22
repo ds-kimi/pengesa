@@ -1,5 +1,6 @@
 import type { UserValue } from '../../request/body/types.ts';
-import { isInert } from '../match.ts';
+import { buildCandidates } from '../candidates.ts';
+import { detectCodeInjection } from '../code/inject.ts';
 import { leaves } from './leaves.ts';
 import { CODE_OPERATORS, isOperator, operatorsIn } from './operators.ts';
 import { withParsedJson } from './values.ts';
@@ -26,17 +27,36 @@ function suppliedBy(
   const named = values.filter((v) => operatorsIn(v).includes(operator));
   if (!named.length) return undefined;
   const sent = new Set(named.map((v) => v.value));
-  if (!leaves(operand).every((leaf) => leaf !== undefined && sent.has(leaf))) return undefined;
+  if (!leaves(operand).every((leaf) => leaf(sent))) return undefined;
   return { reason: `operator ${operator} came from the request`, value: named[0] as UserValue };
 }
 
-/** A request value inside the JavaScript of `$where`, with syntax of its own. */
+/**
+ * The JavaScript an operand holds: a string or a BSON `Code`, on its own for
+ * `$where`, in `body`, `init` and the like for the other two.
+ */
+function codeIn(operand: unknown, nested = true): string[] {
+  if (typeof operand === 'string') return [operand];
+  if (!operand || typeof operand !== 'object') return [];
+  const { code } = operand as { code?: unknown };
+  if (typeof code === 'string') return [code];
+  return nested ? Object.values(operand).flatMap((child) => codeIn(child, false)) : [];
+}
+
+/** A request value inside the JavaScript of an operator that is more than data there. */
 function inCode(operand: unknown, values: readonly UserValue[]): NoSqlInjection | undefined {
-  if (typeof operand !== 'string') return undefined;
-  const value = values.find(
-    (v) => !isInert(v.value) && /['"`;(){}=]/.test(v.value) && operand.includes(v.value),
-  );
-  return value && { reason: 'request value inside the JavaScript of an operator', value };
+  const codes = codeIn(operand);
+  if (!codes.length) return undefined;
+  const candidates = buildCandidates(values);
+  for (const code of codes) {
+    const candidate = detectCodeInjection(code, candidates)?.candidate;
+    if (candidate) {
+      const { source, key, original } = candidate;
+      const reason = 'request value inside the JavaScript of an operator';
+      return { reason, value: { source, key, value: original } };
+    }
+  }
+  return undefined;
 }
 
 function walk(
