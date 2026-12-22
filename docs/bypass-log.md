@@ -540,3 +540,10 @@ And of the first ten minutes ([`first-attacks.md`](first-attacks.md)):
 | `packages/core/test/detect-web.test.ts`, `ssrf-x-028` | `.evil.test` after `http://example.com`; `http://10.0.0.5/` in an application that turns it into `https:` | Fixed |
 | `tests/redos.test.ts` | denial of service, monitor mode too: `<%` and 20 kB of `_` in one value held the event loop for 1.4 s in the template check of the request layer | Fixed, and the test now starts its inputs with what opens a template |
 | `packages/rules/test/cve.test.ts` | CVE-2025-29927 on the canaries and release candidates of Next.js 13, 14 and 15, and CVE-2025-55182 on those of React 19: taken for fixed, so the rule was left out and `doctor` was silent | Fixed |
+| `packages/express/test/readings.test.ts` | JSON with `charset=utf-16` in big-endian, which iconv finds out from the bytes; `utf-16-be`, `utf-7-imap`; two charsets (Express 4 takes the last); a charset under a type that is not textual, for a parser that takes any type | Fixed |
+| the same file | JSON in `zstd`, which body-parser 2 inflates | Fixed on Node 22.15 and later, which is where body-parser does it |
+| the same file | `X-Forwarded-For: payload, 10.0.0.1` through `req.ip`, `Host: payload:80` through `req.hostname`: the framework hands over a part of the header | Fixed |
+| `packages/fetch/test/readings.test.ts` | `Content-Type: text/plain, multipart/form-data; boundary=b`: `formData()` goes by the last type of the list | Fixed |
+| `packages/core/test/request-readings.test.ts` | multipart: a first delimiter that does not start a line (undici), a head with no blank line followed by a file part (busboy), a header line that starts with a blank (undici) | Fixed |
+| the same file | the payload as a name after a dot (`sort.payload=asc`, Hono with `dot`) or in brackets that do not close | Fixed |
+| `packages/rules/test/cve.test.ts` | CVE-2025-55182: a form past the inspection limit was reported only when its type came without a boundary, which no real form does | Fixed |
