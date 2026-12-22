@@ -31,10 +31,14 @@ function readBoth(context: RequestContext, max: number) {
   const read = raw && inflateBody(raw, encoding, max);
   const inflated = normalizeRequest({ ...head, body: read, bodyTruncated: body.truncated });
   if (!raw || read === raw) return { request: inflated, plain: [], unread: false };
-  const asSent = normalizeRequest({ ...head, body: raw });
+  const asSent = normalizeRequest({ ...head, body: raw, bodyTruncated: body.truncated });
+  // Not what the header says it is, so a handler that ignores the header is
+  // the only one that reads it. Detectors look at `request.body`: it is this one.
+  if (read === undefined && sniffText(raw) !== undefined)
+    return { request: asSent, plain: [], unread: false };
   const plain = asSent.values.filter((value) => value.source === 'body');
   // Bytes that are not text were not what the handler parsed either.
-  return { request: inflated, plain, unread: read === undefined && sniffText(raw) === undefined };
+  return { request: inflated, plain, unread: read === undefined };
 }
 
 /** The values that are in neither the head nor the body of the request. */
