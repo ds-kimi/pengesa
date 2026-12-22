@@ -145,6 +145,10 @@ hosts per route are kept, and the list says when a query is missing.
 same list in a Routes panel. At most 500 routes and 50 names per route are
 kept.
 
+When the app has [detectors of its own](detectors.md), a panel above lists them:
+whether each one reports or blocks now, how many events it wrote and when the
+last one was, and which one was switched off because it failed.
+
 ## Report
 
 ```sh

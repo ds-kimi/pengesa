@@ -1,18 +1,10 @@
-import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { rulesFor } from '@pengesa/rules';
-import { readStatus } from '../../doctor/status.ts';
-import { installedVersions } from '../../doctor/versions.ts';
 import type { Io } from '../../output.ts';
-import { loadConfig } from '../../replay/config.ts';
 import { changedJson, changedText } from '../lock/print.ts';
-import { changedWays, type Watched } from '../lock/watched.ts';
-import { mapApp } from '../map/map.ts';
 import { DETECTORS } from './load/find.ts';
-import { type Loaded, loadDetectors } from './load/load.ts';
 import { resultsText } from './print.ts';
-import { prove } from './prove.ts';
-import { recordedTraffic, TRAFFIC } from './run/moves/traffic.ts';
+import { proofOf } from './proof.ts';
+import { TRAFFIC } from './run/moves/traffic.ts';
 
 export const CHECK_HELP: string = `Usage: pengesa forge check [--changed] [--traffic <file or folder>] [--config <file>] [--json]
 
@@ -48,20 +40,6 @@ const OPTIONS = {
   help: { type: 'boolean' },
 } as const;
 
-interface Work {
-  loaded: Loaded[];
-  isChosen: (one: Loaded) => boolean;
-  changes?: Watched[];
-}
-
-/** What to prove: all of it, or what the changes touch. One that does not load may be either. */
-async function workOf(root: string, onlyChanged: boolean): Promise<Work> {
-  if (!onlyChanged) return { loaded: await loadDetectors(root), isChosen: () => true };
-  const { changes, loaded } = await changedWays(root, mapApp(root).signed);
-  const touched = new Set(changes.flatMap(({ detectors }) => detectors));
-  return { loaded, changes, isChosen: ({ id, detector }) => !detector || touched.has(id) };
-}
-
 /** `pengesa forge check`. */
 export async function forgeCheck(argv: readonly string[], io: Io, cwd: string): Promise<number> {
   const { values } = parseArgs({ args: [...argv], options: OPTIONS });
@@ -69,14 +47,7 @@ export async function forgeCheck(argv: readonly string[], io: Io, cwd: string): 
     io.out(CHECK_HELP);
     return 0;
   }
-  const { loaded, isChosen, changes } = await workOf(cwd, values.changed ?? false);
-  const { config } = await loadConfig(
-    values.config && resolve(cwd, values.config),
-    readStatus(cwd),
-  );
-  const traffic = recordedTraffic(cwd, values.traffic);
-  const builtIn = { rules: rulesFor(installedVersions(cwd)), tenant: config.tenant };
-  const results = await prove(loaded, isChosen, { builtIn, traffic });
+  const { results, changes, requests } = await proofOf(cwd, values);
   const open = changes?.some(({ detectors }) => !detectors.length) ?? false;
   const failed = open || results.some(({ wired, verdict }) => wired && verdict !== 'proved');
   if (values.json) {
@@ -87,7 +58,7 @@ export async function forgeCheck(argv: readonly string[], io: Io, cwd: string): 
     return failed ? 1 : 0;
   }
   if (changes) io.out(`${changedText(changes)}\n`);
-  if (results.length) io.out(resultsText(results, traffic?.moves.length ?? 0));
+  if (results.length) io.out(resultsText(results, requests));
   else if (!changes) io.out(`  No detector in ${DETECTORS}/\n`);
   return failed ? 1 : 0;
 }

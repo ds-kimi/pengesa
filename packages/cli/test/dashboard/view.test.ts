@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderMain } from '../../src/dashboard/view/page.ts';
+import type { AppStatus } from '../../src/dashboard/view/running/detectors.ts';
 import { sample } from '../support/events.ts';
 
 const one = [{ id: 1, event: sample() }];
@@ -22,5 +23,37 @@ describe('dashboard view states', () => {
     const out = renderMain(one, {}).html;
     expect(out).toContain('<code>sqli.sink</code><span>1</span>');
     expect(out).not.toContain('No events');
+  });
+});
+
+describe('detectors panel', () => {
+  const found = { ...sample().findings[0]!, ruleId: 'app.invoice-owner' };
+  const events = [{ id: 1, event: sample({ findings: [found] }) }];
+  const app: AppStatus = {
+    detectors: [
+      { id: 'app.invoice-owner', on: 'sql', off: false },
+      { id: 'app.price', on: 'request', off: false },
+      { id: 'app.hosts', on: 'outbound', off: true },
+    ],
+    config: { rules: { 'app.price': 'block' } },
+    mode: 'monitor',
+    forcedByEnv: false,
+  };
+
+  it('says what each detector does now and how often it reported', () => {
+    const rows = renderMain(events, {}, app).html.split('<tr>').slice(2);
+    expect(rows[0]).toContain('switched off after 20 failures');
+    expect(rows[1]).toMatch(/app\.invoice-owner.*reports.*>1<.*12-19 10:00:00/s);
+    expect(rows[2]).toMatch(/app\.price.*blocks.*>0<.*never/s);
+  });
+
+  it('counts events a filter hides, and says when PENGESA_MODE keeps it from blocking', () => {
+    const out = renderMain(events, { rule: 'other' }, { ...app, forcedByEnv: true }).html;
+    expect(out).toMatch(/app\.invoice-owner<.*>1</s);
+    expect(out).not.toContain('<td>blocks</td>');
+  });
+
+  it('is left out for an app without detectors', () => {
+    expect(renderMain(events, {}).html).not.toContain('Detectors of this app');
   });
 });

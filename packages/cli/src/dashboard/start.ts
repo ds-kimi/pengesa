@@ -14,7 +14,7 @@ export interface DashboardOptions {
   port: number;
   /** Turns on `POST /ingest` with this bearer secret. */
   secret?: string | undefined;
-  /** Folder of the app whose status file gives the routes panel. */
+  /** Folder of the app whose status file gives the detectors and routes panels. */
   root?: string;
 }
 
@@ -43,11 +43,8 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
   const names = (options.labels ?? options.files).join(', ');
   const sources = [names, options.secret ? 'ingest port' : ''].filter(Boolean).join(' + ');
   const root = options.root;
-  const routes = root ? () => readStatus(root).snapshot?.routes ?? [] : undefined;
-  const server = await startServer(
-    { store, sources, secret: options.secret, routes },
-    options.port,
-  );
+  const app = root ? () => readStatus(root).snapshot : undefined;
+  const server = await startServer({ store, sources, secret: options.secret, app }, options.port);
   const address = server.address();
   const port = typeof address === 'object' && address ? address.port : options.port;
   return {

@@ -2,7 +2,7 @@ import type { ForgeMap, MapWay } from '../types.ts';
 import { byInterest, plural, told } from './words.ts';
 
 /** Text from the app's own code, kept from ending its table cell or its code span. */
-const cell = (text: string) =>
+export const cell = (text: string): string =>
   text.replaceAll('|', '\\|').replaceAll('`', "'").replace(/\s+/g, ' ');
 
 function row(way: MapWay): string {

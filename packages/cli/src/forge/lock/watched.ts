@@ -23,7 +23,7 @@ function pathOf({ kind, path }: MapWay): string {
  * watches a table or a host everywhere, which says nothing about whether
  * this route needs more.
  */
-function watches(detector: Detector, way: MapWay): boolean {
+export function watches(detector: Detector, way: MapWay): boolean {
   if (!detector.routes || way.kind === 'action') return false;
   const compiled = compileDetectors([detector], {
     config: { rules: {} },
