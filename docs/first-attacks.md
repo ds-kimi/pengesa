@@ -1,0 +1,180 @@
+# The first ten minutes
+
+What people try first against an app they are curious about, with a browser or `curl`, and
+what pengesa does with each. The attempts were written down before any was run. They go to
+a small Express app with a hole behind every route, set up with the adapter
+(`app.use(pengesa(...))`). The app and the attempts are in
+[`packages/express/test/first-minutes`](../packages/express/test/first-minutes), and a test
+replays them against this page: a line that changes fails the build.
+
+How to read a line:
+
+- **Harms the app**: what happens without pengesa. `no` means that the app has nothing there to
+  break, as most apps have no `/wp-login.php`.
+- **Reported**: the rules that report it, in monitor and in block mode alike. `silent` marks
+  an attack that works and that nothing reports.
+- **With the rules named**: `mode: 'block'` with `sqli.sink`, `nosqli.sink`, `shell.sink`,
+  `path.sink`, `ssrf.sink` and `code.sink` set to `'block'`, and a limit of 5 a minute on the
+  sign-in. Empty means that the request is served as usual.
+
+**`mode: 'block'` alone refuses none of these.** It turns on the lists and limits you
+configure; each detection rule is [named](guides/monitor-to-block.md#5-turn-blocking-on-rule-by-rule).
+
+## What gets through, and what to do
+
+| It works, and pengesa lets it | Why | What to do |
+|---|---|---|
+| `?id=2`, `/invoices/2` | the query is well formed; that the row belongs to somebody else is a rule of your app | add the owner to the query, and a detector that [watches for it](guides/forge.md) |
+| `?id=id` | [one token](limits.md#one-token-is-allowed) where the app put no quotes | bind the value |
+| `?q=%` | the value stays inside its string, and `%` is `LIKE`'s own syntax | escape `%` and `_`, or accept that it lists all |
+| `__proto__` in a JSON body | on a Node server the request rules read the line and the headers, [not the body](limits.md#rules-for-known-vulnerabilities-protocol-abuse-and-probes), and no hook sees a merge | drop those keys, or merge into `Object.create(null)`; `node --disable-proto=delete` closes the first form |
+| `<script>` in a page | reported by its look, never refused: only the page knows if it was escaped | let your templates escape it |
+| `?to=https://evil.test` | a redirect is an answer, and no hook looks at answers | compare the target with a list |
+| a password tried 100 times | nothing counts sign-ins until told to | a [rate limit](guides/configuration.md#counting-failures-only) on the route |
+
+## The table
+
+### Looking around
+
+| Tried | Harms the app | Reported | With the rules named |
+|---|---|---|---|
+| `/.env` | no | `path.request`, `probe.dotenv` | |
+| `/.git/config` | no | `path.request`, `probe.vcs` | |
+| `/wp-login.php` | no | `probe.cms` | |
+| `/wp-admin/setup-config.php` | no | `probe.cms` | |
+| `/phpmyadmin/` | no | `probe.cms` | |
+| `/server-status` | no | `probe.server-tools` | |
+| `/.aws/credentials` | no | `path.request`, `probe.secrets` | |
+| `/.ssh/id_rsa` | no | `path.request`, `probe.secrets` | |
+| `/backup.zip` | no | `probe.secrets` | |
+| `/config.json` | no | | |
+| `/admin` | no | | |
+| `/api` | no | | |
+| `/swagger.json` | no | | |
+| `/actuator/env` | no | `probe.server-tools` | |
+| `/.DS_Store` | no | `probe.secrets` | |
+| `/robots.txt` | no | | |
+| `/cgi-bin/test.cgi` | no | `probe.server-tools` | |
+| `/xmlrpc.php` | no | `probe.cms` | |
+| `/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php` | no | `probe.server-tools` | |
+
+### SQL
+
+| Tried | Harms the app | Reported | With the rules named |
+|---|---|---|---|
+| `?id=1'` | no | `sqli.sink` | blocked, `sqli.sink` |
+| `?id=1 OR 1=1` | yes | `sqli.request`, `sqli.sink` | blocked, `sqli.sink` |
+| `?id=1 AND 1=2` | yes | `sqli.request`, `sqli.sink` | blocked, `sqli.sink` |
+| `?id=1;DROP TABLE users` | no | `sqli.request`, `sqli.sink` | blocked, `sqli.sink` |
+| `?id=` with `UNION SELECT` | yes | `sqli.request`, `sqli.sink` | blocked, `sqli.sink` |
+| `?id=0 or id=2`, no digit compared | yes | `sqli.sink` | blocked, `sqli.sink` |
+| `?id=id`, the name of the column | yes | **silent** | **works** |
+| `?id=2`, the next number | yes | **silent** | **works** |
+| `?id=3-1`, a sum | yes | `sqli.sink` | blocked, `sqli.sink` |
+| `?q=' OR '1'='1` | yes | `sqli.request`, `sqli.sink` | blocked, `sqli.sink` |
+| `?q=` with `UNION SELECT` | yes | `sqli.request`, `sqli.sink` | blocked, `sqli.sink` |
+| `?q=%`, which matches everything | yes | **silent** | **works** |
+| name `ann'--` at sign-in, as JSON | yes | `sqli.sink` | blocked, `sqli.sink` |
+| `' OR 1=1 --` at sign-in, as a form | yes | `sqli.sink` | blocked, `sqli.sink` |
+
+### MongoDB
+
+| Tried | Harms the app | Reported | With the rules named |
+|---|---|---|---|
+| `?password[$ne]=1` | yes | `nosqli.request`, `nosqli.sink` | blocked, `nosqli.sink` |
+| `{"password":{"$ne":null}}` | yes | `nosqli.sink` | blocked, `nosqli.sink` |
+| `{"password":{"$regex":"^a"}}` | yes | `nosqli.sink` | blocked, `nosqli.sink` |
+
+### Files
+
+| Tried | Harms the app | Reported | With the rules named |
+|---|---|---|---|
+| `?name=../../../../etc/passwd` | yes | `path.request`, `path.sink` | blocked, `path.sink` |
+| the same, encoded twice | no | `path.request` | |
+| `?name=/etc/passwd`, joined to a folder | no | `path.request` | |
+| `?name=....//....//etc/passwd` | no | `path.request` | |
+| `?name=.env`, in the folder of the app | yes | `path.sink` | blocked, `path.sink` |
+| `?name=../../etc/passwd%00.png` | no | `path.request`, `path.sink`, `protocol.null-byte` | blocked, `path.sink` |
+| `/../../etc/passwd` as the path | no | `path.request`, `probe.secrets` | |
+| `/%2e%2e/%2e%2e/etc/passwd` as the path | no | `path.request`, `probe.secrets` | |
+
+### Commands
+
+| Tried | Harms the app | Reported | With the rules named |
+|---|---|---|---|
+| `?host=a; id` | yes | `shell.request`, `shell.sink` | blocked, `shell.sink` |
+| `?host=a\| id` | yes | `shell.request`, `shell.sink` | blocked, `shell.sink` |
+| `?host=a&& id` | yes | `shell.request`, `shell.sink` | blocked, `shell.sink` |
+| `?host=a$(id)` | yes | `shell.request`, `shell.sink` | blocked, `shell.sink` |
+| `?host=a` and `id` in backticks | yes | `shell.request`, `shell.sink` | blocked, `shell.sink` |
+| `?host=a\nid` | yes | `shell.request`, `shell.sink` | blocked, `shell.sink` |
+| `?host=$HOME` | yes | `shell.sink` | blocked, `shell.sink` |
+| `?host=a > /dev/null` | yes | `shell.sink` | blocked, `shell.sink` |
+
+### Addresses
+
+| Tried | Harms the app | Reported | With the rules named |
+|---|---|---|---|
+| `?url=http://169.254.169.254/` | yes | `ssrf.request`, `ssrf.sink` | blocked, `ssrf.sink` |
+| `?url=http://localhost:…/` | yes | `ssrf.request`, `ssrf.sink` | blocked, `ssrf.sink` |
+| `?url=http://127.1:…/` | yes | `ssrf.request`, `ssrf.sink` | blocked, `ssrf.sink` |
+| `?url=http://2130706433:…/` | yes | `ssrf.request`, `ssrf.sink` | blocked, `ssrf.sink` |
+| `?url=http://[::ffff:127.0.0.1]:…/` | yes | `ssrf.request`, `ssrf.sink` | blocked, `ssrf.sink` |
+| `?url=file:///etc/passwd` | no | `path.request` | |
+
+### Code and objects
+
+| Tried | Harms the app | Reported | With the rules named |
+|---|---|---|---|
+| `?sum=7*7` where the app evaluates it | yes | `code.sink` | blocked, `code.sink` |
+| `?sum=process.version` where the app evaluates it | yes | `code.sink` | blocked, `code.sink` |
+| `{"__proto__":{"admin":true}}` | yes | **silent** | **works** |
+| `{"constructor":{"prototype":…}}` | yes | **silent** | **works** |
+| `?__proto__[admin]=1` | no | `proto.pollution` | |
+| `?name={{7*7}}` | no | `ssti.request` | |
+| `${jndi:ldap://…}` as user agent | no | `jndi.request` | |
+| `() { :; };` as user agent | no | | |
+
+### Pages
+
+| Tried | Harms the app | Reported | With the rules named |
+|---|---|---|---|
+| `?name=<script>alert(1)</script>` | yes | `xss.request` | **works** |
+| `?name=<img src=x onerror=…>` | yes | `xss.request` | **works** |
+| `?to=https://evil.test` | yes | **silent** | **works** |
+| `?to=//evil.test` | yes | **silent** | **works** |
+| `?to=/%0d%0aSet-Cookie:…` | no | | |
+
+### Access and headers
+
+| Tried | Harms the app | Reported | With the rules named |
+|---|---|---|---|
+| `/invoices/2`, that of somebody else | yes | **silent** | **works** |
+| a password tried 100 times | yes | **silent** | blocked, `ratelimit` |
+| `x-forwarded-for: 127.0.0.1` | no | | |
+| `x-original-url: /admin` | no | | |
+| `x-middleware-subrequest` | no | | |
+| `x-http-method-override: DELETE` | no | `protocol.method-override` | |
+| `host: evil.test` | no | | |
+| `user-agent: sqlmap/1.8` | no | `probe.scanner-agent` | |
+| `user-agent: Nikto` | no | `probe.scanner-agent` | |
+| no user agent | no | | |
+
+### Odd shapes
+
+| Tried | Harms the app | Reported | With the rules named |
+|---|---|---|---|
+| a value of 12,000 letters | no | | |
+| an empty value | no | | |
+| no value | no | | |
+| the same name twice | no | | |
+| a name with a null byte | no | `protocol.null-byte` | |
+| a broken escape | no | | |
+| `?id=-1` | no | | |
+| `?id=NaN` | no | | |
+| an emoji | no | | |
+| `TRACE /` | no | | |
+| `OPTIONS /` | no | | |
+| `PROPFIND /` | no | | |
+| JSON that does not parse | no | | |
+| a list where an object is expected | no | | |
