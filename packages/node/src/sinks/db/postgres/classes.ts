@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path';
 import { markHook } from '../../../runtime/hooks.ts';
 import { templateValues } from '../../../tenant/values.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
+import { keepCallback } from '../callbacks.ts';
 import { addHook, checkSqlOn, type Proto, patchMethod } from '../classes.ts';
 import { loadFile, resolveDriver } from '../resolve.ts';
 import { queryText } from './text.ts';
@@ -17,6 +18,23 @@ interface Query {
   executed?: boolean;
   args?: unknown;
   reject?: (error: Error) => void;
+  /** The queries of `sql.batch([...])`, sent without starting each. */
+  parts?: Query[];
+  forEachFn?: unknown;
+  cursorFn?: unknown;
+}
+
+/** Checks a query, or every query of a batch. */
+function checkQuery(query: Query): Error | undefined {
+  for (const part of query.parts ?? [query]) {
+    const text = queryText(part);
+    const blocked =
+      text === undefined
+        ? undefined
+        : checkSqlOn(query, text, postgresOptions, templateValues(part.args));
+    if (blocked) return blocked;
+  }
+  return undefined;
 }
 
 /**
@@ -28,10 +46,10 @@ interface Query {
 function wrapHandle(original: AnyMethod): AnyMethod {
   return standIn(function handle(this: Query, ...args: unknown[]) {
     if (this.executed || typeof this.reject !== 'function') return original.apply(this, args);
-    const text = queryText(this);
-    const values = templateValues(this.args);
-    const blocked =
-      text === undefined ? undefined : checkSqlOn(this, text, postgresOptions, values);
+    const blocked = checkQuery(this);
+    // Called for each batch of rows, while the driver reads its socket.
+    if (this.forEachFn) this.forEachFn = keepCallback(this.forEachFn);
+    if (this.cursorFn) this.cursorFn = keepCallback(this.cursorFn);
     if (!blocked) return original.apply(this, args);
     this.executed = true;
     this.reject(blocked);

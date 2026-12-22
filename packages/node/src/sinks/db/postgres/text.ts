@@ -14,6 +14,14 @@ function isFragment(value: unknown): value is QueryLike {
   );
 }
 
+/** What the driver writes for one `${...}`: a list of fragments is joined with spaces. */
+function partText(arg: unknown, depth: number): string {
+  if (depth > MAX_DEPTH) return '$0';
+  if (isFragment(arg)) return fromTemplate(arg, depth);
+  if (!Array.isArray(arg) || !isFragment(arg[0])) return '$0';
+  return arg.map((one) => ` ${partText(one, depth)}`).join('');
+}
+
 /**
  * The SQL of a query from its template: the literal parts, a placeholder
  * for each value, and the text of each fragment in place, since a fragment
@@ -26,9 +34,7 @@ function fromTemplate(query: QueryLike, depth = 0): string {
   if (!('raw' in strings)) return strings.join('');
   let text = strings[0] ?? '';
   for (let i = 1; i < strings.length; i++) {
-    const arg = args[i - 1];
-    const inline = isFragment(arg) && depth < MAX_DEPTH;
-    text += (inline ? fromTemplate(arg, depth + 1) : '$0') + strings[i];
+    text += partText(args[i - 1], depth + 1) + strings[i];
   }
   return text;
 }
