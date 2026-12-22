@@ -33,6 +33,12 @@ test('an address without extension finds its page', async () => {
   assert.deepEqual(await get('/docs.md'), [200, '# docs']);
 });
 
+test('an agent that asks for Markdown gets it at the address of the page', async () => {
+  const response = await fetch(`${server.url}/docs`, { headers: { accept: 'text/markdown' } });
+  assert.equal(await response.text(), '# docs');
+  assert.match(response.headers.get('vary') ?? '', /accept/);
+});
+
 test('an unknown address gets the 404 page with its status', async () => {
   assert.deepEqual(await get('/nothing'), [404, 'lost']);
 });

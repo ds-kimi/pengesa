@@ -11,6 +11,7 @@ cd website
 pnpm install
 pnpm dev                                # http://localhost:3000
 pnpm typecheck && pnpm test && pnpm build
+pnpm test:built                         # what search engines and agents get from out/
 pnpm start                              # serves out/ as a real host would
 pnpm budgets                            # Lighthouse and script weight, needs Chrome
 ```
@@ -23,7 +24,19 @@ The look, and the reasons for it, are in [`DESIGN.md`](DESIGN.md). In `pnpm dev`
 The documentation is the one of the repository: `lib/docs` reads `docs/*.md`, and nothing is
 copied. `content/docs-nav.json` says which files are published, in which order, with the
 sentence that describes each. A link, an anchor or an image that goes nowhere stops the build.
-Each page is also served as Markdown, at its address with `.md` at the end.
+
+Every page is in one list, `lib/seo/pages.ts`. The titles, the sitemap, the structured data, the
+pictures for sharing, `llms.txt` and the Markdown at `<address>.md` all come from it.
+[`SEO.md`](SEO.md) says which question each page answers. The date of a page is the day its text last
+changed in the history, never the day of the build, so the build needs the whole history.
+
+Each build writes `changes.json`, a fingerprint of what each address says. This prints which pages
+differ between two builds, and tells the search engines that use IndexNow only with `--send` and a
+key in `INDEXNOW_KEY`:
+
+```sh
+node scripts/indexnow.mjs old-changes.json changes.json
+```
 
 The articles are in `content/blog`, one folder each, and
 [`content/CONTRIBUTING.md`](content/CONTRIBUTING.md) is for who writes one. An article shows from

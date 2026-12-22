@@ -1,25 +1,20 @@
 import { site } from '../../../lib/site.ts';
 import styles from './breadcrumbs.module.css';
+import { Structured } from './structured.tsx';
 
 export interface Crumb {
   path: string;
   label: string;
 }
 
-/** `<` would let a title close the script it is written in. */
-function jsonFor(crumbs: Crumb[]): string {
+function listOf(crumbs: Crumb[]) {
   const items = crumbs.map(({ path, label }, at) => ({
     '@type': 'ListItem',
     position: at + 1,
     name: label,
     item: site.url + path,
   }));
-  const list = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: items,
-  };
-  return JSON.stringify(list).replaceAll('<', '\\u003c');
+  return { '@type': 'BreadcrumbList', itemListElement: items };
 }
 
 /** From the home page to this one, for people and for search engines. The last is this page. */
@@ -38,7 +33,7 @@ export function Breadcrumbs({ trail }: { trail: Crumb[] }) {
           </li>
         ))}
       </ol>
-      <script type="application/ld+json">{jsonFor(crumbs)}</script>
+      <Structured data={listOf(crumbs)} />
     </nav>
   );
 }

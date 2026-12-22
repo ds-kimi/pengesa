@@ -22,7 +22,7 @@ const tags: Test = (value) =>
 
 /** What each field has to be. A test answers with the problem, or with nothing. */
 export const TESTS: Record<keyof PostFields, Test> = {
-  title: text(10, 80),
+  title: text(10, 70),
   description: text(50, 160),
   date: day,
   updated: day,

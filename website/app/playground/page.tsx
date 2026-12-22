@@ -1,17 +1,12 @@
-import type { Metadata } from 'next';
 import { Check } from '../../components/check/check.tsx';
 import { ButtonLink } from '../../components/ui/button/button.tsx';
 import { showEveryRow } from '../../lib/check/examples.ts';
 import { whereIs } from '../../lib/docs/pages.ts';
+import { metadataOf } from '../../lib/seo/metadata.ts';
 import { site } from '../../lib/site.ts';
 import styles from './page.module.css';
 
-export const metadata: Metadata = {
-  title: 'Playground',
-  description:
-    'Type a value, see the SQL query it makes on Postgres, MySQL or SQLite, and see where it stops being a value.',
-  alternates: { canonical: '/playground' },
-};
+export const metadata = metadataOf('/playground');
 
 export default function Playground() {
   return (

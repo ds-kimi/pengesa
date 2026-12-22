@@ -20,7 +20,8 @@ function raise(source: string): string {
     .join('\n');
 }
 
-function cutSection(source: string, id: string, file: string): string {
+/** One section of a document. Throws when it is not there. */
+export function cutSection(source: string, id: string, file: string): string {
   const tree = parseMarkdown(source);
   const names = nameHeadings(tree);
   const headings = (tree.children ?? []).filter((node) => node.type === 'heading');

@@ -23,14 +23,18 @@ const TYPES = {
 const COMPRESSED = /^(?:text|application)\/|svg/;
 
 /** The files an address may stand for, best first. */
-export function candidates(pathname) {
+export function candidates(pathname, accept = '') {
   const path = normalize(decodeURIComponent(pathname)).replace(/^(?:\.\.(?:\/|$))+/, '');
-  if (path === '/') return ['/index.html'];
-  return extname(path) ? [path, `${path}.html`] : [`${path}.html`];
+  const name = path === '/' ? '/index' : path;
+  // An agent that asks for Markdown gets it at the address of the page.
+  const files = accept.includes('text/markdown')
+    ? [`${name}.md`, `${name}.html`]
+    : [`${name}.html`];
+  return extname(path) ? [path, ...files] : files;
 }
 
-async function find(out, pathname) {
-  for (const file of candidates(pathname)) {
+async function find(out, pathname, accept) {
+  for (const file of candidates(pathname, accept)) {
     const body = await readFile(join(out, file)).catch(() => null);
     if (body) return { status: 200, file, body };
   }
@@ -40,7 +44,7 @@ async function find(out, pathname) {
 
 async function answer(out, request, response) {
   const { pathname } = new URL(request.url, 'http://localhost');
-  const { status, file, body } = await find(out, pathname);
+  const { status, file, body } = await find(out, pathname, request.headers.accept);
   const type = TYPES[extname(file)] ?? 'application/octet-stream';
   const zip = COMPRESSED.test(type) && /\bgzip\b/.test(request.headers['accept-encoding'] ?? '');
   response.writeHead(status, {
@@ -48,7 +52,8 @@ async function answer(out, request, response) {
     'cache-control': pathname.startsWith('/_next/static/')
       ? 'public, max-age=31536000, immutable'
       : 'public, max-age=0, must-revalidate',
-    ...(zip && { 'content-encoding': 'gzip', vary: 'accept-encoding' }),
+    vary: 'accept, accept-encoding',
+    ...(zip && { 'content-encoding': 'gzip' }),
   });
   response.end(zip ? gzipSync(body) : body);
 }

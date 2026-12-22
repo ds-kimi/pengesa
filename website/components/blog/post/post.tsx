@@ -6,6 +6,7 @@ import docs from '../../docs/docs.module.css';
 import { Contents } from '../../docs/page/around.tsx';
 import prose from '../../docs/prose.module.css';
 import { Breadcrumbs } from '../../site/trail/breadcrumbs.tsx';
+import { PageData } from '../../site/trail/structured.tsx';
 import { CopyPage } from '../../ui/button/copy-page.tsx';
 import styles from '../blog.module.css';
 import { Cover } from '../kits/covers/cover.tsx';
@@ -81,6 +82,7 @@ export async function PostArticle({ post, posts }: { post: Post; posts: Post[] }
       <Cover post={post} />
       <div className={styles.post}>
         <Breadcrumbs trail={trail} />
+        <PageData path={path} />
         <Facts post={post} />
         <Contents headings={headings} />
         <article>

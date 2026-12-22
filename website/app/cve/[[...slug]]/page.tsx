@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
-import { DocArticle, docMetadata } from '../../../components/docs/page/doc-page.tsx';
+import { DocArticle } from '../../../components/docs/page/doc-page.tsx';
 import { pageAt, slugsUnder } from '../../../lib/docs/pages.ts';
+import { metadataOf } from '../../../lib/seo/metadata.ts';
 
 interface Props {
   params: Promise<{ slug?: string[] }>;
@@ -18,7 +19,7 @@ async function asked({ params }: Props) {
 }
 
 export async function generateMetadata(props: Props) {
-  return docMetadata(await asked(props));
+  return metadataOf((await asked(props)).path);
 }
 
 export default async function Page(props: Props) {

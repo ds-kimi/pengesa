@@ -110,6 +110,12 @@ home page, once: the value arrives in the query, its pieces say what they do, an
 the gate shuts. It stops at the first key. The page without it is the finished drawing, so
 nothing waits for it. With reduced motion nothing moves, and every state is shown complete.
 
+## Pictures for sharing
+
+1200 by 630, drawn at build in the light colours: the chart above, the title, the logo. The value
+on the chart is in red pieces for pages about an attack, and one blue piece for the others. An
+article has its own cover there. The title is the search title of the page.
+
 ## Links
 
 Plain `<a>`, no client router: each page is a file, and the browser loads it.

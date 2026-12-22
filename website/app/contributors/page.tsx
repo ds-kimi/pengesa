@@ -1,17 +1,12 @@
-import type { Metadata } from 'next';
 import { Breadcrumbs } from '../../components/site/trail/breadcrumbs.tsx';
 import { readAuthors } from '../../lib/blog/authors.ts';
 import { shownPosts } from '../../lib/blog/posts.ts';
 import { readPeople } from '../../lib/history/people.ts';
+import { metadataOf } from '../../lib/seo/metadata.ts';
 import { fileOnGitHub } from '../../lib/site.ts';
 import styles from '../plain.module.css';
 
-export const metadata: Metadata = {
-  title: 'Contributors',
-  description:
-    'The people who wrote the code, the documentation and the articles of pengesa, and how to join them.',
-  alternates: { canonical: '/contributors' },
-};
+export const metadata = metadataOf('/contributors');
 
 export default function Contributors() {
   const writing = new Set(shownPosts().map(({ author }) => author));
@@ -24,7 +19,7 @@ export default function Contributors() {
       <ul>
         {people.map(({ name, github }) => (
           <li key={github ?? name}>
-            {github ? <a href={`https://github.com/${github}`}>{name}</a> : name}
+            {github ? <a href={`https://github.com/${github}`}>{name}</a> : name}{' '}
             {writing.has(github ?? '') ? <a href={`/blog/authors/${github}`}>Articles</a> : null}
           </li>
         ))}
