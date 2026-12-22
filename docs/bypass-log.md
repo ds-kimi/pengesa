@@ -481,3 +481,12 @@ And of the detectors an application writes, before their first release:
 | the same file | `sequence`: ids behind 200 zeros, ids in `/invoices/7%2F..%2Fx`, `order[coupon]` of a form, `[["code"]]` | Fixed |
 | the same file | `neverFromClient`: the field inside JSON held in a field of a form | Fixed |
 | `packages/core/test/detectors.test.ts` | a body that takes longer to read than the time budget, so that the detectors after it were skipped | Fixed: detectors have no time limit |
+
+And of the routes inventory:
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/no-inventory.test.ts` | JSON keys of a megabyte, kept for every route, in production too: 100 requests held 163 MB | Fixed: nothing is kept without a status file, and names are short |
+| `packages/node/test/routes.test.ts` | a token in a path, an address as a parameter name or a key, a control character: written to the status file | Fixed for what does not look like a name |
+| the same file | 500 invented paths, after which no route of the application was recorded | Fixed |
+| `packages/node/test/route-calls.test.ts` | a column name or a part of a host sent by the client, in the list to copy into `onlyQueries` and `onlyHosts` | Fixed |

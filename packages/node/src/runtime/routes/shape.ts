@@ -1,25 +1,4 @@
-const DIGITS = /^\d+$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const HEX = /^[0-9a-f]+$/i;
-
-/**
- * The route a path belongs to: every segment that looks like an id (digits,
- * a UUID, a hex string holding both digits and letters) becomes `:id`, so
- * `/users/42` and `/users/43` count as one route.
- */
-export function routePath(path: string): string {
-  return path
-    .split('/')
-    .map((segment) => (segment && isId(segment) ? ':id' : segment))
-    .join('/');
-}
-
-function isId(segment: string): boolean {
-  if (DIGITS.test(segment) || UUID.test(segment)) return true;
-  // Words made of hex letters (`/add`, `/cafe`, `/deadbeef`) are names: an
-  // id has at least 8 characters with both digits and letters.
-  return segment.length >= 8 && HEX.test(segment) && /\d/.test(segment) && /[a-f]/i.test(segment);
-}
+import { fieldName } from './names/name.ts';
 
 /** The JSON type of a value, as `pengesa routes` prints it. */
 function typeOf(value: unknown): string {
@@ -48,7 +27,8 @@ export function jsonKeys(text: string, max: number): Map<string, string> {
       for (const item of value.slice(0, 20)) walk(item, `${path}[]`, depth + 1);
     } else if (value && typeof value === 'object') {
       for (const [key, inner] of Object.entries(value)) {
-        walk(inner, path ? `${path}.${key}` : key, depth + 1);
+        const name = fieldName(key);
+        walk(inner, path ? `${path}.${name}` : name, depth + 1);
       }
     }
   };

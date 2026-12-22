@@ -286,9 +286,11 @@ behind a proxy needs `trustProxy`, as for every address rule.
 
 - **Node HTTP/1 servers only.** HTTP/2 (compatibility servers and raw streams, gRPC), WebSocket messages and jobs are not recorded.
 - **Recorded when the response finishes.** A request whose connection drops first is not counted.
-- **Id folding is a guess.** Digits, UUIDs and hex strings of 8 or more characters holding both digits and letters become `:id`; a slug or a name stays as sent, so `/posts/my-title` is its own route until 500 routes are kept.
+- **Id folding is a guess.** Digits, UUIDs, hex strings of 8 or more characters holding both digits and letters, runs of 16 or more characters with two digits or more (tokens, cuids), addresses and segments of more than 64 characters become `:id`. A slug or a name stays as sent, so `/posts/my-title` is its own route until 500 routes are kept; then a new route takes the place of a path that only answered 4xx.
+- **A name can be a value.** A parameter or key that does not look like a name in a program (`ann@example.com`, more than 64 characters) is kept as `:name`. One that does, such as a user name used as a key, is kept as it is.
+- **A query with a name the client sent is not listed** (`ORDER BY` a column from the request), and a host with a part from the request reads `(chosen by the request)`. The route then says that queries are missing. A request that happens to send the name of a table does the same to that one request.
 - **JSON bodies only**, read from what was captured (up to `maxBodyBytes`); a cut body adds no keys. Form bodies add nothing; their names show only through query parameters.
-- **Per process, memory only**, and only written where the status file is.
+- **Per process**, and only kept where a status file is written. Several processes that share the file replace each other's.
 
 ## Tenant isolation
 
