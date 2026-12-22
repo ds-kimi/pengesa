@@ -481,6 +481,8 @@ And of the detectors an application writes, before their first release:
 | the same file | `sequence`: ids behind 200 zeros, ids in `/invoices/7%2F..%2Fx`, `order[coupon]` of a form, `[["code"]]` | Fixed |
 | the same file | `neverFromClient`: the field inside JSON held in a field of a form | Fixed |
 | `packages/core/test/detectors.test.ts` | a body that takes longer to read than the time budget, so that the detectors after it were skipped | Fixed: detectors have no time limit |
+| `packages/node/test/detectors/calls.test.ts` | `billing.internal.`, with a dot at the end, for a detector that names the host | Fixed |
+| `docs/guides/recipes.md` | the webhook recipe: `0x7f.1`, which is 127.0.0.1 | Fixed in the recipe |
 
 And of the routes inventory:
 

@@ -169,7 +169,7 @@ export default defineDetector({
 | `mongo` | `collection`, `method`, `filter`, `update` |
 | `shell` | `command`, `args`, `shell` |
 | `file` | `path`, `op` (`read` or `write`) |
-| `outbound` | `host`, `port` |
+| `outbound` | `host` (lower case, no dot at the end), `port` |
 
 `check` is also given `user` and `tenant`, the ids of `setUser` and
 `setTenant` once they were called, and `memory`:

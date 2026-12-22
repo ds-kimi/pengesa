@@ -1,3 +1,4 @@
+import { bareHost } from '@pengesa/core';
 import type { RequestContext } from '../../context/context.ts';
 import { noteHost } from '../../runtime/routes/calls.ts';
 import { refuseCall } from '../call.ts';
@@ -13,7 +14,7 @@ export function detectOutbound(
   name: string,
   port: number | undefined,
 ): Error | undefined {
-  const host = name.toLowerCase();
+  const host = bareHost(name);
   noteHost(context, host, port);
   return refuseCall(context, 'outbound', HOOK, () => ({ host, port }), `${host}:${port ?? ''}`);
 }

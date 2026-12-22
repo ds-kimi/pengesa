@@ -94,7 +94,8 @@ export default defineCases(bookingOwner, {
 
 **It misses** a check made after the query (`if (booking.memberId !== user.id)`):
 the row is not shown to detectors, so a correct route written that way is
-reported. Needs [`setUser`](configuration.md#naming-the-user). Leave out of
+reported. A query with a top-level `OR`, a subquery or a CTE is reported and never
+blocked, since it cannot be read for sure. Needs [`setUser`](configuration.md#naming-the-user). Leave out of
 `routes` the ones where staff open every booking.
 
 ## A price sent by the client
@@ -564,7 +565,8 @@ export default defineDetector({
   why: 'A customer chooses where a webhook goes, and may choose one of our machines',
   check({ call: { host, port } }) {
     if (OURS.includes(host)) return;
-    const isAddress = /^[\d.]+$/.test(host) || host.includes(':');
+    // No public name ends in a number. `0x7f.1` is an address as well: 127.0.0.1.
+    const isAddress = /(?:^|\.)(?:\d+|0x[\da-f]*)$/.test(host) || host.includes(':');
     const isLocal = !host.includes('.') || /\.(?:internal|local|localhost)$/.test(host);
     if (isAddress || isLocal) return { reason: 'not a public name', value: host };
     if (port !== undefined && port !== 443) return { reason: 'not the port of https' };
@@ -589,6 +591,7 @@ export default defineCases(webhookTarget, {
     send('127.0.0.1', 6379),
     send('localhost'),
     send('::1'),
+    send('0x7f.1'),
     send('billing.internal'),
     send('hooks.example.com', 22),
   ],
