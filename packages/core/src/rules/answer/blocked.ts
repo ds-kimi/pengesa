@@ -1,4 +1,5 @@
 import { type RateLimitRetry, rateLimitHeaders } from './limited.ts';
+import { isUsable } from './usable.ts';
 
 /** What a blocked request is answered with. */
 export interface BlockedResponse {
@@ -82,7 +83,7 @@ export function defaultBlockedResponse(request: BlockedRequest): BlockedResponse
 
 /**
  * The answer `responder` chose, or the default when there is none, it
- * returns nothing or it throws: a broken responder must not turn a block
+ * returns nothing, it throws or no server could send it: a broken responder must not turn a block
  * into a 500 or let the request through.
  */
 export function blockedResponse(
@@ -97,7 +98,7 @@ export function blockedResponse(
       status: fallback.status,
       responseHeaders: { ...fallback.headers },
     });
-    if (chosen && typeof chosen.body === 'string') return chosen;
+    if (isUsable(chosen)) return chosen;
   } catch {
     // Fall through to the default answer.
   }
