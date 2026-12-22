@@ -135,8 +135,10 @@ export const proxy = withPengesa((request) => {
 
 ## On the Edge runtime
 
-The Edge build of `pengesa/next` has the same names and imports no Node
-code. Only the request layer runs there: there is no database driver or
+The Edge build of `pengesa/next` imports no Node code. It has `register`,
+`withPengesa`, `guardAction`, `guardRoute`, `guard`, `guardJob` and `untrusted`, not
+`setUser`, `setTenant`, `withoutTenant` or `hookReport`: import those only in
+code that runs on Node. Only the request layer runs there: there is no database driver or
 shell to hook. The client address is unknown unless you pass `clientIp`
 in the options, and without it rate limits count nothing. The installed
 Next version cannot be read either; pass it as `versions` so the CVE rules
