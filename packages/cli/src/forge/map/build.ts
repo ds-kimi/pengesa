@@ -10,15 +10,10 @@ import { httpWays } from './ways/http/http.ts';
 import { jobWays } from './ways/jobs.ts';
 import { nextWays } from './ways/next/next.ts';
 import { nextProxy } from './ways/next/proxy.ts';
+import { patternOf } from './ways/pattern.ts';
 import { nodeAt, type Way } from './ways/way.ts';
 
 const ORDER = ['route', 'action', 'page', 'job'];
-
-/** `/users/:id` as a detector writes it: `/users/*`. */
-function patternOf({ method, path }: Way): string | undefined {
-  if (!method) return undefined;
-  return `${method === 'ANY' ? '' : `${method} `}${path.replace(/:[^/]+/g, '*')}`;
-}
 
 /** A way in with the digests that tell whether it still does the same; see `signatureOf`. */
 export interface Signed {
@@ -49,7 +44,7 @@ function describe(app: App, way: Way, known: Known): Signed {
 function waysOf(app: App, http: readonly Way[]): Way[] {
   const found = [...app.modules.values()].flatMap((module) => [
     ...nextWays(app, module),
-    ...actionWays(module),
+    ...actionWays(app, module),
     ...jobWays(app, module),
   ]);
   return [...found, ...http].sort(
@@ -87,7 +82,7 @@ export function buildSigned(root: string, name: string): Built {
   });
   const shared = sharedFiles(ways);
   const lines = modules.reduce((sum, { source }) => sum + source.text.split('\n').length, 0);
-  const spots = [...unlisted(app, http.middleware, known), ...handedOver(ways), ...blindSpots(app)];
+  const spots = [...unlisted(app, http, known), ...handedOver(ways), ...blindSpots(app)];
   const map: ForgeMap = {
     schema: 1,
     app: { name, frameworks: frameworksOf(app) },

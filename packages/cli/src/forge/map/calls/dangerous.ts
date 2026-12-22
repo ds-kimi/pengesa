@@ -20,7 +20,16 @@ export interface Dangerous {
 
 type Match = { kind: CallKind; step: Step };
 
-function byPackage(place: Place, chain: Chain): Match | undefined {
+/** `promisify(exec)`: the function is handed over, and called under another name. */
+function isGiven({ source: { toks, parent } }: Module, { at, to }: Chain): boolean {
+  const open = parent[at] as number;
+  const before = toks[open - 1];
+  const isArgument =
+    toks[open]?.v === '(' && before?.k === 'w' && !/^(?:if|while|switch|return)$/.test(before.v);
+  return isArgument && /^[(,]$/.test(toks[at - 1]?.v ?? '') && /^[),]$/.test(toks[to + 1]?.v ?? '');
+}
+
+function byPackage(module: Module, place: Place, chain: Chain): Match | undefined {
   if (!('package' in place)) return undefined;
   const steps = [chain.root, ...chain.steps].filter(({ call }) => call !== undefined);
   for (const [pattern, kind, names] of PACKAGES) {
@@ -30,6 +39,9 @@ function byPackage(place: Place, chain: Chain): Match | undefined {
     const step = names === true ? steps[0] : steps.find(({ name }) => names.has(name));
     if (step) return { kind, step };
     if (names !== true && names.has(real) && steps[0]) return { kind, step: steps[0] };
+    const last = chain.steps.at(-1) ?? chain.root;
+    const isNamed = names === true ? /^(?:exec|spawn|fork|run)/.test(real) : names.has(real);
+    if (isNamed && !steps.length && isGiven(module, chain)) return { kind, step: last };
   }
   return undefined;
 }
@@ -57,7 +69,7 @@ export function dangerousCall(
   if (chain.made && chain.root.name !== 'Function') return undefined;
   const isDatabase = place && 'package' in place && databasePackage(place.package);
   const found =
-    (place && !isDatabase ? byPackage(place, chain) : undefined) ??
+    (place && !isDatabase ? byPackage(module, place, chain) : undefined) ??
     databaseQuery(app, module, place, chain) ??
     (place ? undefined : byName(chain));
   if (!found) return undefined;

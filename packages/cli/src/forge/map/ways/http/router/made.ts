@@ -7,7 +7,7 @@ import { routerKey } from './router.ts';
 
 /** Packages whose objects take routes. */
 const ROUTERS =
-  /^(express|express-promise-router|fastify|hono|hono\/(tiny|quick|base)|@hono\/zod-openapi|koa|koa-router|@koa\/router|router|restify|polka|elysia|itty-router|find-my-way)$/;
+  /^(express|express-promise-router|fastify|hono|hono\/(tiny|quick|base|factory)|@hono\/zod-openapi|koa|koa-router|@koa\/router|router|restify|polka|elysia|itty-router|find-my-way)$/;
 const MAX_DEPTH = 6;
 
 /** `app.basePath('/api')` is another router than `app`. */

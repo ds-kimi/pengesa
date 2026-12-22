@@ -14,8 +14,10 @@ export interface Found {
   manifests: string[];
   /** Files that look like code and were left out for their size. */
   tooLarge: string[];
-  /** Folders with a `next.config`. */
-  nextRoots: string[];
+  /** Every `next.config`. */
+  nextConfigs: string[];
+  /** Code left out by its name or its folder: read only when code of the app imports it. */
+  aside: string[];
   /** Links to code, and files that may not be read. */
   skipped: string[];
   stopped: boolean;

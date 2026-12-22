@@ -15,7 +15,7 @@ interface Entry {
 
 /** What the file exports as `name`: code written in the app, or a handler a package gives. */
 function entryOf(app: App, module: Module, name: string): Entry | undefined {
-  const target = module.exports.has(name) ? exported(app, module, name) : undefined;
+  const target = exported(app, module, name);
   if (!target) return undefined;
   if ('package' in target) {
     // Handed over by a package: there is no code of the app to read.

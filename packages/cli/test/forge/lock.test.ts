@@ -167,6 +167,28 @@ export const GET = async () => Response.json(await pool.query(${name}));
     expect(await changed(root)).toMatchObject([{ what: ['given something else: sql pool.query'] }]);
   });
 
+  it('sees what is added to a query after its first line', async () => {
+    const route = `import { pool } from '../../../../lib/db';
+export async function GET(request: Request) {
+  let where = 'owner_id = $1';
+  const parts = ['SELECT * FROM t WHERE'];
+  if (request.url) where += ' AND open';
+  parts.push('id > 0 AND');
+  return Response.json(await pool.query(parts.join(' ') + where, [1]));
+}
+`;
+    const root = await locked({ [ROUTE]: route });
+    for (const [from, to] of [
+      ["' AND open'", 'request.url'],
+      ["'id > 0 AND'", 'request.url'],
+    ] as const) {
+      edit(root, ROUTE, route.replace(from, to));
+      expect(await changed(root)).toMatchObject([
+        { what: ['given something else: sql pool.query'] },
+      ]);
+    }
+  });
+
   it('does not take every edit of a handler for a change of what wraps it', async () => {
     const lib = `import { pool } from './db';
 export const signedIn = (run: () => unknown) => async () => {

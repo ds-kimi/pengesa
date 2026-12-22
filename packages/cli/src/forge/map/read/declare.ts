@@ -1,6 +1,7 @@
 import { bodyAfter, expressionEnd, type Span, startsStatement } from './expression.ts';
 import type { Source } from './lex/tokens.ts';
 import { afterTypeArguments, membersOf } from './members.ts';
+import { pastAssigned } from './refers.ts';
 
 /** A name the file gives to a function, a class or a value. */
 export interface Decl extends Span {
@@ -16,6 +17,9 @@ export interface Decl extends Span {
   /** The block it is visible in; absent at the top of the file. */
   scope?: Span;
 }
+
+/** No type or head of a class is longer; without a bound, a file of broken code is read once for each word. */
+const MAX_HEAD = 2000;
 
 const NO_MEMBERS: ReadonlyMap<string, Span> = new Map();
 
@@ -43,7 +47,8 @@ function named(source: Source, i: number): Decl | undefined {
   let base = 0;
   // `class A<T extends { id: string }>` opens a brace that is not its body.
   open = afterTypeArguments(source, open, ['{', 'extends', 'implements']);
-  for (; open < toks.length; open++) {
+  for (const last = open + MAX_HEAD; open < toks.length; open++) {
+    if (open > last) return undefined;
     if (toks[open]?.v === 'extends') base ||= open + 1;
     if (toks[open]?.v !== '{') continue;
     // `extends Base<{ id: string }>`: a type, not the body.
@@ -78,10 +83,15 @@ function values(source: Source, i: number): Decl[] {
     const pattern = toks[at]?.v === '{' ? destructured(source, at) : undefined;
     let eq = pattern ? (match[at] as number) + 1 : at + 1;
     // `let user: User` has no value: the next line, or the `;`, ends it.
-    while (!/^[=;)]$|^(of|in)$/.test(toks[eq]?.v ?? ';') && !startsStatement(source, eq))
+    const last = eq + MAX_HEAD;
+    while (
+      eq < last &&
+      !/^[=;)]$|^(of|in)$/.test(toks[eq]?.v ?? ';') &&
+      !startsStatement(source, eq)
+    )
       eq = Math.max(eq, match[eq] as number) + 1;
     if (toks[eq]?.v !== '=') break;
-    const init = eq + 1;
+    const init = pastAssigned(source, eq + 1);
     const to = expressionEnd(source, init);
     const members = toks[init]?.v === '{' ? membersOf(source, init) : NO_MEMBERS;
     const base = { kind: 'value' as const, from: init, to, init, members };
