@@ -2,6 +2,8 @@
 export interface Io {
   out(text: string): void;
   err(text: string): void;
+  /** Asks a yes or no question. Missing when nobody is there to answer. */
+  ask?(question: string): Promise<boolean>;
 }
 
 export type Level = 'ok' | 'note' | 'warn';

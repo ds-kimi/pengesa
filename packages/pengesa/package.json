@@ -147,6 +147,7 @@
   },
   "files": [
     "dist",
+    "skills",
     "LICENSE",
     "README.md"
   ],
@@ -156,7 +157,7 @@
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc -p .",
-    "prepack": "node -e \"for (const f of ['LICENSE','README.md']) require('node:fs').copyFileSync('../../'+f,f)\" && pnpm run build"
+    "prepack": "node scripts/prepack.mjs && pnpm run build"
   },
   "peerDependencies": {
     "next": ">=15.0.0",

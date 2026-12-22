@@ -9,6 +9,7 @@ import type { Io } from './output.ts';
 import { REPLAY_HELP, replay } from './replay/replay.ts';
 import { REPORT_HELP, report } from './report/report.ts';
 import { ROUTES_HELP, routes } from './routes/routes.ts';
+import { SKILLS_HELP, skills } from './skills/skills.ts';
 
 export type { Io } from './output.ts';
 
@@ -22,6 +23,7 @@ const COMMANDS: Record<string, [Command, string]> = {
   report: [report, REPORT_HELP],
   routes: [routes, ROUTES_HELP],
   forge: [forge, FORGE_HELP],
+  skills: [skills, SKILLS_HELP],
   ai: [ai, AI_HELP],
 };
 

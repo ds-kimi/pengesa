@@ -9,6 +9,7 @@ coverage/
 .DS_Store
 packages/pengesa/LICENSE
 packages/pengesa/README.md
+packages/pengesa/skills/
 # build output of the example apps
 examples/*/build/
 examples/*/.output/

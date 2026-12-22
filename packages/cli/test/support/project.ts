@@ -40,15 +40,30 @@ export function snapshotFiles(root: string, dir: string = root): Record<string, 
   return files;
 }
 
+export interface Ran {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
 /** Runs the CLI in `cwd` and returns its exit code and output. */
-export async function cli(
-  cwd: string,
-  ...argv: string[]
-): Promise<{ code: number; stdout: string; stderr: string }> {
+export const cli = (cwd: string, ...argv: string[]): Promise<Ran> => cliWith([], cwd, ...argv);
+
+/** The same with somebody at the terminal who gives `answers` in turn, then says no. */
+export async function cliWith(answers: boolean[], cwd: string, ...argv: string[]): Promise<Ran> {
   const io = { stdout: '', stderr: '' };
+  const given = [...answers];
+  const ask = async (question: string) => {
+    io.stdout += question;
+    return given.shift() ?? false;
+  };
   const code = await run(
     argv,
-    { out: (t: string) => (io.stdout += t), err: (t: string) => (io.stderr += t) },
+    {
+      out: (t: string) => (io.stdout += t),
+      err: (t: string) => (io.stderr += t),
+      ...(answers.length && { ask }),
+    },
     cwd,
   );
   return { code, ...io };

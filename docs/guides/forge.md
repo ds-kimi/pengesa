@@ -45,6 +45,39 @@ parser on five applications is in
 
 To turn what you find into a check, see [detectors of your own](detectors.md).
 
+For a script or an agent, `--units` cuts the ways in into pieces that can be
+read in one go, and `--unit unit-1` prints one of them with its files.
+
+## Let your coding agent write them
+
+```sh
+npx pengesa skills
+```
+
+It copies five skills into the project, after showing what and asking: plain
+Markdown that Claude Code, Codex, Cursor or OpenCode reads. pengesa itself calls
+no model. `npx skills add ds-kimi/pengesa` installs the same files.
+
+| Skill | |
+|---|---|
+| `pengesa-setup` | installs pengesa in monitor mode, and writes the rules of a new app down with you |
+| `pengesa-forge` | for an app that exists: several agents read all of it, write detectors, and challenge them. It says how many agents and about how many tokens, and asks, before it starts |
+| `pengesa-code` | for every change after that: does a rule apply, and does something watch it? One agent |
+| `pengesa-review` | for a pull request: what it adds that nobody watches, and what it loosened |
+| `pengesa-respond` | from an event in the log to an explanation, a fix and a detector |
+
+None of them edits the code of your app by itself or sends a request to a running
+one. A detector that `forge check` does not prove is not kept, whoever wrote it.
+They leave `pengesa/` in your repository: `RULES.md`, the rules of your app in
+plain words that you confirmed, `detectors/`, `map.lock.json`, and after a
+forge a `REPORT.md` that lists the holes to fix. Do not publish that last one
+before they are.
+
+`npx pengesa skills --instructions` adds a block of a few lines to `AGENTS.md` or
+`CLAUDE.md`, so that an agent reads the rules before it changes a route. The rest
+of the file is not touched. `npx pengesa skills --remove` takes out the block and
+the skills.
+
 ## Prove a detector
 
 A detector nobody tried is a guess. Put each one in `pengesa/detectors/`, with
