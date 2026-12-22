@@ -35,3 +35,9 @@ export function readStatus(root: string, file?: string): Status {
     return { file: path, snapshot: undefined, alive: false };
   }
 }
+
+/** What the last run of the app said of itself, and whether it still runs. */
+export function runningApp(root: string): (StatusSnapshot & { alive: boolean }) | undefined {
+  const { snapshot, alive } = readStatus(root);
+  return snapshot && { ...snapshot, alive };
+}

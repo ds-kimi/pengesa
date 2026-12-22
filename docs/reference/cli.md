@@ -48,6 +48,10 @@ Guides: [quick start](../../README.md#quick-start), [Next.js](../guides/next.md)
 |---|---|
 | `--status <file>` | status file of the running app. Default: the one a development server writes for this folder, or `PENGESA_STATUS_FILE` |
 
+It says which detection rules block and which only report, and prints the
+lines to paste. Mode `block` with no detection rule set to `'block'` is a
+warning, on the start-up line and the dashboard as well.
+
 Guide: [check the hooks fired](../guides/monitor-to-block.md#1-check-the-hooks-fired).
 
 ## replay

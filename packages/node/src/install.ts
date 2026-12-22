@@ -13,7 +13,6 @@ import {
 import { keepGiven, warnDifferent } from './again.ts';
 import { quietSinks } from './detectors/quiet.ts';
 import { hookDispatch } from './dispatch/hook.ts';
-import { hookReport } from './runtime/hooks.ts';
 import { getRuntime, type Runtime, setRuntime } from './runtime/runtime.ts';
 import { keepStatus } from './runtime/status.ts';
 import { hookCode, hookEval } from './sinks/code/patch.ts';
@@ -21,6 +20,7 @@ import { hookDrivers } from './sinks/db/auto.ts';
 import { hookFs } from './sinks/fs/patch.ts';
 import { hookOutbound } from './sinks/outbound/index.ts';
 import { hookChildProcess } from './sinks/shell/patch.ts';
+import { startupLine } from './startup.ts';
 
 export interface InstallOptions extends EngineOptions {
   /** Folder of the application, where its drivers are resolved. Default: the working directory. */
@@ -111,22 +111,6 @@ function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime 
     blockResponse: options.blockResponse,
     onError,
   };
-}
-
-/** One line that says what is on, in the words `doctor` uses. */
-export function startupLine(runtime: Runtime): string {
-  const { mode, forcedByEnv, warnings } = runtime.config;
-  const parts = [`mode ${mode}${forcedByEnv ? ' (forced by PENGESA_MODE)' : ''}`];
-  if (mode !== 'off') {
-    const { hooks } = hookReport();
-    const missing = hooks.filter((hook) => hook.status === 'not-on-disk');
-    for (const hook of hooks) {
-      if (hook.status !== 'not-on-disk') parts.push(`${hook.name}: ${hook.text}`);
-    }
-    // Most applications use one driver; the others share one entry.
-    if (missing[0]) parts.push(`${missing.map((h) => h.name).join(', ')}: ${missing[0].text}`);
-  }
-  return [`[pengesa] ${parts.join(' · ')}`, ...warnings.map((w) => `[pengesa] ${w}`)].join('\n');
 }
 
 /**

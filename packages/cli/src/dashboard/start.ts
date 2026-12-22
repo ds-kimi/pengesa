@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Server } from 'node:http';
-import { readStatus } from '../doctor/status.ts';
+import { runningApp } from '../doctor/status.ts';
 import { readEvents } from '../events/read/files.ts';
 import { follow } from '../events/read/follow.ts';
 import { startServer } from './server/http.ts';
@@ -43,15 +43,23 @@ export async function startDashboard(options: DashboardOptions): Promise<Dashboa
   const names = (options.labels ?? options.files).join(', ');
   const sources = [names, options.secret ? 'ingest port' : ''].filter(Boolean).join(' + ');
   const root = options.root;
-  const app = root ? () => readStatus(root).snapshot : undefined;
-  const server = await startServer({ store, sources, secret: options.secret, app }, options.port);
+  const app = root ? () => runningApp(root) : undefined;
+  const stop = () => {
+    for (const one of stops) one();
+  };
+  const serverOptions = { store, sources, secret: options.secret, app };
+  const server = await startServer(serverOptions, options.port).catch((error: unknown) => {
+    // Files still followed would keep the command alive after its error.
+    stop();
+    throw error;
+  });
   const address = server.address();
   const port = typeof address === 'object' && address ? address.port : options.port;
   return {
     url: `http://127.0.0.1:${port}`,
     store,
     async close() {
-      for (const stop of stops) stop();
+      stop();
       await closeServer(server);
     },
   };

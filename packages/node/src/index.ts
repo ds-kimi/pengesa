@@ -8,7 +8,7 @@ export {
   runWithContext,
 } from './context/context.ts';
 export { DEFAULT_EVENTS_FILE, type FileSinkOptions, fileSink } from './events/file.ts';
-export { type InstallOptions, install, startupLine } from './install.ts';
+export { type InstallOptions, install } from './install.ts';
 export { guardJob } from './jobs/guard-job.ts';
 export { untrusted } from './jobs/untrusted.ts';
 export { describeHook, type HookReport, hookReport } from './runtime/hooks.ts';
@@ -22,3 +22,4 @@ export const part: string = 'node';
 
 /** Version of the engine this part was built with. */
 export const engineVersion: string = VERSION;
+export { startupLine } from './startup.ts';

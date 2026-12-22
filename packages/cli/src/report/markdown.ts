@@ -7,6 +7,9 @@ export function code(text: string): string {
   const flat = text
     .replace(/[\r\n]+/g, ' ')
     .replace(/`/g, 'ʼ')
+    // `\\|` is a backslash and the end of the cell for some renderers: the rest
+    // of the value would then stand outside the code span.
+    .replace(/\\\|/g, '\\ |')
     .replace(/\|/g, '\\|');
   return flat ? `\`${flat}\`` : '';
 }
@@ -15,4 +18,9 @@ export function code(text: string): string {
 export function table(head: readonly string[], rows: readonly (readonly string[])[]): string {
   const line = (cells: readonly string[]) => `| ${cells.join(' | ')} |`;
   return [line(head), line(head.map(() => '---')), ...rows.map(line)].join('\n');
+}
+
+/** An HTTP method as it is, or as a value: a fetch server takes any word, with a bar in it too. */
+export function word(text: string): string {
+  return /^[A-Z]+$/.test(text) ? text : code(text);
 }

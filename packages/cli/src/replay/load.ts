@@ -22,14 +22,22 @@ const CORPUS_FOLDERS: Record<string, Label> = {
   benign: 'benign',
 };
 
+function parse(text: string, where: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    throw new Error(`${where}: ${(error as Error).message}`);
+  }
+}
+
 function parseFile(file: string): unknown[] {
   const text = readFileSync(file, 'utf8');
   if (extname(file) === '.jsonl')
     return text
       .split('\n')
       .filter((line) => line.trim())
-      .map((line) => JSON.parse(line) as unknown);
-  const data = JSON.parse(text) as unknown;
+      .map((line, i) => parse(line, `${basename(file)}[${i}]`));
+  const data = parse(text, basename(file));
   return Array.isArray(data) ? data : [data];
 }
 

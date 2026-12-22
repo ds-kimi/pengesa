@@ -3,7 +3,7 @@ import { type Io, type Line, section } from '../output.ts';
 import { detectProject, type Project } from '../project/detect.ts';
 import { commandsOf } from '../project/manager.ts';
 import { detectorLines, hookLines, outboundLines } from './hooks.ts';
-import { settingLines } from './settings.ts';
+import { settingLines } from './settings/settings.ts';
 import { readStatus, type Status } from './status.ts';
 import { versionLines } from './versions.ts';
 
@@ -78,7 +78,7 @@ export function doctor(argv: readonly string[], io: Io, cwd: string): number {
   }
   const project = detectProject(cwd);
   if (!project) {
-    io.err(`No package.json in ${cwd}. Run doctor at the root of the app.\n`);
+    io.err(`No package.json in ${cwd}, or it cannot be read. Run doctor at the root of the app.\n`);
     return 1;
   }
   const sections: Section[] = [

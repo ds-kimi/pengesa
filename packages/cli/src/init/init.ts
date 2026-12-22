@@ -34,7 +34,7 @@ export function init(argv: readonly string[], io: Io, cwd: string): number {
   }
   const project = detectProject(cwd);
   if (!project) {
-    io.err(`No package.json in ${cwd}. Run init at the root of the app.\n`);
+    io.err(`No package.json in ${cwd}, or it cannot be read. Run init at the root of the app.\n`);
     return 1;
   }
   const edge = project.framework === 'next' ? edgeReason(cwd, values.edge) : undefined;

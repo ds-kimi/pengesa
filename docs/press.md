@@ -34,14 +34,15 @@ configures.
 
 **How it decides.** Three layers ([`design.md`](design.md), D1):
 
-- *Request layer.* Blocks only what is unambiguous: exploit shapes of known
-  CVEs, scanner probes, protocol abuse, rate limits. Generic injection
-  patterns are only flagged here.
+- *Request layer.* Blocks only what is unambiguous: rate limits and deny
+  lists in block mode; exploit shapes of known CVEs, scanner probes and
+  protocol abuse once each rule is set to `'block'` by name. Generic
+  injection patterns are only flagged here.
 - *Sink layer* (Node). Hooks the dangerous calls: database drivers (`pg`,
   `postgres`, `mysql2`, `mysql`, `better-sqlite3`, `sqlite3`, `node:sqlite`,
   `@libsql/client`, `@neondatabase/serverless`, `mongodb`),
-  `child_process`, `fs`, outbound connections. It blocks when a value from
-  the current request appears in the call **and changes its structure**:
+  `child_process`, `fs`, outbound connections. Once its rule is set to `'block'`,
+  it blocks when a value from the current request appears in the call **and changes its structure**:
   closes a quoted string, adds a shell operator, walks out with `../`,
   resolves to a private address.
 - *Developer layer.* Small guards for server actions and routes.

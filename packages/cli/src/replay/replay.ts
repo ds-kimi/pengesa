@@ -7,7 +7,7 @@ import { installedVersions } from '../doctor/versions.ts';
 import type { Io } from '../output.ts';
 import { loadConfig } from './config.ts';
 import { judge } from './judge.ts';
-import { loadCases } from './load.ts';
+import { loadCases, type ReplayCase } from './load.ts';
 import { formatVerdicts, overall } from './print.ts';
 
 export const REPLAY_HELP = `Usage: pengesa replay <file or folder> [--config <file>] [--mode block|monitor] [--json] [--all]
@@ -37,6 +37,18 @@ const OPTIONS = {
   help: { type: 'boolean' },
 } as const;
 
+function modeOf(text: string): Mode {
+  if (text === 'block' || text === 'monitor') return text;
+  throw new Error(`--mode ${text}: use block or monitor`);
+}
+
+// "Nothing would be blocked" out of nothing would pass a check in CI.
+function casesAt(path: string, typed: string): ReplayCase[] {
+  const cases = loadCases(path);
+  if (!cases.length) throw new Error(`${typed} holds no recorded request`);
+  return cases;
+}
+
 /** `pengesa replay <path>`. */
 export async function replay(argv: readonly string[], io: Io, cwd: string): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -44,17 +56,17 @@ export async function replay(argv: readonly string[], io: Io, cwd: string): Prom
     options: OPTIONS,
     allowPositionals: true,
   });
-  const path = positionals[0];
+  const [path] = positionals;
   if (values.help || !path) {
     io.out(REPLAY_HELP);
     return path || values.help ? 0 : 1;
   }
-  const cases = loadCases(resolve(cwd, path));
-  const configFile = values.config && resolve(cwd, values.config);
-  const loaded = await loadConfig(configFile, readStatus(cwd, values.status));
+  const mode = modeOf(values.mode);
+  const cases = casesAt(resolve(cwd, path), path);
+  const file = values.config && resolve(cwd, values.config);
+  const loaded = await loadConfig(file, readStatus(cwd, values.status));
   const versions = installedVersions(cwd);
-  const config = { ...loaded.config, mode: values.mode as Mode };
-  const verdicts = await judge(cases, config, rulesFor(versions));
+  const verdicts = await judge(cases, { ...loaded.config, mode }, rulesFor(versions));
   if (values.json) {
     io.out(
       `${verdicts.map((v) => JSON.stringify({ ...v, case: v.case.id, overall: overall(v) })).join('\n')}\n`,
