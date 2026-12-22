@@ -5,6 +5,7 @@ import {
   parseUrlEncoded,
 } from '../../request/body/index.ts';
 import type { NormalizedRequest } from '../../request/types.ts';
+import { agree } from './agree.ts';
 
 type Pairs = ReadonlyArray<readonly [string, string]>;
 
@@ -35,19 +36,6 @@ function readings(body: string, contentType: string): unknown[] {
     out.unshift(byName(parseUrlEncoded(body)));
   if (isMultipart(contentType)) out.unshift(byName(parseMultipart(body, contentType)));
   return out;
-}
-
-/**
- * True when two readings of a field agree. Node 22 and 24 run out of stack
- * on a list a few thousand levels deep: thrown here, it would let the
- * request past every detector that reads the body.
- */
-function agree(a: unknown, b: unknown): boolean {
-  try {
-    return JSON.stringify(a) === JSON.stringify(b);
-  } catch {
-    return false;
-  }
 }
 
 /** One object with the fields of all of them; a field they disagree on holds a list. */
