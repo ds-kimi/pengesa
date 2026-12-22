@@ -4,43 +4,48 @@ import { parseEvents } from './parse.ts';
 
 interface Cursor {
   offset: number;
-  rest: string;
+  /** Bytes after the last newline: a text could end inside a letter. */
+  rest: Buffer;
   /** Inode of the file read so far; a new one means it was rotated. */
   ino: number;
 }
 
-function readFrom(path: string, cursor: Cursor, size: number): string {
-  const length = size - cursor.offset;
-  const buffer = Buffer.alloc(length);
+// A line is parsed only once its newline is written: the file sink appends
+// whole lines, but another writer (a shell redirect) may not.
+function readTo(path: string, cursor: Cursor, size: number): string {
+  const buffer = Buffer.alloc(size - cursor.offset);
   const fd = openSync(path, 'r');
+  let read: number;
   try {
-    readSync(fd, buffer, 0, length, cursor.offset);
+    read = readSync(fd, buffer, 0, buffer.length, cursor.offset);
   } finally {
     closeSync(fd);
   }
-  cursor.offset = size;
-  return buffer.toString('utf8');
+  cursor.offset += read;
+  const bytes = Buffer.concat([cursor.rest, buffer.subarray(0, read)]);
+  const end = bytes.lastIndexOf(10) + 1;
+  cursor.rest = bytes.subarray(end);
+  return bytes.toString('utf8', 0, end);
 }
 
-// A line is parsed only once its newline is written: the file sink appends
-// whole lines, but another writer (a shell redirect) may not.
+/** What was written to the file before the sink renamed it, after the last look. */
+function lastLines(path: string, cursor: Cursor): string {
+  const old = statSync(`${path}.1`, { throwIfNoEntry: false });
+  if (old?.ino !== cursor.ino || old.size <= cursor.offset) return '';
+  return readTo(`${path}.1`, cursor, old.size);
+}
+
 function newLines(path: string, cursor: Cursor): string {
-  let size: number;
-  let ino: number;
-  try {
-    ({ size, ino } = statSync(path));
-  } catch {
-    return '';
-  }
+  const now = statSync(path, { throwIfNoEntry: false });
+  if (!now) return '';
+  let before = '';
   // Another file (the sink renamed the old one away) or a smaller one
   // (truncated): start again from its first line.
-  if (ino !== cursor.ino || size < cursor.offset)
-    Object.assign(cursor, { offset: 0, rest: '', ino });
-  if (size === cursor.offset) return '';
-  const text = cursor.rest + readFrom(path, cursor, size);
-  const end = text.lastIndexOf('\n') + 1;
-  cursor.rest = text.slice(end);
-  return text.slice(0, end);
+  if (now.ino !== cursor.ino || now.size < cursor.offset) {
+    if (now.ino !== cursor.ino) before = lastLines(path, cursor);
+    Object.assign(cursor, { offset: 0, rest: Buffer.alloc(0), ino: now.ino });
+  }
+  return now.size === cursor.offset ? before : before + readTo(path, cursor, now.size);
 }
 
 /**
@@ -56,7 +61,7 @@ export function follow(
   onEvents: (events: SecurityEvent[]) => void,
   intervalMs = 500,
 ): () => void {
-  const cursor: Cursor = { offset: 0, rest: '', ino: 0 };
+  const cursor: Cursor = { offset: 0, rest: Buffer.alloc(0), ino: 0 };
   try {
     ({ size: cursor.offset, ino: cursor.ino } = statSync(path));
   } catch {
