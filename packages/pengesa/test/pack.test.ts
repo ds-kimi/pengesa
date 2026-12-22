@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -100,6 +100,26 @@ describe('published tarball', () => {
     const bin = join(unpacked, manifest.bin?.pengesa as string);
     execFileSync(process.execPath, [bin, 'skills', '--yes'], { cwd: app, stdio: 'pipe' });
     expect(names(join(app, '.claude/skills'))).toEqual(names(own));
+  });
+
+  it('finishes its work when whoever reads its output stops early', () => {
+    const app = join(work, 'piped');
+    mkdirSync(app);
+    const bin = join(unpacked, manifest.bin?.pengesa as string);
+    const reader = spawn(process.execPath, [bin, 'skills', '--yes'], { cwd: app });
+    reader.stdout.destroy();
+    let errors = '';
+    reader.stderr.on('data', (chunk) => {
+      errors += chunk;
+    });
+    return new Promise<void>((resolve, reject) => {
+      reader.on('error', reject);
+      reader.on('close', (code) => {
+        expect({ code, errors }).toEqual({ code: 0, errors: '' });
+        expect(existsSync(join(app, '.claude/skills/pengesa-setup/SKILL.md'))).toBe(true);
+        resolve();
+      });
+    });
   });
 
   it('bundles the internal packages instead of depending on them', () => {
