@@ -11,6 +11,14 @@ export interface Passed {
   keys: Set<string>;
 }
 
+/** The last query found clean, how it was read, and the values it was compared with. */
+export interface PassedSql {
+  sql: string;
+  dialect: string;
+  backslash: boolean | undefined;
+  against: readonly Candidate[];
+}
+
 /** `passed` while the request still has the values `against`, else an empty memory. */
 export function passedFor(passed: Passed | undefined, against: readonly Candidate[]): Passed {
   return passed?.against === against ? passed : { against, keys: new Set() };

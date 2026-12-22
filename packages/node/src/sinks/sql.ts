@@ -15,10 +15,9 @@ import { countNoContext, markSeen } from '../runtime/hooks.ts';
 import { noteQuery } from '../runtime/routes/calls.ts';
 import { getRuntime, type Runtime } from '../runtime/runtime.ts';
 import { checkTenantQuery } from '../tenant/sql.ts';
+import type { PassedSql } from './memory/passed.ts';
 import { reportSinkMatch } from './report.ts';
 import { reportUntracked } from './untracked.ts';
-
-type Passed = NonNullable<RequestContext['lastPassedSql']>;
 
 /** `sent` is the text the driver sends when it writes raw SQL among the values into the query. */
 export interface QueryOptions extends SqlCheckOptions {
@@ -30,8 +29,10 @@ export interface QueryOptions extends SqlCheckOptions {
  * it is read now. A MySQL pool does not know that the connection it picks
  * runs with NO_BACKSLASH_ESCAPES: the connection, which does, looks again.
  */
-function hasPassed({ lastPassedSql: last }: RequestContext, now: Passed): boolean {
+function hasPassed({ lastPassedSql: last }: RequestContext, now: PassedSql): boolean {
   if (last?.sql !== now.sql || last.dialect !== now.dialect) return false;
+  // A value marked or received since then was not compared with it.
+  if (last.against !== now.against) return false;
   // Not known in Postgres: it was read both ways.
   const both = last.backslash === undefined && now.dialect === 'postgres';
   return both || last.backslash === now.backslash || !now.sql.includes('\\');
@@ -54,9 +55,10 @@ function inspectSql(
   const dialect = options.dialect ?? 'postgres';
   const sent = options.sent ?? sql;
   const backslash = options.backslashEscapes ?? (dialect === 'mysql' ? true : undefined);
-  const passed = { sql: sent, dialect, backslash };
+  const against = candidatesOf(context);
+  const passed = { sql: sent, dialect, backslash, against };
   if (!hasPassed(context, passed)) {
-    const found = detectSqlInjection(sent, candidatesOf(context), options);
+    const found = detectSqlInjection(sent, against, options);
     const blocked = found
       ? reportMatch(runtime, context, sql, found, hook, dialect)
       : reportUntracked(runtime, context, `a query ran (${hook})`);

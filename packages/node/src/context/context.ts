@@ -3,7 +3,7 @@ import type { Candidate, Finding, NormalizedRequest, RequestLike, UserValue } fr
 import type { Detected } from '../detectors/state.ts';
 import type { Calls } from '../runtime/routes/calls.ts';
 import { contextStore } from '../runtime/runtime.ts';
-import type { Passed } from '../sinks/memory/passed.ts';
+import type { Passed, PassedSql } from '../sinks/memory/passed.ts';
 
 /** The request body captured so far. */
 export interface CapturedBody {
@@ -84,7 +84,7 @@ export interface RequestContext {
    * Last query that was checked and allowed to run. A driver passes the same
    * text through several hooked methods; it is checked and reported once.
    */
-  lastPassedSql?: { sql: string; dialect: string; backslash: boolean | undefined };
+  lastPassedSql?: PassedSql;
   /** Outbound connections made for this request. */
   outbound?: {
     /**
