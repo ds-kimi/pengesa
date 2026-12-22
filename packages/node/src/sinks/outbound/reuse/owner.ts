@@ -5,14 +5,15 @@ import { currentContext, type RequestContext } from '../../../context/context.ts
 const contexts = new WeakMap<object, RequestContext>();
 
 /**
- * The context of the request whose response just ended. undici's redirect and
- * retry interceptors send the next request at once, from the callback of a
- * socket that may have been opened for somebody else.
+ * The request whose response just ended, and the context that was current
+ * then. undici's redirect and retry interceptors send the next request at
+ * once, from the callback of a socket that may have been opened for somebody
+ * else.
  */
-let ending: RequestContext | undefined;
+let ending: { owner: RequestContext | undefined; during: RequestContext | undefined } | undefined;
 
 function onEnd({ request }: { request: object }): void {
-  ending = contexts.get(request);
+  ending = { owner: contexts.get(request), during: currentContext() };
   queueMicrotask(() => {
     ending = undefined;
   });
@@ -21,10 +22,12 @@ function onEnd({ request }: { request: object }): void {
 /**
  * The request is created inside the `fetch()` call, where the context of
  * the incoming request is current. It is written to a socket later, from
- * the socket's own callbacks, where it is not.
+ * the socket's own callbacks, where it is not. A `nextTick` of another
+ * request can run before `ending` is cleared: it has a context of its own.
  */
 function onCreate({ request }: { request: object }): void {
-  const context = ending ?? currentContext();
+  const current = currentContext();
+  const context = (ending?.during === current ? ending?.owner : undefined) ?? current;
   if (context) contexts.set(request, context);
 }
 
