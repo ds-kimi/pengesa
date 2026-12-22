@@ -22,6 +22,21 @@ const CORPUS_FOLDERS: Record<string, Label> = {
   benign: 'benign',
 };
 
+const SINKS: ReadonlyArray<SinkCall['kind']> = [
+  'sql',
+  'shell',
+  'argv',
+  'path',
+  'nosql',
+  'outbound',
+  'code',
+  'tenant',
+  'html',
+  'template',
+  'log',
+  'assign',
+];
+
 function parse(text: string, where: string): unknown {
   try {
     return JSON.parse(text) as unknown;
@@ -47,6 +62,10 @@ function toCase(raw: unknown, file: string, index: number, label: Label): Replay
   const where = `${basename(file)}[${index}]`;
   if (!entry || typeof entry.request?.url !== 'string')
     throw new Error(`${where}: a case needs request.url (the URL as received, e.g. "/search?q=1")`);
+  if (entry.sink && (!SINKS.includes(entry.sink.kind) || entry.sink.argument === undefined))
+    throw new Error(
+      `${where}: sink is the call the app makes, as { "kind": "sql", "argument": "SELECT ..." }; kinds: ${SINKS.join(', ')}`,
+    );
   const request = { ...entry.request, method: entry.request.method ?? 'GET' };
   const { id = where, sink, user, tenant } = entry;
   return { id, label: entry.label ?? label, request, sink, user, tenant };

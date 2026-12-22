@@ -55,6 +55,21 @@ describe('pengesa replay', () => {
     expect(code).toBe(1);
   });
 
+  it('says which requests it could not judge, and which setting has no effect', async () => {
+    const root = project({
+      'package.json': '{}',
+      'c.json': json([attack, { ...attack, sink: undefined }]),
+      'p.json': json({ rules: { 'sqli.snk': 'block' } }),
+      'bad.json': json([{ ...attack, sink: { shell: 'ls' } }]),
+    });
+    const { stdout, stderr } = await cli(root, 'replay', 'c.json', '--config', 'p.json');
+    expect(stdout).toContain('Not checked: 1 of 2 have no "sink"');
+    expect(stderr).toContain('warning: rules["sqli.snk"]');
+    const bad = await cli(root, 'replay', 'bad.json');
+    expect(bad.code).toBe(1);
+    expect(bad.stderr).toContain('bad.json[0]: sink is the call the app makes');
+  });
+
   it('reads a folder in the corpus layout', async () => {
     const root = project({
       'package.json': '{}',

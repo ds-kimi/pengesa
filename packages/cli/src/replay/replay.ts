@@ -6,7 +6,7 @@ import { readStatus } from '../doctor/status.ts';
 import { installedVersions } from '../doctor/versions.ts';
 import type { Io } from '../output.ts';
 import { loadConfig } from './config.ts';
-import { judge } from './judge.ts';
+import { judge, type Verdict, warningsOf } from './judge.ts';
 import { loadCases, type ReplayCase } from './load.ts';
 import { formatVerdicts, overall } from './print.ts';
 
@@ -49,6 +49,9 @@ function casesAt(path: string, typed: string): ReplayCase[] {
   return cases;
 }
 
+const asJson = (verdicts: readonly Verdict[]) =>
+  `${verdicts.map((v) => JSON.stringify({ ...v, case: v.case.id, overall: overall(v) })).join('\n')}\n`;
+
 /** `pengesa replay <path>`. */
 export async function replay(argv: readonly string[], io: Io, cwd: string): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -63,19 +66,19 @@ export async function replay(argv: readonly string[], io: Io, cwd: string): Prom
   }
   const mode = modeOf(values.mode);
   const cases = casesAt(resolve(cwd, path), path);
-  const file = values.config && resolve(cwd, values.config);
-  const loaded = await loadConfig(file, readStatus(cwd, values.status));
+  const loaded = await loadConfig(
+    values.config && resolve(cwd, values.config),
+    readStatus(cwd, values.status),
+  );
   const versions = installedVersions(cwd);
-  const verdicts = await judge(cases, { ...loaded.config, mode }, rulesFor(versions));
-  if (values.json) {
-    io.out(
-      `${verdicts.map((v) => JSON.stringify({ ...v, case: v.case.id, overall: overall(v) })).join('\n')}\n`,
-    );
-  } else {
+  const rules = rulesFor(versions);
+  for (const text of warningsOf(loaded.config, rules)) io.err(`warning: ${text}\n`);
+  const verdicts = await judge(cases, { ...loaded.config, mode }, rules);
+  if (values.json) io.out(asJson(verdicts));
+  else {
     const nextVersion = versions.next ? `, rules for next ${versions.next}` : '';
-    io.out(
-      `Replayed ${cases.length} requests in mode ${values.mode}, config from ${loaded.source}${nextVersion}.\n`,
-    );
+    const from = `mode ${mode}, config from ${loaded.source}${nextVersion}`;
+    io.out(`Replayed ${cases.length} requests in ${from}.\n`);
     io.out(formatVerdicts(verdicts, values.all === true));
   }
   return verdicts.some((v) => v.case.label === 'benign' && overall(v) === 'block') ? 1 : 0;

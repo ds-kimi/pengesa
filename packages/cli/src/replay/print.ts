@@ -32,6 +32,7 @@ export function formatVerdicts(verdicts: readonly Verdict[], all: boolean): stri
   const of = (kind: string) => verdicts.filter((v) => overall(v) === kind);
   const benign = verdicts.filter((v) => v.case.label === 'benign' && overall(v) !== 'allow');
   const missed = verdicts.filter((v) => v.case.label === 'attack' && overall(v) === 'allow');
+  const blind = verdicts.filter((v) => v.case.sink === undefined).length;
   return [
     listing('Would be blocked', of('block'), limit),
     listing(
@@ -42,5 +43,9 @@ export function formatVerdicts(verdicts: readonly Verdict[], all: boolean): stri
     `\nAllowed untouched: ${of('allow').length}\n`,
     listing('Labelled benign but stopped or reported', benign, Number.POSITIVE_INFINITY),
     missed.length ? `\nLabelled attack but allowed: ${missed.length}\n` : '',
+    // Without the query there is nothing to block, which is no proof that it would pass.
+    blind
+      ? `\nNot checked: ${blind} of ${verdicts.length} have no "sink", the query, command or path the app would build. The rules that block injections (sqli.sink, shell.sink...) look at that call, so the result above says nothing about them. Run the app in monitor mode to see those.\n`
+      : '',
   ].join('');
 }
