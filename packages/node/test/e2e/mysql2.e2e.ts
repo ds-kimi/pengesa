@@ -21,6 +21,7 @@ let pool: mysql.Pool;
 let promised: mysqlPromise.Pool;
 let single: mysqlPromise.Connection;
 let literal: mysqlPromise.Connection;
+let literalPool: mysql.Pool;
 
 const rows =
   (run: (value: string) => Promise<unknown>): Handler =>
@@ -28,9 +29,9 @@ const rows =
     res.end(JSON.stringify(await run(param(req.url, 'v'))));
   };
 
-const viaCallback = (sql: string, values?: unknown[]) =>
+const viaCallback = (sql: string, values?: unknown[], through = pool) =>
   new Promise((resolve, reject) => {
-    pool.query(sql, values, (error, result) => (error ? reject(error) : resolve(result)));
+    through.query(sql, values, (error, result) => (error ? reject(error) : resolve(result)));
   });
 
 const viaCheckedOut = (sql: string) =>
@@ -48,6 +49,7 @@ const backslashed = (v: string) => unsafe(v.replaceAll('\\', '\\\\').replaceAll(
 
 const routes: Record<string, Handler> = {
   '/literal-backslash': rows(async (v) => (await literal.query(backslashed(v)))[0]),
+  '/literal-pool': rows((v) => viaCallback(unsafe(v), undefined, literalPool)),
   '/pool-callback': rows((v) => viaCallback(unsafe(v))),
   '/checked-out': rows((v) => viaCheckedOut(unsafe(v))),
   '/pool-promise': rows(async (v) => (await promised.query(unsafe(v)))[0]),
@@ -70,12 +72,18 @@ describe.skipIf(!dockerAvailable())('mysql2 against a real MySQL', () => {
     single = await mysqlPromise.createConnection({ uri: db.url, ssl });
     literal = await mysqlPromise.createConnection({ uri: db.url, ssl });
     await literal.query("SET SESSION sql_mode = CONCAT(@@sql_mode, ',NO_BACKSLASH_ESCAPES')");
+    literalPool = mysql.createPool({ uri: db.url, ssl, connectionLimit: 1 });
+    literalPool.on('connection', (c) =>
+      c.query("SET SESSION sql_mode = CONCAT(@@sql_mode, ',NO_BACKSLASH_ESCAPES')"),
+    );
+    await viaCallback('SELECT 1', undefined, literalPool);
   });
 
   afterAll(async () => {
     await app?.server.close();
     await single?.end();
     await literal?.end();
+    await new Promise((resolve) => (literalPool ? literalPool.end(resolve) : resolve(undefined)));
     await promised?.end();
     await new Promise((resolve) => (pool ? pool.end(resolve) : resolve(undefined)));
     stop();
@@ -124,6 +132,13 @@ describe.skipIf(!dockerAvailable())('mysql2 against a real MySQL', () => {
   it('lets awkward input through when the application escaped it', async () => {
     await expectAllowed(app, '/escaped', AWKWARD);
     expect(await (await send(app, '/escaped', "O'Brien")).json()).toEqual([{ name: "O'Brien" }]);
+  });
+
+  // The pool cannot know the mode, so it takes the default; its connection knows.
+  it('looks again when the connection a pool picked reads backslashes otherwise', async () => {
+    app.events.length = 0;
+    expect((await send(app, '/literal-pool', "\\' OR 1=1 -- ")).status).toBe(403);
+    expect(app.events.map((e) => e.findings[0]?.ruleId)).toEqual(['sqli.sink']);
   });
 
   it('reads a backslash the way the connection does (NO_BACKSLASH_ESCAPES)', async () => {

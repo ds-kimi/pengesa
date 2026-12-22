@@ -84,7 +84,7 @@ export interface RequestContext {
    * Last query that was checked and allowed to run. A driver passes the same
    * text through several hooked methods; it is checked and reported once.
    */
-  lastPassedSql?: string;
+  lastPassedSql?: { sql: string; dialect: string; backslash: boolean | undefined };
   /** Outbound connections made for this request. */
   outbound?: {
     /**
