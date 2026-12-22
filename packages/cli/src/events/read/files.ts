@@ -17,15 +17,17 @@ export function withRotated(path: string): string[] {
   return existsSync(path) ? [...older, path] : older;
 }
 
-/** The events of a large file, taken as lines. */
-function readParts(file: string, size: number): SecurityEvent[] {
+/** The events in the first `left` bytes of a large file, taken as lines. */
+function readParts(file: string, size: number, left: number): SecurityEvent[] {
   const events: SecurityEvent[][] = [];
   const buffer = Buffer.alloc(size);
   const decoder = new StringDecoder('utf8');
   const fd = openSync(file, 'r');
   let rest = '';
   try {
-    for (let read = readSync(fd, buffer); read > 0; read = readSync(fd, buffer)) {
+    const next = () => readSync(fd, buffer, 0, Math.min(size, left), null);
+    for (let read = next(); read > 0; read = next()) {
+      left -= read;
       const text = rest + decoder.write(buffer.subarray(0, read));
       const end = text.lastIndexOf('\n') + 1;
       events.push(parseEvents(text.slice(0, end)));
@@ -38,15 +40,26 @@ function readParts(file: string, size: number): SecurityEvent[] {
   return events.flat();
 }
 
-/** Every event in the files, in file order. Missing files are skipped. */
-export function readEvents(paths: readonly string[], whole: number = WHOLE): SecurityEvent[] {
-  return paths
+/**
+ * Every event in the files, oldest first. Missing files are skipped. `ends`
+ * says where to stop in a file that is followed from there.
+ */
+export function readEvents(
+  paths: readonly string[],
+  whole: number = WHOLE,
+  ends?: ReadonlyMap<string, number>,
+): SecurityEvent[] {
+  const events = paths
     .flatMap((path) => withRotated(path))
-    .flatMap((file) =>
-      statSync(file).size > whole
-        ? readParts(file, whole)
-        : parseEvents(readFileSync(file, 'utf8')),
-    );
+    .flatMap((file) => {
+      const size = ends?.get(file) ?? statSync(file).size;
+      if (size > whole) return readParts(file, whole, size);
+      return parseEvents(readFileSync(file).toString('utf8', 0, size));
+    });
+  // Two servers write two files over the same hours: one after the other, the
+  // "latest" events would be those of the file named last.
+  if (paths.length > 1) events.sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+  return events;
 }
 
 /** A line for each file that is not there: no events in it is no good news. */

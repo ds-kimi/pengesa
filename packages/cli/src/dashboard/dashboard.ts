@@ -57,8 +57,9 @@ export async function dashboard(argv: readonly string[], io: Io, cwd: string): P
   if (!Number.isInteger(port) || port < 0 || port > 65535)
     throw new Error(`--port ${values.port} is not a port`);
   const labels = positionals.length ? positionals : [DEFAULT_EVENTS_FILE];
+  // `--secret "$UNSET"` is an empty text: ingest would stay off, and nobody would say so.
   const secret =
-    values.secret ??
+    values.secret ||
     (values.ingest ? process.env.PENGESA_DASHBOARD_SECRET || newSecret() : undefined);
   const files = labels.map((file) => resolve(cwd, file));
   const running = await startDashboard({ files, labels, port, secret, root: cwd });

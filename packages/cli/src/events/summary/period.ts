@@ -8,10 +8,9 @@ const UNITS: Record<string, number> = { m: 60_000, h: 3_600_000, d: 86_400_000, 
  */
 export function parseTime(text: string, now: Date = new Date()): Date {
   const relative = /^(\d+)([mhdw])$/.exec(text);
-  if (relative) {
-    return new Date(now.getTime() - Number(relative[1]) * (UNITS[relative[2] as string] ?? 0));
-  }
-  const date = new Date(text);
+  const date = relative
+    ? new Date(now.getTime() - Number(relative[1]) * (UNITS[relative[2] as string] ?? 0))
+    : new Date(text);
   if (Number.isNaN(date.getTime()))
     throw new Error(`"${text}" is not a time: use 30m, 24h, 7d, 2w or a date like 2026-12-01`);
   return date;

@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { type Io, type Line, section } from '../output.ts';
+import { commandsOf } from '../project/commands.ts';
 import { detectProject, type Project } from '../project/detect.ts';
-import { commandsOf } from '../project/manager.ts';
 import { detectorLines, hookLines, outboundLines } from './hooks.ts';
 import { settingLines } from './settings/settings.ts';
 import { notLoadedLines } from './setup/loaded.ts';

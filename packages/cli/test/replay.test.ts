@@ -38,6 +38,24 @@ describe('pengesa replay', () => {
     expect(stdout).toContain('Allowed untouched: 2');
   });
 
+  it('judges code and tenant calls by their rules, as the hooks do', async () => {
+    const request = { url: '/?q=process.exit()' };
+    const tenant = { kind: 'tenant', argument: 'SELECT * FROM o', tenant: 'a', column: 'org' };
+    const root = project({
+      'package.json': '{}',
+      'c.json': json([
+        { id: 'c', request, sink: { kind: 'code', argument: 'process.exit()' } },
+        { id: 't', request: { url: '/' }, sink: tenant },
+      ]),
+      'p.json': json({ rules: { 'code.sink': 'block', 'tenant.sink': 'block' } }),
+    });
+    const { stdout } = await cli(root, 'replay', 'c.json', '--config', 'p.json');
+    expect(stdout).toMatch(
+      /Would be blocked \(2\):\n {2}c {2}sink code\.sink.*\n {2}t {2}sink tenant/,
+    );
+    expect(stdout).not.toContain('no hook');
+  });
+
   it('exits 1 when a case labelled benign would be blocked', async () => {
     const shell = {
       id: 'b',

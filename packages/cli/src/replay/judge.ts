@@ -38,6 +38,8 @@ const SINK_RULE_OF: Partial<Record<SinkCall['kind'], { id: string; level: 'stabl
     path: SINK_RULES.path,
     nosql: SINK_RULES.nosqli,
     outbound: SINK_RULES.ssrf,
+    code: SINK_RULES.code,
+    tenant: SINK_RULES.tenant,
   };
 
 /** The sink check for one case, with the config's per-rule settings and allow list applied. */
