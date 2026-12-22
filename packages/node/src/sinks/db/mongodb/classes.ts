@@ -9,6 +9,7 @@ import {
   DB_ARGUMENTS,
   FILTER_ARGUMENTS,
   filtersIn,
+  withoutDocument,
 } from './filters.ts';
 import { noteOperations, wrapBulk } from './steps/bulk.ts';
 import { watchCursor } from './steps/cursors.ts';
@@ -26,7 +27,12 @@ function wrapMethod(original: AnyMethod, method: string, positions: readonly num
   return standIn(function call(this: unknown, ...args: unknown[]) {
     const hooks = hooksOf(this);
     if (isInside()) return watchCursor(original.apply(this, args), hooks[0] ?? HOOK);
-    const filters = filtersIn(args, positions);
+    const [first] = args;
+    const writes = method === 'bulkWrite' && Array.isArray(first);
+    const filters = filtersIn(
+      writes ? [first.map(withoutDocument), ...args.slice(1)] : args,
+      positions,
+    );
     const blocked =
       (filters.length ? checkFilters(hooks, method, filters) : undefined) ??
       checkTenantOn(this, method, args[positions[0] ?? 0]) ??

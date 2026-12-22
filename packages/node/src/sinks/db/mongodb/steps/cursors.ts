@@ -2,10 +2,15 @@ import { type AnyMethod, standIn } from '../../../patched.ts';
 import { type Proto, patchMethod } from '../../classes.ts';
 import { checkFilters } from '../check.ts';
 
-/** Throws when the first argument of `method` holds an operator of the request. */
-export function wrapStep(original: AnyMethod, method: string, hook: string): AnyMethod {
+/** Throws when the first argument of `method`, as `read` gives it, holds an operator of the request. */
+export function wrapStep(
+  original: AnyMethod,
+  method: string,
+  hook: string,
+  read: (given: unknown) => unknown = (given) => given,
+): AnyMethod {
   return standIn(function step(this: unknown, ...args: unknown[]) {
-    const [given] = args;
+    const given = read(args[0]);
     const blocked =
       given && typeof given === 'object' ? checkFilters([hook], method, [given]) : undefined;
     if (blocked) throw blocked;
