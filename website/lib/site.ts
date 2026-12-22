@@ -13,3 +13,8 @@ export const site = {
 export function fileOnGitHub(path: string): string {
   return `${site.repository}/blob/main/${path}`;
 }
+
+/** The form of GitHub to propose a change to a file. */
+export function editOnGitHub(path: string): string {
+  return `${site.repository}/edit/main/${path}`;
+}

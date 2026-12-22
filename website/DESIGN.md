@@ -73,6 +73,8 @@ Mono is for code, never for labels or decoration.
 | `Table` | Numbers to the right, with `data-number`. Scrolls in its own box |
 | `Field` | The label is always visible. The error says what is wrong, under the field |
 | `Check` | The live check: field, query, verdict with its gate, examples, settings. `plays` on the home page, `shares` on the playground |
+| `Panel` | A list beside the text: the pages, the headings. Where there is no room, a button opens it over the page |
+| `Search` | `/` or Ctrl+K. The window and the texts are loaded when somebody uses it. A lens on a phone, the word elsewhere |
 | `Choice` | A native `select`, with the rules of `Field` |
 | `Query` | At most 33 characters a line; a value is never cut, a long one wraps in its own shape. What a value hides is struck through. A label is two to four words, and says what the piece does |
 

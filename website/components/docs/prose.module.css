@@ -1,0 +1,105 @@
+.prose > * + * {
+  margin-top: var(--space-4);
+}
+
+.prose > :is(p, ul, ol, blockquote, h2, h3, h4) {
+  max-width: var(--measure);
+}
+
+.prose > figure {
+  max-width: 50rem;
+}
+
+.prose > * + h2 {
+  margin-top: var(--space-16);
+}
+
+.prose > * + h3 {
+  margin-top: var(--space-12);
+}
+
+.prose > * + :is(figure, section),
+.prose > :is(figure, section) + * {
+  margin-top: var(--space-6);
+}
+
+.prose > :is(figure, section) + h2 {
+  margin-top: var(--space-16);
+}
+
+.prose > :is(figure, section) + h3 {
+  margin-top: var(--space-12);
+}
+
+.prose :is(ul, ol) {
+  padding-left: var(--space-6);
+}
+
+.prose li + li,
+.prose li > * + * {
+  margin-top: var(--space-2);
+}
+
+.prose li::marker {
+  color: var(--muted);
+}
+
+.prose :is(p, li, dd) > code,
+.prose :is(p, li) :is(a, strong) > code {
+  padding: 0.05em 0.25em;
+  background: var(--chart);
+}
+
+/* A name in a table is looked up as a whole: it is not cut in the middle. */
+.prose td > code {
+  overflow-wrap: normal;
+}
+
+.prose blockquote {
+  padding-left: var(--space-6);
+  border-left: 3px solid var(--rule);
+}
+
+.anchor {
+  color: var(--muted);
+  font-weight: 400;
+  text-decoration: none;
+  opacity: 0;
+}
+
+:is(h2, h3):hover > .anchor,
+:is(h2, h3) > .anchor:focus-visible {
+  opacity: 1;
+}
+
+.video {
+  display: block;
+  width: 100%;
+  max-width: 50rem;
+  height: auto;
+  background: var(--chart);
+}
+
+.described {
+  display: block;
+  max-width: var(--measure);
+  margin-top: var(--space-2);
+}
+
+.described summary {
+  padding-block: var(--space-2);
+  cursor: pointer;
+}
+
+/* On a phone, a table of ids and sentences has to show the sentences. */
+@media (max-width: 44rem) {
+  .prose :is(th, td) {
+    min-width: 4.5rem;
+    padding-right: var(--space-3);
+    font-size: 1rem;
+  }
+
+  .prose td > code {
+    font-size: 0.875rem;
+  }
+}

@@ -1,5 +1,6 @@
 import { agentPrompt, install } from '../../content/home.ts';
-import { fileOnGitHub, site } from '../../lib/site.ts';
+import { whereIs } from '../../lib/docs/pages.ts';
+import { site } from '../../lib/site.ts';
 import { ButtonLink } from '../ui/button/button.tsx';
 import { CodeBlock } from '../ui/code/code-block.tsx';
 import styles from './home.module.css';
@@ -16,8 +17,8 @@ export function Start() {
         </p>
         <p>
           When the reports look right,{' '}
-          <a href={fileOnGitHub('docs/guides/monitor-to-block.md')}>go from monitor to block</a>,
-          one rule at a time.
+          <a href={whereIs('docs/guides/monitor-to-block.md')}>go from monitor to block</a>, one
+          rule at a time.
         </p>
         <ButtonLink href={site.repository}>Read the code on GitHub</ButtonLink>
       </div>

@@ -1,5 +1,6 @@
 import { headerPages } from '../../lib/navigation.ts';
 import { site } from '../../lib/site.ts';
+import { Search } from '../search/search.tsx';
 import { ButtonLink } from '../ui/button/button.tsx';
 import styles from './header.module.css';
 import { Logo } from './logo.tsx';
@@ -26,6 +27,7 @@ export function Header() {
           ))}
         </ul>
       </nav>
+      <Search />
       <ButtonLink href={site.repository}>GitHub</ButtonLink>
       <button className={styles.menu} type="button" popoverTarget={MENU}>
         Menu
