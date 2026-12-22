@@ -10,6 +10,10 @@ export interface Span {
 // it or the word itself says the expression goes on.
 const GOES_ON = new Set(['instanceof', 'in', 'of', 'as', 'satisfies', 'extends', 'implements']);
 const WAITS = new Set(['return', 'await', 'typeof', 'new', 'extends', 'async', 'default', 'as']);
+// No expression holds one of these at the start of a line, whatever is before
+// it: `as Client<Pool>` and nothing else on the line, then `export default`.
+const BEGINS =
+  /^(export|import|const|let|var|return|if|for|while|switch|try|throw|break|continue)$/;
 
 export function startsStatement({ toks }: Source, i: number): boolean {
   const tok = toks[i];
@@ -17,6 +21,8 @@ export function startsStatement({ toks }: Source, i: number): boolean {
   if (!tok?.first || !before) return false;
   if (tok.v === '@') return true;
   if (tok.k !== 'w' || GOES_ON.has(tok.v)) return false;
+  const isLabel = toks[i + 1]?.v === ':' || before.v === '.' || before.v === '?.';
+  if (BEGINS.test(tok.v) && !isLabel) return tok.v !== 'import' || toks[i + 1]?.v !== '(';
   if (before.k === 'p') return [')', ']', '}', '`'].includes(before.v);
   return !WAITS.has(before.v);
 }

@@ -53,7 +53,8 @@ const KINDS = { word: 'w', number: 'n', text: 't', syntax: 'p' } as const;
 
 /** Reads a file into the tokens the map works on: no comments, no spaces. */
 export function readSource(path: string, original: string): Source {
-  const text = withoutTagSlashes(original);
+  // Only a `.ts` file is sure to hold no tag.
+  const text = /\.[cm]?ts$/.test(path) ? original : withoutTagSlashes(original);
   const raws = tokenizeJs(text);
   const toks: Tok[] = [];
   let line = 1;

@@ -1,7 +1,8 @@
 import { blindSpots, frameworksOf } from './blind.ts';
 import { type App, loadApp } from './modules/load.ts';
 import { nextProxy } from './proxy.ts';
-import { type Known, reachOf } from './reach/reach.ts';
+import { reachOf } from './reach/reach.ts';
+import type { Known } from './reach/signature.ts';
 import type { ForgeMap, MapWay } from './types.ts';
 import { sharedFiles, unitsOf } from './units.ts';
 import { actionWays } from './ways/actions.ts';
@@ -18,11 +19,17 @@ function patternOf({ method, path }: Way): string | undefined {
   return `${method === 'ANY' ? '' : `${method} `}${path.replace(/:[^/]+/g, '*')}`;
 }
 
-function describe(app: App, way: Way, known: Known): MapWay {
-  const { calls, checks, files } = reachOf(app, way.starts, known);
+/** A way in with the digests that tell whether it still does the same; see `signatureOf`. */
+export interface Signed {
+  way: MapWay;
+  signature: string[];
+}
+
+function describe(app: App, way: Way, known: Known): Signed {
+  const { calls, checks, files, signature } = reachOf(app, way.starts, known);
   const { kind, method, path, file, line, answeredBy } = way;
   const pattern = patternOf(way);
-  return {
+  const described: MapWay = {
     id: method ? `${method} ${path}` : `${kind} ${path}`,
     kind,
     ...(method && { method }),
@@ -35,6 +42,7 @@ function describe(app: App, way: Way, known: Known): MapWay {
     files: [...new Set([file, ...files])],
     ...(answeredBy && !calls.length && { answeredBy }),
   };
+  return { way: described, signature };
 }
 
 function waysOf(app: App): Way[] {
@@ -53,11 +61,12 @@ function waysOf(app: App): Way[] {
   );
 }
 
-/** Reads the app at `root` and maps its ways in to the dangerous calls they may reach. */
-export function buildMap(root: string, name: string): ForgeMap {
+/** `buildMap`, with what `pengesa/map.lock.json` keeps of each way in. */
+export function buildSigned(root: string, name: string): { map: ForgeMap; signed: Signed[] } {
   const app = loadApp(root);
   const known: Known = new Map();
-  const ways = waysOf(app).map((way) => describe(app, way, known));
+  const signed = waysOf(app).map((way) => describe(app, way, known));
+  const ways = signed.map(({ way }) => way);
   const modules = [...app.modules.values()];
   const proxies = modules.flatMap((module) => {
     const proxy = nextProxy(module);
@@ -67,7 +76,7 @@ export function buildMap(root: string, name: string): ForgeMap {
   });
   const shared = sharedFiles(ways);
   const lines = modules.reduce((sum, { source }) => sum + source.text.split('\n').length, 0);
-  return {
+  const map: ForgeMap = {
     schema: 1,
     app: { name, frameworks: frameworksOf(app) },
     read: { files: modules.length, lines, tooLarge: app.tooLarge, stopped: app.stopped },
@@ -77,4 +86,10 @@ export function buildMap(root: string, name: string): ForgeMap {
     units: unitsOf(app, ways, shared),
     blind: blindSpots(app, ways),
   };
+  return { map, signed };
+}
+
+/** Reads the app at `root` and maps its ways in to the dangerous calls they may reach. */
+export function buildMap(root: string, name: string): ForgeMap {
+  return buildSigned(root, name).map;
 }

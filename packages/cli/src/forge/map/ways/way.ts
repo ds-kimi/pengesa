@@ -1,5 +1,5 @@
 import type { Module } from '../modules/load.ts';
-import type { Node } from '../reach/reach.ts';
+import type { Node } from '../reach/signature.ts';
 import type { Span } from '../read/expression.ts';
 
 /** One way into the app: something a client, a visitor or a timer can start. */

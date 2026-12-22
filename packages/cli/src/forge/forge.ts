@@ -1,31 +1,34 @@
 import type { Io } from '../output.ts';
+import { CHECK_HELP, forgeCheck } from './check/check.ts';
 import { forgeMap, MAP_HELP } from './map/map.ts';
 
-export const FORGE_HELP: string = `Usage: pengesa forge <map> [options]
+export const FORGE_HELP: string = `Usage: pengesa forge <map | check> [options]
 
 Detectors written for this one app, and proved.
 
   map    List the ways into this app and the dangerous calls they may reach
+  check  Prove the detectors of this app against their own cases
 
 Run pengesa forge <command> --help for its options.
 `;
 
-const COMMANDS: Record<
-  string,
-  (argv: readonly string[], io: Io, cwd: string) => number | Promise<number>
-> = {
-  map: forgeMap,
+type Command = (argv: readonly string[], io: Io, cwd: string) => Promise<number>;
+
+const COMMANDS: Readonly<Record<string, [Command, string]>> = {
+  map: [forgeMap, MAP_HELP],
+  check: [forgeCheck, CHECK_HELP],
 };
 
 /** `pengesa forge`. */
 export function forge(argv: readonly string[], io: Io, cwd: string): number | Promise<number> {
   const [name = '--help', ...rest] = argv;
+  const commandOf = (word = '') => (Object.hasOwn(COMMANDS, word) ? COMMANDS[word] : undefined);
   if (name === '--help' || name === '-h' || name === 'help') {
-    io.out(rest[0] === 'map' ? MAP_HELP : FORGE_HELP);
+    io.out(commandOf(rest[0])?.[1] ?? FORGE_HELP);
     return 0;
   }
-  const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
-  if (command) return command(rest, io, cwd);
+  const command = commandOf(name);
+  if (command) return command[0](rest, io, cwd);
   io.err(`Unknown command: forge ${name}\n\n${FORGE_HELP}`);
   return 1;
 }

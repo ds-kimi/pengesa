@@ -149,12 +149,12 @@ describe('pengesa forge map', () => {
 
   it('explains itself, and fails outside an app', async () => {
     const root = project({ 'readme.txt': 'x' });
-    expect((await cli(root, 'forge')).stdout).toContain('pengesa forge <map>');
+    expect((await cli(root, 'forge')).stdout).toContain('pengesa forge <map | check>');
     expect((await cli(root, 'forge', 'map', '--help')).stdout).toContain('--markdown');
     expect((await cli(root, 'forge', 'nope')).code).toBe(1);
     const outside = await cli(root, 'forge', 'map');
     expect(outside.code).toBe(1);
-    expect(outside.stderr).toContain('No package.json');
+    expect(outside.stderr).toContain('no package.json');
   });
 
   it('says what it does not read', async () => {

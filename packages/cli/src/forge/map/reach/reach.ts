@@ -1,22 +1,10 @@
 import { accessCheck } from '../calls/auth.ts';
 import { type Dangerous, dangerousCall } from '../calls/dangerous.ts';
 import { type App, chainsIn, type Module } from '../modules/load.ts';
-import type { Span } from '../read/expression.ts';
-import { placeOf } from './follow.ts';
-
-/** A piece of code: a function, a method, a handler written in place. */
-export interface Node extends Span {
-  module: Module;
-  /** How the code that led here calls it. */
-  name: string;
-}
-
-/** What one piece of code does itself, and where it leads. */
-interface Direct {
-  calls: Dangerous[];
-  checks: string[];
-  leads: Node[];
-}
+import { printOf } from '../print/print.ts';
+import type { Chain } from '../read/chains.ts';
+import { type Place, placeOf } from './follow.ts';
+import { type Direct, type Known, keyOf, type Lead, type Node, signatureOf } from './signature.ts';
 
 /** What a way into the app may reach. */
 export interface Reach {
@@ -24,33 +12,47 @@ export interface Reach {
   calls: Array<Dangerous & { via: string[] }>;
   checks: string[];
   files: string[];
+  /** The dangerous calls, and the calls on the way to them, with digests. See `printOf`. */
+  signature: string[];
 }
-
-export type Known = Map<string, Direct>;
-
-const keyOf = ({ module, from, to }: Node) => `${module.source.path}:${from}-${to}`;
 
 /** Code marked `use client` runs in the browser, whatever imports it. */
 const runsHere = (module: Module) => module.directive !== 'use client';
 
+/** The code at `place`, as `chain` leads there. */
+function leadTo(
+  module: Module,
+  chain: Chain,
+  { module: there, decl, span }: Exclude<Place, { package: string }>,
+): Lead | undefined {
+  // Naming a class makes or types an object; its methods are reached by their own calls.
+  const code = decl.kind === 'class' && span === decl ? decl.members.get('constructor') : span;
+  if (!code) return undefined;
+  const steps = [chain.root, ...chain.steps];
+  const name = steps.map((step) => step.name).join('.');
+  const called = steps.find((step) => step.call !== undefined);
+  const print = called && { print: `uses ${name} ${printOf(module, called)}` };
+  return { module: there, name, from: code.from, to: code.to, ...print };
+}
+
 function directOf(app: App, node: Node): Direct {
   const { module } = node;
-  const direct: Direct = { calls: [], checks: [], leads: [] };
+  const direct: Direct = { calls: [], prints: [], checks: [], leads: [] };
   for (const chain of chainsIn(module, node)) {
     const place = placeOf(app, module, chain);
     const call = dangerousCall(app, module, chain, place);
-    if (call) direct.calls.push(call);
+    if (call) {
+      direct.calls.push(call.made);
+      direct.prints.push(call.print);
+    }
     const check = accessCheck(module.source, chain);
     if (check) direct.checks.push(check);
     // `const { find } = users` takes one method: `find` leads there, `users` to all of them.
     const isTaken = module.opened.has(chain.at) && !chain.steps.some((step) => step.call);
     if (isTaken && chain.root.call === undefined) continue;
     if (place && !('package' in place) && runsHere(place.module)) {
-      const { span, decl } = place;
-      // Naming a class makes or types an object; its methods are reached by their own calls.
-      const made = decl.kind === 'class' && span === decl ? decl.members.get('constructor') : span;
-      const name = [chain.root, ...chain.steps].map((step) => step.name).join('.');
-      if (made) direct.leads.push({ module: place.module, name, from: made.from, to: made.to });
+      const lead = leadTo(module, chain, place);
+      if (lead) direct.leads.push(lead);
     }
   }
   return direct;
@@ -83,5 +85,6 @@ export function reachOf(app: App, starts: readonly Node[], known: Known): Reach 
     }
   }
   const files = new Set(queue.map(({ node }) => node.module.source.path));
-  return { calls: [...calls.values()], checks: [...checks], files: [...files] };
+  const signature = signatureOf(new Map([...seen].map((key) => [key, known.get(key) as Direct])));
+  return { calls: [...calls.values()], checks: [...checks], files: [...files], signature };
 }
