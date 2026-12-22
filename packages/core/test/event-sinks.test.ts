@@ -94,6 +94,27 @@ describe('batchSink', () => {
     expect(String(errors[0])).toMatch(/events dropped/);
   });
 
+  it('does not report each event a full queue drops, and tells the whole number in the end', async () => {
+    const errors: string[] = [];
+    let release = () => {};
+    const sink = batchSink('full', () => new Promise<void>((done) => (release = done)), {
+      maxBatch: 5,
+      maxQueue: 5,
+      onError: (e) => errors.push(String(e)),
+    });
+    for (let i = 0; i < 1000; i++) sink.write(event());
+    expect(errors).toHaveLength(1);
+    const flushing = sink.flush();
+    for (let i = 0; i < 5; i++) {
+      release();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    await flushing;
+    expect(errors).toHaveLength(2);
+    const told = errors.map((text) => Number(/(\d+) events dropped/.exec(text)?.[1]));
+    expect(told.reduce((sum, count) => sum + count, 0)).toBe(sink.dropped);
+  });
+
   it('reports a failed send and keeps going', async () => {
     const errors: unknown[] = [];
     let sent = 0;
