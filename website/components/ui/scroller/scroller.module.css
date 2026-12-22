@@ -1,0 +1,8 @@
+.scroller {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.scroller:focus-visible {
+  outline-offset: -3px;
+}

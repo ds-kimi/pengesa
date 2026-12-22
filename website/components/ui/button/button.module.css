@@ -1,0 +1,66 @@
+.button {
+  --step: 3px;
+  display: inline-grid;
+  place-items: center;
+  min-height: 2.75rem;
+  padding: var(--space-2) 1.25rem;
+  border: 0;
+  background: none;
+  font:
+    650 1.0625rem / 1.3 var(--font-text),
+    system-ui,
+    sans-serif;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button::before {
+  transition: background-color var(--quick);
+}
+
+.main {
+  --fill: var(--button);
+  color: var(--on-button);
+}
+
+.main:hover {
+  --fill: var(--button-hover);
+}
+
+.main:active {
+  --fill: var(--button-active);
+}
+
+.quiet {
+  --fill: var(--rule);
+  color: var(--ink);
+}
+
+.quiet:hover {
+  --fill: var(--quiet-hover);
+}
+
+.quiet:active {
+  --fill: var(--edge);
+  color: var(--page);
+}
+
+.button:disabled {
+  --fill: var(--rule);
+  color: var(--muted);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.button[aria-disabled="true"] {
+  cursor: progress;
+}
+
+.button > span {
+  grid-area: 1 / 1;
+}
+
+.hidden {
+  visibility: hidden;
+}

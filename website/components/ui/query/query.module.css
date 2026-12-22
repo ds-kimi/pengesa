@@ -1,0 +1,68 @@
+/* One character is one cell, so the chart is set in the font of the query and measured
+   in ch. A line of 33 characters fills the width, on a phone as on a desk. */
+.chart {
+  padding: var(--space-8) var(--margin) var(--space-12);
+  background-color: var(--chart);
+  background-image:
+    linear-gradient(var(--chart-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--chart-line) 1px, transparent 1px);
+  background-size: 1ch 1ch;
+  background-position: var(--margin) 0;
+  font-family: var(--font-code), ui-monospace, monospace;
+  font-size: clamp(0.8125rem, (100vw - 2 * var(--margin)) / 21, 3rem);
+  font-weight: 500;
+}
+
+.query {
+  text-wrap: wrap;
+}
+
+.line {
+  display: block;
+  line-height: 5ch;
+  white-space: pre-wrap;
+}
+
+.piece {
+  --step: calc(1ch / 6);
+  display: inline-block;
+  line-height: 3ch;
+}
+
+.value {
+  --fill: var(--thread);
+  color: var(--on-thread);
+}
+
+.breach {
+  --fill: var(--breach);
+  color: var(--on-breach);
+}
+
+/* Labels hang on lines of their own, the first one lowest, so that no thread crosses the
+   words of another. They are out of the flow: the line keeps the room they need. */
+.line {
+  --drop: 1.625rem;
+  padding-bottom: max(0rem, (var(--labels) - 1) * var(--drop));
+}
+
+.piece small {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: calc(-1 * var(--step));
+  padding: calc(var(--level) * var(--drop) + var(--space-2)) 0 0 var(--space-2);
+  border-left: 2px solid var(--breach);
+  margin-left: calc(0.5ch - 1px);
+  color: var(--breach-text);
+  font:
+    650 clamp(0.875rem, 0.75rem + 0.6vw, 1rem) / 1 var(--font-text),
+    system-ui,
+    sans-serif;
+  white-space: nowrap;
+}
+
+.value small {
+  border-color: var(--thread);
+  color: var(--ink);
+}

@@ -1,0 +1,37 @@
+.table {
+  min-width: min(100%, var(--measure));
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+
+.table th,
+.table td {
+  min-width: 8rem;
+  padding: var(--space-3) var(--space-6) var(--space-3) 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.table :is(th, td):global([data-number]) {
+  text-align: right;
+}
+
+.table thead th {
+  border-bottom: 2px solid var(--ink);
+  font-weight: 700;
+  vertical-align: bottom;
+}
+
+.table tbody :is(th, td) {
+  border-bottom: 1px solid var(--rule);
+}
+
+.table tbody tr:hover {
+  background: var(--chart);
+}
+
+.table :is(th, td):last-child {
+  padding-right: 0;
+}
