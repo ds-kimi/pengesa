@@ -47,6 +47,17 @@ It prints the new `start` script when yours is a plain `node` call. A
 preload installs before any of your imports, so even a driver imported at
 the top of the entry file is hooked. Keep `pengesaErrors()`.
 
+`install` from `pengesa/node`, which that file calls, runs the sink layer and no
+request rule: a scanner that asks for `/.env` is not reported. To have both, let
+the file call the adapter:
+
+```js
+// pengesa.mjs
+import { pengesa } from 'pengesa/express';
+
+pengesa({ mode: 'monitor' });
+```
+
 If both a preload and `pengesa(config)` run, the first installation wins
 and the second config is not read.
 

@@ -20,14 +20,14 @@ collectors already pick up.
 
 ```ts
 import { slackSink, stdoutSink, webhookSink } from 'pengesa';
-import { fileSink } from 'pengesa/node';
+import { fileSink, install } from 'pengesa/node'; // or any adapter
 
-pengesa(config, {
+install(config, {
   sinks: [
     stdoutSink(),
     fileSink(), // .pengesa/events.jsonl, rotated at 10 MiB, 5 kept
     webhookSink({ url: 'https://logs.example.com/pengesa', secret: process.env.PENGESA_HOOK }),
-    slackSink({ url: process.env.SLACK_WEBHOOK! }),
+    slackSink(process.env.SLACK_WEBHOOK!),
   ],
 });
 ```

@@ -28,7 +28,9 @@ Fastify logs the block at error level.
 
 `npx pengesa init` on a Fastify app writes `pengesa.mjs` for
 `node --import ./pengesa.mjs server.js`. Register the plugin as well, for
-the context through body parsing.
+the context through body parsing. The file runs no request rule; to have them, let
+it call the adapter, as for [Express](express.md#or-with-a-preload-file), from
+`pengesa/fastify`.
 
 Bundled or not-yet-seen drivers: wrap the client with `guard()` from
 `pengesa/fastify`, as described for [Express](express.md#databases).

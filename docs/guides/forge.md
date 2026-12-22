@@ -2,7 +2,242 @@
 
 Built-in rules are generic. They cannot know that an invoice belongs to one
 user, or that a price must not come from the client. Forge is for the rules
-that only your application has.
+that only your application has: find where they apply, write a check for each,
+and keep only the checks that a test proves.
+
+- [Follow it once](#follow-it-once) on an app of 25 lines, in about ten minutes.
+- [Let your coding agent do it](skills.md) on yours, or start from a [recipe](recipes.md).
+- The rest of this page is what you come back to: [the map](#see-what-your-app-exposes),
+  [the proof](#prove-a-detector), [changes and CI](#be-asked-about-what-changes),
+  [when one blocks a real user](#when-one-blocks-a-real-user).
+
+## Follow it once
+
+You need Node 22.13 or later. In an empty folder:
+
+```sh
+npm init -y
+npm pkg set type=module
+npm install express pengesa
+```
+
+```js
+// server.js
+import { DatabaseSync } from 'node:sqlite';
+import express from 'express';
+
+const db = new DatabaseSync(':memory:');
+db.exec('CREATE TABLE invoices (id INTEGER, owner_id TEXT, total INTEGER)');
+db.exec("INSERT INTO invoices VALUES (1, 'ann', 40), (2, 'bob', 900)");
+
+const app = express();
+
+app.use((req, res, next) => {
+  req.user = req.get('x-user'); // stands for a session
+  next();
+});
+
+app.get('/api/invoices/:id', (req, res) => {
+  const invoice = db.prepare('SELECT * FROM invoices WHERE id = ?').get(req.params.id);
+  res.json(invoice ?? null);
+});
+
+app.listen(3000);
+```
+
+The value is bound, so there is no SQL injection here. There is a hole all the
+same: anybody reads any invoice.
+
+### 1. Look at the map
+
+```sh
+npx pengesa forge map
+```
+
+```text
+  Look here first: 1 way in with no check of the caller in sight
+
+    GET /api/invoices/:id                         server.js:15
+        db.prepare  server.js:16
+```
+
+It says where to look. You know the rule it cannot know: **an invoice is read by the
+person it was sent to**.
+
+### 2. Install pengesa, and say who is asking
+
+`npx pengesa init` writes `pengesa.mjs`, which is loaded before the app. Then tell
+pengesa who the user is, where the app finds out. In `server.js`:
+
+```js
+import { setUser } from 'pengesa/node';
+
+app.use(async (req, res, next) => {
+  req.user = req.get('x-user'); // stands for a session
+  if (req.user) await setUser({ id: req.user });
+  next();
+});
+```
+
+### 3. Write the detector
+
+```js
+// pengesa/detectors/invoice-owner.js
+import { ownedBy } from 'pengesa';
+
+export default ownedBy({
+  id: 'app.invoice-owner',
+  routes: ['GET /api/invoices/:id'],
+  table: 'invoices',
+  column: 'owner_id',
+  why: 'An invoice is read by somebody it was not sent to',
+});
+```
+
+### 4. Prove it
+
+A detector nobody tried is a guess. Its cases go next to it: what it must catch,
+and what real users do that it must let pass.
+
+```js
+// pengesa/detectors/invoice-owner.cases.js
+import { defineCases } from 'pengesa';
+import invoiceOwner from './invoice-owner.js';
+
+const own = (id) => ({
+  name: `ann opens invoice ${id}, which is hers`,
+  request: { url: `/api/invoices/${id}` },
+  user: 'ann',
+  call: {
+    text: 'SELECT * FROM invoices WHERE id = ? AND owner_id = ?',
+    values: [id, 'ann'],
+    dialect: 'sqlite',
+  },
+});
+
+const anyone = {
+  text: 'SELECT * FROM invoices WHERE id = ?',
+  values: [2],
+  dialect: 'sqlite',
+};
+
+export default defineCases(invoiceOwner, {
+  attacks: [
+    {
+      name: 'ann opens the invoice of bob',
+      request: { url: '/api/invoices/2' },
+      user: 'ann',
+      call: anyone,
+    },
+    {
+      name: 'nobody is signed in',
+      request: { url: '/api/invoices/2' },
+      call: anyone,
+    },
+  ],
+  normal: [1, 2, 3, 4, 5].map(own),
+});
+```
+
+```sh
+npx pengesa forge check
+```
+
+```text
+  proved     app.invoice-owner  pengesa/detectors/invoice-owner.js
+             2 attacks caught, 2 that nothing else refuses; 5 normal cases let through
+
+  1 proved; no recorded traffic to replay
+```
+
+### 5. Watch it, in monitor mode
+
+```js
+// pengesa/detectors/index.js
+import invoiceOwner from './invoice-owner.js';
+
+export default [invoiceOwner];
+```
+
+```js
+// pengesa.mjs
+import { install } from 'pengesa/node';
+import detectors from './pengesa/detectors/index.js';
+
+install({ mode: 'monitor' }, { detectors });
+```
+
+Start the app, and in another terminal be Ann, who opens the invoice of Bob:
+
+```sh
+node --import ./pengesa.mjs server.js
+curl -H 'x-user: ann' localhost:3000/api/invoices/2
+```
+
+She gets it: monitor mode only reports. The app prints an event with
+`"ruleId":"app.invoice-owner"`, `"action":"flag"` and the reason
+`no filter on invoices.owner_id (node:sqlite)`.
+
+### 6. Fix the code
+
+The detector found a hole, and the fix is in the query:
+
+```js
+const invoice = db
+  .prepare('SELECT * FROM invoices WHERE id = ? AND owner_id = ?')
+  .get(req.params.id, req.user ?? null);
+```
+
+Restart. Ann gets her own invoice, `null` for the one of Bob, and no event. With
+the detector set to `block` *before* this fix, she would have been refused her own
+as well: the query does not say whose it is.
+
+### 7. Turn it on
+
+When a detector has reported no normal use for some days of real traffic:
+
+```js
+install(
+  { mode: 'monitor', rules: { 'app.invoice-owner': 'block' } },
+  { detectors },
+);
+```
+
+A request with no `x-user` now gets a 403, and the query does not run. If somebody
+takes the owner out of the query one day, everybody gets a 403 on that route in the
+first test, in place of a leak that nobody sees.
+[From monitor to block](monitor-to-block.md) is the same path for the built-in rules.
+
+### 8. Be asked about the next route
+
+```sh
+npx pengesa forge map --lock
+```
+
+Commit `pengesa/`, and put `.pengesa/`, which holds working files, in `.gitignore`.
+Now add a route to `server.js`:
+
+```js
+app.get('/api/stats', (req, res) => {
+  res.json(db.prepare('SELECT count(*) AS invoices FROM invoices').get());
+});
+```
+
+`npx pengesa forge check --changed` fails, and asks:
+
+```text
+    new      GET /api/stats                            server.js:24
+             call: sql db.prepare
+             no detector names it and nobody said it needs none
+```
+
+This one needs none. Say so, and the check passes:
+
+```sh
+npx pengesa forge map --none "GET /api/stats" --reason "a count, no row of anybody"
+```
+
+[In CI](#in-ci), nobody has to remember to run it.
 
 ## See what your app exposes
 
@@ -43,108 +278,15 @@ and it ends with what it did not see in your app. How it compares with a real
 parser on five applications is in
 [the measurements](../benchmarks.md#does-pengesa-forge-map-see-what-is-in-the-code).
 
-To turn what you find into a check, see [detectors of your own](detectors.md).
-
 For a script or an agent, `--units` cuts the ways in into pieces that can be
 read in one go, and `--unit unit-1` prints one of them with its files.
 
-## Let your coding agent write them
-
-```sh
-npx pengesa skills
-```
-
-It copies five skills into the project, after showing what and asking: plain
-Markdown that Claude Code, Codex, Cursor or OpenCode reads. pengesa itself calls
-no model. `npx skills add ds-kimi/pengesa` installs the same files.
-
-| Skill | |
-|---|---|
-| `pengesa-setup` | installs pengesa in monitor mode, and writes the rules of a new app down with you |
-| `pengesa-forge` | for an app that exists: several agents read all of it, write detectors, and challenge them. It says how many agents and about how many tokens, and asks, before it starts |
-| `pengesa-code` | for every change after that: does a rule apply, and does something watch it? One agent |
-| `pengesa-review` | for a pull request: what it adds that nobody watches, and what it loosened |
-| `pengesa-respond` | from an event in the log to an explanation, a fix and a detector |
-
-What it found, missed and cost on three apps is in [forge results](../forge-results.md).
-
-None of them edits the code of your app by itself or sends a request to a running
-one. A detector that `forge check` does not prove is not kept, whoever wrote it.
-They leave `pengesa/` in your repository: `RULES.md`, the rules of your app in
-plain words that you confirmed, `detectors/`, `map.lock.json`, and after a
-forge a `REPORT.md` that lists the holes to fix. Do not publish that last one
-before they are.
-
-`npx pengesa skills --instructions` adds a block of a few lines to `AGENTS.md` or
-`CLAUDE.md`, so that an agent reads the rules before it changes a route. The rest
-of the file is not touched. `npx pengesa skills --remove` takes out the block and
-the skills.
-
 ## Prove a detector
 
-A detector nobody tried is a guess. Put each one in `pengesa/detectors/`, with
-its cases next to it:
-
-```text
-pengesa/detectors/invoice-owner.ts
-pengesa/detectors/invoice-owner.cases.ts
-```
-
-```ts
-// invoice-owner.ts
-import { ownedBy } from 'pengesa';
-
-export default ownedBy({
-  id: 'app.invoice-owner',
-  routes: ['GET /api/invoices/:id'],
-  table: 'invoices',
-  column: 'owner_id',
-});
-```
-
-```ts
-// invoice-owner.cases.ts
-import { type DetectorCase, defineCases } from 'pengesa';
-import invoiceOwner from './invoice-owner';
-
-const own = (id: number): DetectorCase<'sql'> => ({
-  name: `ann opens invoice ${id}, which is hers`,
-  request: { url: `/api/invoices/${id}` },
-  user: 'ann',
-  call: { text: 'SELECT * FROM invoices WHERE id = $1 AND owner_id = $2', values: [id, 'ann'] },
-});
-
-export default defineCases(invoiceOwner, {
-  attacks: [
-    {
-      name: 'ann opens the invoice of bob',
-      request: { url: '/api/invoices/2' },
-      user: 'ann',
-      call: { text: 'SELECT * FROM invoices WHERE id = $1', values: [2] },
-    },
-    {
-      name: 'nobody is signed in',
-      request: { url: '/api/invoices/2' },
-      call: { text: 'SELECT * FROM invoices WHERE id = $1', values: [2] },
-    },
-  ],
-  normal: [1, 2, 3, 4, 5].map(own),
-});
-```
-
-```sh
-npx pengesa forge check
-```
-
-```text
-  proved     app.invoice-owner  pengesa/detectors/invoice-owner.ts
-             2 attacks caught, 2 that nothing else refuses; 5 normal cases let through
-
-  1 proved; no recorded traffic to replay
-```
-
-Nothing is sent and no query is made: the detector is shown the calls the
-cases describe. It is **proved** when all of this holds:
+Each detector is one file in `pengesa/detectors/`, with its cases next to it in
+`<name>.cases.ts` (or `.js`). `npx pengesa forge check` runs them. Nothing is sent
+and no query is made: the detector is shown the calls the cases describe. It is
+**proved** when all of this holds:
 
 1. it catches every attack case, of which there are at least 2;
 2. it lets every normal case through, of which at least 5 reach its check;
@@ -164,6 +306,20 @@ calls written in them, so copy the queries from the code or from
 `pengesa routes --shapes`, not from memory. The fourth check reads the words of
 the file before anything runs. It is not a sandbox: review a detector like any
 other code.
+
+### Read one in review
+
+Whoever wrote it, you or an agent, a detector is a few lines that decide who is
+served. Read it in this order:
+
+1. **`why`, then the rule.** Is it true of your application? A proof says that the
+   detector does what its cases say, not that the rule is right.
+2. **The queries in the cases.** Are they the ones in the code? A case with a query
+   the app never runs proves nothing.
+3. **The normal cases.** Is there a member of staff, a retry, an empty field, the
+   largest order? The one that is missing is the user you will block.
+4. **`routes`.** Is the rule broken on another route that is not in the list?
+5. **The code.** Could the hole be fixed there instead, or first?
 
 ### Cases
 
@@ -225,35 +381,9 @@ proved, and the request is listed: read it before you turn the detector on.
 ### TypeScript
 
 The files run as they are, on Node 22.18 or later. Node 22.15 to 22.17 needs
-`NODE_OPTIONS=--experimental-strip-types`. JavaScript files work on both.
-
-## Share what you did
-
-```sh
-npx pengesa forge report
-```
-
-It writes `.pengesa/forge/report.html` and `report.md`: how many ways in there
-are and what they may reach, how many a proved detector watches, the detectors
-with their proof, and what stays open. The page is one file. It loads nothing,
-runs no script, and reads well in light, in dark and on paper.
-
-It is made to be posted, so it holds counts and the names of your detectors, and
-no route, file, query, reason or value from a case. The name of the app is on
-it: `--name` puts another one. Read it once before you share it.
-
-`--details` is for your team. It names the ways in that nobody watches, with
-their code, which is a list for an attacker: do not publish that one.
-
-| In the page | |
-|---|---|
-| Watched by a proved detector | a detector in use, proved, whose `routes` name it |
-| A check of the caller is in sight | by its name, as in `forge map` |
-| Answered: needs no detector | recorded with `--none`, and not changed since |
-| Started by the app itself | a job: there is no caller to check |
-| No detector, check or answer yet | what stays open. A public page can rightly be here |
-
-`--out` names another folder. `--traffic` and `--config` are those of `forge check`.
+`NODE_OPTIONS=--experimental-strip-types`. JavaScript files work on both. In
+TypeScript, give a helper that makes cases the type `DetectorCase<'sql'>`, or the
+kind of your detector: the [recipes](recipes.md) show it.
 
 ## Be asked about what changes
 
@@ -294,3 +424,90 @@ changes again. `forge map --changed` gives the same list without failing.
   it took. Use it after a look at the whole app, not to get a check to pass.
 - `--changed` follows the code, not the detectors. Run `forge check` without it
   as well, so that a detector edited on its own is proved again.
+
+### In CI
+
+```yaml
+# .github/workflows/pengesa.yml
+name: pengesa
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  forge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx pengesa forge check
+      - run: npx pengesa forge check --changed
+```
+
+The first command proves every detector, the second fails while a new or changed
+way in has no answer. Both read the code and run nothing of your app but the files
+in `pengesa/detectors/`: for a pull request from a stranger that is their code, so
+give the job no secrets.
+
+## Update or remove one
+
+**When the code changes**, bring the cases up to date in the same commit: copy the
+new query into them, add the new route to `routes`. `forge check` cannot tell that
+a case describes a query the app stopped running. `--changed` lists the way in
+again when its calls change, which is the moment to look.
+
+**To remove one**, delete its two files, its line in `index`, its id in `rules` (one that
+no detector has stops the app at start-up), and its mention in `pengesa/RULES.md` if there
+is one. Nothing asks you about the routes
+it watched until they change again: look for its `routes` first, and record a reason
+with `--none` for each.
+
+An attack case is never taken out to get a detector to pass. If the feature changed
+the rule, change the rule, and say so in the commit.
+
+## When one blocks a real user
+
+1. **Let the user through.** Set that id to `'monitor'` in `rules` and restart. If
+   you cannot deploy now, `PENGESA_MODE=monitor` and a restart stop all blocking,
+   built-in rules included.
+2. **Find the event.** `npx pengesa dashboard` or your log: the rule id, the route,
+   the reason.
+3. **Write what the user did as a normal case**, and run `npx pengesa forge check`.
+   It must say `rejected`, and name the new case. If it does not, the case is not yet
+   what happened: compare the query and the `user`.
+4. **Correct the detector, or the code.** If the query really forgets the owner, the
+   detector was right about the query, and the fix is there.
+5. **Prove it again, watch it in monitor**, then turn it back on.
+
+An `allow` entry for the route is the wrong tool: it hides the next attack too.
+
+## Share what you did
+
+```sh
+npx pengesa forge report
+```
+
+It writes `.pengesa/forge/report.html` and `report.md`: how many ways in there
+are and what they may reach, how many a proved detector watches, the detectors
+with their proof, and what stays open. The page is one file. It loads nothing,
+runs no script, and reads well in light, in dark and on paper.
+
+It is made to be posted, so it holds counts and the names of your detectors, and
+no route, file, query, reason or value from a case. The name of the app is on
+it: `--name` puts another one. Read it once before you share it.
+
+`--details` is for your team. It names the ways in that nobody watches, with
+their code, which is a list for an attacker: do not publish that one.
+
+| In the page | |
+|---|---|
+| Watched by a proved detector | a detector in use, proved, whose `routes` name it |
+| A check of the caller is in sight | by its name, as in `forge map` |
+| Answered: needs no detector | recorded with `--none`, and not changed since |
+| Started by the app itself | a job: there is no caller to check |
+| No detector, check or answer yet | what stays open. A public page can rightly be here |
+
+`--out` names another folder. `--traffic` and `--config` are those of `forge check`.

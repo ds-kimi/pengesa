@@ -92,6 +92,8 @@ case. `user[role]` and `user.role` hold `role`.
 ### `sequence({ id, routes, key, limit, window, count, across })`
 
 ```ts
+import { sequence } from 'pengesa';
+
 // Ids tried one after the other: more than 30 different invoices in ten minutes.
 sequence({
   id: 'app.invoice-walk',

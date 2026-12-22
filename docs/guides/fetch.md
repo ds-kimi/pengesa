@@ -4,7 +4,7 @@
 `Response`: SvelteKit, React Router, Nuxt (h3), Astro, Cloudflare Workers,
 Bun, Deno. It is Edge-safe.
 
-```ts
+```ts fragment
 import { pengesa } from 'pengesa/fetch';
 
 const guard = pengesa({ mode: 'monitor' }); // once, at start-up
