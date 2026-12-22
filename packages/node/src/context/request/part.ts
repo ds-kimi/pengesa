@@ -3,9 +3,6 @@ import {
   buildCandidates,
   type Candidate,
   MAX_CANDIDATES,
-  MAX_FIELDS,
-  MAX_HEAD_FIELDS,
-  type NormalizedRequest,
   normalizeRequest,
   pathSegments,
   sniffText,
@@ -15,6 +12,7 @@ import { getRuntime } from '../../runtime/runtime.ts';
 import { inflateBody } from '../capture/inflate.ts';
 import { hiddenValues } from '../capture/repeated.ts';
 import type { RequestContext, RequestPart } from '../context.ts';
+import { isFull } from './full.ts';
 
 /**
  * The request with its body read both ways when it says it is encoded.
@@ -48,17 +46,6 @@ function besides(context: RequestContext, rawPath: string): UserValue[] {
   // A message has no type: it is read every way an untyped body is.
   const messages = context.messages?.flatMap((text) => bodyValues(text, '')) ?? [];
   return [...segments, ...(context.inherited ?? []), ...messages];
-}
-
-/**
- * True when a part of the request has as many values as are kept of it, so
- * that some may be lost. It is a sign, not a count: the cost of being wrong
- * is one report.
- */
-function isFull({ query, cookies, values }: NormalizedRequest): boolean {
-  if (Math.max(query.length, cookies.length) >= MAX_HEAD_FIELDS) return true;
-  if (values.length < MAX_FIELDS) return false;
-  return values.filter(({ source }) => source === 'body').length >= MAX_FIELDS;
 }
 
 /** The request alone: its head, the body captured so far, hidden header lines. */
