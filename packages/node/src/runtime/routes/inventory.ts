@@ -2,6 +2,7 @@ import { queryShape, type SqlCheckOptions } from '@pengesa/core';
 import type { RequestContext } from '../../context/context.ts';
 import { steeredBy } from '../../sinks/outbound/steered.ts';
 import { state } from '../runtime.ts';
+import { holdsValue, partSent, textsOf } from './names/sent.ts';
 import type { RouteRecord } from './record.ts';
 
 /** Bounds: shapes and hosts per route, and the length of one query and one shape. */
@@ -18,10 +19,16 @@ export const CHOSEN_HOST = '(chosen by the request)';
 const TOTAL = 'node.routes.shapes';
 
 /** Adds the shape of `sql`; false when the inventory does not hold it. */
-function addShape(route: RouteRecord, sql: string, options: SqlCheckOptions): boolean {
+function addShape(
+  route: RouteRecord,
+  sql: string,
+  options: SqlCheckOptions,
+  sent: ReadonlySet<string>,
+): boolean {
   const { dialect, ...rest } = options;
   const shape = sql.length > MAX_QUERY_LENGTH ? undefined : queryShape(sql, dialect, rest);
   if (shape === undefined || shape.length > MAX_SHAPE_LENGTH) return false;
+  if (holdsValue(shape, sent)) return false;
   route.shapes ??= [];
   if (route.shapes.includes(shape)) return true;
   const slots = state().slots;
@@ -45,12 +52,13 @@ function addHost(route: RouteRecord, name: string): void {
 export function addCalls(route: RouteRecord, context: RequestContext): void {
   const { calls } = context;
   if (!calls) return;
+  const sent = textsOf(context);
   let complete = !calls.full;
   for (const [sql, options] of calls.queries) {
-    if (options && !addShape(route, sql, options)) complete = false;
+    if (options && !addShape(route, sql, options, sent)) complete = false;
   }
   if (!complete) route.moreShapes = true;
   for (const [name, { host, port }] of calls.hosts) {
-    addHost(route, steeredBy(context, host, port) ? CHOSEN_HOST : name);
+    addHost(route, steeredBy(context, host, port) || partSent(host, sent) ? CHOSEN_HOST : name);
   }
 }

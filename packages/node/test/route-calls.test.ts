@@ -7,6 +7,7 @@ import Database from 'better-sqlite3';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MAX_CALLS } from '../src/runtime/routes/calls.ts';
 import { CHOSEN_HOST, MAX_SHAPES } from '../src/runtime/routes/inventory.ts';
+import { partSent } from '../src/runtime/routes/names/sent.ts';
 import { type RouteRecord, routeList } from '../src/runtime/routes/record.ts';
 import { param, startApp, type TestApp } from './support/app.ts';
 
@@ -34,6 +35,10 @@ beforeAll(async () => {
       },
       '/unsafe': (req, res) => {
         db.prepare(`SELECT name FROM users WHERE name = '${v(req.url)}'`).all();
+        res.end();
+      },
+      '/label': (req, res) => {
+        db.prepare(`SELECT name AS "${v(req.url)}" FROM users`).all();
         res.end();
       },
       '/startup': (_req, res) => {
@@ -97,6 +102,19 @@ describe('queries and hosts per route', () => {
     expect(app.events.some((e) => e.findings[0]?.ruleId === 'sqli.sink')).toBe(true);
     expect(route.shapes).toHaveLength(1);
     expect(route.shapes?.[0]).not.toMatch(/ or /i);
+  });
+
+  it('a part of a host that the client chose is not written down', () => {
+    const sent = new Set(['acme', 'com', '1']);
+    expect(partSent('acme.api.test', sent)).toBe(true);
+    for (const host of ['api.example.com', '10.0.1.1']) expect(partSent(host, sent)).toBe(false);
+  });
+
+  it('leaves out a query with a name the client chose, and says so', async () => {
+    const route = await seen('/label', 'sekritcolumn', 'sekrit two');
+    expect(route.shapes ?? []).toEqual([]);
+    expect(route.moreShapes).toBe(true);
+    expect(JSON.stringify(routeList())).not.toMatch(/sekrit/);
   });
 
   it('sees a statement prepared before any request', async () => {

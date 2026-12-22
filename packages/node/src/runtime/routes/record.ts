@@ -1,8 +1,9 @@
 import { type NormalizedRequest, normalizeRequest } from '@pengesa/core';
 import type { RequestContext } from '../../context/context.ts';
-import { state } from '../runtime.ts';
 import { addCalls } from './inventory.ts';
-import { jsonKeys, routePath } from './shape.ts';
+import { fieldName, routePath } from './names/name.ts';
+import { makeRoom, routes } from './names/store.ts';
+import { jsonKeys } from './shape.ts';
 
 /** Bounds: routes kept, and names or key paths kept per route. */
 export const MAX_ROUTES = 500;
@@ -29,18 +30,6 @@ export interface RouteRecord {
   hosts?: string[];
 }
 
-const ROUTES = 'node.routes';
-
-function routes(): Map<string, RouteRecord> {
-  const slots = state().slots;
-  let map = slots.get(ROUTES) as Map<string, RouteRecord> | undefined;
-  if (!map) {
-    map = new Map();
-    slots.set(ROUTES, map);
-  }
-  return map;
-}
-
 function addAll(list: string[], names: Iterable<string>): void {
   for (const name of names) {
     if (list.length >= MAX_KEYS) return;
@@ -49,16 +38,16 @@ function addAll(list: string[], names: Iterable<string>): void {
 }
 
 /**
- * The record of the route `request` belongs to. A route not seen before is
- * dropped once `MAX_ROUTES` are kept: the inventory is for the app's own
- * routes, and a scanner must not grow it without end.
+ * The record of the route `request` belongs to. Once `MAX_ROUTES` are kept,
+ * a new one takes the place of a path that was only guessed, or is dropped:
+ * a scanner must not grow the inventory, nor keep the app's routes out.
  */
-function routeOf(request: NormalizedRequest): RouteRecord | undefined {
+function routeOf(request: NormalizedRequest, failed: boolean): RouteRecord | undefined {
   const path = routePath(request.path);
   const key = `${request.method} ${path}`;
   const map = routes();
   let route = map.get(key);
-  if (!route && map.size < MAX_ROUTES) {
+  if (!route && (map.size < MAX_ROUTES || (!failed && makeRoom(map)))) {
     route = {
       method: request.method,
       path,
@@ -78,7 +67,7 @@ export function recordRoute(context: RequestContext, status: number): void {
   const { body, head } = context;
   const text = body.bytes && !body.truncated ? Buffer.concat(body.chunks).toString('utf8') : '';
   const request = normalizeRequest({ ...head, body: undefined });
-  const route = routeOf(request);
+  const route = routeOf(request, status >= 400 && status < 500);
   if (!route) return;
   route.hits++;
   const group = `${Math.floor(status / 100)}xx`;
@@ -87,7 +76,7 @@ export function recordRoute(context: RequestContext, status: number): void {
   addCalls(route, context);
   addAll(
     route.params,
-    request.query.map(([name]) => name),
+    request.query.map(([name]) => fieldName(name)),
   );
   const json = /json/i.test(request.contentType);
   for (const [path, type] of json && text ? jsonKeys(text, MAX_KEYS) : []) {

@@ -1,6 +1,7 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { count } from '@pengesa/core';
 import type { RequestContext } from '../context/context.ts';
+import { isRecording } from './routes/calls.ts';
 import { recordRoute } from './routes/record.ts';
 import { getRuntime, state } from './runtime.ts';
 
@@ -18,11 +19,13 @@ export function noteRequest(headers: IncomingHttpHeaders): void {
 
 /**
  * Adds the request to the routes inventory once its response finishes,
- * when the status code and every sink it reached are known.
+ * when the status code and every sink it reached are known. Only where a
+ * status file is written: nobody reads it elsewhere, and a client would
+ * fill the memory of a server with names of its own.
  */
 export function watchRoute(context: RequestContext): void {
   const res = context.res;
-  if (!res) return;
+  if (!res || !isRecording()) return;
   res.once('finish', () => {
     try {
       recordRoute(context, res.statusCode);
