@@ -22,6 +22,7 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm build
 | `pnpm test:e2e` | Real Next.js, Express, Fastify and Hono apps, real databases (Docker) |
 | `pnpm demo` | Packs the package, installs it in the demo shop and attacks it in three modes |
 | `pnpm bench`, `pnpm budgets` | Overhead, bundle size and start-up time against their budgets |
+| `pnpm docs:sync`, `pnpm docs:check` | Writes the marked parts of the README again; compares the README and the site with the code |
 | `pnpm media` | Rebuilds the logo files and the demo recording from a real run |
 
 All of these run in CI and must pass before a merge.
@@ -55,6 +56,23 @@ install and its own CI.
   pengesa can be loaded at once. Shared state lives behind
   `globalThis[Symbol.for('pengesa')]` for the same reason.
 - **A hook is reported active only after a real call passed through it.**
+
+## A feature is finished when
+
+The list is in [`AGENTS.md`](AGENTS.md#a-feature-is-finished-when), for people too.
+[`docs/features.json`](docs/features.json) names every feature and what it is made of in
+the code. The README, `llms.txt` and the features page of the site are written from it.
+
+- A part of the README between `<!-- sync:name -->` and `<!-- /sync -->` is written by
+  `pnpm docs:sync`. Change its source, not the text. The rest of the page is yours.
+- A figure is read from the file that measures it: `scripts/features/marks/figures.ts`
+  says where.
+- A feature is `next` until it is released, and so is a part added to a released one, which
+  goes in `"next": ["name"]`: the README says so. The features page of the site shows the
+  list of the last release. `pnpm docs:release`, after `pnpm changeset version`, gives it
+  its version. A tag is not published while something is still `next`.
+- A changeset that is `minor` or `major` comes with a change in the list, or says why
+  not in a comment: `<!-- Nothing to tell: the reason -->`. A fix is asked nothing.
 
 ## Adding a rule
 

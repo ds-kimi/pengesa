@@ -16,6 +16,9 @@
     "bench": "vitest bench --run --experimental.viteModuleRunner=false",
     "budgets": "node scripts/check-budgets.mjs",
     "changeset": "changeset",
+    "docs:sync": "node scripts/features/sync.ts",
+    "docs:check": "node scripts/features/check.ts",
+    "docs:release": "node scripts/features/release.ts",
     "demo": "node examples/demo/scripts/prepare.mjs && node examples/demo/attack.mjs",
     "media": "node scripts/media/build.mjs"
   },

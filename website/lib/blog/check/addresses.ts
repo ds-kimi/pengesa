@@ -9,7 +9,7 @@ import { imageSize } from '../media/size.ts';
 import { goesLive } from '../post/dates.ts';
 import type { Post } from '../post/types.ts';
 
-const OTHER_PAGES = ['/', '/playground', '/blog', '/changelog', '/contributors'];
+const OTHER_PAGES = ['/', '/playground', '/features', '/blog', '/changelog', '/contributors'];
 const LARGEST = 300_000;
 
 function anchorProblem(path: string, anchor: string): string | undefined {

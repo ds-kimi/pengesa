@@ -2,7 +2,42 @@
 
 > pengesa is a security layer that runs inside your web app and stops attacks at the dangerous call, with no account and no external service.
 
-It watches the calls an attack needs (SQL and NoSQL queries, shell commands, file paths, outbound requests) and blocks one only when a value from the request changes what the call does. It sets up with one command (`npx pengesa init`) for Next.js 15 and 16, Express, Fastify, Hono and Koa, on Node 22, 24 and 26 and on Edge runtimes (request layer only). Opt-in local features: rate limits keyed by user with 429 answers, user, user-agent and per-route address lists, an outbound host allow list, code-injection checks at eval/Function/vm, tenant isolation at the SQL sink, attack-wave grouping, a routes inventory (`pengesa routes`) and an OpenTelemetry sink. For the rules only one app has, `npx pengesa forge` maps the ways in and keeps only the detectors a test proves; on an app kept aside, detectors written by coding agents stopped 6 of 10 planted attacks and served 10 of 10 normal visits. It starts in monitor mode, and each detection rule blocks only once it is set to `'block'` by name (`mode: 'block'` alone turns on rate limits, deny lists and cross-site checks). It fails open, has zero runtime dependencies, sends no telemetry, and is open source under Apache-2.0.
+It watches the calls an attack needs (SQL and NoSQL queries, shell commands, file paths, outbound requests) and blocks one only when a value from the request changes what the call does. It sets up with one command (`npx pengesa init`) for Next.js 15 and 16, Express, Fastify, Hono and Koa, on Node <!-- sync:node -->22, 24 and 26<!-- /sync --> and on Edge runtimes (request layer only). For the rules only one app has, `npx pengesa forge` maps the ways in and keeps only the detectors a test proves; on an app kept aside, detectors written by coding agents stopped <!-- sync:clinic.stopped -->6<!-- /sync --> of <!-- sync:clinic.holes -->10<!-- /sync --> planted attacks and served <!-- sync:clinic.visits -->10<!-- /sync --> of <!-- sync:clinic.visits -->10<!-- /sync --> normal visits. It starts in monitor mode, and each detection rule blocks only once it is set to `'block'` by name (`mode: 'block'` alone turns on rate limits, deny lists and cross-site checks). It fails open, has zero runtime dependencies, sends no telemetry, and is open source under Apache-2.0.
+
+## Features
+
+<!-- sync:names -->
+
+- Injection checks at the call: SQL and NoSQL queries, shell commands, file paths and outbound connections are compared with the values of the request, and stopped when one changed their structure.
+- Code injection: What `Function` and `vm` compile is checked, and `eval` too when you opt in with `hooks: { eval: true }`.
+- Stored values and jobs: `untrusted` marks a value that comes back from storage, and `guardJob` covers work with no request, such as queues and cron jobs.
+- Request rules: Scanner probes, protocol abuse and values that look like an attack are reported before your code runs.
+- Known vulnerabilities: Requests with the shape of a known Next.js or React exploit are reported, until you update.
+- Monitor, then block: Nothing blocks until you say so, one rule at a time, and `PENGESA_MODE` turns it all off without a deploy.
+- Rate limits: Counted by address, by user or by your own function, for every request or only the failed ones, and answered with 429 and `Retry-After`.
+- Shared counters: Rate limits count in memory, or in Redis, Upstash or Workers KV when you run several instances.
+- Lists you write: Refuse addresses, users (`setUser`) and user agents, crawlers by group included, or keep a path for the addresses you name.
+- Outbound allow list: With `outbound.allow`, a connection to a host that is not listed is reported or refused.
+- Tenant isolation: Once `setTenant` names the tenant, a SQL query on its tables that does not filter on it is reported.
+- Attack waves: Many probes from one address become one event, and `waves.block` refuses that address for a while.
+- Guards for Next.js: `guardAction` and `guardRoute` add an origin check, a rate limit, your `auth` callback and a schema to one server action or route.
+- Forge (in the next release): Lists the ways into your app and the dangerous calls they may reach, proves the detectors you wrote, and asks about new routes in CI.
+- Detectors of your own (in the next release): Ready-made ones for who owns a record, fields a client never sends, ids tried in turn and more, or one you write.
+- Skills for coding agents (in the next release): Your coding agent sets pengesa up, writes detectors and reads the events, with instructions copied into your project.
+- Setup and health: `init` writes the entry file, and `doctor` says which hooks saw a real call and what protects nothing.
+- Replay: Shows what recorded requests would have triggered, before you turn blocking on.
+- Events where you want them: Standard output, a file, a webhook, Slack, Discord, any OpenTelemetry collector, or a sink of your own.
+- Dashboard and report: A page on your machine shows events live, and `report` sums up a period in Markdown.
+- Routes inventory: Which routes the app served and which dangerous calls they reach, with the names of parameters and never their values.
+- AI tooling: A model of your choice explains and sorts events after secrets are taken out. Optional, and never in the path of a request.
+- Next.js: One `instrumentation.ts` covers a Node server, and `proxy.ts` or `middleware.ts` the Edge runtime.
+- Express and NestJS: One middleware first and one for errors last, or a preload file that leaves the code alone.
+- Fastify: One plugin, registered before your routes.
+- Hono: One middleware, on Node and on Cloudflare Workers, Bun and Deno, with `safeFetch` where outbound connections cannot be hooked.
+- Koa: One middleware, or a preload file that leaves the code alone.
+- Any other server: A guard for whatever takes a `Request` and gives a `Response`, and `install` for any Node process.
+
+<!-- /sync -->
 
 ## Docs
 

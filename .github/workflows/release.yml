@@ -41,6 +41,8 @@ jobs:
             exit 1
           fi
       - run: pnpm install --frozen-lockfile
+      # A feature still marked `next` would be missing from the website.
+      - run: pnpm docs:check --released
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test

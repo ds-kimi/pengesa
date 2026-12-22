@@ -134,6 +134,12 @@ your folder and the components of this site. No network, no storage, no frame, n
 address of another site. `pnpm post check` refuses the rest, and a person reads every figure
 before it is merged.
 
+## When the code changes later
+
+An article says what was true on its day, and is not rewritten when the code changes. When a
+statement in it is no longer true, it gets a `<Note>` at the top with the day and what changed, and
+the field `updated`.
+
 ## What happens then
 
 Kimi Kuc reads it, may ask for changes, may correct the language or move the day, and decides. The
