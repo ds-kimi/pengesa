@@ -35,12 +35,16 @@ Any server that speaks the OpenAI chat completions API works with
 `--provider openai --base-url <url>`. Defaults can come from
 `PENGESA_AI_PROVIDER`, `PENGESA_AI_MODEL` and `PENGESA_AI_BASE_URL`.
 
+OpenAI itself is sent `max_completion_tokens`, every other server
+`max_tokens`: a gateway in front of a model that refuses the second does not
+work.
+
 With Ollama or another local server, nothing leaves your machine.
 
 ## What is sent
 
 Events are redacted again before they leave: token shapes, credentials in
-query strings and long secrets are masked. Client addresses and emails are
+query strings and URLs, and long secrets are masked. Client addresses and emails are
 replaced by `client-1`, `client-2`... and `[email-1]`, `[email-2]`... so the
 model can still tell repeat clients and accounts apart. A redirect is not followed.
 

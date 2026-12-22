@@ -2,8 +2,15 @@
 export interface Prompt {
   system: string;
   user: string;
+  /** Room for the answer itself. A provider whose models think first adds to it. */
   maxTokens: number;
 }
+
+/** What a model may spend on thinking, which the API takes from the same limit. */
+export const THINKING_TOKENS = 12_000;
+
+/** Ends an answer that the limit cut: the half that is there could pass for the whole. */
+export const CUT = '\n\n(The answer was cut here: the model reached its limit.)';
 
 /** An HTTP request ready to send; `--dry-run` prints it instead. */
 export interface HttpRequest {

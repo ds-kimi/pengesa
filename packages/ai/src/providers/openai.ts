@@ -1,5 +1,5 @@
 import { trimSlashes } from './send.ts';
-import type { HttpRequest, Prompt, Provider } from './types.ts';
+import { CUT, type HttpRequest, type Prompt, type Provider, THINKING_TOKENS } from './types.ts';
 
 export interface OpenAiOptions {
   /** Required: model names differ on every server that speaks this API. */
@@ -22,7 +22,16 @@ function readText(response: unknown): string {
       `the model returned no text${choice?.finish_reason ? ` (${choice.finish_reason})` : ''}`,
     );
   }
-  return content;
+  return choice?.finish_reason === 'length' ? content + CUT : content;
+}
+
+// OpenAI's models that reason refuse `max_tokens`, and count their reasoning in
+// the other limit. Other servers may know only the first, and refuse a limit
+// larger than the context of a small model.
+function limitOf(base: string, answer: number): Record<string, number> {
+  if (!base.startsWith('https://api.openai.com/')) return { max_tokens: answer };
+  // 16,384 is the most that `gpt-4o` accepts.
+  return { max_completion_tokens: Math.min(16_384, answer + THINKING_TOKENS) };
 }
 
 /**
@@ -40,7 +49,7 @@ export function openAiProvider(options: OpenAiOptions): Provider {
       headers,
       body: {
         model: options.model,
-        max_tokens: prompt.maxTokens,
+        ...limitOf(base, prompt.maxTokens),
         messages: [
           { role: 'system', content: prompt.system },
           { role: 'user', content: prompt.user },

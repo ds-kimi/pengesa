@@ -21,7 +21,7 @@ describe('anthropic provider', () => {
     });
     expect(req.body).toEqual({
       model: 'claude-opus-5-5',
-      max_tokens: 100,
+      max_tokens: 12_100,
       system: 'sys',
       messages: [{ role: 'user', content: 'data' }],
       fallbacks: 'default',

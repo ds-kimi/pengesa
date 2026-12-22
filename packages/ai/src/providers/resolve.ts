@@ -19,7 +19,7 @@ function needModel(name: string, model: string | undefined): string {
 }
 
 function pick(choice: ProviderChoice, env: Env): string {
-  const named = choice.provider ?? env.PENGESA_AI_PROVIDER;
+  const named = choice.provider || env.PENGESA_AI_PROVIDER;
   if (named) return named;
   if (env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN) return 'anthropic';
   if (env.OPENAI_API_KEY) return 'openai';
@@ -31,12 +31,12 @@ function pick(choice: ProviderChoice, env: Env): string {
 /**
  * The provider the user chose, from flags first, then the environment.
  * Nothing is chosen silently: with no key and no provider named, it throws
- * with what to set.
+ * with what to set. An empty variable, as a `.env` file leaves one, is not set.
  */
 export function resolveProvider(choice: ProviderChoice, env: Env): Provider {
   const name = pick(choice, env);
-  const model = choice.model ?? env.PENGESA_AI_MODEL;
-  const baseUrl = choice.baseUrl ?? env.PENGESA_AI_BASE_URL;
+  const model = choice.model || env.PENGESA_AI_MODEL || undefined;
+  const baseUrl = choice.baseUrl || env.PENGESA_AI_BASE_URL || undefined;
   if (name === 'anthropic') {
     if (!env.ANTHROPIC_API_KEY && !env.ANTHROPIC_AUTH_TOKEN)
       throw new Error('anthropic needs ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN)');
@@ -49,7 +49,7 @@ export function resolveProvider(choice: ProviderChoice, env: Env): Provider {
   }
   if (name === 'openai') {
     if (!env.OPENAI_API_KEY && !baseUrl) throw new Error('openai needs OPENAI_API_KEY');
-    const url = baseUrl ?? env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1';
+    const url = baseUrl ?? (env.OPENAI_BASE_URL || 'https://api.openai.com/v1');
     return openAiProvider({
       model: needModel(name, model),
       apiKey: env.OPENAI_API_KEY,
