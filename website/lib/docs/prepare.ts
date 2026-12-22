@@ -24,7 +24,7 @@ export function pointLinks(tree: Node, page: DocPage): void {
 }
 
 /** A table that scrolls is announced by the heading above it. */
-function nameTables(tree: Node): void {
+export function nameTables(tree: Node): void {
   let above = '';
   for (const node of tree.children ?? []) {
     if (node.type === 'heading') above = textOf(node);

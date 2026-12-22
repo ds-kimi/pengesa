@@ -1,0 +1,35 @@
+---
+title: What your post is about, in one line
+description: What the reader knows after reading, in one sentence of 50 to 160 characters.
+author: ds-kimi
+tags: [node]
+kit: weave
+cover: What the picture at the top shows, for a person who cannot see it
+draft: true
+---
+
+import { TryIt } from './scene.tsx';
+
+Say in the first lines what the reader gets. Then show it.
+
+## A heading says what the part is about
+
+Text is Markdown: **strong**, `code`, [a page of the site](/docs/limits), tables and lists.
+Each figure has its source beside it.
+
+<Note title="A block of the site">
+  Blocks need no import. The list is in `content/CONTRIBUTING.md`.
+</Note>
+
+A post has at least one figure that the reader can act on. It is made for this post, in a file
+beside it:
+
+<TryIt description="A field for a name and the query that it ends up in. With O'Brien, the quote closes the text too early." />
+
+The description is what a feed reader, an agent or a blind person gets, so it says what one
+learns from the figure.
+
+```js
+// app/users.js
+const found = await db.query('SELECT id FROM users WHERE name = $1', [name]);
+```

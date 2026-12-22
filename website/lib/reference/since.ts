@@ -1,8 +1,4 @@
-import { execFileSync } from 'node:child_process';
-
-function git(...args: string[]): string {
-  return execFileSync('git', args, { encoding: 'utf8', cwd: '..', maxBuffer: 1e8 });
-}
+import { git, versionTags } from '../history/git.ts';
 
 function idsAt(tag: string): string {
   return git('grep', '-hoE', "'[a-z]+(\\.[a-z0-9-]+)?'", tag, '--', 'packages/*/src/*.ts');
@@ -12,9 +8,7 @@ let first: Map<string, string> | undefined;
 
 function readTags(): Map<string, string> {
   const found = new Map<string, string>();
-  const tags = git('tag', '--list', 'v*', '--sort=version:refname').split('\n').filter(Boolean);
-  if (!tags.length) throw new Error('No version tag: fetch the whole history, with its tags');
-  for (const tag of tags) {
+  for (const tag of versionTags()) {
     for (const quoted of new Set(idsAt(tag).split('\n'))) {
       const id = quoted.slice(1, -1);
       if (!found.has(id)) found.set(id, tag.slice(1));

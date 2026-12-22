@@ -111,6 +111,12 @@ Say where a payload comes from in `source`. A payload from another
 project goes in only if its licence allows it; see
 [`docs/research.md`](docs/research.md#external-payload-sets-and-their-licences).
 
+## Writing an article
+
+The blog of the site is open to everybody:
+[`website/content/CONTRIBUTING.md`](website/content/CONTRIBUTING.md) says
+what fits, and how to go from a clone to a pull request.
+
 ## Commits and pull requests
 
 - Small commits, conventional messages: `feat(rules): ...`, `fix(node): ...`.
@@ -122,3 +128,4 @@ project goes in only if its licence allows it; see
 
 By contributing you agree that your contribution is licensed under
 Apache-2.0, as section 5 of the [licence](LICENSE) says. There is no CLA.
+The text of an article is under CC BY 4.0.
