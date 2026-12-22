@@ -35,6 +35,8 @@ export interface Reader {
   tokens: ShellToken[];
   /** Innermost level last. */
   levels: Level[];
+  /** How many of them are backticks: counted, since a client can nest thousands. */
+  backticks: number;
 }
 
 export function push(reader: Reader, kind: ShellTokenKind, start: number, end: number): number {
@@ -47,10 +49,16 @@ export function push(reader: Reader, kind: ShellTokenKind, start: number, end: n
  * Without the count of plain parentheses, the `)` of `$( (a) b)` would end
  * the substitution one level early and `b` would be read as quoted text.
  */
-export function nest(levels: Level[], c: string): void {
+export function nest(reader: Reader, c: string): void {
+  const { levels } = reader;
   const top = levels.at(-1);
   if (c === '(') levels.push('command');
   else if (c === ')' && top === 'command' && levels.length > 1) levels.pop();
-  else if (c === '`' && top === 'backtick') levels.pop();
-  else if (c === '`') levels.push('backtick');
+  else if (c === '`' && top === 'backtick') {
+    levels.pop();
+    reader.backticks--;
+  } else if (c === '`') {
+    levels.push('backtick');
+    reader.backticks++;
+  }
 }
