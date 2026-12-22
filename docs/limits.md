@@ -93,7 +93,7 @@ A request that went over one of these limits and then runs a query is reported u
 
 A value that the database reads as a single token is never reported, wherever it lands:
 
-- a value of one character, including a lone `'`. It makes the query fail; it cannot make it do something else. A lone backslash is the exception and is reported, because with `standard_conforming_strings` off it swallows the closing quote.
+- a value of one character, including a lone `'`. On its own it makes the query fail. With others it can do more: `'`, `-` and `'` in three strings of one MySQL query make `name = ('...' - '...')`, true for every row. So a value that then stands bare between two strings, touching both, is reported when another value ends in a quote. A lone backslash is the exception and is reported, because with `standard_conforming_strings` off it swallows the closing quote.
 - a value made only of letters, digits and `_`.
 - one number, with or without a sign; one operator.
 

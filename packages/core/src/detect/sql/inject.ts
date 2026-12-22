@@ -4,6 +4,7 @@ import { untouchedRun, writtenForms } from './forms.ts';
 import { tokenizeMysql } from './mysql/tokenize.ts';
 import { tokenizePostgres } from './postgres/tokenize.ts';
 import { tokenizeSqlite } from './sqlite/tokenize.ts';
+import { betweenStrings, endsInQuote } from './structure/between.ts';
 import type { Token, TokenizeOptions } from './token.ts';
 import { checkValue } from './value.ts';
 
@@ -108,13 +109,16 @@ export function detectSqlInjection(
     const forms = formsIn(sql, candidate);
     if (forms.length) present.push({ candidate, forms });
   }
-  if (!present.length) return undefined;
+  const moved = candidates.some(endsInQuote);
+  if (!present.length && !moved) return undefined;
   for (const tokens of readings(sql, options)) {
     const budget = newBudget();
     for (const { candidate, forms } of present) {
       const reason = checkValue(sql, tokens, forms, budget);
       if (reason) return { reason, candidate };
     }
+    const candidate = moved ? betweenStrings(sql, tokens, candidates) : undefined;
+    if (candidate) return { reason: 'value stands between two SQL strings', candidate };
   }
   return undefined;
 }

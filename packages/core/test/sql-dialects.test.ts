@@ -116,3 +116,26 @@ describe('a carriage return in a line comment', () => {
     expect(last(tokenizeSqlite)).toBe('comment');
   });
 });
+
+describe('a quoted name right after an operator', () => {
+  const attack = "' OR 1=1 -- ";
+
+  it.each(['mysql', 'sqlite'] as const)('%s: does not hide the string after it', (dialect) => {
+    for (const before of ['a=`b`', 't.`a`=`t`.`b`', 'a>=`b`', '1+`b`']) {
+      const sql = `SELECT 1 FROM t WHERE ${before} AND n = '${attack}'`;
+      expect(check(sql, attack, { dialect }), before).toBeDefined();
+      expect(check(sql.replace(attack, 'Anne Marie'), 'Anne Marie', { dialect })).toBeUndefined();
+    }
+  });
+
+  it('nor does a conditional comment closed right before a star', () => {
+    const sql = `SELECT /*!40001 SQL_NO_CACHE */* FROM t WHERE n = '${attack}'`;
+    expect(check(sql, attack, { dialect: 'mysql' })).toBeDefined();
+    expect(kinds('2*/* c */3', tokenizeMysql('2*/* c */3'))).toEqual([
+      'number:2',
+      'operator:*',
+      'comment:/* c */',
+      'number:3',
+    ]);
+  });
+});

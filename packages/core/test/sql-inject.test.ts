@@ -153,3 +153,27 @@ describe('detectSqlInjection: values made of characters that get escaped', () =>
     expect(detectSqlInjection(sql, buildCandidates(values("\\' OR 1=1 --")))).toBeDefined();
   });
 });
+
+// Every value is one token, which is let through anywhere. Together they
+// are not harmless: MySQL reads `name = ('...' - '...')`, true for all rows.
+describe('detectSqlInjection: values that move the quotes for each other', () => {
+  const login = (a: string, b: string, c: string) =>
+    `SELECT * FROM users WHERE name='${a}' AND token='${b}' AND pass='${c}'`;
+  const found = (sql: string, ...sent: string[]) =>
+    detectSqlInjection(sql, buildCandidates(values(...sent)), { dialect: 'mysql' });
+
+  it.each([
+    ["'", '-', "'"],
+    ["x'", ' OR ', "x'"],
+    ["'", '!=', "'"],
+  ])('finds %s with %s and %s', (a, b, c) => {
+    expect(found(login(a, b, c), a, b, c)).toBeDefined();
+  });
+
+  it('leaves the same values when they are escaped, and strings the developer joins', () => {
+    const escaped = ["'", '-', "'"].map((v) => v.replaceAll("'", "''"));
+    expect(found(login(...(escaped as [string, string, string])), "'", '-')).toBeUndefined();
+    expect(found("SELECT 'a'||'b' FROM t WHERE n = 'it''s'", "it's", '||')).toBeUndefined();
+    expect(found("SELECT 'it''s'||'b' FROM t", '||', 'plain')).toBeUndefined();
+  });
+});

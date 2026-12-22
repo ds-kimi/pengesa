@@ -1,6 +1,6 @@
 import { plainAt } from '../scan/plain.ts';
 import { scanQuoted } from '../scan/quoted.ts';
-import { delimited, type Token, type TokenizeOptions } from '../token.ts';
+import { delimited, plain, type Token, type TokenizeOptions } from '../token.ts';
 import { commentAt, startsComment } from './comments.ts';
 
 /**
@@ -36,13 +36,21 @@ function quotedAt(sql: string, i: number, options: TokenizeOptions): Token | und
 
 /**
  * Splits a MySQL or MariaDB query into tokens that cover it end to end.
- * Like the other tokenizers it never throws.
+ * Like the other tokenizers it never throws. Inside a conditional comment
+ * `*\/` is its end even right before a `*`, as in `/*!40001 X *\/* FROM t`.
  */
 export function tokenizeMysql(sql: string, options: TokenizeOptions = {}): Token[] {
   const tokens: Token[] = [];
+  let conditional = false;
+  const closes = (at: number) => conditional && sql.startsWith('*/', at);
+  const endsOperator = (_: string, at: number) =>
+    sql[at] === '`' || closes(at) || startsComment(sql, at);
   let i = 0;
   while (i < sql.length) {
-    const token = commentAt(sql, i) ?? quotedAt(sql, i, options) ?? plainAt(sql, i, startsComment);
+    const closer = closes(i) ? plain('operator', i, i + 2) : undefined;
+    const comment = closer ?? commentAt(sql, i);
+    if (comment?.kind === 'operator') conditional = !closer;
+    const token = comment ?? quotedAt(sql, i, options) ?? plainAt(sql, i, endsOperator);
     tokens.push(token);
     i = token.end;
   }

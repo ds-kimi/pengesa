@@ -16,6 +16,8 @@ const addSlashes = (v: string) =>
 const where = (expr: string) => `SELECT id FROM users WHERE ${expr} AND email = 'a'`;
 const plain = (v: string) => where(`name = '${v}'`);
 const double = (v: string) => where(`name = "${v}"`);
+// No space before a quoted name: the operator must not take its backtick.
+const tight = (v: string) => where(`\`id\`=\`id\` AND name='${v}'`);
 const commented = (comment: string) =>
   `SELECT id FROM users WHERE email = 'a' ${comment} AND id = 1`;
 const alias = (v: string) => `SELECT id AS \`${v}\` FROM users WHERE email = 'a'`;
@@ -29,6 +31,7 @@ const NAME = {
 
 export const MYSQL_CONTEXTS: readonly QueryContext[] = [
   { id: 'string', template: plain, baselines: TEXT },
+  { id: 'string-after-name', template: tight, baselines: TEXT },
   { id: 'double-string', template: double, baselines: TEXT },
   { id: 'like', template: (v) => where(`name LIKE '%${v}%'`), baselines: TEXT },
   { id: 'number', template: (v) => where(`id = ${v}`), baselines: NUMBERS },
