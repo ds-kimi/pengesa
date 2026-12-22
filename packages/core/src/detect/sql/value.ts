@@ -1,4 +1,4 @@
-import { type Budget, newBudget, offsetsOf } from '../match.ts';
+import { type Budget, newBudget, offsetsOf } from '../occurrences/offsets.ts';
 import { structureChange } from './structure/occurrence.ts';
 import type { Token } from './token.ts';
 
@@ -9,13 +9,13 @@ interface Occurrence {
   reason: string | undefined;
 }
 
-/** Bounds of an occurrence without its leading and trailing whitespace. */
-function trimmed(sql: string, from: number, length: number): [number, number] {
-  let start = from;
-  let end = from + length;
-  while (start < end && /\s/.test(sql[start] as string)) start++;
-  while (end > start && /\s/.test(sql[end - 1] as string)) end--;
-  return [start, end];
+/** Length of the whitespace at the start and at the end of `text`. */
+function blanksOf(text: string): [number, number] {
+  let start = 0;
+  let end = text.length;
+  while (start < end && /\s/.test(text[start] as string)) start++;
+  while (end > start && /\s/.test(text[end - 1] as string)) end--;
+  return [start, text.length - end];
 }
 
 function occurrences(
@@ -24,8 +24,10 @@ function occurrences(
   text: string,
   budget: Budget,
 ): Occurrence[] {
+  const [before, after] = blanksOf(text);
   return offsetsOf(sql, text, budget).map((from) => {
-    const [start, end] = trimmed(sql, from, text.length);
+    const start = from + before;
+    const end = from + text.length - after;
     return { start, end, reason: structureChange(sql, tokens, start, end) };
   });
 }

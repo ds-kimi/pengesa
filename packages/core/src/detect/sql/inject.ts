@@ -1,5 +1,5 @@
 import type { Candidate } from '../candidates.ts';
-import { newBudget } from '../match.ts';
+import { newBudget } from '../occurrences/offsets.ts';
 import { tokenizeMysql } from './mysql/tokenize.ts';
 import { tokenizePostgres } from './postgres/tokenize.ts';
 import { tokenizeSqlite } from './sqlite/tokenize.ts';

@@ -3,7 +3,7 @@ export { jsonLeaves } from './base64/unpack.ts';
 export { buildCandidates, type Candidate, MAX_CANDIDATES, pathSegments } from './candidates.ts';
 export * from './code/index.ts';
 export * from './jndi/index.ts';
-export { firstMatch, isInert, offsetsOf, type SinkMatch } from './match.ts';
+export { firstMatch, isInert, type SinkMatch } from './match.ts';
 export * from './nosql/index.ts';
 export * from './path/index.ts';
 export * from './proto/index.ts';
