@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { modulesNamed, wordsRefused } from './words.ts';
 
@@ -10,10 +10,23 @@ export function spellings(spec: string): string[] {
   return [...ENDINGS.map((ending) => spec + ending), ...(written === spec ? [] : [written])];
 }
 
+/** Characters that make Node, for which an import is an address, open another file than the one of that name. */
+const ADDRESS = /[%?#\\]/;
+const CASES = /\.cases\.\w+$/;
+
+/** The file `spec` names, with links followed as Node does: what it imports starts from there. */
 function fileNamed(from: string, spec: string): string | undefined {
-  return spellings(resolve(dirname(from), spec)).find(
+  if (!/^\.\.?\//.test(spec) || ADDRESS.test(spec)) return undefined;
+  const found = spellings(resolve(dirname(from), spec)).find(
     (path) => existsSync(path) && statSync(path).isFile(),
   );
+  return found && realpathSync(found);
+}
+
+/** What is wrong with a file of `folder` that imports `next`. */
+function importProblem(folder: string, path: string, next: string | undefined): string | undefined {
+  if (!next?.startsWith(join(folder, sep))) return 'only pengesa and files next to it are allowed';
+  return CASES.test(next) && !CASES.test(path) ? 'a detector may not read cases' : undefined;
 }
 
 /**
@@ -22,21 +35,25 @@ function fileNamed(from: string, spec: string): string | undefined {
  * are read in turn. Nothing is run.
  */
 export function sourceProblems(root: string, folder: string, file: string): string[] {
-  const queue = new Set([file]);
+  const real = realpathSync(folder);
+  const first = realpathSync(file);
+  if (!first.startsWith(join(real, sep)))
+    return [`${relative(root, file)} is a link out of its folder`];
+  const queue = new Set([first]);
   const problems: string[] = [];
   for (const path of queue) {
-    const name = relative(root, path).split(sep).join('/');
+    const name = relative(root, join(folder, relative(real, path)))
+      .split(sep)
+      .join('/');
     if (path.endsWith('.json')) continue;
     const { source, problems: found } = wordsRefused(name, readFileSync(path, 'utf8'));
     problems.push(...found);
     for (const { spec, line } of modulesNamed(source)) {
       if (spec === 'pengesa') continue;
-      const next = /^\.\.?\//.test(spec) ? fileNamed(path, spec) : undefined;
-      if (next?.startsWith(join(folder, sep))) queue.add(next);
-      else
-        problems.push(
-          `${name}:${line}: imports "${spec}"; only pengesa and files next to it are allowed`,
-        );
+      const next = fileNamed(path, spec);
+      const problem = importProblem(real, path, next);
+      if (problem) problems.push(`${name}:${line}: imports "${spec}"; ${problem}`);
+      else if (next) queue.add(next);
     }
   }
   return problems;
