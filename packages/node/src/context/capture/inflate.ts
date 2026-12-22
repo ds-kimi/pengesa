@@ -1,4 +1,4 @@
-import { brotliDecompressSync, constants, gunzipSync, inflateSync } from 'node:zlib';
+import zlib, { brotliDecompressSync, constants, gunzipSync, inflateSync } from 'node:zlib';
 
 // Body parsers (Express `body-parser`, Fastify plugins) inflate a request
 // body that says `Content-Encoding: gzip` before the application sees it. A
@@ -22,6 +22,13 @@ const DECODERS: Record<string, Decoder> = {
     }),
 };
 DECODERS['x-gzip'] = DECODERS.gzip as Decoder;
+// body-parser 2 inflates it where Node does, from 22.15 on; no import by name before that.
+if (typeof zlib.zstdDecompressSync === 'function')
+  DECODERS.zstd = (raw, max) =>
+    zlib.zstdDecompressSync(raw, {
+      finishFlush: constants.ZSTD_e_flush,
+      maxOutputLength: max,
+    });
 
 /**
  * The body as the application reads it once `Content-Encoding` is undone.

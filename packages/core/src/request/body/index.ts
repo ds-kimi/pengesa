@@ -1,21 +1,21 @@
 import { web } from '../../web.ts';
-import { mediaType, startsJson } from './content-type.ts';
+import { isMultipart, mediaTypes, startsJson } from './content-type.ts';
 import { graphqlValues, isGraphqlField } from './parse/graphql.ts';
 import { flattenJson } from './parse/json.ts';
 import { multipartForms } from './parse/multipart/index.ts';
 import { nameParts, parseUrlEncoded } from './parse/urlencoded.ts';
 import { xmlValues } from './parse/xml/index.ts';
 import { byteText } from './text/bytes.ts';
-import { charsetOf } from './text/charset.ts';
+import { charsetsOf } from './text/charset.ts';
 import { MAX_FIELDS, type UserValue } from './types.ts';
 
-export { headerParam, isTextual, mediaType } from './content-type.ts';
+export { isMultipart, isTextual, mediaType, mediaTypes } from './content-type.ts';
 export { graphqlValues, isGraphqlField } from './parse/graphql.ts';
 export { flattenJson } from './parse/json.ts';
 export { parseMultipart } from './parse/multipart/index.ts';
 export { nameParts, parseUrlEncoded } from './parse/urlencoded.ts';
 export { xmlValues } from './parse/xml/index.ts';
-export { charsetForms, charsetOf, decodeBody } from './text/charset.ts';
+export { charsetForms, charsetsOf, decodeBody } from './text/charset.ts';
 export { sniffText } from './text/sniff.ts';
 export { MAX_FIELDS, MAX_HEAD_FIELDS, type UserValue, type ValueSource } from './types.ts';
 
@@ -74,28 +74,28 @@ function untyped(body: string, out: UserValue[]): void {
   if (body.includes('=')) pairs(parseUrlEncoded(body), out);
 }
 
+/** The fields of a body sent as a form, in both ways when the type names both. */
+function form(body: string, contentType: string, bytes: Uint8Array | undefined): UserValue[] {
+  const out: UserValue[] = [];
+  if (mediaTypes(contentType).includes(URL_ENCODED))
+    pairs(parseUrlEncoded(body, MAX_FIELDS, charsetsOf(contentType)), out);
+  if (isMultipart(contentType))
+    pairs(multipartForms(byteText(bytes ?? utf8.encode(body)), contentType), out);
+  return out;
+}
+
 /**
  * Turns a body into user values according to its content type. A body that
  * does not parse as its declared type is read as one without a type.
  * `bytes` is the same body as it was sent, for multipart.
  */
 export function bodyValues(body: string, contentType: string, bytes?: Uint8Array): UserValue[] {
-  const type = mediaType(contentType);
-  const out: UserValue[] = [];
-  if (type === 'application/json' || type.endsWith('+json')) {
-    if (json(body, out)) return out;
-  } else if (type === URL_ENCODED || type.startsWith('multipart/')) {
-    const form = type === URL_ENCODED;
-    pairs(
-      form
-        ? parseUrlEncoded(body, MAX_FIELDS, charsetOf(contentType))
-        : multipartForms(byteText(bytes ?? utf8.encode(body)), contentType),
-      out,
-    );
-    // `request.json()` reads JSON under any type, and no form starts like JSON or XML.
-    if (startsJson(body) || /^\s*</.test(body) || !out.length) untyped(body, out);
+  const [type = '', ...others] = mediaTypes(contentType);
+  const out = form(body, contentType, bytes);
+  // `request.json()` reads JSON under any type, and no form starts like JSON or XML.
+  if (out.length && !others.length && !startsJson(body) && !/^\s*</.test(body)) return out;
+  if (!out.length && (type === 'application/json' || type.endsWith('+json')) && json(body, out))
     return out;
-  }
   untyped(body, out);
   return out;
 }

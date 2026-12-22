@@ -122,6 +122,8 @@ describe('cve.2025-55182', () => {
     expect(matches(cveRules(), large)).toEqual([]);
     const upload = { ...large, headers: { 'content-type': 'application/octet-stream' } };
     expect(matches(cveRules({ next: '15.1.0' }), upload)).toEqual([]);
+    const form = { ...large, headers: { 'content-type': 'multipart/form-data; boundary=b' } };
+    expect(matches(cveRules({ next: '15.1.0' }), form)).toEqual(['cve.2025-55182']);
   });
 });
 

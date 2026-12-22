@@ -1,4 +1,9 @@
-import { mediaType, parseMultipart, parseUrlEncoded } from '../../request/body/index.ts';
+import {
+  isMultipart,
+  mediaTypes,
+  parseMultipart,
+  parseUrlEncoded,
+} from '../../request/body/index.ts';
 import type { NormalizedRequest } from '../../request/types.ts';
 
 type Pairs = ReadonlyArray<readonly [string, string]>;
@@ -25,11 +30,11 @@ function parseJson(body: string): unknown {
 
 /** Every way a handler could read `body`: as the form it says it is, and as JSON. */
 function readings(body: string, contentType: string): unknown[] {
-  const type = mediaType(contentType);
-  const json = parseJson(body);
-  if (type.startsWith('multipart/')) return [byName(parseMultipart(body, contentType)), json];
-  if (type === 'application/x-www-form-urlencoded') return [byName(parseUrlEncoded(body)), json];
-  return [json];
+  const out = [parseJson(body)];
+  if (mediaTypes(contentType).includes('application/x-www-form-urlencoded'))
+    out.unshift(byName(parseUrlEncoded(body)));
+  if (isMultipart(contentType)) out.unshift(byName(parseMultipart(body, contentType)));
+  return out;
 }
 
 /** One object with the fields of all of them; a field they disagree on holds a list. */

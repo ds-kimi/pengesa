@@ -1,5 +1,4 @@
 const TEXTUAL = new Set([
-  '',
   'application/json',
   'application/x-www-form-urlencoded',
   'application/xml',
@@ -12,18 +11,25 @@ export function mediaType(contentType: string): string {
   return contentType.split(';')[0]?.trim().toLowerCase() ?? '';
 }
 
-/** Content types whose body is read and inspected. Others are left alone. */
-export function isTextual(contentType: string): boolean {
-  const type = mediaType(contentType);
-  return TEXTUAL.has(type) || /^(?:text|multipart)\//.test(type) || /\+(?:json|xml)$/.test(type);
+/**
+ * Every type of a header that lists several. `request.formData()` goes by
+ * the last one, body parsers by the first, and the client writes the list.
+ */
+export function mediaTypes(contentType: string): string[] {
+  return contentType.split(',').map(mediaType);
 }
 
-/** Reads a parameter such as `boundary` or `filename` from a header value. */
-export function headerParam(header: string, name: string): string | undefined {
-  const re = new RegExp(`(?:^|;)\\s*${name}\\s*=\\s*(?:"([^"]*)"|([^;]*))`, 'i');
-  const m = re.exec(header);
-  if (!m) return undefined;
-  return (m[1] ?? m[2] ?? '').trim();
+/** True when some parser takes the body for multipart: formidable looks for the word anywhere. */
+export function isMultipart(contentType: string): boolean {
+  return /multipart/i.test(contentType);
+}
+
+/** Content types whose body is read and inspected. Others are left alone. */
+export function isTextual(contentType: string): boolean {
+  if (!mediaType(contentType) || isMultipart(contentType)) return true;
+  return mediaTypes(contentType).some(
+    (type) => TEXTUAL.has(type) || type.startsWith('text/') || /\+(?:json|xml)$/.test(type),
+  );
 }
 
 /** True for the start of an object, a list or a text, after any blanks. */

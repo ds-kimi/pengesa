@@ -1,6 +1,8 @@
 import { web } from '../../../web.ts';
 
 const SHIFTED = /\+([A-Za-z0-9+/]*)-?/g;
+/** The form IMAP has for folder names, which iconv decodes as well: `&` shifts, `,` is `/`. */
+const IMAP = /&([A-Za-z0-9+,]*)-?/g;
 
 /** Base64 of UTF-16BE code units, as text; undefined when it is not that. */
 function unshift(base64: string): string | undefined {
@@ -21,8 +23,8 @@ function unshift(base64: string): string | undefined {
  * writes every quote of a payload in letters and digits. `text` holds one
  * character per byte.
  */
-export function utf7Decode(text: string): string {
-  return text.replace(SHIFTED, (all, base64: string) =>
-    base64 === '' ? '+' : (unshift(base64) ?? all),
+export function utf7Decode(text: string, imap = false): string {
+  return text.replace(imap ? IMAP : SHIFTED, (all: string, base64: string) =>
+    base64 === '' ? (all[0] as string) : (unshift(base64.replace(/,/g, '/')) ?? all),
   );
 }
