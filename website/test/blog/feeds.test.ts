@@ -80,6 +80,10 @@ test('posts know what is around them', () => {
   );
   const { newer, older } = neighboursIn(posts, latest);
   assert.deepEqual([newer, older?.slug], [undefined, 'other']);
+  // A draft is read again when its page is drawn: the same post, in another object.
+  const again = { ...latest };
+  assert.ok(!relatedTo(again, posts).includes(latest));
+  assert.equal(neighboursIn(posts, again).older?.slug, 'other');
   assert.equal(
     readingMinutes(`${'word '.repeat(660)}\n\`\`\`js\n${'code '.repeat(900)}\n\`\`\`\n`),
     3,

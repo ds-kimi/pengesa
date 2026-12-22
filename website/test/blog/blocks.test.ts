@@ -103,3 +103,14 @@ test('of a console, only what was typed is copied', () => {
     ['comment', 'word', undefined],
   );
 });
+
+test('as Markdown, what a block holds is not indented any more', () => {
+  const text = '<Checklist title="a">\n  <Task>One</Task>\n  <Task>Two</Task>\n</Checklist>';
+  const tabs =
+    '<Tabs about="a">\n  <Tab title="b">\n    - x\n      - y\n    - z\n  </Tab>\n</Tabs>';
+  const read = readPost(postText({}, `${text}\n\n${tabs}\n`), 'post');
+  assert.ok(read.post);
+  const plain = postSource(read.post);
+  assert.match(plain, /^- \[ \] One\n- \[ \] Two$/m);
+  assert.match(plain, /^- x\n {2}- y\n- z$/m);
+});

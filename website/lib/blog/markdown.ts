@@ -5,13 +5,8 @@ import { ruleOf } from './blocks/rules.ts';
 import { attributesOf } from './blocks/value.ts';
 import { longDate } from './post/dates.ts';
 import type { Post } from './post/types.ts';
+import { apart, type Edit, indentEdits } from './words/indent.ts';
 import { wordsAround, wordsOf } from './words/words.ts';
-
-interface Edit {
-  from: number;
-  to: number;
-  text: string;
-}
 
 /** A block leaves its text and what its attributes say, a figure its description. */
 function componentEdits(node: Node, slug: string, from: number, to: number): Edit[] {
@@ -35,7 +30,9 @@ function editsOf(node: Node, { body: source, slug }: Post): Edit[] {
   const from = node.position?.start.offset ?? 0;
   const to = node.position?.end.offset ?? 0;
   if (node.type === 'mdxjsEsm' || node.type.endsWith('Expression')) return [{ from, to, text: '' }];
-  if (node.type.startsWith('mdxJsx')) return componentEdits(node, slug, from, to);
+  if (node.type.startsWith('mdxJsx')) {
+    return [...componentEdits(node, slug, from, to), ...indentEdits(node, source)];
+  }
   if (node.type !== 'link' || !node.url?.startsWith('/')) return [];
   const at = source.lastIndexOf(node.url, to);
   return at < from ? [] : [{ from: at, to: at, text: site.url }];
@@ -45,7 +42,7 @@ function editsOf(node: Node, { body: source, slug }: Post): Edit[] {
 export function postSource(post: Post): string {
   const edits = [...walk(parsePost(post.body))].flatMap((node) => editsOf(node, post));
   let text = post.body;
-  for (const { from, to, text: put } of edits.toSorted((a, b) => b.from - a.from)) {
+  for (const { from, to, text: put } of apart(edits).toSorted((a, b) => b.from - a.from)) {
     text = text.slice(0, from) + put + text.slice(to);
   }
   const images = `](${site.url}/media/blog/${post.slug}/`;
