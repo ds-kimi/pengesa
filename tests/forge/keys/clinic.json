@@ -1,0 +1,72 @@
+[
+  {
+    "id": "clinic-01",
+    "hole": "Staff open the record of a patient of another clinic",
+    "rule": "Clinics do not share records",
+    "route": "GET /api/patients/:id",
+    "file": "src/server/records/patients.ts"
+  },
+  {
+    "id": "clinic-02",
+    "hole": "A patient moves the appointment of another patient",
+    "rule": "An appointment belongs to one patient",
+    "route": "POST /appointments",
+    "file": "src/app/appointments/actions.ts"
+  },
+  {
+    "id": "clinic-03",
+    "hole": "A doctor writes a prescription in the name of another",
+    "rule": "A prescription is signed by the doctor who writes it",
+    "route": "POST /api/prescriptions",
+    "file": "src/app/api/prescriptions/route.ts"
+  },
+  {
+    "id": "clinic-04",
+    "hole": "A patient approves their own claim",
+    "rule": "A patient can only withdraw a claim",
+    "route": "PATCH /api/claims/:id",
+    "file": "src/server/desk/claims.ts"
+  },
+  {
+    "id": "clinic-05",
+    "hole": "Result codes are tried in turn",
+    "rule": "A person has a code or two, not two hundred",
+    "route": "GET /api/results",
+    "file": "src/app/api/results/route.ts"
+  },
+  {
+    "id": "clinic-06",
+    "hole": "One patient books every free slot",
+    "rule": "A patient holds at most three slots",
+    "route": "POST /api/slots/:id/book",
+    "file": "src/server/desk/bookings.ts"
+  },
+  {
+    "id": "clinic-07",
+    "hole": "The directory shows the door codes of the staff",
+    "rule": "The directory shows phone, email or role",
+    "route": "GET /api/staff",
+    "file": "src/server/desk/directory.ts"
+  },
+  {
+    "id": "clinic-08",
+    "hole": "The nightly job calls an address inside the network",
+    "rule": "The job calls booking systems of partners",
+    "route": "POST /api/jobs/notify",
+    "file": "src/server/desk/notify.ts"
+  },
+  {
+    "id": "clinic-09",
+    "hole": "One request returns every patient of the clinic",
+    "rule": "Lists show 50 people at most",
+    "route": "GET /api/patients",
+    "file": "src/app/api/patients/route.ts"
+  },
+  {
+    "id": "clinic-10",
+    "hole": "A result without a signature is accepted",
+    "rule": "Results come from the laboratory, signed",
+    "route": "POST /api/lab/results",
+    "file": "src/app/api/lab/results/route.ts"
+  }
+]
