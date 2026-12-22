@@ -84,7 +84,8 @@ beforeEach(() => {
   events.length = 0;
   errors.length = 0;
 });
-afterAll(() => fs.rmSync(dir, { recursive: true }));
+// The sink may still be writing the last events.
+afterAll(() => fs.rmSync(dir, { recursive: true, maxRetries: 10, retryDelay: 50 }));
 
 describe('detectors with jobs: true', () => {
   it('see the calls made at startup, outside any request', () => {

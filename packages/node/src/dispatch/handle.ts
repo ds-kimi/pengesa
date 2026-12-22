@@ -5,6 +5,7 @@ import { getRuntime } from '../runtime/runtime.ts';
 import { noteRequest, watchRoute } from '../runtime/traffic.ts';
 import { compatContext } from './layer/compat.ts';
 import { captureBody, inspectThenEmit } from './layer/inspect.ts';
+import { tellLeft } from './layer/leave.ts';
 import { type BlockCause, respondBlocked } from './respond.ts';
 
 /**
@@ -41,5 +42,6 @@ export function handleRequest(
   }
   if (shared) return runWithContext(shared, emit);
   if (!runtime || !context) return emit();
-  return inspectThenEmit(runtime, context, emit, respond, onBlocked);
+  const handOver = runtime.inspectsRequests ? tellLeft([req, res], emit) : emit;
+  return inspectThenEmit(runtime, context, handOver, respond, onBlocked);
 }

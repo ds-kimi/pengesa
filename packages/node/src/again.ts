@@ -68,8 +68,9 @@ export function warnDifferent(
   try {
     const slots = state().slots;
     const ignored = ignoredKeys(runtime, config);
-    if (options.detectors?.length && !runtime.detectors) ignored.push('detectors');
     const first = givenOptions();
+    const known = new Set(first?.detectors?.map(({ id }) => id));
+    if (options.detectors?.some(({ id }) => !known.has(id))) ignored.push('detectors');
     if (first) ignored.push(...KEPT.filter((key) => options[key] && first[key] === undefined));
     if (!ignored.length || slots.has(WARNED)) return runtime;
     slots.set(WARNED, true);

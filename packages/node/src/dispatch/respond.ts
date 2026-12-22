@@ -47,7 +47,8 @@ export function respondBlocked(context: RequestContext, cause?: BlockCause): boo
   res.statusCode = answer.status;
   res.setHeader('content-type', answer.contentType);
   res.setHeader('cache-control', 'no-store');
-  res.setHeader('connection', 'close');
+  // HTTP/2 has no such header, and Node warns about it on the console.
+  if (!('stream' in res)) res.setHeader('connection', 'close');
   for (const [name, value] of Object.entries(answer.headers ?? {})) res.setHeader(name, value);
   res.end(answer.body);
   makeInert(res);
