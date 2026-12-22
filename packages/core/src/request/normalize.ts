@@ -6,6 +6,7 @@ import {
   graphqlValues,
   isGraphqlField,
   isTextual,
+  keepsAscii,
   nameParts,
   parseUrlEncoded,
   sniffText,
@@ -49,9 +50,11 @@ function readBody(
     return body === '' ? { unread: false } : { text: body, unread: false };
   if (!body.length) return { unread: false };
   const charsets = charsetsOf(contentType);
-  // A parser told to take every type still decodes the charset it is given.
-  if (!isTextual(contentType) && !charsets.length) return { text: sniffText(body), unread: false };
-  const text = decodeBody(body, contentType);
+  // A parser told to take every type still decodes the charset it is given. An
+  // upload sent as `image/png; charset=binary` is no text all the same.
+  const isText = isTextual(contentType) || !charsets.every(keepsAscii);
+  const text = isText ? decodeBody(body, contentType) : sniffText(body);
+  if (!isText && text === undefined) return { unread: false };
   return {
     text,
     others: charsetForms(body, charsets).filter((form) => form !== text),
