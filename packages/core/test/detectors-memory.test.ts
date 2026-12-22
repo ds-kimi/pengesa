@@ -52,6 +52,15 @@ describe('the memory of a detector', () => {
     for (let i = 0; i < MAX_OWN_ENTRIES; i++) expect(eve.hit(`n${i}`, 1000)).toBe(1);
   });
 
+  it('keeps apart what jobs and clients without an address start', () => {
+    const memory = createMemory(() => 0);
+    // Not one client: it would share its counts with everybody else who has no name.
+    const counts = Array.from({ length: 2 * MAX_OWN_ENTRIES }, (_, i) =>
+      memory.of(undefined).everyone.hit(`order ${i}`, 1000),
+    );
+    expect(Math.max(...counts)).toBe(1);
+  });
+
   it('tells long values apart by their end', () => {
     const scope = createMemory(() => 0).of('a');
     const zeros = '0'.repeat(300);

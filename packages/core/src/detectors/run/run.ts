@@ -48,6 +48,12 @@ function answerOf(raw: unknown): DetectorMatch | undefined {
   return answer as DetectorMatch;
 }
 
+/** What the counts of a subject go by; nothing for a job without a user, or an address nobody knows. */
+function clientOf({ ip, user }: Subject): string | undefined {
+  if (user !== undefined) return `user ${user}`;
+  return ip === undefined ? undefined : `ip ${clientKey(ip)}`;
+}
+
 function check<K extends DetectorKind>(
   compiled: Compiled,
   call: DetectorCalls[K],
@@ -65,7 +71,7 @@ function check<K extends DetectorKind>(
         request: job ? undefined : requestView(request, ip, params),
         user,
         tenant,
-        memory: memory.of(user === undefined ? `ip ${ip && clientKey(ip)}` : `user ${user}`),
+        memory: memory.of(clientOf(subject)),
       }),
     );
     faults.passed();

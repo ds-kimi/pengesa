@@ -37,6 +37,9 @@ export const MAX_ALL_VALUES = 200_000;
  */
 export const MAX_OWN_ENTRIES = 5_000;
 
+/** Stands for the clients nobody can name. They are many, so they have no share: it would run out for all. */
+export const NOBODY = ':';
+
 export function createEntries(): Entries {
   return { byKey: new Map(), made: new Map(), values: 0 };
 }
@@ -57,7 +60,8 @@ export function entryOf(entries: Entries, key: string, use: Use): Entry {
   forgetOver(entries, client, now);
   const own = entries.made.get(client) ?? new Set();
   const rest = `* ${client}`;
-  if (own.size >= MAX_OWN_ENTRIES && key !== rest) return entryOf(entries, rest, use);
+  const isFull = own.size >= MAX_OWN_ENTRIES && client !== NOBODY;
+  if (isFull && key !== rest) return entryOf(entries, rest, use);
   const entry = { until: now + windowMs, hits: 0, values: new Set<number>(), client };
   entries.byKey.set(key, entry);
   entries.made.set(client, own.add(key));
