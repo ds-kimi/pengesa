@@ -14,6 +14,7 @@ import type { RateLimitStore } from '../ratelimit/store.ts';
 import type { RequestLike } from '../request/types.ts';
 import { compileAllow } from '../rules/allow.ts';
 import type { Decision } from '../rules/decision.ts';
+import { unknownIds } from '../rules/ids/index.ts';
 import { checkRule, type Phase, type Rule } from '../rules/rule.ts';
 import { runtimeProblems } from '../rules/startup.ts';
 import { WaveTracker } from '../waves/tracker.ts';
@@ -57,6 +58,9 @@ export interface Engine {
   countFailure(request: RequestLike, user?: string): Promise<void>;
 }
 
+const LEVELS_IN_OPTIONS =
+  "Invalid pengesa options:\n  - rules, in the second argument, is a list of request rules. Settings by rule id, such as { 'sqli.sink': 'block' }, go in rules of the first argument";
+
 function buildInspector(
   config: ResolvedConfig,
   options: EngineOptions,
@@ -91,7 +95,11 @@ function buildInspector(
  * at startup; after that, `inspect` fails open.
  */
 export function createEngine(input: PengesaConfig = {}, options: EngineOptions = {}): Engine {
-  const config = resolveConfig(input, options.env);
+  const resolved = resolveConfig(input, options.env);
+  if (options.rules !== undefined && !Array.isArray(options.rules))
+    throw new PengesaError('PENGESA_CONFIG', LEVELS_IN_OPTIONS);
+  const warnings = [...resolved.warnings, ...unknownIds(resolved, options.rules ?? [])];
+  const config = { ...resolved, warnings };
   const onError = safely(
     options.onError ?? ((error: unknown) => web.console.error('[pengesa]', error)),
   );

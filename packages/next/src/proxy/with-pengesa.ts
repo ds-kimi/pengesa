@@ -3,6 +3,7 @@ import {
   createEngine,
   type EngineOptions,
   type PengesaConfig,
+  tellWarnings,
 } from '@pengesa/core';
 import { blockedFetchResponse } from '@pengesa/fetch';
 import { rulesFor, type Versions } from '@pengesa/rules';
@@ -44,6 +45,7 @@ export function createWithPengesa(inspected: () => boolean): WithPengesa {
   return (handler, config = {}, options = {}) => {
     const rules = options.rules ?? rulesFor(options.versions);
     const engine = createEngine(config, { ...options, rules });
+    tellWarnings(engine.config, rules);
     const inspect = inspectorOf(engine, options);
     return async (request, ...rest) => {
       if (!inspected()) {

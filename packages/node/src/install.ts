@@ -5,16 +5,18 @@ import {
   compileDetectors,
   createEngine,
   type EngineOptions,
+  notTold,
   type PengesaConfig,
   parseIp,
   safely,
   stdoutSink,
 } from '@pengesa/core';
-import { keepGiven, warnDifferent } from './again.ts';
+import { addRequestRules, keepGiven, warnDifferent } from './again.ts';
 import { quietSinks } from './detectors/quiet.ts';
 import { hookDispatch } from './dispatch/hook.ts';
 import { getRuntime, type Runtime, setRuntime } from './runtime/runtime.ts';
 import { keepStatus } from './runtime/status.ts';
+import { withWarnings } from './settings/options.ts';
 import { hookCode, hookEval } from './sinks/code/patch.ts';
 import { hookDrivers } from './sinks/db/auto.ts';
 import { hookFs } from './sinks/fs/patch.ts';
@@ -99,7 +101,8 @@ function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime 
   const failures = engine.config.rateLimits.some((limit) => limit.count === 'failures');
   return {
     engine,
-    config: engine.config,
+    config: withWarnings(engine.config, options),
+    requestRules: options.rules?.length ?? 0,
     sinks,
     detectors: compileDetectors(detectors, { config: engine.config, now, onError }),
     // A failures limit keyed by user still needs dispatch to watch the response.
@@ -116,19 +119,24 @@ function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime 
 /**
  * Installs pengesa in this Node process: the request layer in front of
  * every HTTP server and the hooks on the sinks. Call it once at startup. A
- * second call, also from a second bundled copy, returns the first installation
- * and reports what it wanted otherwise. Mode `off` hooks nothing. Throws only
+ * second call, also from a second bundled copy, returns the first installation,
+ * gives it request rules when it had none, and reports what it wanted otherwise. Mode `off` hooks nothing. Throws only
  * for an invalid configuration.
  */
 export function install(config: PengesaConfig = {}, options: InstallOptions = {}): Runtime {
   const existing = getRuntime();
-  if (existing) return warnDifferent(existing, config, options);
+  if (existing) {
+    addRequestRules(existing, options, createRuntime);
+    return warnDifferent(existing, config, options);
+  }
   const runtime = createRuntime(config, options);
   setRuntime(runtime);
-  keepGiven(config);
+  keepGiven(config, options);
   if (runtime.config.mode !== 'off') installHooks(runtime, options);
   keepStatus(runtime, config, options);
   const log = options.log ?? ((line: string) => console.log(line));
   if (log) log(startupLine(runtime));
+  // A guard of the same process, for Fetch or `proxy.ts`, does not repeat them.
+  notTold(runtime.config.warnings);
   return runtime;
 }

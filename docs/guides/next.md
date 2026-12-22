@@ -114,7 +114,8 @@ export const proxy = withPengesa(undefined, { mode: 'monitor' });
 export const config = { matcher: ['/((?!_next/static|_next/image).*)'] };
 ```
 
-That runs the request layer. For the sink layer, wrap route handlers in
+That runs the request layer, on the paths of `matcher` and no other: a path left out of
+it has no request layer on such a host, and nothing reports it. For the sink layer, wrap route handlers in
 `guardRoute` and actions in `guardAction`: they start the request context
 the sinks read, so a block at a sink is a 403 instead of a 500. A route
 that is not wrapped is not seen, and `doctor` counts its sink calls as

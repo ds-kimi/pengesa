@@ -36,7 +36,7 @@ export type HonoNodeOptions = HonoOptions & Omit<InstallOptions, keyof HonoOptio
  * passes the request on. When dispatch is not hooked it runs the request
  * layer itself and starts the context the sinks read. When pengesa was
  * already installed, by a preload file for example, that installation is
- * kept. Throws only for an invalid configuration.
+ * kept, and gets the request rules if it had none. Throws only for an invalid configuration.
  */
 export function pengesa(config: PengesaConfig = {}, options: HonoNodeOptions = {}): Middleware {
   const rules = options.rules ?? serverRules;

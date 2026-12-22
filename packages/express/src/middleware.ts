@@ -14,8 +14,8 @@ import type { Middleware } from './shapes.ts';
  * does the work itself when dispatch was not hooked (`hooks.dispatch:
  * false`, or a server that is not Node's): it runs the request layer and
  * starts the context the sinks read. When pengesa was already installed,
- * by a preload file for example, that installation is kept and `config`
- * is not read. Throws only for an invalid configuration.
+ * by a preload file for example, that installation is kept: it gets
+ * the request rules if it had none, and `config` is not read. Throws only for an invalid configuration.
  */
 export function pengesa(config: PengesaConfig = {}, options: InstallOptions = {}): Middleware {
   install(config, { ...options, rules: options.rules ?? serverRules });

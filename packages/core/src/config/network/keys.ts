@@ -1,5 +1,6 @@
-import type { AllowEntry } from '../types.ts';
+import type { AllowEntry, ResolvedConfig } from '../types.ts';
 
+const EVERY_PATH = /^\/?\*\*$/;
 const ALLOW_KEYS = ['path', 'ip', 'rules'];
 
 /**
@@ -17,4 +18,27 @@ export function allowKeyWarnings(allow: readonly AllowEntry[]): string[] {
           `allow[${i}] has an unknown key "${key}", which is ignored: the entry skips ${entry.rules ? `rules ${entry.rules.join(', ')}` : 'every rule'} ${entry.path === undefined ? 'on every path' : `on ${entry.path}`}.`,
       ),
   );
+}
+
+/**
+ * Warnings for `allow` entries that match every request: what they skip is
+ * off, whatever `mode` and `rules` say. An entry for one path is not warned
+ * about here, since a health check is a fair use; `doctor` shows it.
+ */
+export function allowAllWarnings({
+  allow,
+  rules,
+}: Pick<ResolvedConfig, 'allow' | 'rules'>): string[] {
+  return allow.flatMap((entry, i) => {
+    if (entry.ip !== undefined || !EVERY_PATH.test(entry.path ?? '**')) return [];
+    if (!entry.rules)
+      return [
+        `allow[${i}] skips every rule on every path: pengesa checks nothing. Name its rules.`,
+      ];
+    const lost = entry.rules.filter((id) => rules[id] === 'block');
+    if (!lost.length) return [];
+    return [
+      `allow[${i}] skips ${lost.join(', ')} on every path, although rules sets it to 'block': it never blocks. Give the entry a path.`,
+    ];
+  });
 }

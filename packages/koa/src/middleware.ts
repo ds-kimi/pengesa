@@ -40,7 +40,8 @@ function viaRequestLayer(ctx: KoaContext, next: Next): Promise<void> {
  * the sinks. The middleware turns a sink block into the 403 already sent
  * instead of a Koa error, and runs the request layer itself when dispatch
  * was not hooked. When pengesa was already installed, by a preload file for
- * example, that installation is kept and `config` is not read. Throws only
+ * example, that installation is kept: it gets the request rules if it had
+ * none, and `config` is not read. Throws only
  * for an invalid configuration.
  */
 export function pengesa(config: PengesaConfig = {}, options: InstallOptions = {}): Middleware {

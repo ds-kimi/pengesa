@@ -20,5 +20,6 @@ export * from './rules/index.ts';
 export { count, type HookRecord, type HookStatus, type SharedState, sharedState } from './state.ts';
 export * from './stores/index.ts';
 export * from './tenant/index.ts';
+export { notTold, tellWarnings } from './told.ts';
 export { STATE_KEY, VERSION } from './version.ts';
 export * from './waves/index.ts';

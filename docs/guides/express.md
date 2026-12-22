@@ -48,8 +48,9 @@ preload installs before any of your imports, so even a driver imported at
 the top of the entry file is hooked. Keep `pengesaErrors()`.
 
 `install` from `pengesa/node`, which that file calls, runs the sink layer and no
-request rule: a scanner that asks for `/.env` is not reported. To have both, let
-the file call the adapter:
+request rule: a scanner that asks for `/.env` is not reported, and `doctor` says
+so. With `app.use(pengesa())` in the app as well, the adapter adds its request
+rules to that installation. To have both from one file, let it call the adapter:
 
 ```js
 // pengesa.mjs
@@ -58,8 +59,9 @@ import { pengesa } from 'pengesa/express';
 pengesa({ mode: 'monitor' });
 ```
 
-If both a preload and `pengesa(config)` run, the first installation wins
-and the second config is not read.
+If both a preload and `pengesa(config)` run, the first installation wins: the
+second config is not read, and what it asked for otherwise is named once on
+stderr. Put the config in the preload file.
 
 ## Databases
 

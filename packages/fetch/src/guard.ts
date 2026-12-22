@@ -9,6 +9,7 @@ import {
   type ResolvedConfig,
   safely,
   stdoutSink,
+  tellWarnings,
 } from '@pengesa/core';
 import { serverRules } from '@pengesa/rules';
 import { type ClientAddress, createInspection } from './inbound/inspect.ts';
@@ -58,6 +59,7 @@ export function pengesa(config: PengesaConfig = {}, options: FetchOptions = {}):
   );
   const rules = options.rules ?? serverRules;
   const engine = createEngine(config, { ...options, sinks, onError, rules });
+  tellWarnings(engine.config, rules);
   const report = createReporter(engine.config, sinks, onError);
   const { inspect, normalized, read } = createInspection(engine, onError);
   const list = engine.config.outboundAllow;

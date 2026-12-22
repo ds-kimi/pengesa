@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cli, json, project } from '../packages/cli/test/support/project.ts';
-import { ENGINE_RULES, SINK_RULES } from '../packages/core/src/index.ts';
+import { ENGINE_RULES, RULE_IDS, SINK_RULES } from '../packages/core/src/index.ts';
 import { defaultRules, serverRules } from '../packages/rules/src/index.ts';
 import { anchors, blocks, namedFiles, ownLinks, pages, read, root } from './support/docs.ts';
 import { exportsOf } from './support/exports.ts';
@@ -89,6 +89,12 @@ describe('docs/reference/rules.md', () => {
     ];
     const all = new Set(known.map(({ id, level }) => `${id} ${level}`));
     expect(written.sort()).toEqual([...all].sort());
+  });
+
+  it('has the ids that a setting is checked against', () => {
+    const rules = [...Object.values(SINK_RULES), ...Object.values(ENGINE_RULES), ...defaultRules];
+    const ids = new Set([...rules, ...serverRules].map(({ id }) => id));
+    expect([...RULE_IDS].sort()).toEqual([...ids].sort());
   });
 });
 

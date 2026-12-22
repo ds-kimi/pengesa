@@ -19,6 +19,8 @@ export interface Runtime {
   readonly sinks: readonly EventSink[];
   /** The application's own checks; undefined when it has none. */
   readonly detectors: Detectors | undefined;
+  /** How many request rules run; none after `install()` alone, without an adapter. */
+  readonly requestRules: number;
   /** True when the request layer has something to decide at dispatch. */
   readonly inspectsRequests: boolean;
   /** True when a `count: 'failures'` limit needs finished responses counted. */
