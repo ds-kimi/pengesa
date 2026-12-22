@@ -1,6 +1,14 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+
+// Taken when this module loads, before `install()` hooks `fs`: the snapshot
+// must not pass through the `fs` hook, or the hook would count pengesa's own
+// write as a real call and report itself active. `writeFileSync` is not
+// used because Node implements it with a lookup of `fs.openSync`, which by
+// then is the hooked one.
+const { closeSync, mkdirSync, openSync, renameSync, unlinkSync, writeSync } = fs;
 
 /**
  * Where the snapshot of the application at `root` goes by default: the
@@ -23,4 +31,24 @@ export function statusTarget(option: string | false | undefined, root: string): 
   if (fromEnv) return fromEnv;
   const env = process.env.NODE_ENV;
   return env === 'production' || env === 'test' ? undefined : statusFileFor(root);
+}
+
+/**
+ * Puts `body` in place of `file` at once. The name it is written under first
+ * is new each time: every process of a cluster writes this file, and in a
+ * shared temporary folder a name known in advance could be a link that
+ * somebody left there, to a file of this user.
+ */
+export function replaceFile(file: string, body: string): void {
+  mkdirSync(join(file, '..'), { recursive: true });
+  const draft = `${file}.${randomUUID()}.tmp`;
+  const fd = openSync(draft, 'wx', 0o600);
+  try {
+    writeSync(fd, body);
+    closeSync(fd);
+    renameSync(draft, file);
+  } catch (error) {
+    unlinkSync(draft);
+    throw error;
+  }
 }
