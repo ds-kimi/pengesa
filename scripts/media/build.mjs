@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // `pnpm media`: rebuilds brand/ and docs/media/ from a real run of the demo
-// shop. Needs the demo built (`pnpm demo` does it, or this script runs its
-// prepare step when .next is missing), ffmpeg and curl on the PATH, and a
-// Chrome or the Playwright Chromium.
+// shop and of the app in docs/guides/forge.md. Needs the demo built
+// (`pnpm demo` does it, or this script runs its prepare step when .next is
+// missing), ffmpeg and curl on the PATH, and a Chrome or the Playwright
+// Chromium.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +17,8 @@ import { recordShop } from './demo/shop.mjs';
 import { encodeGif, encodeMp4 } from './encode/ffmpeg.mjs';
 import { renderFrames } from './encode/frames.mjs';
 import { fontCss } from './fonts.mjs';
+import { recordForge } from './forge/record.mjs';
+import { forgeStory } from './forge/story.mjs';
 import { heroPage } from './scenes/cards.mjs';
 import { LAYOUTS } from './scenes/layouts.mjs';
 import { story } from './scenes/story.mjs';
@@ -33,14 +36,20 @@ async function record() {
   return { off, block, init: recordInit(demo) };
 }
 
-async function film(browser, run, fonts, shots, name, layout) {
+async function film(browser, frames, name, layout) {
   const work = mkdtempSync(join(tmpdir(), 'pengesa-media-'));
   try {
-    const list = await renderFrames(browser, story(run, fonts, layout, shots), layout, work);
+    const list = await renderFrames(browser, frames, layout, work);
     encodeMp4(list, join(media, `${name}.mp4`));
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+}
+
+async function filmForge(browser, fonts) {
+  const frames = forgeStory(await recordForge(repo), fonts, LAYOUTS.wide);
+  await film(browser, frames, 'forge', LAYOUTS.wide);
+  encodeGif(join(media, 'forge.mp4'), join(media, 'forge.gif'), 800);
 }
 
 async function main() {
@@ -52,13 +61,14 @@ async function main() {
     const views = {
       wide: LAYOUTS.wide.dashboard,
       tall: LAYOUTS.tall.dashboard,
-      docs: { width: 1280, height: 1000, scale: 2, scroll: false },
+      docs: { width: 1280, height: 1200, scale: 2, scroll: false },
     };
     const shots = await recordDashboard(browser, demo, run.block.events, views);
     const fonts = fontCss();
-    await film(browser, run, fonts, shots.wide, 'demo', LAYOUTS.wide);
-    await film(browser, run, fonts, shots.tall, 'demo-vertical', LAYOUTS.tall);
+    await film(browser, story(run, fonts, LAYOUTS.wide, shots.wide), 'demo', LAYOUTS.wide);
+    await film(browser, story(run, fonts, LAYOUTS.tall, shots.tall), 'demo-vertical', LAYOUTS.tall);
     encodeGif(join(media, 'demo.mp4'), join(media, 'demo.gif'), 800);
+    await filmForge(browser, fonts);
     writeFileSync(
       join(media, 'hero.png'),
       await browser.render(heroPage(fonts, LAYOUTS.wide, run), 1280, 720),

@@ -140,6 +140,23 @@ What the others do that pengesa does not in v1: Arcjet's bot reputation and emai
 | OpenTelemetry export (Datadog AAP) | `otlpSink` |
 | Koa, `mysql`, `sqlite3`, libsql, Neon (Zen) | `pengesa/koa` and the four drivers |
 
+## Earlier work on checks made for one application
+
+Searched on 2026-12-22: papers, GitHub, npm and the open web, for tools that derive checks from an application's own code and enforce them while it runs. The parts of `pengesa forge` are not new. The papers below were read as abstracts, the projects as their README at the commit given.
+
+| Work | What it does | What pengesa shares with it, and what differs |
+|---|---|---|
+| [AMNESIA](https://doi.org/10.1145/1101908.1101935) (Halfond and Orso, ASE 2005) | Analyses a web application's code to build a model of the queries it can legitimately make, then checks each query against that model at run time, before the database sees it | The idea behind `onlyQueries`: a query whose shape the code does not hold is refused. AMNESIA builds the model by program analysis. In pengesa a person or an agent lists the queries, and a test proves the list |
+| [Blockaid](https://www.usenix.org/conference/osdi22/presentation/zhang) (Zhang and others, OSDI 2022) | A proxy that intercepts an application's SQL queries and their results, verifies each query against a data-access policy with SMT solvers, and blocks those that do not comply | The idea behind `ownedBy` and `tenant`: access rules enforced at the query. Blockaid proves compliance with a written policy. `ownedBy` only looks for the owner in the filter, which is weaker, and needs no solver or proxy |
+| [Ote](https://arxiv.org/abs/2411.11380) (Zhang and others, 2024) | Extracts the access-control policy hidden in a Ruby on Rails application by exploring its execution paths, for a person to check and then enforce | The same first step as `forge map`: get the rules out of the code, then have a person confirm them. The map lists ways in and calls, and extracts no policy |
+| [MINES](https://arxiv.org/abs/2512.06906) (Zhang and others, ICSE 2026) | A language model proposes invariants between a web API and its database tables, normal logs reject the wrong ones, and the rest become Python code that verifies the logs | The closest in method: a model proposes, evidence decides, plain code runs. MINES finds anomalies in logs. A detector runs in the application, before the call |
+| [semgrep-rule-compiler](https://github.com/compiled-ai-labs/semgrep-rule-compiler/tree/832fd38ae6ebbc31f8d9cb79396555f9c7d1d428) (Apache-2.0) | A model turns a written standard into a Semgrep rule, kept only if it flags the bad example and passes the good one | The same gate as `forge check`, for static analysis |
+| [semgrep-rule-creator](https://github.com/trailofbits/skills/tree/c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5/plugins/semgrep-rule-creator) (Trail of Bits) | A skill for coding agents that writes Semgrep rules together with their tests | The same way to ship it, a skill, for static analysis |
+
+Aikido Zen also has an opt-in protection against IDOR, compared with `tenant` in the table above.
+
+What was not found: an open-source tool for Node in which checks written for one application, by hand or by an agent, have to pass a proof and then run inside that application at the query, the command, the file or the connection. That is what one day of searching shows. It is not a claim to be the first, and the project does not make one.
+
 ## External payload sets and their licences
 
 Used as test input (D18). Checked 2026-12-19.

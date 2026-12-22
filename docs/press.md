@@ -38,15 +38,22 @@ configures.
   CVEs, scanner probes, protocol abuse, rate limits. Generic injection
   patterns are only flagged here.
 - *Sink layer* (Node). Hooks the dangerous calls: database drivers (`pg`,
-  `postgres`, `mysql2`, `better-sqlite3`, `node:sqlite`, `mongodb`),
+  `postgres`, `mysql2`, `mysql`, `better-sqlite3`, `sqlite3`, `node:sqlite`,
+  `@libsql/client`, `@neondatabase/serverless`, `mongodb`),
   `child_process`, `fs`, outbound connections. It blocks when a value from
   the current request appears in the call **and changes its structure**:
   closes a quoted string, adds a shell operator, walks out with `../`,
   resolves to a private address.
 - *Developer layer.* Small guards for server actions and routes.
 
+**Rules of one app.** `pengesa forge` lists the ways into an app and the
+dangerous calls each may reach, and runs the proof of the checks written for
+that app alone, by hand or by a coding agent: what each must catch, and what
+it must let through. Detectors start in monitor mode, like the rest. The idea
+has earlier work behind it, listed in [`research.md`](research.md#earlier-work-on-checks-made-for-one-application).
+
 **Frameworks.** Next.js 15 and 16 (App Router, Node and Edge runtimes),
-Express, Fastify, Hono, and a generic Fetch entry. Node 22, 24 and 26.
+Express, Fastify, Hono, Koa, and a generic Fetch entry. Node 22, 24 and 26.
 
 **Safe defaults.** Starts in monitor mode: it reports and blocks nothing
 until the user switches to block. Fails open: an internal error lets the
@@ -54,11 +61,14 @@ request through. `PENGESA_MODE=off` turns it off without a code change.
 
 **Command line.** `pengesa init` (sets it up), `doctor` (what is hooked and
 what has seen a real call), `replay` (what recorded traffic would have
-triggered), `dashboard` (a local page), `report` (a Markdown summary).
+triggered), `dashboard` (a local page), `report` (a Markdown summary), `forge` (the
+map and the proofs). All of them in [`reference/cli.md`](reference/cli.md).
 
 ### Measured
 
-All measured on 2026-12-19, Apple M5, Node 26.
+Measured on 2026-12-19, Apple M5, Node 26, except the forge lines, measured on
+2026-12-22. Quote the forge number with both halves and its conditions: two
+small apps written for this project, one run each, one model.
 
 | Fact | Number | Source |
 |---|---|---|
@@ -66,20 +76,23 @@ All measured on 2026-12-19, Apple M5, Node 26.
 | Of those, injections the engine saw and the check missed (more than one token) | **0** in all three | same |
 | Reports where the application had escaped the value correctly | 0 of 520,609 | same |
 | Real applications run in block mode with every sink rule (hackathon-starter, Umami, Payload) | 1,186 requests, **0 blocked**, 0 answers different from pengesa off | [`benchmarks.md`](benchmarks.md), "Does it block legitimate traffic?" |
-| Bypass attempts on the finished product (round 5) | 103: 48 caught, 48 fixed, 7 documented limits | [`bypass-log.md`](bypass-log.md), round 5 |
+| Bypass attempts on the finished product (round 5) | 103: 48 caught, 48 got through and were fixed, 7 got through and are documented limits | [`bypass-log.md`](bypass-log.md), round 5 |
 | Request layer, GET with a query, a cookie and a referer | 0.031 ms mean, 0.037 ms p99 | [`benchmarks.md`](benchmarks.md), "What does it cost?" |
 | Added to a parameterised `better-sqlite3` `prepare` | 0.0014 ms | same |
 | Start-up on Node, import and install every hook | 36 ms | same |
 | Edge bundle, minified and gzipped | 19.1 to 19.5 kB | same |
 | Demo shop, 11 attacks | all exploited with pengesa off, all blocked in block mode, normal traffic 5/5 with 0 events | [`examples/demo`](../examples/demo/README.md), `pnpm demo` |
+| Detectors written by coding agents for an app kept aside until the end | **6 of 10** planted attacks stopped, 10 of 10 normal visits served; the built-in rules stop 0 of 10 | [`forge-results.md`](forge-results.md) |
+| Such detectors on a part of Umami, normal use | 717 requests, 0 refused | same |
 
 ### What it does not do
 
 From [`limits.md`](limits.md), "Out of scope", and
 [`design.md`](design.md), D17:
 
-- Broken access control, IDOR and business-logic abuse: a well-formed query
-  for someone else's row looks like any other query.
+- Broken access control, IDOR and business-logic abuse, without a detector
+  written for the app: a well-formed query for someone else's row looks like
+  any other query. With detectors, part of it: see the measured line above.
 - Volumetric DDoS. The rate limiter runs inside the process it protects.
 - Output encoding for stored XSS, security headers and CSP, bot detection
   and CAPTCHA, IP reputation feeds.
@@ -101,6 +114,12 @@ Next.js app. It hooks the database, shell, file and network calls, and
 blocks one only when a value from the request changes what the call does.
 No account, no external service. Monitor mode first, then block.
 
+**Forge (under `forge.gif`).**
+The query is parameterised, and Ann still reads Bob's invoice. `npx pengesa
+forge map` shows where to look, a few lines say the rule only this app has, and
+`forge check` keeps the check only once its cases prove it. With it set to
+block, a query that names no owner never runs. The fix stays in the code.
+
 **Long (a description under a video).**
 This is a real run of pengesa on a deliberately vulnerable Next.js shop.
 With pengesa off, a SQL injection in the search box returns two users'
@@ -118,6 +137,8 @@ Fastify and Hono, has zero runtime dependencies and is Apache-2.0.
 | [`media/demo.gif`](media/demo.gif) | 28 s loop, 800 px: attack works, init, attack blocked, dashboard |
 | [`media/demo.mp4`](media/demo.mp4) | The same, 1280x720 |
 | [`media/demo-vertical.mp4`](media/demo-vertical.mp4) | The same, 1080x1920, for reels and shorts |
+| [`media/forge.gif`](media/forge.gif) | The forge walkthrough, 800 px: the hole, the map, one detector, its proof, the detector at work |
+| [`media/forge.mp4`](media/forge.mp4) | The same, 1280x720 |
 | [`media/hero.png`](media/hero.png) | One still with the results table |
 | [`media/dashboard.png`](media/dashboard.png) | The local dashboard |
 | [`../brand/`](../brand/README.md) | Logo, lockups, favicon, avatar, social preview, colours and fonts |

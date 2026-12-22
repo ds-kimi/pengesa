@@ -477,3 +477,40 @@ Changes it forced:
 - Tenant checks never block on SQL the parser cannot follow: `reason: unsure`, report only.
 - Attack waves and `waves.block` are per instance and in memory, for the reason D17 gives against a shared ban list.
 - The routes inventory stores names and JSON types, never values, bounded to 500 routes and 50 keys per route.
+
+## D20. Rules of one application live in that application, as code
+
+*Added 2026-12-22, after the measurements in [`forge-results.md`](forge-results.md).*
+
+The built-in rules stop none of the 22 holes planted in the two test apps, and never will: each hole is a rule that only its app has. So an application can bring its own checks. A detector (`defineDetector`) runs at one place (the request, or a SQL, MongoDB, shell, file or outbound call), on the routes it names, and says why a call is wrong.
+
+- **The app owns it.** It is a file of the app's repository, reviewed and versioned with the code it protects. Its id starts with `app.`, which no built-in rule may use.
+- **It is a preview rule.** It reports until the app sets it to `block` by name, like every rule that judges a value (D2, D5).
+- **It is plain, synchronous code.** It cannot wait for a database, a network or a model. If it throws, the request goes through and the error is reported.
+- **An app with no detector pays nothing** and behaves as before.
+- **It never replaces the fix.** A detector that finds a hole found a line to correct. The report and the guide give the correction first.
+
+Options weighed and set aside:
+
+- **A configuration language**, as in a WAF. It would be safe to load from anywhere, but every rule that needs two values and a comparison would grow the language, and nobody has tests, types or a debugger for it.
+- **Learning what is normal from traffic**, and refusing the rest. It works from the first day only on an app that is never attacked while it learns, and a rare legitimate request looks the same as an attack. What was seen (`pengesa routes --shapes`) is given to the person who writes the detector, and decides nothing.
+- **A model that judges requests as they come.** Tried and dropped: see D11.
+
+What it costs: a detector is as right as the person who wrote it. A wrong rule in block mode refuses real users, which is what D21 is about. A detector sees the call and not the answer, so one row of somebody else, read by a query that does not name an owner, is seen only as a query without an owner.
+
+## D21. No proof, no detector
+
+*Added 2026-12-22.*
+
+A check for one app is written fast, often by a coding agent, and read by few people. "It looks right" is not enough to put it in front of users. `pengesa forge check` keeps a detector only when:
+
+1. it catches each of its attack cases, two at least;
+2. it lets through each of its normal cases, and five at least reach its check;
+3. at least one attack gets past every built-in rule in block mode and the other detectors, so it adds something;
+4. its files only compute: no network, file, process, timer or code made from text.
+
+`forge check --changed` compares the ways into the app with the ones that were locked, and asks about each new one: a detector that names it, or a written reason why it needs none.
+
+Reason: D18 asks for evidence that the author did not write. Here the author writes the cases too, so the proof is weaker, and the docs say so: it shows that the detector does what its cases say, not that the rule is true or that the cases are the ones that matter. The limits of the idea are measured on an app that nobody tuned on: 6 of 10 attacks stopped, 10 of 10 normal visits served.
+
+The fourth check reads the words of the files before anything runs. It is a guard against mistakes, not a sandbox. A detector is reviewed like any other code of the app.

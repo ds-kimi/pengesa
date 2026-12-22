@@ -9,7 +9,7 @@ const HASH = /[0-9a-f]{64}/g;
 const VERDICT = /forbidden|PENGESA_BLOCKED/g;
 
 /** Frames that type `command` a few characters at a time, then show the output. */
-function typed(frame, command, output, holdMs) {
+export function typed(frame, command, output, holdMs) {
   const frames = [];
   const step = Math.max(1, Math.ceil(command.length / 24));
   for (let typedLength = 0; typedLength < command.length; typedLength += step) {
