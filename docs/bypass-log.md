@@ -553,3 +553,7 @@ And of the first ten minutes ([`first-attacks.md`](first-attacks.md)):
 | `packages/node/test/hardening/driver-ways.test.ts` | a value written into the query by the application's `queryFormat` (`mysql`, `mysql2`); an operator in `bulk.raw()`; text given to the tag store of `node:sqlite`, which the tenant check did not see either | Fixed |
 | `packages/node/test/e2e/driver-callbacks.e2e.ts` | whatever runs in the callback of `changeUser`, `ping`, `reset` or `statistics` of a pooled MySQL connection, or of `wait` in `sqlite3`: no request, so no check | Fixed |
 | `packages/node/test/hardening/marked-values.test.ts` | a query repeated after `untrusted()` marked the value it holds: remembered as clean | Fixed |
+| `packages/node/test/hardening/hook-ways.test.ts` | the mail server of an address in the request (`resolveMx`), or the host of an `SRV` record: whoever owns the domain points it at an internal host, and the connection was not held to be the request's choice | Fixed |
+| the same file | code given to `vm.createScript` | Fixed |
+| `packages/node/test/hardening/http2-stream.test.ts` | `../` in the path given to `respondWithFile` of an HTTP/2 stream, which Node opens with a function of its own | Fixed |
+| `packages/node/test/hardening/undici-redirect.test.ts` | a request made with undici in a `nextTick`, while the response of another request ended: it was compared with that other one | Fixed |
