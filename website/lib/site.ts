@@ -8,3 +8,8 @@ export const site = {
   repository: 'https://github.com/ds-kimi/pengesa',
   author: { name: 'Kimi Kuc', url: 'https://github.com/ds-kimi' },
 } as const;
+
+/** A file of the repository, for somebody who wants to check what the site says. */
+export function fileOnGitHub(path: string): string {
+  return `${site.repository}/blob/main/${path}`;
+}

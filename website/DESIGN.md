@@ -72,13 +72,16 @@ Mono is for code, never for labels or decoration.
 | `CodeBlock` | Always named: a file, or "Terminal". Four roles of colour |
 | `Table` | Numbers to the right, with `data-number`. Scrolls in its own box |
 | `Field` | The label is always visible. The error says what is wrong, under the field |
+| `Check` | The live check: field, query, verdict with its gate, examples, settings. `plays` on the home page, `shares` on the playground |
 | `Choice` | A native `select`, with the rules of `Field` |
 | `Query` | At most 33 characters a line; a value is never cut, a long one wraps in its own shape. What a value hides is struck through. A label is two to four words, and says what the piece does |
 
 ## Motion
 
 It answers an action, in 140 ms, on colour only. The one exception is the live check on the
-home page. With reduced motion nothing moves, and every state is shown complete.
+home page, once: the value arrives in the query, its pieces say what they do, and the door of
+the gate shuts. It stops at the first key. The page without it is the finished drawing, so
+nothing waits for it. With reduced motion nothing moves, and every state is shown complete.
 
 ## Links
 
