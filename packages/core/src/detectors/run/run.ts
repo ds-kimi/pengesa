@@ -1,5 +1,5 @@
 import { clientKey } from '../../ratelimit/key.ts';
-import { segmentPath } from '../../request/paths.ts';
+import { pathReadings } from '../../request/paths.ts';
 import type { NormalizedRequest } from '../../request/types.ts';
 import type { Level } from '../../rules/rule.ts';
 import type { DetectorCalls, DetectorKind, DetectorMatch } from '../types.ts';
@@ -26,13 +26,16 @@ export interface DetectorHit {
   unsure: boolean;
 }
 
-/** The `:name` segments when a route of the detector names this request, in either reading of its path. */
+/** The `:name` segments when a route of the detector names this request, in any reading of its path. */
 function paramsOf({ matches }: Compiled, { request, job }: Subject) {
   const { method, path, rawPath } = request;
   const params = matches(method, path, job);
   if (params || job) return params;
-  const other = segmentPath(rawPath);
-  return other === undefined ? undefined : matches(method, other);
+  for (const other of pathReadings(rawPath)) {
+    const found = matches(method, other);
+    if (found) return found;
+  }
+  return undefined;
 }
 
 /** Reads what a check returned; throws when it is not an answer. */

@@ -1,4 +1,5 @@
 import type { ResolvedConfig } from '../config/types.ts';
+import { clientKey } from '../ratelimit/key.ts';
 import type { Skips } from '../rules/allow.ts';
 import { isSkipped } from '../rules/allow.ts';
 import type { Finding } from '../rules/decision.ts';
@@ -19,7 +20,7 @@ export function waveBlockFinding(
   skips: Skips,
 ): Finding | undefined {
   if (ip === undefined || checks.config.waveBlockMs <= 0) return undefined;
-  if (isSkipped(skips, ENGINE_RULES.wave.id) || !checks.waves.blocked(ip, checks.now()))
+  if (isSkipped(skips, ENGINE_RULES.wave.id) || !checks.waves.blocked(clientKey(ip), checks.now()))
     return undefined;
   const finding = toFinding(checks.config, ENGINE_RULES.wave, {
     reason: 'client address ran an attack wave and is refused for a while',
@@ -44,7 +45,13 @@ export function waveFinding(
   if (ip === undefined || isSkipped(skips, ENGINE_RULES.wave.id)) return undefined;
   const probes = findings.filter((f) => f.ruleId.startsWith('probe.')).map((f) => f.ruleId);
   if (!probes.length) return undefined;
-  const wave = checks.waves.record(ip, path, probes, checks.now(), checks.config.waveBlockMs);
+  const wave = checks.waves.record(
+    clientKey(ip),
+    path,
+    probes,
+    checks.now(),
+    checks.config.waveBlockMs,
+  );
   if (!wave) return undefined;
   return toFinding(checks.config, ENGINE_RULES.wave, {
     reason: `attack wave: ${WAVE_PATHS} probe paths within ${WAVE_WINDOW_MS / 1000} s (${wave.rules.join(', ')})`,

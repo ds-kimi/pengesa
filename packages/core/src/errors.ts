@@ -6,7 +6,7 @@ export type PengesaErrorCode =
   | 'PENGESA_INVALID_INPUT'
   /** A guard's `auth` callback refused the caller. */
   | 'PENGESA_UNAUTHORIZED'
-  /** A shared rate-limit store failed; the request it was counting was allowed. */
+  /** A shared rate-limit store failed; the request went uncounted. */
   | 'PENGESA_STORE'
   /** An event sink failed or dropped events; requests were not affected. */
   | 'PENGESA_SINK';
@@ -47,6 +47,20 @@ export function isBlockedError(error: unknown): boolean {
   const cause =
     error !== null && typeof error === 'object' ? (error as { cause?: unknown }).cause : undefined;
   return codeOf(cause) === 'PENGESA_BLOCKED';
+}
+
+/**
+ * `onError` as pengesa calls it: from timers and promises nobody awaits,
+ * where an error reporter that throws would end the process.
+ */
+export function safely(onError: (error: unknown) => void): (error: unknown) => void {
+  return (error) => {
+    try {
+      onError(error);
+    } catch {
+      // Nobody is left to tell.
+    }
+  };
 }
 
 /** Creates the error thrown by a sink in block mode. */

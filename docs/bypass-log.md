@@ -429,3 +429,13 @@ And of the way a request is read, against busboy, undici, `qs`, `fast-querystrin
 | the same file | GraphQL: a document sent alone, in a form or as `operations`; quotes in a comment, `\u{27}`, a tab next to an escape | Fixed |
 | the same file | XML: text cut by a comment or character data, `>` in an attribute, entities the document declares | Fixed |
 | the same file | 1,000 fields in the query, the cookies and the body: the last field was no longer looked for | Fixed |
+
+And of the engine, its lists and its limits:
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/core/test/engine-holds.test.ts` | `/users/..%2F..%2Fhealth` with `/health` on the allow list: read as `/health`, so every rule was off, and routed by Express to `/users/:id` | Fixed: every reading of the path must be on the list |
+| the same file | `/admin/a%2Fb` and `/admin/%2e%2e` under `restrict: '/admin/*'`; the same for a rate limit; `HEAD` under a limit on `GET` | Fixed: any reading counts |
+| the same file | the rate-limit store down: the deny list and every request rule were off with it. A store that took over 20 ms to answer used up the time of the rules | Fixed |
+| `packages/node/test/restrict-only.test.ts` | `install({ restrict })` with no rules and no limits never looked at a request | Fixed |
+| `packages/core/test/engine-holds.test.ts` | an attack wave from many addresses of one IPv6 network | Fixed: counted by /64, as rate limits are |

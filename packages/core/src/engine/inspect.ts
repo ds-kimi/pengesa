@@ -4,6 +4,7 @@ import { resolveClientIp } from '../ip/client.ts';
 import { parseIp } from '../ip/parse.ts';
 import { countFailures } from '../ratelimit/limiter.ts';
 import { normalizeRequest } from '../request/normalize.ts';
+import { pathReadings } from '../request/paths.ts';
 import type { NormalizedRequest, RequestLike } from '../request/types.ts';
 import type { Skips } from '../rules/allow.ts';
 import { type Decision, decide, type Finding } from '../rules/decision.ts';
@@ -18,7 +19,7 @@ export interface Inspector extends EngineChecks {
   rules: readonly Rule[];
   detectors: Detectors | undefined;
   waves: WaveTracker;
-  allow(path: string, ip: ParsedIpOrNull): Skips;
+  allow(paths: readonly string[], ip: ParsedIpOrNull): Skips;
 }
 
 type ParsedIpOrNull = ReturnType<typeof parseIp>;
@@ -70,19 +71,18 @@ export async function inspectRequest(
   request: NormalizedRequest,
   phases: readonly Phase[],
 ): Promise<Decision> {
-  const overBudget = createBudget(inspector.config.timeBudgetMs);
   const ip = clientIp(request, inspector.config.trustProxy);
   const parsed = ip === undefined ? null : parseIp(ip);
-  const skips = inspector.allow(request.path, parsed);
-  const findings: Finding[] = [];
+  const paths = pathReadings(request.rawPath);
+  const skips = inspector.allow(paths, parsed);
   const denied =
-    addressFinding(inspector, request.path, parsed, ip, skips) ??
-    waveBlockFinding(inspector, ip, skips);
-  if (denied) findings.push(denied);
-  const limited = phases.includes('request')
-    ? await rateLimitFinding(inspector, request, { ip }, skips)
-    : undefined;
-  if (limited) findings.push(limited);
+    addressFinding(inspector, paths, parsed, ip, skips) ?? waveBlockFinding(inspector, ip, skips);
+  const findings = denied ? [denied] : [];
+  const counts = phases.includes('request');
+  const limited = counts ? await rateLimitFinding(inspector, request, { ip }, skips) : {};
+  if (limited.finding) findings.push(limited.finding);
+  // Starts here: the time a shared store took to answer is not the rules' to pay for.
+  const overBudget = createBudget(inspector.config.timeBudgetMs);
   const limits = { config: inspector.config, skips, overBudget };
   const rules = runPhases(inspector, phases, request, limits, findings);
   // They read the body, so they wait for the phase in which it is there.
@@ -91,6 +91,7 @@ export async function inspectRequest(
   if (wave) findings.push(wave);
   return decide(findings, {
     ip,
+    error: findings.length ? undefined : limited.error,
     timedOut: rules.timedOut || undefined,
     ruleErrors: rules.errors.length ? rules.errors : undefined,
   });
@@ -107,15 +108,17 @@ export async function inspectUser(
   user: string,
 ): Promise<Decision> {
   const ip = clientIp(request, inspector.config.trustProxy);
-  const skips = inspector.allow(request.path, null);
+  const parsed = ip === undefined ? null : parseIp(ip);
+  const paths = pathReadings(request.rawPath);
+  const skips = inspector.allow(paths, parsed);
   const findings: Finding[] = [];
   const denied = userDenyFinding(inspector, user, skips);
   if (denied) findings.push(denied);
   const limited = denied
     ? undefined
     : await rateLimitFinding(inspector, request, { ip, user }, skips);
-  if (limited) findings.push(limited);
-  return decide(findings, { ip, user });
+  if (limited?.finding) findings.push(limited.finding);
+  return decide(findings, { ip, user, error: findings.length ? undefined : limited?.error });
 }
 
 /**
