@@ -9,11 +9,12 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/post/post.ts check --local && next build",
     "start": "node scripts/serve.mjs",
     "typecheck": "next typegen && tsc",
     "lint": "pnpm --dir .. lint",
     "test": "node --import ./scripts/sources.mjs --test 'test/**/*.test.ts'",
+    "post": "node scripts/post/post.ts",
     "budgets": "node scripts/check-budgets.mjs",
     "budgets:baseline": "node scripts/measure-baseline.mjs"
   },
@@ -31,6 +32,7 @@
     "@types/react-dom": "19.3.0",
     "chrome-launcher": "1.2.3",
     "lighthouse": "13.9.1",
+    "oxc-parser": "0.163.0",
     "typescript": "7.1.2"
   }
 }

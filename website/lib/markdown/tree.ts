@@ -1,3 +1,15 @@
+/** A piece of JavaScript, as its parser gives it. */
+export interface Script {
+  type: string;
+  [part: string]: unknown;
+}
+
+export interface Attribute {
+  type: string;
+  name?: string;
+  value?: string | { value: string; data?: { estree?: Script | null } } | null;
+}
+
 /** The part of a Markdown syntax tree that the site reads or changes. */
 export interface Node {
   type: string;
@@ -9,8 +21,11 @@ export interface Node {
   meta?: string | null;
   depth?: number;
   children?: Node[];
-  position?: { start: { offset?: number }; end: { offset?: number } };
-  data?: { hProperties?: Record<string, string> };
+  /** The component of a JSX element of a post. Nothing for a fragment. */
+  name?: string | null;
+  attributes?: Attribute[];
+  position?: { start: { offset?: number; line?: number }; end: { offset?: number } };
+  data?: { hProperties?: Record<string, string>; estree?: Script | null };
 }
 
 export function* walk(node: Node): Generator<Node> {

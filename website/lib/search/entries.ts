@@ -1,12 +1,20 @@
-import { type DocPage, docPages } from '../docs/pages.ts';
+import { postSource } from '../blog/markdown.ts';
+import { shownPosts } from '../blog/posts.ts';
+import { docPages } from '../docs/pages.ts';
 import { readSource } from '../docs/source.ts';
 import { nameHeadings } from '../markdown/headings.ts';
 import { parseMarkdown } from '../markdown/parse.ts';
 import { textOf } from '../markdown/tree.ts';
 import type { Entry } from './types.ts';
 
-function entriesOf(page: DocPage): Entry[] {
-  const tree = parseMarkdown(readSource(page));
+interface Page {
+  path: string;
+  label: string;
+  description: string;
+}
+
+function entriesOf(page: Page, source: string): Entry[] {
+  const tree = parseMarkdown(source);
   const names = nameHeadings(tree);
   const top: Entry = { href: page.path, page: page.label, heading: '', text: page.description };
   const entries = [top];
@@ -30,5 +38,9 @@ function spaced(node: Parameters<typeof textOf>[0]): string {
 }
 
 export function searchEntries(): Entry[] {
-  return docPages.flatMap(entriesOf);
+  const posts = shownPosts().map((post) => {
+    const { title: label, description } = post;
+    return entriesOf({ path: `/blog/${post.slug}`, label, description }, postSource(post));
+  });
+  return [...docPages.flatMap((page) => entriesOf(page, readSource(page))), ...posts.flat()];
 }

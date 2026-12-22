@@ -1,0 +1,153 @@
+.page {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--margin) 0;
+}
+
+.page > p {
+  max-width: var(--measure);
+}
+
+.list {
+  display: grid;
+  max-width: 60rem;
+  padding: 0;
+  border-bottom: 1px solid var(--rule);
+  list-style: none;
+}
+
+.list > li {
+  display: grid;
+  gap: var(--space-2) var(--space-8);
+  padding-block: var(--space-6);
+  border-top: 1px solid var(--rule);
+}
+
+.list :is(h2, h3) {
+  font-size: var(--text-l);
+}
+
+.list :is(h2, h3) a {
+  color: var(--ink);
+}
+
+.list p {
+  max-width: var(--measure);
+  margin-top: var(--space-2);
+}
+
+.when {
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.when strong,
+.facts strong {
+  color: var(--ink);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  padding: 0;
+  font-size: 1rem;
+  list-style: none;
+}
+
+.tags a {
+  display: inline-block;
+  padding-block: var(--space-2);
+}
+
+.post {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4) var(--space-16);
+  padding: var(--space-4) var(--margin) 0;
+}
+
+.post > article {
+  min-width: 0;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.lead {
+  max-width: var(--measure);
+  margin-top: var(--space-4);
+  font-size: var(--text-l);
+  line-height: 1.4;
+}
+
+.picture {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.closing {
+  display: grid;
+  gap: var(--space-4);
+  max-width: var(--measure);
+  margin-top: var(--space-16);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--rule);
+}
+
+.closing section {
+  margin-top: var(--space-8);
+}
+
+.closing section > ol {
+  margin-top: var(--space-4);
+}
+
+@media (min-width: 60rem) {
+  .page {
+    padding-top: var(--space-8);
+  }
+
+  .list > li {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+
+  .closing .list > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .post {
+    grid-template-columns: 11rem minmax(0, 1fr);
+    padding-top: var(--space-8);
+  }
+
+  .post > :is(nav, article, div) {
+    grid-column: 2;
+  }
+
+  .post > .facts {
+    display: grid;
+    grid-row: 1 / span 4;
+    grid-column: 1;
+    align-content: start;
+  }
+}
+
+@media (min-width: 84rem) {
+  .post {
+    grid-template-columns: 11rem minmax(0, 1fr) 14rem;
+  }
+
+  .post > div:not(.facts) {
+    grid-row: 1 / span 4;
+    grid-column: 3;
+  }
+}
