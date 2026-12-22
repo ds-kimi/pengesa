@@ -1,5 +1,6 @@
 import { blockedError, type QueryValues } from '@pengesa/core';
 import { detectSql } from '../../../detectors/calls/sql.ts';
+import { isRecording, noteQuery } from '../../../runtime/routes/calls.ts';
 import { getRuntime } from '../../../runtime/runtime.ts';
 import { NO_VALUES } from '../../../tenant/values.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
@@ -38,7 +39,9 @@ function wrapRun(original: AnyMethod, hook: string): AnyMethod {
 function checkRun(text: string, hook: string, values: QueryValues): Error | undefined {
   try {
     const found = detectSql(text, hook, { dialect: 'sqlite' }, values);
-    return found && blockedError(found.ruleId, found.reason);
+    if (found) return blockedError(found.ruleId, found.reason);
+    noteQuery(text, { dialect: 'sqlite' });
+    return undefined;
   } catch (error) {
     getRuntime()?.onError(error);
     return undefined;
@@ -51,10 +54,11 @@ function checkRun(text: string, hook: string, values: QueryValues): Error | unde
  * also asks who is calling and with which values, and an application often
  * prepares its statements at startup. The class of a statement is only
  * reachable from one, so it is patched when the first is made, and only in
- * an application that has such detectors.
+ * an application that has such detectors or keeps the routes inventory.
  */
 export function watchStatement(statement: unknown, database: unknown): void {
-  if (!statement || typeof statement !== 'object' || !getRuntime()?.detectors) return;
+  if (!statement || typeof statement !== 'object' || !(getRuntime()?.detectors || isRecording()))
+    return;
   const [hook = 'sqlite'] = hooksOf(database);
   const proto = Object.getPrototypeOf(statement) as Proto;
   for (const method of RUNS) patchMethod(proto, method, (m) => wrapRun(m, hook));

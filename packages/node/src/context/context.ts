@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Candidate, Finding, NormalizedRequest, RequestLike, UserValue } from '@pengesa/core';
 import type { Detected } from '../detectors/state.ts';
+import type { Calls } from '../runtime/routes/calls.ts';
 import { contextStore } from '../runtime/runtime.ts';
 
 /** The part of the request body captured so far. */
@@ -92,6 +93,8 @@ export interface RequestContext {
   tenantChecked?: { sql: string; values: unknown };
   /** Hooks of the dangerous calls this request made, for the routes inventory. */
   reached?: Set<string>;
+  /** The queries and hosts of this request, for the same inventory. */
+  calls?: Calls;
   /**
    * File paths already checked, with the error when one was refused: one
    * open goes through several hooked functions, and a retry is refused again.
