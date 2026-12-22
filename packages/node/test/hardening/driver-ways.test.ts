@@ -42,6 +42,15 @@ const SQL: Record<string, (v: string) => PromiseLike<unknown>> = {
   '/batch': (v) => sql.batch([sql`SELECT 1`, sql.unsafe(unsafe(v))]),
   '/list': (v) => sql`SELECT 1 WHERE ${[sql`true`, sql.unsafe(`AND name = '${v}'`)]}`,
   '/list-v3': (v) => old`SELECT 1 WHERE ${[old`true`, old.unsafe(`AND name = '${v}'`)]}`,
+  '/helper-v3': (v) => old`INSERT INTO users ${old({ name: old.unsafe(quoted(v)) } as never)}`,
+  '/folded-v3': (v) => {
+    const all = Array.from({ length: 50 }, () => old`true`);
+    const where = all.reduce(
+      (left, right) => old`${left} AND ${right}`,
+      old.unsafe(`'${v}' <> ''`),
+    );
+    return old`SELECT 1 WHERE ${where}`;
+  },
   '/raw-mysql2': (v) => filled(pool as never, mysql2.raw(quoted(v))),
   '/own-format': ownFormat,
   '/tag-store': async (v) => tags.createTagStore().all([unsafe(v)] as never),
