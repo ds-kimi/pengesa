@@ -1,4 +1,4 @@
-import { bodyAfter, expressionEnd, type Span } from './expression.ts';
+import { bodyAfter, expressionEnd, type Span, startsStatement } from './expression.ts';
 import type { Source } from './lex/tokens.ts';
 import { afterTypeArguments, membersOf } from './members.ts';
 
@@ -65,7 +65,8 @@ function values(source: Source, i: number): Decl[] {
   while (at < toks.length) {
     const pattern = toks[at]?.v === '{' ? destructured(source, at) : undefined;
     let eq = pattern ? (match[at] as number) + 1 : at + 1;
-    while (eq < toks.length && toks[eq]?.v !== '=' && !/^[;)]$|^(of|in)$/.test(toks[eq]?.v ?? ';'))
+    // `let user: User` has no value: the next line, or the `;`, ends it.
+    while (!/^[=;)]$|^(of|in)$/.test(toks[eq]?.v ?? ';') && !startsStatement(source, eq))
       eq = Math.max(eq, match[eq] as number) + 1;
     if (toks[eq]?.v !== '=') break;
     const init = eq + 1;

@@ -1,35 +1,8 @@
-import {
-  type Finding,
-  type QueryValues,
-  queryShape,
-  type SqlCall,
-  type SqlCheckOptions,
-  tablesIn,
-} from '@pengesa/core';
+import { type Finding, type QueryValues, type SqlCheckOptions, sqlCall } from '@pengesa/core';
 import { currentContext } from '../../context/context.ts';
 import { getRuntime } from '../../runtime/runtime.ts';
 import { detectCall } from '../call.ts';
 import { detectedOf, outside } from '../state.ts';
-
-/** The query as detectors see it; its shape and tables are read when asked for. */
-function sqlCall(text: string, values: QueryValues, options: SqlCheckOptions): SqlCall {
-  const { dialect = 'postgres' } = options;
-  let shape: { value: string | undefined } | undefined;
-  let tables: string[] | undefined;
-  return {
-    dialect,
-    text,
-    values,
-    get shape() {
-      shape ??= { value: queryShape(text, dialect, options) };
-      return shape.value;
-    },
-    get tables() {
-      tables ??= tablesIn(text, dialect);
-      return tables;
-    },
-  };
-}
 
 function valueList(values: QueryValues): readonly unknown[] {
   return Array.isArray(values) ? values : Object.values(values ?? {});

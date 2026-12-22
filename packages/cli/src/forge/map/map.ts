@@ -3,12 +3,17 @@ import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Io } from '../../output.ts';
 import { readManifest } from '../../project/manifest.ts';
-import { buildMap } from './build.ts';
+import { recordNone, showChanged, takeAsBase } from '../lock/command.ts';
+import { LOCK_FILE } from '../lock/lock.ts';
+import { buildSigned } from './build.ts';
 import { markdown } from './output/markdown.ts';
 import { summary } from './output/summary.ts';
 import type { ForgeMap } from './types.ts';
 
 export const MAP_HELP: string = `Usage: pengesa forge map [--all] [--json | --markdown] [--no-write]
+       pengesa forge map --lock
+       pengesa forge map --changed [--json]
+       pengesa forge map --none <way in> --reason <text>
 
 Reads the code of the app in this folder and lists its ways in (routes,
 server actions, pages, jobs) with the dangerous calls each one may reach:
@@ -26,9 +31,25 @@ Reads Next.js, Express, Fastify, Hono and Koa. Writes
   --json       Print the map as JSON
   --markdown   Print the map as Markdown
   --no-write   Do not write .pengesa/forge/map.json
+
+To be asked about what changes, commit ${LOCK_FILE}:
+
+  --lock       Take the code as it is now as the base, whatever is unanswered
+  --changed    List the ways in that are new or changed since, and which
+               detectors watch them. This one loads the detectors of the app
+  --none       Record that a way in needs no detector, as it is now. When it
+               changes, the question comes back
+  --reason     Why, in one sentence
 `;
 
 export const MAP_FILE = '.pengesa/forge/map.json';
+
+/** The map of the app at `root`. Throws when there is none. */
+export function mapApp(root: string): ReturnType<typeof buildSigned> {
+  const manifest = readManifest(root);
+  if (!manifest) throw new Error(`no package.json in ${root}. Run this at the root of the app.`);
+  return buildSigned(root, manifest.name ?? basename(root));
+}
 
 /** Writes the map, in a folder that keeps itself out of git. */
 function save(root: string, map: ForgeMap): void {
@@ -41,27 +62,30 @@ const OPTIONS = {
   all: { type: 'boolean' },
   json: { type: 'boolean' },
   markdown: { type: 'boolean' },
-  write: { type: 'boolean', default: true },
+  'no-write': { type: 'boolean' },
+  lock: { type: 'boolean' },
+  changed: { type: 'boolean' },
+  none: { type: 'string' },
+  reason: { type: 'string' },
   help: { type: 'boolean' },
 } as const;
 
 /** `pengesa forge map`. */
-export function forgeMap(argv: readonly string[], io: Io, cwd: string): number {
-  const { values } = parseArgs({ args: [...argv], allowNegative: true, options: OPTIONS });
+export async function forgeMap(argv: readonly string[], io: Io, cwd: string): Promise<number> {
+  const { values } = parseArgs({ args: [...argv], options: OPTIONS });
   if (values.help) {
     io.out(MAP_HELP);
     return 0;
   }
-  const manifest = readManifest(cwd);
-  if (!manifest) {
-    io.err(`No package.json in ${cwd}. Run forge map at the root of the app.\n`);
-    return 1;
-  }
-  const map = buildMap(cwd, manifest.name ?? basename(cwd));
-  if (values.write) save(cwd, map);
+  const { map, signed } = mapApp(cwd);
+  const write = !values['no-write'];
+  if (write) save(cwd, map);
+  if (values.none !== undefined) return recordNone(cwd, signed, values.none, values.reason, io);
+  if (values.lock) return takeAsBase(cwd, signed, io);
+  if (values.changed) return showChanged(cwd, signed, values.json ?? false, io);
   if (values.json) io.out(`${JSON.stringify(map, null, 2)}\n`);
   else if (values.markdown) io.out(markdown(map));
   else io.out(summary(map, values.all ?? false));
-  if (values.write && !values.json && !values.markdown) io.out(`\n  Written to ${MAP_FILE}\n`);
+  if (write && !values.json && !values.markdown) io.out(`\n  Written to ${MAP_FILE}\n`);
   return 0;
 }

@@ -1,4 +1,5 @@
 import type { App, Module } from '../modules/load.ts';
+import { printOf } from '../print/print.ts';
 import type { Place } from '../reach/follow.ts';
 import type { Chain, Step } from '../read/chains.ts';
 import { databasePackage } from './database/declared.ts';
@@ -42,13 +43,16 @@ function byName(chain: Chain): Match | undefined {
   return file && { kind: 'file', step: file };
 }
 
-/** The dangerous call `chain` makes, if it makes one. `place` is where the chain leads. */
+/**
+ * The dangerous call `chain` makes, if it makes one, with a digest of what
+ * it is given. `place` is where the chain leads.
+ */
 export function dangerousCall(
   app: App,
   module: Module,
   chain: Chain,
   place: Place | undefined,
-): Dangerous | undefined {
+): { made: Dangerous; print: string } | undefined {
   // `new Pool()` and `new PrismaClient()` make a handle; only `new Function()` runs something.
   if (chain.made && chain.root.name !== 'Function') return undefined;
   const isDatabase = place && 'package' in place && databasePackage(place.package);
@@ -62,5 +66,6 @@ export function dangerousCall(
   const call = names.slice(0, names.indexOf(step) + 1).map(({ name }) => name);
   const { path: file } = module.source;
   const built = (kind === 'sql' || kind === 'shell') && isBuilt(module, step);
-  return { kind, call: call.join('.'), file, line: step.line, ...(built && { built }) };
+  const made = { kind, call: call.join('.'), file, line: step.line, ...(built && { built }) };
+  return { made, print: `${kind} ${made.call} ${printOf(module, step)}` };
 }

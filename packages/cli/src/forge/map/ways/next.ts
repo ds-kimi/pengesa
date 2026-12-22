@@ -1,7 +1,7 @@
 import type { App, Module } from '../modules/load.ts';
 import { placeOf } from '../reach/follow.ts';
-import type { Node } from '../reach/reach.ts';
 import { exported } from '../reach/resolve.ts';
+import type { Node } from '../reach/signature.ts';
 import { joinPath, lineAt, nodeAt, type Way } from './way.ts';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];

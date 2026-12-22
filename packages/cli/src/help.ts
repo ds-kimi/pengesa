@@ -10,7 +10,7 @@ Commands:
   replay     Replay recorded requests and show what would be blocked
   dashboard  Watch events live on a local page
   routes     List the routes the app served and the sinks they reach
-  forge      Map the ways into this app and the dangerous calls they may reach
+  forge      Map the ways into this app, and prove the detectors written for it
   report     Write a Markdown summary of a period
   ai         Optional model help: explain, triage, suggest, report
   help       Show this help, or the help of a command: pengesa help init

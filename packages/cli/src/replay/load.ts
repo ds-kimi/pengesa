@@ -8,6 +8,9 @@ export interface ReplayCase {
   label?: 'attack' | 'benign' | undefined;
   request: RequestLike;
   sink?: SinkCall | undefined;
+  /** The ids given to `setUser` and `setTenant`, for the detectors of the app. */
+  user?: string | undefined;
+  tenant?: string | undefined;
 }
 
 type Label = ReplayCase['label'];
@@ -37,7 +40,8 @@ function toCase(raw: unknown, file: string, index: number, label: Label): Replay
   if (!entry || typeof entry.request?.url !== 'string')
     throw new Error(`${where}: a case needs request.url (the URL as received, e.g. "/search?q=1")`);
   const request = { ...entry.request, method: entry.request.method ?? 'GET' };
-  return { id: entry.id ?? where, label: entry.label ?? label, request, sink: entry.sink };
+  const { id = where, sink, user, tenant } = entry;
+  return { id, label: entry.label ?? label, request, sink, user, tenant };
 }
 
 function filesIn(dir: string): string[] {
