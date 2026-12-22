@@ -1,3 +1,4 @@
+import { clientKey } from '../../ratelimit/key.ts';
 import type { NormalizedRequest } from '../../request/types.ts';
 import type { Level } from '../../rules/rule.ts';
 import type { DetectorCalls, DetectorKind, DetectorMatch } from '../types.ts';
@@ -52,7 +53,7 @@ function check<K extends DetectorKind>(
         request: job ? undefined : requestView(request, ip, params),
         user,
         tenant,
-        memory: memory.of(user === undefined ? `ip ${ip}` : `user ${user}`),
+        memory: memory.of(user === undefined ? `ip ${ip && clientKey(ip)}` : `user ${user}`),
       }),
     );
     faults.passed();
