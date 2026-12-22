@@ -56,6 +56,17 @@ describe('forge check: the six rules', () => {
     );
   });
 
+  it('3: says to name the database when the queries are not written for postgres', async () => {
+    const owned = `import { ownedBy } from 'pengesa';
+export default ownedBy({ id: 'app.invoice-owner', table: 'invoices', column: 'owner_id' });`;
+    const written = cases(NAME).replace(/\$\d/g, '?');
+    const unnamed = await check(files(owned, written));
+    expect(unnamed.code).toBe(1);
+    expect(unnamed.reasons).toContain("add dialect: 'sqlite' or 'mysql'");
+    const named = written.replaceAll('"text":', '"dialect": "sqlite", "text":');
+    expect(await check(files(owned, named))).toMatchObject({ code: 0, reasons: '' });
+  });
+
   it('4: calls one redundant when another detector refuses the same attacks', async () => {
     const twin = OWNER.replace('app.invoice-owner', 'app.invoice-twin');
     const both = { ...files(OWNER), 'twin.ts': twin, 'twin.cases.ts': cases('twin') };

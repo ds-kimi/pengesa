@@ -209,4 +209,10 @@ line at start-up. A `request` detector sees the parsed body, so it runs once
 the body has arrived. When the handler never reads the body, it runs after
 the answer and can only report.
 
+In Next.js a file is loaded by the first request that needs it, so what
+`lib/db.ts` does while it loads (creating tables, filling them, a first query)
+belongs to that request. A detector that refuses it stops the file from loading,
+and every page that needs it answers 500 until the next start. In monitor mode
+the event shows it. Do such work in a script, before the server starts.
+
 What detectors do not see is in [limits](../limits.md#detectors-of-the-application).

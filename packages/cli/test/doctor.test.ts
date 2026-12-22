@@ -122,6 +122,7 @@ describe('pengesa doctor', () => {
   it('says when the process that wrote the status has stopped', async () => {
     const { stdout } = await doctorWith(snapshot({ pid: 2 ** 22 + 12345 }));
     expect(stdout).toMatch(/pid \d+ has stopped; last update/);
+    expect(stdout).toContain('unless PENGESA_STATUS_FILE is set');
   });
 
   it('says which detectors run, and which one was switched off', async () => {

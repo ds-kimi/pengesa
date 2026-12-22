@@ -28,6 +28,11 @@ function noStatus(status: Status, exec: string): Line[] {
   ];
 }
 
+const STOPPED: Line = {
+  level: 'note',
+  text: 'This is what the last run said. A server started for production writes nothing here unless PENGESA_STATUS_FILE is set on it.',
+};
+
 type Section = [title: string, lines: Line[]];
 
 function runtimeSections(status: Status, project: Project): Section[] {
@@ -38,7 +43,10 @@ function runtimeSections(status: Status, project: Project): Section[] {
     ? `pid ${snapshot.pid}, updated ${snapshot.updatedAt}`
     : `pid ${snapshot.pid} has stopped; last update ${snapshot.updatedAt}`;
   const sections: Section[] = [
-    [`Running app (pengesa ${snapshot.version}, ${age})`, settingLines(snapshot)],
+    [
+      `Running app (pengesa ${snapshot.version}, ${age})`,
+      [...(status.alive ? [] : [STOPPED]), ...settingLines(snapshot)],
+    ],
     ['Hooks', hookLines(snapshot, project)],
     ['Outbound hosts', outboundLines(snapshot)],
     ['Detectors', detectorLines(snapshot)],

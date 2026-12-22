@@ -104,10 +104,10 @@ export default ownedBy({
 
 ```ts
 // invoice-owner.cases.ts
-import { defineCases } from 'pengesa';
+import { type DetectorCase, defineCases } from 'pengesa';
 import invoiceOwner from './invoice-owner';
 
-const own = (id: number) => ({
+const own = (id: number): DetectorCase<'sql'> => ({
   name: `ann opens invoice ${id}, which is hers`,
   request: { url: `/api/invoices/${id}` },
   user: 'ann',
@@ -173,11 +173,47 @@ other code.
 | `request` | `url`, and `method`, `headers`, `body`, `ip` when they matter. A `body` that is not a text is sent as JSON |
 | `job` | the name given to `guardJob`, in place of `request` |
 | `user`, `tenant` | the ids given to `setUser` and `setTenant` |
-| `call` | what the detector looks at: `{ text, values, dialect }` for `sql`, `{ collection, method, filter, update }` for `mongo`, `{ command, args }` for `shell`, `{ path, op }` for `file`, `{ host, port }` for `outbound`. None for `request` |
+| `call` | what the detector looks at: `{ text, values, dialect }` for `sql` (`dialect` is `'postgres'`, `'mysql'` or `'sqlite'`; `postgres` when left out), `{ collection, method, filter, update }` for `mongo`, `{ command, args }` for `shell`, `{ path, op }` for `file`, `{ host, port }` for `outbound`. None for `request` |
 | `steps` | several of the above in order, for a detector that counts. `after` is the time since the step before, in milliseconds |
 
 Write a `path` the way the code builds it, with its `..`. A shell call with
 `args` is a program started without a shell.
+
+### Put it in use
+
+List the detectors in one file, and load it where pengesa starts:
+
+```ts
+// pengesa/detectors/index.ts
+import invoiceOwner from './invoice-owner';
+
+export default [invoiceOwner];
+```
+
+```ts
+// instrumentation.ts, in Next.js
+import { register as pengesa } from 'pengesa/next';
+import detectors from './pengesa/detectors';
+
+export function register() {
+  pengesa({ mode: 'monitor' }, { detectors });
+}
+```
+
+Elsewhere the config is in `pengesa.mjs`, or in the call to the adapter:
+`install({ mode: 'monitor' }, { detectors })`. Node runs these files itself, with
+no bundler, so it needs two things that `forge check` does not:
+
+- the full name of every file, in the index too: `./pengesa/detectors/index.js`,
+  `./invoice-owner.js`;
+- files it takes for modules. When `package.json` says `"type": "commonjs"`,
+  which `npm init` writes, name them `.mjs` (or `.mts`): `index.mjs`,
+  `invoice-owner.mjs`, `invoice-owner.cases.mjs`.
+
+An ownership rule needs to know who asks: call
+[`setUser`](configuration.md#naming-the-user) where the session is read. The
+detector then reports. Turn it on with
+`rules: { 'app.invoice-owner': 'block' }` when it has reported no normal use.
 
 ### Recorded traffic
 

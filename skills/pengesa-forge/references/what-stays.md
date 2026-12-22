@@ -57,7 +57,9 @@ export default [];
 `index.js` in a JavaScript app. The app loads it where pengesa starts, next to
 the config: `import detectors from './pengesa/detectors';` then
 `pengesa(config, { detectors })`. Under plain Node, without a bundler, write the
-file in full: `./pengesa/detectors/index.ts`.
+file in full, here and inside the index: `./pengesa/detectors/index.ts`. If
+`package.json` also says `"type": "commonjs"`, which `npm init` writes, name the
+files `.mjs` or `.mts`: Node does not read `import` in the others.
 
 ## The closing commands
 
