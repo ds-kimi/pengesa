@@ -1,4 +1,4 @@
-import type { NormalizedRequest, Rule, RuleMatch } from '@pengesa/core';
+import { mediaType, type NormalizedRequest, type Rule, type RuleMatch } from '@pengesa/core';
 import { flightScanner } from './flight-scan.ts';
 import { NEXT_FLIGHT as NEXT, REACT_FLIGHT as REACT } from './ranges.ts';
 import { type Exposure, exposure, type Versions } from './versions.ts';
@@ -14,15 +14,13 @@ function exposed(versions: Versions): Exposure {
 
 /** The requests React decodes as a reply: a server action call or a posted form. */
 function isReply(request: NormalizedRequest): boolean {
-  return (
-    request.headers.has('next-action') ||
-    request.contentType === 'multipart/form-data' ||
-    request.contentType === FORM
-  );
+  // The type of a real form comes with a boundary, and may come with a charset.
+  const type = mediaType(request.contentType);
+  return request.headers.has('next-action') || type === 'multipart/form-data' || type === FORM;
 }
 
 function check(request: NormalizedRequest, vulnerable: boolean): RuleMatch | undefined {
-  const percentEncoded = request.contentType === FORM;
+  const percentEncoded = mediaType(request.contentType) === FORM;
   const texts = [request.body, ...request.bodyOthers];
   if (texts.some((text) => text !== undefined && flightScanner({ percentEncoded }).push(text)))
     return {
