@@ -69,3 +69,18 @@ export function outboundLines(snapshot: StatusSnapshot): Line[] {
     return [{ level: 'ok', text: `${hosts.length} host(s) seen, all on outbound.allow.` }];
   return [{ level: 'warn', text: `not on outbound.allow: ${outside.join(', ')}` }];
 }
+
+/** The application's detectors: how many run, and which failed too often. */
+export function detectorLines(snapshot: StatusSnapshot): Line[] {
+  const detectors = snapshot.detectors ?? [];
+  if (!detectors.length) return [];
+  const off = detectors.filter((detector) => detector.off).map((detector) => detector.id);
+  const running = detectors.length - off.length;
+  const lines: Line[] = [{ level: 'ok', text: `${running} detector(s) of the app run.` }];
+  if (off.length)
+    lines.push({
+      level: 'warn',
+      text: `switched off after failing 20 times in a row, until the app restarts: ${off.join(', ')}. The app's log has the error.`,
+    });
+  return lines;
+}

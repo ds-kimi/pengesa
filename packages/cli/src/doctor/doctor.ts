@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 import { type Io, type Line, section } from '../output.ts';
 import { detectProject, type Project } from '../project/detect.ts';
 import { commandsOf } from '../project/manager.ts';
-import { hookLines, outboundLines } from './hooks.ts';
+import { detectorLines, hookLines, outboundLines } from './hooks.ts';
 import { settingLines } from './settings.ts';
 import { readStatus, type Status } from './status.ts';
 import { versionLines } from './versions.ts';
@@ -41,6 +41,7 @@ function runtimeSections(status: Status, project: Project): Section[] {
     [`Running app (pengesa ${snapshot.version}, ${age})`, settingLines(snapshot)],
     ['Hooks', hookLines(snapshot, project)],
     ['Outbound hosts', outboundLines(snapshot)],
+    ['Detectors', detectorLines(snapshot)],
   ];
   return sections.filter(([, lines]) => lines.length > 0);
 }
