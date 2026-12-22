@@ -109,3 +109,41 @@ describe('pengesa/fetch outbound.allow', () => {
     expect(open.events).toEqual([]);
   });
 });
+
+describe('pengesa/fetch outbound check, however the request and the call are written', () => {
+  const steeredBy = (host: string) =>
+    new Request(`${ORIGIN}/preview?url=${encodeURIComponent(METADATA)}`, { headers: { host } });
+
+  it.each(['app:99999', '[', 'a b', '%zz', ''])('holds with the Host header "%s"', async (host) => {
+    const guard = pengesa(BLOCK, { sinks: [] });
+    const remote = recorder();
+    const call = guard.fetch(steeredBy(host), remote.fetch)(METADATA);
+    expect(isBlockedError(await call.catch((e: unknown) => e))).toBe(true);
+    expect(remote.calls).toEqual([]);
+  });
+
+  it('reads the address of a Request of another class', async () => {
+    const guard = pengesa(BLOCK, { sinks: [] });
+    const call = guard.fetch(steeredBy('app.example'), recorder().fetch);
+    const error = await call({ url: METADATA } as Request).catch((e: unknown) => e);
+    expect(isBlockedError(error)).toBe(true);
+  });
+
+  it('says so when the application read the body first', async () => {
+    const errors: unknown[] = [];
+    const guard = pengesa(BLOCK, { sinks: [], onError: (e) => void errors.push(e) });
+    const request = new Request(ORIGIN, { method: 'POST', body: METADATA });
+    await request.text();
+    await guard.fetch(request, recorder().fetch)(METADATA);
+    expect(errors).toHaveLength(1);
+  });
+
+  it('leaves what is no address to fetch, without a report', async () => {
+    const errors: unknown[] = [];
+    const guard = pengesa(BLOCK, { sinks: [], onError: (e) => void errors.push(e) });
+    const remote = recorder();
+    await guard.fetch(steeredBy('app.example'), remote.fetch)('/relative');
+    expect(remote.calls).toEqual(['/relative']);
+    expect(errors).toEqual([]);
+  });
+});

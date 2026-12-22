@@ -18,7 +18,9 @@ if (blocked) return blocked;
 - `inspect(request, address)` returns the full decision.
 - `fetch(request)` returns a `fetch` that refuses a non-public host named
   by a value of that request. Use it where a request value can steer an
-  outbound call.
+  outbound call. Call `check` first, or make the call before your code reads
+  the body: a body that was already read cannot be checked, and that is
+  reported to `onError`.
 
 Pass the client address from your platform. Without it, rate limits count
 nothing.

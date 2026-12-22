@@ -44,7 +44,9 @@ export function createInspection(engine: Engine, onError: (error: unknown) => vo
       }
     },
     async normalized(request) {
-      return normalizeRequest(seen.get(request) ?? (await requestLikeOf(request, max)));
+      return normalizeRequest(
+        seen.get(request) ?? (await requestLikeOf(request, max, undefined, onError)),
+      );
     },
     read: (request) => seen.get(request),
   };

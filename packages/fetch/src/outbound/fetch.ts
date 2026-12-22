@@ -20,19 +20,36 @@ export type Fetch = (input: string | URL | Request, init?: RequestInit) => Promi
 // same origin is not the client's choice because of them.
 const SITE_HEADERS = new Set(['host', 'x-forwarded-host', 'origin', 'referer']);
 
-function targetOf(input: string | URL | Request): { host: string; port: number } {
-  const url = new URL(input instanceof Request ? input.url : String(input));
+interface Target {
+  host: string;
+  port: number;
+}
+
+/** Undefined for what is no address: `fetcher` raises its own error for it. */
+function targetOf(input: string | URL | Request): Target | undefined {
+  // Not `instanceof`: a `Request` of undici or of a polyfill is another class.
+  const text = typeof input === 'object' && 'url' in input ? input.url : String(input);
+  if (!URL.canParse(text)) return undefined;
+  const url = new URL(text);
   const port = Number(url.port) || (url.protocol === 'https:' ? 443 : 80);
   // `URL` keeps the brackets of an IPv6 host; the classifier wants the address.
   return { host: url.hostname.replace(/^\[|\]$/g, ''), port };
 }
 
-function candidatesFor(request: NormalizedRequest, target: { host: string; port: number }) {
-  const all = buildCandidates([...request.values, ...pathSegments(request.rawPath)]);
-  const own = new URL(`http://${request.headers.get('host') ?? 'localhost'}`);
+/** Whether `target` is the site the request was sent to. */
+function isSelf(request: NormalizedRequest, target: Target): boolean {
+  const site = `http://${request.headers.get('host') ?? 'localhost'}`;
+  // The client writes this header: one that is no host names no site, and
+  // must not end the check.
+  if (!URL.canParse(site)) return false;
+  const own = new URL(site);
   const ports = own.port ? [Number(own.port)] : [80, 443];
-  const self = own.hostname.replace(/^\[|\]$/g, '') === target.host && ports.includes(target.port);
-  return self
+  return own.hostname.replace(/^\[|\]$/g, '') === target.host && ports.includes(target.port);
+}
+
+function candidatesFor(request: NormalizedRequest, target: Target) {
+  const all = buildCandidates([...request.values, ...pathSegments(request.rawPath)]);
+  return isSelf(request, target)
     ? all.filter((c: Candidate) => c.source !== 'header' || !SITE_HEADERS.has(c.key))
     : all;
 }
@@ -40,10 +57,9 @@ function candidatesFor(request: NormalizedRequest, target: { host: string; port:
 /** What the call is refused or reported for: a request-chosen host, else an unlisted one. */
 function verdictOf(
   request: NormalizedRequest,
-  input: string | URL | Request,
+  target: Target,
   allow: OutboundAllow | undefined,
 ): { rule: { id: string; level: 'stable' | 'preview' }; match: RuleMatch } | undefined {
-  const target = targetOf(input);
   const ssrf = detectSsrf(target, candidatesFor(request, target));
   if (ssrf) return { rule: SINK_RULES.ssrf, match: ssrf };
   if (!allow || allow(target.host, target.port)) return undefined;
@@ -67,17 +83,18 @@ export function guardFetch(
   fetcher: Fetch,
   request: () => Promise<NormalizedRequest>,
   report: SinkReporter,
-  allow?: OutboundAllow,
+  allow: OutboundAllow | undefined,
+  onError: (error: unknown) => void,
 ): Fetch {
   return async (input, init) => {
     let blocked: { ruleId: string; reason: string } | undefined;
     try {
       const normalized = await request();
-      const found = verdictOf(normalized, input, allow);
+      const target = targetOf(input);
+      const found = target && verdictOf(normalized, target, allow);
       blocked = found && report(normalized, found.rule, found.match);
-    } catch {
-      // Fail open: an input this check cannot read is left to `fetcher`,
-      // which raises its own error for it.
+    } catch (error) {
+      onError(error);
     }
     if (blocked) throw blockedError(blocked.ruleId, blocked.reason);
     return fetcher(input, init);

@@ -557,3 +557,5 @@ And of the first ten minutes ([`first-attacks.md`](first-attacks.md)):
 | the same file | code given to `vm.createScript` | Fixed |
 | `packages/node/test/hardening/http2-stream.test.ts` | `../` in the path given to `respondWithFile` of an HTTP/2 stream, which Node opens with a function of its own | Fixed |
 | `packages/node/test/hardening/undici-redirect.test.ts` | a request made with undici in a `nextTick`, while the response of another request ended: it was compared with that other one | Fixed |
+| `packages/fetch/test/outbound.test.ts` | `pengesa/fetch` and `safeFetch` on Edge: a `Host` header that is no host name (`app:99999`, `[`) ended the outbound check, and the call to the metadata address went out | Fixed |
+| the same file | a call given a `Request` of another class than the global one was not read | Fixed |
