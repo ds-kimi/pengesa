@@ -18,6 +18,8 @@ export interface TenantSqlCheck {
   tables?: readonly string[] | undefined;
   /** Lower-case names of tables never checked. */
   ignore?: readonly string[] | undefined;
+  /** What `tenant` is, for the reasons; `tenant` when absent. */
+  who?: string;
   /** The values bound to the query, when the driver passes them with it. */
   values?: QueryValues;
 }
@@ -49,7 +51,7 @@ function coverage(
   if (matches.has('same') || matches.has('unbound')) return undefined;
   const where = `${ref.name}.${check.column}`;
   if (matches.has('other'))
-    return { sure: true, reason: `${where} is compared with another tenant` };
+    return { sure: true, reason: `${where} is compared with another ${check.who ?? 'tenant'}` };
   if (matches.has('missing'))
     return { sure: false, reason: `the value compared with ${where} is not bound` };
   const ambiguous = !single && conditions.found.some((c) => c.qualifier === undefined);
