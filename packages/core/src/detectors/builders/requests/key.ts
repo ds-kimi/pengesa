@@ -49,9 +49,12 @@ const NESTED = 5;
 
 const PLAIN: ReadonlySet<string> = new Set(['string', 'number', 'boolean', 'bigint']);
 
+// Accents and invisible characters: MySQL finds `SAVE10` with `SÁVE10`.
+const IGNORED = /[\u0300-\u036f\p{Cf}\p{Cc}]/gu;
+
 /**
  * Compiles `key` to the values of a request it stands for: several when a
- * list is sent, none for an object. Spelled one way, so that `Save10 ` is
+ * list is sent, none for an object. Spelled one way, so that `Sáve10 ` is
  * `save10` again.
  */
 export function valuesAt(id: string, key: SequenceKey): (request: DetectorRequest) => string[] {
@@ -61,5 +64,5 @@ export function valuesAt(id: string, key: SequenceKey): (request: DetectorReques
       // A list in a list with one value is that value to `==` and to a template.
       .flat(NESTED)
       .filter((value) => PLAIN.has(typeof value))
-      .map((value) => String(value).normalize('NFKC').trim().toLowerCase());
+      .map((value) => String(value).normalize('NFKD').replace(IGNORED, '').trim().toLowerCase());
 }

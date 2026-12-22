@@ -172,7 +172,11 @@ export default defineDetector({
 | `outbound` | `host` (lower case, no dot at the end), `port` |
 
 `check` is also given `user` and `tenant`, the ids of `setUser` and
-`setTenant` once they were called, and `memory`:
+`setTenant` once they were called, and `memory`. A `request` detector runs
+before your handler, so it has neither: check the user in a detector of the
+dangerous call, such as `sql`.
+
+`memory` counts for you. The same key with two windows is two counts:
 
 - `memory.hit(key, windowMs)` counts a use and returns how many this window has.
 - `memory.seen(key, value, windowMs)` returns how many different values it has.

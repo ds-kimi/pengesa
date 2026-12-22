@@ -20,7 +20,7 @@ export interface Use {
 /** The counts of one detector, the one used longest ago first. */
 export interface Entries {
   readonly byKey: Map<string, Entry>;
-  /** The keys each client made, in the order it made them. */
+  /** The keys each client made for one length of window, in the order it made them. */
   readonly made: Map<string, Set<string>>;
   /** Values held by all the counts together. */
   values: number;

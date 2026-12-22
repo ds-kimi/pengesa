@@ -1,5 +1,5 @@
 import { digest } from './digest.ts';
-import { addValue, type Entries, entryOf } from './entries.ts';
+import { addValue, type Entries, entryOf, NOBODY } from './entries.ts';
 import type { MemoryScope } from './memory.ts';
 
 /** Different values kept per key: past it, `seen` stops counting. */
@@ -19,14 +19,22 @@ export function scopeOf(
 ): MemoryScope {
   const who = owner.slice(0, MAX_NAME);
   const client = maker.slice(0, MAX_NAME);
-  const use = (windowMs: number) => ({ client, windowMs, now: now() });
-  const nameOf = (kind: string, key: string) => `${kind}${digest(key)} ${who}`;
+  // A share for each window: the counts of a share then end in the order they
+  // were made, and a long one does not keep the short ones after it.
+  const use = (windowMs: number) => ({
+    client: client === NOBODY ? NOBODY : `${windowMs} ${client}`,
+    windowMs,
+    now: now(),
+  });
+  // A key counted per minute and per hour is two counts.
+  const nameOf = (kind: string, key: string, windowMs: number) =>
+    `${kind}${windowMs} ${digest(key)} ${who}`;
   return {
     hit(key, windowMs) {
-      return ++entryOf(entries, nameOf('h', key), use(windowMs)).hits;
+      return ++entryOf(entries, nameOf('h', key, windowMs), use(windowMs)).hits;
     },
     seen(key, value, windowMs) {
-      const entry = entryOf(entries, nameOf('s', key), use(windowMs));
+      const entry = entryOf(entries, nameOf('s', key, windowMs), use(windowMs));
       if (entry.values.size < MAX_VALUES) addValue(entries, entry, digest(value));
       return entry.values.size;
     },
