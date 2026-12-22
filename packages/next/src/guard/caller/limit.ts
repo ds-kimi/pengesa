@@ -6,10 +6,10 @@ import {
   parseDuration,
   type RateLimitRetry,
   type RateLimitStore,
-  retryOf,
   slidingCount,
 } from '@pengesa/core';
 import type { GuardSession } from '../../scope/types.ts';
+import { isFailure, tolerant } from './failure.ts';
 
 export interface GuardRateLimit {
   /** Calls allowed per window and client address. */
@@ -70,7 +70,7 @@ async function check(spec: Spec, session: GuardSession): Promise<RateLimitRetry 
   return stops ? retry : undefined;
 }
 
-/** Runs the call; counts a failure for a failures limit. The limit's own refusal is not one. */
+/** Runs the call; counts a failure for a failures limit. */
 async function watch<T>(spec: Spec, session: GuardSession, run: () => Promise<T>): Promise<T> {
   if (!spec.failures || session.ip === undefined) return run();
   const key = `guard:${spec.id}|${session.ip}`;
@@ -80,10 +80,10 @@ async function watch<T>(spec: Spec, session: GuardSession, run: () => Promise<T>
     failed = out instanceof Response && out.status >= 400 && out.status !== 429;
     return out;
   } catch (error) {
-    failed = !retryOf(error);
+    failed = isFailure(error);
     throw error;
   } finally {
-    if (failed) await spec.store.hit(key, spec.windowMs, Date.now());
+    if (failed) await tolerant(session, () => spec.store.hit(key, spec.windowMs, Date.now()));
   }
 }
 
@@ -111,7 +111,7 @@ export function rateLimiter(
     failures: count === 'failures',
   };
   return {
-    check: (session) => check(spec, session),
+    check: (session) => tolerant(session, () => check(spec, session)),
     watch: (session, run) => watch(spec, session, run),
   };
 }
