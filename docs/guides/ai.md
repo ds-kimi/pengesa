@@ -2,8 +2,7 @@
 
 Optional. A language model can help read events: explain one, sort a batch
 into attacks and false positives, suggest a config change, write a summary.
-It runs when you run it, from the command line, never from the app. The one
-exception is a separate entry you have to import yourself: [the judge](judge.md).
+It runs when you run it, from the command line, never from the app.
 
 ```sh
 npx pengesa ai explain            # the newest event, in plain words
@@ -14,8 +13,8 @@ npx pengesa ai report             # a short written summary of the period
 
 ## What it can and cannot do
 
-- **None of these commands can allow or block a request.** Nothing in the
-  request path imports the AI code; a test fails the build if anything does.
+- **No model call can allow or block a request.** Nothing in the request
+  path imports the AI code; a test fails the build if anything does.
 - **It never edits a file.** `suggest` prints a change; writing it is your
   step. The change is built by pengesa from the event (a narrow allow
   entry, `'block'` for a rule that only reported, or block mode); the model
@@ -41,9 +40,9 @@ With Ollama or another local server, nothing leaves your machine.
 ## What is sent
 
 Events are redacted again before they leave: token shapes, credentials in
-query strings, emails and long secrets are masked, and client addresses
-are replaced by `client-1`, `client-2`... so the model can still tell
-repeat clients apart.
+query strings and long secrets are masked. Client addresses and emails are
+replaced by `client-1`, `client-2`... and `[email-1]`, `[email-2]`... so the
+model can still tell repeat clients and accounts apart.
 
 See the exact request first, with keys masked and no key needed:
 

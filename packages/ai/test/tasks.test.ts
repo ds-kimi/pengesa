@@ -109,6 +109,14 @@ describe('parseSuggestion', () => {
 });
 
 describe('email masking', () => {
+  it('gives an address the same name in every event of one call', () => {
+    const tried = ['ana@example.com', 'bob@example.com', 'ANA@example.com'].map((value) =>
+      sample({ findings: sample().findings.map((f) => ({ ...f, value })) }),
+    );
+    const values = redactForAi(tried).map((event) => event.findings[0]?.value);
+    expect(values).toEqual(['[email-1]', '[email-2]', '[email-1]']);
+  });
+
   it('finds addresses anywhere and leaves near-misses alone', () => {
     expect(scrub('to: a.b+c@mail.example.org, cc x@y.io.')).toBe('to: [email], cc [email].');
     expect(scrub('user@localhost and @handle and a@b')).toBe('user@localhost and @handle and a@b');

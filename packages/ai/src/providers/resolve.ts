@@ -28,27 +28,25 @@ function pick(choice: ProviderChoice, env: Env): string {
   );
 }
 
-function anthropicFrom(env: Env, model: string, baseUrl: string | undefined): Provider {
-  const { ANTHROPIC_API_KEY: apiKey, ANTHROPIC_AUTH_TOKEN: authToken } = env;
-  if (!apiKey && !authToken)
-    throw new Error('anthropic needs ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN)');
-  return anthropicProvider({ model, apiKey, authToken, baseUrl });
-}
-
 /**
  * The provider the user chose, from flags first, then the environment.
  * Nothing is chosen silently: with no key and no provider named, it throws
- * with what to set. `claude` is the Anthropic model used when none is named.
+ * with what to set.
  */
-export function resolveProvider(
-  choice: ProviderChoice,
-  env: Env,
-  claude: string = ANTHROPIC_DEFAULT_MODEL,
-): Provider {
+export function resolveProvider(choice: ProviderChoice, env: Env): Provider {
   const name = pick(choice, env);
   const model = choice.model ?? env.PENGESA_AI_MODEL;
   const baseUrl = choice.baseUrl ?? env.PENGESA_AI_BASE_URL;
-  if (name === 'anthropic') return anthropicFrom(env, model ?? claude, baseUrl);
+  if (name === 'anthropic') {
+    if (!env.ANTHROPIC_API_KEY && !env.ANTHROPIC_AUTH_TOKEN)
+      throw new Error('anthropic needs ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN)');
+    return anthropicProvider({
+      model: model ?? ANTHROPIC_DEFAULT_MODEL,
+      apiKey: env.ANTHROPIC_API_KEY,
+      authToken: env.ANTHROPIC_AUTH_TOKEN,
+      baseUrl,
+    });
+  }
   if (name === 'openai') {
     if (!env.OPENAI_API_KEY && !baseUrl) throw new Error('openai needs OPENAI_API_KEY');
     const url = baseUrl ?? env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1';

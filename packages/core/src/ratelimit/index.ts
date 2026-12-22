@@ -1,7 +1,6 @@
 // Sliding-window rate limiting. The window is approximated from the current
 // and previous fixed windows, which needs two counters per key whatever the
 // traffic.
-export { clientKey } from './key.ts';
 export {
   type CompiledRateLimit,
   checkRateLimits,

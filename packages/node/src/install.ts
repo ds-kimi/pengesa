@@ -7,13 +7,11 @@ import {
   type EngineOptions,
   type PengesaConfig,
   parseIp,
-  type Reviewer,
   stdoutSink,
 } from '@pengesa/core';
 import { quietSinks } from './detectors/quiet.ts';
 import { hookDispatch } from './dispatch/hook.ts';
-import { connectReviewer } from './review/connect.ts';
-import { reviewSink } from './review/sink.ts';
+import { hookReport } from './runtime/hooks.ts';
 import { getRuntime, type Runtime, setRuntime } from './runtime/runtime.ts';
 import { keepStatus } from './runtime/status.ts';
 import { hookCode, hookEval } from './sinks/code/patch.ts';
@@ -21,7 +19,6 @@ import { hookDrivers } from './sinks/db/auto.ts';
 import { hookFs } from './sinks/fs/patch.ts';
 import { hookOutbound } from './sinks/outbound/index.ts';
 import { hookChildProcess } from './sinks/shell/patch.ts';
-import { startupLine } from './startup.ts';
 
 export interface InstallOptions extends EngineOptions {
   /** Folder of the application, where its drivers are resolved. Default: the working directory. */
@@ -56,12 +53,6 @@ export interface InstallOptions extends EngineOptions {
    * `PENGESA_STATUS_FILE` sets it anywhere. `false` writes nothing.
    */
   status?: string | false;
-  /**
-   * Looks at what the rules reported and did not block, and may have a
-   * client held for a while (`judge.hold`). None by default, and pengesa
-   * brings none by itself: pass the one from `pengesa/judge`, or your own.
-   */
-  reviewer?: Reviewer;
 }
 
 /**
@@ -95,32 +86,44 @@ function installHooks(runtime: Runtime, options: InstallOptions): void {
 function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime {
   const { now = Date.now, onError = (error) => console.error('[pengesa]', error) } = options;
   const given = options.sinks ?? [stdoutSink()];
-  const own = options.detectors?.length ? quietSinks(given) : given;
-  const { reviewer } = options;
-  const sinks = reviewer ? [...own, reviewSink(reviewer)] : own;
+  const sinks = options.detectors?.length ? quietSinks(given) : given;
   // The hooks run the detectors: at dispatch the engine has no body for them.
-  const { detectors, reviewer: _, ...rest } = options;
+  const { detectors, ...rest } = options;
   const engine = createEngine(config, { ...rest, sinks, countsFailures: true });
   const allow = compileAllow(engine.config.allow);
   const { denyIps } = engine.config;
   const rateLimits = engine.config.rateLimits.filter((limit) => limit.key !== 'user');
   const failures = engine.config.rateLimits.some((limit) => limit.count === 'failures');
-  const review = reviewer && connectReviewer(reviewer, engine, own, { now, onError });
   return {
     engine,
     config: engine.config,
     sinks,
     detectors: compileDetectors(detectors, { config: engine.config, now, onError }),
     // A failures limit keyed by user still needs dispatch to watch the response.
-    review,
     inspectsRequests: Boolean(
-      review || options.rules?.length || rateLimits.length || denyIps.length || failures,
+      options.rules?.length || rateLimits.length || denyIps.length || failures,
     ),
     countsFailures: failures,
     allow: (path, ip) => allow(path, ip === undefined ? null : parseIp(ip)),
     blockResponse: options.blockResponse,
     onError,
   };
+}
+
+/** One line that says what is on, in the words `doctor` uses. */
+export function startupLine(runtime: Runtime): string {
+  const { mode, forcedByEnv, warnings } = runtime.config;
+  const parts = [`mode ${mode}${forcedByEnv ? ' (forced by PENGESA_MODE)' : ''}`];
+  if (mode !== 'off') {
+    const { hooks } = hookReport();
+    const missing = hooks.filter((hook) => hook.status === 'not-on-disk');
+    for (const hook of hooks) {
+      if (hook.status !== 'not-on-disk') parts.push(`${hook.name}: ${hook.text}`);
+    }
+    // Most applications use one driver; the others share one entry.
+    if (missing[0]) parts.push(`${missing.map((h) => h.name).join(', ')}: ${missing[0].text}`);
+  }
+  return [`[pengesa] ${parts.join(' · ')}`, ...warnings.map((w) => `[pengesa] ${w}`)].join('\n');
 }
 
 /**

@@ -43,10 +43,7 @@ export function reportSinkMatch(
   void emitEvent(runtime.sinks, event, (sink, error) =>
     runtime.onError(new Error(`sink ${sink}: ${String(error)}`)),
   );
-  if (finding.action !== 'block') {
-    context.reported = true;
-    return undefined;
-  }
+  if (finding.action !== 'block') return undefined;
   respondBlocked(context, finding);
   return finding;
 }

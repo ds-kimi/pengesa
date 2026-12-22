@@ -20,8 +20,7 @@ export function splitRoute(route: unknown): { method?: string; path: string } | 
   return method === undefined ? { path } : { method, path };
 }
 
-/** What is wrong with a route, or undefined. */
-export function routeProblem(route: unknown): string | undefined {
+function routeProblem(route: unknown): string | undefined {
   const split = splitRoute(route);
   if (!split) return `route ${show(route)} must look like "GET /path" or "/path"`;
   const problem = checkPathPattern(split.path);

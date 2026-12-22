@@ -24,8 +24,6 @@ export interface RequestPart {
 
 /** What pengesa knows about the request being served, kept for its whole life. */
 export interface RequestContext {
-  /** True once a rule or a detector reported this request without blocking it. */
-  reported?: boolean;
   readonly head: RequestLike;
   /** Absent when the context was not started at HTTP dispatch. */
   readonly res: ServerResponse | undefined;

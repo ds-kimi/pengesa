@@ -11,7 +11,6 @@ import {
   VERSION,
 } from '@pengesa/core';
 import type { RequestContext } from '../context/context.ts';
-import type { Review } from '../review/connect.ts';
 
 /** Everything `install()` set up, shared by every copy of pengesa in the process. */
 export interface Runtime {
@@ -20,8 +19,6 @@ export interface Runtime {
   readonly sinks: readonly EventSink[];
   /** The application's own checks; undefined when it has none. */
   readonly detectors: Detectors | undefined;
-  /** The reviewer the application passed in; undefined when it has none. */
-  readonly review: Review | undefined;
   /** True when the request layer has something to decide at dispatch. */
   readonly inspectsRequests: boolean;
   /** True when a `count: 'failures'` limit needs finished responses counted. */

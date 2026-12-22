@@ -4,7 +4,7 @@ import type { PengesaConfig, ResolvedConfig } from '../config/types.ts';
 import { compileDetectors } from '../detectors/run/compile.ts';
 import { warnUnhooked } from '../detectors/run/findings.ts';
 import type { Detector } from '../detectors/types.ts';
-import { refuseConfig } from '../errors.ts';
+import { PengesaError } from '../errors.ts';
 import { type EventSink, stdoutSink } from '../events/sink.ts';
 import { IpList } from '../ip/cidr.ts';
 import { compileRestrict } from '../ip/restrict.ts';
@@ -12,8 +12,6 @@ import { compileRateLimits } from '../ratelimit/limiter.ts';
 import { MemoryStore } from '../ratelimit/memory.ts';
 import type { RateLimitStore } from '../ratelimit/store.ts';
 import type { RequestLike } from '../request/types.ts';
-import { type HoldControls, holdControls } from '../review/finding.ts';
-import { HoldTracker } from '../review/holds.ts';
 import { compileAllow } from '../rules/allow.ts';
 import type { Decision } from '../rules/decision.ts';
 import { checkRule, type Phase, type Rule } from '../rules/rule.ts';
@@ -46,7 +44,7 @@ export interface EngineOptions {
   onError?: (error: unknown) => void;
 }
 
-export interface Engine extends HoldControls {
+export interface Engine {
   readonly config: ResolvedConfig;
   /** Inspects a request. Never throws and never rejects: on error it allows. */
   inspect(request: RequestLike, phases?: readonly Phase[]): Promise<Decision>;
@@ -66,9 +64,14 @@ function buildInspector(
 ): Inspector {
   const rules = options.rules ?? [];
   const bad = rules.map(checkRule).filter((p): p is string => p !== undefined);
-  refuseConfig('Invalid rules', bad);
+  if (bad.length)
+    throw new PengesaError('PENGESA_CONFIG', `Invalid rules:\n  - ${bad.join('\n  - ')}`);
   const problems = runtimeProblems(config, rules, options.countsFailures === true);
-  refuseConfig('Invalid pengesa config', problems);
+  if (problems.length)
+    throw new PengesaError(
+      'PENGESA_CONFIG',
+      `Invalid pengesa config:\n  - ${problems.join('\n  - ')}`,
+    );
   const now = options.now ?? Date.now;
   return {
     config,
@@ -81,7 +84,6 @@ function buildInspector(
     limits: compileRateLimits(config.rateLimits),
     store: options.store ?? new MemoryStore(),
     waves: new WaveTracker(),
-    holds: new HoldTracker(),
     now,
   };
 }
@@ -95,7 +97,8 @@ export function createEngine(input: PengesaConfig = {}, options: EngineOptions =
   const onError = options.onError ?? ((error: unknown) => web.console.error('[pengesa]', error));
   const inspector = buildInspector(config, options, onError);
   warnUnhooked(inspector.detectors, onError);
-  const run = checker(config, options.sinks ?? [stdoutSink()], onError);
+  const sinks = options.sinks ?? [stdoutSink()];
+  const run = checker(config, sinks, onError);
   return {
     config,
     inspect: (request, phases = ['request', 'body']) =>
@@ -103,6 +106,5 @@ export function createEngine(input: PengesaConfig = {}, options: EngineOptions =
     inspectUser: (request, user) =>
       run(request, (normalized) => inspectUser(inspector, normalized, user)),
     countFailure: (request, user) => recordFailure(inspector, request, user).catch(onError),
-    ...holdControls(inspector),
   };
 }

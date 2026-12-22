@@ -210,15 +210,6 @@ importers:
         specifier: npm:hono@4.13.27
         version: hono@4.13.27
 
-  packages/judge:
-    dependencies:
-      '@pengesa/ai':
-        specifier: workspace:*
-        version: link:../ai
-      '@pengesa/core':
-        specifier: workspace:*
-        version: link:../core
-
   packages/koa:
     dependencies:
       '@pengesa/core':
@@ -311,9 +302,6 @@ importers:
       '@pengesa/hono':
         specifier: workspace:*
         version: link:../hono
-      '@pengesa/judge':
-        specifier: workspace:*
-        version: link:../judge
       '@pengesa/koa':
         specifier: workspace:*
         version: link:../koa
