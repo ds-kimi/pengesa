@@ -1,0 +1,125 @@
+.title {
+  font-size: var(--text-l);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  max-width: 50rem;
+  border: var(--line) solid var(--ink);
+}
+
+/* The outline is the line between two sides, however they are placed. */
+.compare > section {
+  min-width: 0;
+  padding: var(--space-6);
+  outline: 1px solid var(--edge);
+}
+
+.compare > section:nth-child(even) {
+  background: var(--figure);
+}
+
+.compare > section > * + * {
+  margin-top: var(--space-3);
+}
+
+.chart {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: var(--line) solid var(--edge);
+  background: var(--figure);
+}
+
+.chart table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart th {
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.chart thead th {
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.chart tbody th {
+  width: 30%;
+}
+
+.chart td {
+  padding: 1px 0;
+}
+
+/* The bar leaves room for its number: 6rem for the longest, the rest for the length. */
+.chart td::before {
+  content: "";
+  display: inline-block;
+  width: calc((100% - 6rem) * var(--share));
+  min-width: 2px;
+  height: 1.375rem;
+  margin-right: var(--space-2);
+  background: var(--bar);
+  transform-origin: left;
+  vertical-align: middle;
+}
+
+.chart td span {
+  font-weight: 650;
+}
+
+.source {
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+@media (max-width: 34rem) {
+  .chart :is(tbody, tr, th, td) {
+    display: block;
+    width: auto;
+  }
+
+  .chart tbody th {
+    width: auto;
+    padding-bottom: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chart [data-drawn="wait"] td::before {
+    transform: scaleX(0);
+  }
+
+  .chart [data-drawn="now"] td::before {
+    animation: grow 600ms ease-out;
+  }
+}
+
+@media (forced-colors: active) {
+  .chart td::before {
+    border: 1px solid CanvasText;
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.live {
+  --margin: var(--space-6);
+  max-width: 50rem;
+  padding-top: var(--space-6);
+  border: var(--line) solid var(--ink);
+}

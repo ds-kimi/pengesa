@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { kits } from '../lib/blog/post/types.ts';
 
-const css = readFileSync(new URL('../styles/tokens.css', import.meta.url), 'utf8');
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const site = read('../styles/tokens.css');
 
+/** The mark is on the ground of the site only, above the look of an article. */
 const RED_OF_THE_MARK = '#c8161d';
 const READ = 4.5;
 const SEEN = 3;
@@ -23,12 +26,15 @@ const USES: [string, string[], number][] = [
   ['page', ['edge', 'ink'], SEEN],
   ['edge', ['page', 'chart', 'raised'], SEEN],
   ['breach', ['page', 'chart'], SEEN],
-  [RED_OF_THE_MARK, ['page'], SEEN],
 ];
 
-function colour(name: string, theme: 0 | 1): string {
+const MARK: (typeof USES)[number] = [RED_OF_THE_MARK, ['page'], SEEN];
+
+/** The colour of the kit when it has its own, else the one of the site. */
+function colour(name: string, theme: 0 | 1, kit: string): string {
   if (name.startsWith('#')) return name;
-  const value = css.match(new RegExp(`--${name}: ([^;]+);`))?.[1] ?? '';
+  const own = new RegExp(`--${name}: ([^;]+);`);
+  const value = (kit.match(own) ?? site.match(own))?.[1] ?? '';
   const pair = value.match(/#[0-9a-f]{6}/g) ?? [];
   const found = pair[theme] ?? pair[0];
   assert.ok(found, `--${name} has no colour`);
@@ -48,14 +54,25 @@ function contrast(one: string, other: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-for (const theme of [0, 1] as const) {
-  test(`every colour can be read in the ${theme ? 'dark' : 'light'} theme`, () => {
-    const low = USES.flatMap(([front, backs, least]) =>
-      backs
-        .map((back) => ({ back, ratio: contrast(colour(front, theme), colour(back, theme)) }))
-        .filter(({ ratio }) => ratio < least)
-        .map(({ back, ratio }) => `${front} on ${back}: ${ratio.toFixed(2)}, needs ${least}`),
-    );
-    assert.deepEqual(low, []);
-  });
+const looks: [string, string][] = [
+  ['the site', ''],
+  ...kits.map((kit): [string, string] => [kit, read(`../components/blog/kits/${kit}.css`)]),
+];
+
+for (const [look, css] of looks) {
+  const uses = css ? USES : [...USES, MARK];
+  for (const theme of [0, 1] as const) {
+    test(`every colour of ${look} can be read in the ${theme ? 'dark' : 'light'} theme`, () => {
+      const low = uses.flatMap(([front, backs, least]) =>
+        backs
+          .map((back) => ({
+            back,
+            ratio: contrast(colour(front, theme, css), colour(back, theme, css)),
+          }))
+          .filter(({ ratio }) => ratio < least)
+          .map(({ back, ratio }) => `${front} on ${back}: ${ratio.toFixed(2)}, needs ${least}`),
+      );
+      assert.deepEqual(low, []);
+    });
+  }
 }

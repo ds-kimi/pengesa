@@ -1,5 +1,6 @@
 import type { Attribute, Node } from '../../markdown/tree.ts';
-import { blockNames } from '../syntax/blocks.ts';
+import { blockProblems } from '../blocks/problems.ts';
+import { ruleOf } from '../blocks/rules.ts';
 import { importedFrom, isDataProgram } from '../syntax/data.ts';
 
 const SMALL_TAGS = ['abbr', 'br', 'kbd', 'sub', 'sup'];
@@ -19,9 +20,11 @@ function attributeProblem({ type, name = '', value }: Attribute): string | undef
 function elementProblems(node: Node, imported: ReadonlyMap<string, string>): string[] {
   const { name, attributes = [] } = node;
   const own = imported.has(name ?? '');
-  const known = own || [...SMALL_TAGS, ...blockNames].includes(name ?? '');
+  const known = own || SMALL_TAGS.includes(name ?? '') || ruleOf(name) !== undefined;
   const problems = attributes.map(attributeProblem).filter((one) => one !== undefined);
   if (!known) problems.unshift(`<${name ?? ''}> is not a block, nor imported from this folder`);
+  // What the attributes hold is only read once it is known to be data.
+  if (!own && !problems.length && ruleOf(name)) problems.push(...blockProblems(node));
   const described = attributes.some((one) => one.name === 'description' && one.value);
   if (own && !described) {
     problems.push(`<${name}> needs a description: what it shows, for who does not see it`);

@@ -8,6 +8,7 @@ const LANGUAGES: Record<string, string> = {
   json: 'JSON',
   yaml: 'YAML',
   sql: 'SQL',
+  console: 'Terminal',
 };
 /** What the word after the language says of an example. The tests replay those of the rules. */
 const NOTES: Record<string, string> = {

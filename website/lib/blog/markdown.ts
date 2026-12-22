@@ -1,8 +1,11 @@
 import { parsePost } from '../markdown/parse.ts';
 import { type Node, walk } from '../markdown/tree.ts';
 import { site } from '../site.ts';
+import { ruleOf } from './blocks/rules.ts';
+import { attributesOf } from './blocks/value.ts';
 import { longDate } from './post/dates.ts';
 import type { Post } from './post/types.ts';
+import { wordsAround, wordsOf } from './words/words.ts';
 
 interface Edit {
   from: number;
@@ -10,25 +13,29 @@ interface Edit {
   text: string;
 }
 
-function described({ attributes = [] }: Node): string {
-  const text = attributes.find(({ name }) => name === 'description')?.value;
-  return typeof text === 'string' ? `*Figure: ${text}*` : '';
+/** A block leaves its text and what its attributes say, a figure its description. */
+function componentEdits(node: Node, slug: string, from: number, to: number): Edit[] {
+  const { name } = node;
+  const given = attributesOf(node);
+  const first = node.children?.[0]?.position?.start.offset;
+  const last = node.children?.at(-1)?.position?.end.offset;
+  if (first === undefined || last === undefined) {
+    const own = given.description ? `*Figure: ${given.description}*` : '';
+    return [{ from, to, text: name && ruleOf(name) ? wordsOf(name, given, slug) : own }];
+  }
+  const [before, after] = wordsAround(name ?? '', given);
+  return [
+    { from, to: first, text: before },
+    { from: last, to, text: after },
+  ];
 }
 
-/** A block leaves its text, a figure its description, and links work from anywhere. */
-function editsOf(node: Node, source: string): Edit[] {
+/** Links work from anywhere, and imports are left out. */
+function editsOf(node: Node, { body: source, slug }: Post): Edit[] {
   const from = node.position?.start.offset ?? 0;
   const to = node.position?.end.offset ?? 0;
   if (node.type === 'mdxjsEsm' || node.type.endsWith('Expression')) return [{ from, to, text: '' }];
-  if (node.type.startsWith('mdxJsx')) {
-    const first = node.children?.[0]?.position?.start.offset;
-    const last = node.children?.at(-1)?.position?.end.offset;
-    if (first === undefined || last === undefined) return [{ from, to, text: described(node) }];
-    return [
-      { from, to: first, text: '' },
-      { from: last, to, text: '' },
-    ];
-  }
+  if (node.type.startsWith('mdxJsx')) return componentEdits(node, slug, from, to);
   if (node.type !== 'link' || !node.url?.startsWith('/')) return [];
   const at = source.lastIndexOf(node.url, to);
   return at < from ? [] : [{ from: at, to: at, text: site.url }];
@@ -36,7 +43,7 @@ function editsOf(node: Node, source: string): Edit[] {
 
 /** The post as plain Markdown, without its imports and components. */
 export function postSource(post: Post): string {
-  const edits = [...walk(parsePost(post.body))].flatMap((node) => editsOf(node, post.body));
+  const edits = [...walk(parsePost(post.body))].flatMap((node) => editsOf(node, post));
   let text = post.body;
   for (const { from, to, text: put } of edits.toSorted((a, b) => b.from - a.from)) {
     text = text.slice(0, from) + put + text.slice(to);

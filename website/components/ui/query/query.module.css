@@ -1,5 +1,6 @@
 /* One character is one cell, so the chart is set in the font of the query and measured
-   in ch. A line of 33 characters fills the width, on a phone as on a desk. */
+   in ch. A line of 33 characters fills the width, on a phone as on a desk.
+   cqi is the width of the check around it, or of the window when it stands alone. */
 .chart {
   padding: var(--space-8) var(--margin) var(--space-12);
   background-color: var(--chart);
@@ -9,7 +10,7 @@
   background-size: 1ch 1ch;
   background-position: var(--margin) 0;
   font-family: var(--font-code), ui-monospace, monospace;
-  font-size: clamp(0.8125rem, (100vw - 2 * var(--margin)) / 21, 3rem);
+  font-size: clamp(0.8125rem, (100cqi - 2 * var(--margin)) / 21, 3rem);
   font-weight: 500;
 }
 

@@ -14,7 +14,7 @@ interface CodeBlockProps {
 
 export function CodeBlock({ text, name, children }: CodeBlockProps) {
   return (
-    <figure className={styles.block}>
+    <figure className={styles.block} data-block="code">
       <figcaption className={styles.name}>
         <span>{name}</span>
         <CopyButton text={text} what={name} />

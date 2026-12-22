@@ -1,0 +1,110 @@
+.quiz,
+.checklist {
+  min-width: 0;
+  max-width: 44rem;
+  padding: var(--space-6);
+  border: var(--line) solid var(--edge);
+  background: var(--figure);
+}
+
+.quiz legend,
+.title {
+  font-size: var(--text-l);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+/* In its box like any other text: a legend would sit on the border. */
+.quiz legend {
+  float: left;
+  width: 100%;
+  padding: 0 0 var(--space-3);
+}
+
+.option {
+  clear: both;
+}
+
+.option + .option {
+  border-top: 1px solid var(--rule);
+}
+
+.quiz label,
+.checklist label {
+  display: grid;
+  grid-template-columns: 1.375rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding-block: var(--space-3);
+  cursor: pointer;
+}
+
+.quiz input,
+.checklist input {
+  width: 1.375rem;
+  height: 1.375rem;
+  margin: 0.1875rem 0 0;
+  accent-color: var(--thread);
+}
+
+.quiz label:hover,
+.checklist label:hover {
+  color: var(--thread);
+}
+
+.option [role="status"] p {
+  display: none;
+  margin: 0 0 var(--space-4) calc(1.375rem + var(--space-3));
+}
+
+.option:has(:checked) [role="status"] p {
+  display: block;
+}
+
+.right strong {
+  color: var(--thread);
+}
+
+.wrong strong {
+  color: var(--weld-text);
+}
+
+.checklist {
+  counter-reset: done;
+}
+
+.checklist ul {
+  margin-top: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.checklist li {
+  margin: 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.checklist input:checked {
+  counter-increment: done;
+}
+
+.checklist input:checked + span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.count {
+  margin-top: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.count::before {
+  content: counter(done) " ";
+}
+
+@media print {
+  .option [role="status"] p {
+    display: block;
+  }
+}

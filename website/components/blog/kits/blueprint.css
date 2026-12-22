@@ -1,0 +1,72 @@
+/* A drawing for the builder: blue lines on white by day, white lines on blue by night. Every
+   box is an outline, every heading has its dimension line. */
+[data-kit="blueprint"] {
+  --page: light-dark(#f7f9ff, #0f2d66);
+  --chart: light-dark(#e6ecfb, #0a214e);
+  --raised: light-dark(#ffffff, #1b3f83);
+  --rule: light-dark(#c5d2f1, #24478a);
+  --chart-line: light-dark(#d8e1f7, #14336f);
+  --edge: light-dark(#4d6db8, #8fabe6);
+  --ink: light-dark(#0d2250, #f5f8ff);
+  --muted: light-dark(#3f5286, #c3d2f4);
+  --thread: light-dark(#1a49b8, #c9dbff);
+  --thread-strong: light-dark(#0f3183, #ffffff);
+  --on-thread: light-dark(#f7f9ff, #0f2d66);
+  --thread-tint: light-dark(#d5e0fb, #244c96);
+  --quiet-hover: light-dark(#afc1ec, #2c529a);
+  /* The red of the site is lost on this blue. */
+  --breach: light-dark(#c8161d, #ff8078);
+  --on-breach: light-dark(#ffffff, #2b0507);
+  --breach-text: light-dark(#b8131a, #ffb3ad);
+  --cover: var(--page);
+  --figure:
+    linear-gradient(var(--chart-line) 1px, transparent 1px) 0 0 / 1.25rem 1.25rem,
+    linear-gradient(90deg, var(--chart-line) 1px, transparent 1px) 0 0 / 1.25rem 1.25rem;
+  --bar: repeating-linear-gradient(135deg, var(--thread) 0 2px, transparent 0 6px);
+  --callout-step: 0px;
+  --line: 1.5px;
+  --round: 50%;
+}
+
+/* The block at the corner of a drawing, that says what it is. */
+[data-kit="blueprint"] article > h1 {
+  padding: var(--space-6);
+  border: 1.5px solid var(--edge);
+  font-weight: 600;
+  outline: 1.5px solid var(--edge);
+  outline-offset: 4px;
+}
+
+/* A dimension line: the length of the part, between two ticks. */
+[data-kit="blueprint"] [data-text] > h2 {
+  padding-bottom: 1.25rem;
+  background:
+    linear-gradient(var(--edge), var(--edge)) 0 100% / 1.5px 0.875rem no-repeat,
+    linear-gradient(var(--edge), var(--edge)) 100% 100% / 1.5px 0.875rem no-repeat,
+    linear-gradient(var(--edge), var(--edge)) 0 calc(100% - 0.4375rem) / 100% 1.5px no-repeat;
+  font-weight: 600;
+}
+
+[data-kit="blueprint"] [data-text] > ul {
+  list-style: "+\00a0\00a0";
+}
+
+[data-kit="blueprint"] [data-text] > ul > li::marker {
+  color: var(--thread);
+  font-weight: 700;
+}
+
+[data-kit="blueprint"] hr {
+  height: 0.875rem;
+  border: solid var(--edge);
+  border-width: 0 1.5px;
+  background: linear-gradient(var(--edge), var(--edge)) 0 50% / 100% 1.5px no-repeat;
+}
+
+[data-kit="blueprint"] [data-block="chart"] td::before {
+  border: 1.5px solid var(--thread);
+}
+
+[data-kit="blueprint"] [data-block="code"] {
+  border: 1.5px solid var(--edge);
+}

@@ -11,8 +11,8 @@ import { nameCodeBlocks } from '../../../lib/markdown/code.ts';
 import { type Heading, nameHeadings } from '../../../lib/markdown/headings.ts';
 import type { Node } from '../../../lib/markdown/tree.ts';
 import { DocTable, H2, H3, Pre } from '../../docs/parts.tsx';
+import { blocksOf } from '../blocks/all.tsx';
 import styles from '../blog.module.css';
-import { blocks } from './blocks.tsx';
 import { Scene } from './scene.tsx';
 
 function Picture({ alt, ...image }: ComponentProps<'img'>) {
@@ -48,5 +48,5 @@ export async function renderPost({ slug, body }: Post) {
   });
   const own = ownComponents(slug, imported);
   const markdown = { pre: Pre, table: DocTable, h2: H2, h3: H3, img: Picture };
-  return { headings, body: <Body components={{ ...markdown, ...blocks, ...own }} /> };
+  return { headings, body: <Body components={{ ...markdown, ...blocksOf(slug), ...own }} /> };
 }

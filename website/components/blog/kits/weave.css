@@ -1,0 +1,68 @@
+/* A loom. Wool dyed with indigo over weld, which gives green. Bands, stepped edges, thick
+   thread: things are sewn on, not framed. */
+[data-kit="weave"] {
+  --page: light-dark(#f4f6ee, #121f1b);
+  --chart: light-dark(#e3e9d8, #0b1512);
+  --raised: light-dark(#fdfef9, #1f322c);
+  --rule: light-dark(#cdd6c0, #2b433b);
+  --chart-line: light-dark(#d6dec9, #14231e);
+  --edge: light-dark(#6b7d66, #7f9c8e);
+  --ink: light-dark(#15201a, #f3f7ef);
+  --muted: light-dark(#4a5a4e, #b3c7bb);
+  --thread: light-dark(#23603f, #a5d8b3);
+  --thread-strong: light-dark(#154329, #cdeed5);
+  --on-thread: light-dark(#f4f6ee, #121f1b);
+  --thread-tint: light-dark(#cfe3cf, #24463a);
+  --quiet-hover: light-dark(#bdc9ae, #38574c);
+  --cover: var(--chart);
+  --cover-soft: var(--rule);
+  --line: 3px;
+}
+
+[data-kit="weave"] [data-text] > h2 {
+  padding-top: 1.75rem;
+  background:
+    conic-gradient(from 135deg at 50% 25%, var(--thread) 90deg, transparent 0) 0 0 / 1rem 1rem
+    repeat-x;
+}
+
+[data-kit="weave"] [data-text] > ul > li {
+  position: relative;
+  list-style: none;
+}
+
+[data-kit="weave"] [data-text] > ul > li::before {
+  content: "";
+  position: absolute;
+  top: 0.5em;
+  left: -1.375rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--thread);
+  clip-path: polygon(
+    33% 0,
+    67% 0,
+    67% 33%,
+    100% 33%,
+    100% 67%,
+    67% 67%,
+    67% 100%,
+    33% 100%,
+    33% 67%,
+    0 67%,
+    0 33%,
+    33% 33%
+  );
+}
+
+[data-kit="weave"] hr {
+  height: 1rem;
+  border: 0;
+  background:
+    conic-gradient(from 135deg at 50% 50%, var(--thread) 90deg, transparent 0) 0 0 / 1rem 1rem
+    repeat-x;
+}
+
+[data-kit="weave"] [data-block="chart"] {
+  --bar: repeating-linear-gradient(90deg, var(--thread) 0 0.625rem, var(--edge) 0 0.75rem);
+}

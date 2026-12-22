@@ -72,7 +72,7 @@ first free day and a look that the articles around it do not have. Your page is 
 | `author` | Your GitHub name |
 | `tags` | One to four: `[sql-injection, node]` |
 | `kit` | The look: `weave`, `trace`, `case`, `blueprint`, `ledger` or `gate` |
-| `cover` | What the picture at the top shows, for a person who cannot see it |
+| `cover` | What the picture at the top shows, for a person who cannot see it. The kit draws it from the words of your title, the longest one in red |
 | `interest` | Your interest in the subject, if you have one |
 | `draft` | `true` while you write |
 
@@ -91,7 +91,33 @@ Each field is on one line.
 Markdown, with headings from `##`. Links to the site start with `/`, as in `/docs/limits`.
 Images are PNG or WebP files in your folder, at most 300 kB: `![what it shows](./name.png)`.
 
-`<Note title="...">` needs no import. More blocks are on their way.
+### Blocks
+
+They need no import. `pnpm dev` shows them all at <http://localhost:3000/blog/_blocks>, and in the
+six looks at <http://localhost:3000/design/kits>. Copy from `content/blog/_blocks/index.mdx`.
+
+| Block | For |
+|---|---|
+| `<Summary>` | What to keep if one reads nothing else |
+| `<Note title>` | What can be skipped |
+| `<Callout kind title>` | What cannot: `note`, `caution` or `limit` |
+| `<Steps>`, `<Timeline>` | Around a numbered list, or a list whose items start with a date in bold |
+| `<Compare>` with `<Side title>` | Two or three things side by side |
+| `<Change about>` with `<Side title>` | One thing before and after, in the same place |
+| `<Tabs about>` with `<Tab title>` | The same thing for several cases |
+| `<Figure caption points>` | A picture. Each point has `x`, `y` (from 0 to 100) and `text`, six at most |
+| `<Chart file="./name.json">` | Numbers from a file of your folder, with their source |
+| `<Slider label min max start results>` | A number to move, and results: `base + each × number` |
+| `<Term means>` | A word with its meaning one click away |
+| `<Quiz question>` with `<Option why right>` | One question. Each answer says why |
+| `<Checklist title>` with `<Task>` | Boxes to tick |
+| `<Quote by>` | The words of somebody, and where they are from |
+| `<LiveCheck value way dialect>` | The check of the home page, on your value |
+
+A line `---` is a divider. A block of code whose first line is `// app/users.js` takes that name.
+With ` ```console `, lines that start with `$ ` are commands, and only they are copied.
+
+Use what the subject needs: two or three blocks, not all of them.
 
 **A figure that the reader can act on** says more than a picture. It is a React component in
 your folder, as `scene.tsx` in the example:

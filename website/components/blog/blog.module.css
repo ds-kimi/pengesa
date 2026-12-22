@@ -64,7 +64,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4) var(--space-16);
-  padding: var(--space-4) var(--margin) 0;
+  padding: var(--space-4) var(--margin) var(--space-16);
 }
 
 .post > article {

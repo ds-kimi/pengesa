@@ -1,0 +1,76 @@
+/* A case file: a manila folder with its tab, typed labels, lines struck out. In the dark, the
+   same folder at night. The yellow is that of the card, and there is no other colour. */
+[data-kit="case"] {
+  --page: light-dark(#f0dfb6, #251d12);
+  --chart: light-dark(#e4cf9d, #17120a);
+  --raised: light-dark(#fbf3dd, #3a2e1d);
+  --rule: light-dark(#cfb77f, #4d3e28);
+  --chart-line: light-dark(#d9c28d, #211a0f);
+  --edge: light-dark(#7a6330, #a48d60);
+  --ink: light-dark(#1f180b, #fbf2de);
+  --muted: light-dark(#554418, #d2c09a);
+  --thread: light-dark(#1e3f77, #f0cd85);
+  --thread-strong: light-dark(#122a54, #fbe3b0);
+  --on-thread: light-dark(#fbf3dd, #251d12);
+  --thread-tint: light-dark(#fbf3dd, #4a3a20);
+  --quiet-hover: light-dark(#c0a76c, #5c4b31);
+  --breach-text: light-dark(#a50f16, #ff9a93);
+  --cover: var(--raised);
+  --figure: var(--raised);
+  --callout-step: 0px;
+  --line: 2px;
+}
+
+[data-kit="case"] article > h1 {
+  width: fit-content;
+  padding: var(--space-4) var(--space-6);
+  border: 2px solid var(--ink);
+  background: var(--raised);
+}
+
+/* The tab of a folder. */
+[data-kit="case"] [data-text] > h2 {
+  max-width: none;
+  border-bottom: 2px solid var(--ink);
+}
+
+[data-kit="case"] [data-text] > h2 {
+  --cut: 0.75rem;
+  padding: var(--space-3) var(--space-8) var(--space-2) var(--space-4);
+  background: linear-gradient(var(--raised), var(--raised));
+  clip-path: polygon(
+    0 0,
+    calc(100% - 3rem) 0,
+    calc(100% - 3rem + var(--cut)) var(--cut),
+    calc(100% - 3rem + var(--cut)) calc(100% - 2px),
+    100% calc(100% - 2px),
+    100% 100%,
+    0 100%
+  );
+}
+
+[data-kit="case"] [data-text] > ul {
+  list-style: "\2013\00a0\00a0";
+}
+
+[data-kit="case"] [data-text] > ol {
+  list-style-type: upper-alpha;
+}
+
+[data-kit="case"] hr {
+  width: 9rem;
+  height: 1.25rem;
+  border: 0;
+  background: var(--ink);
+}
+
+[data-kit="case"] [data-block="quote"] {
+  padding: var(--space-6);
+  border: 2px solid var(--ink);
+  background: var(--raised);
+}
+
+[data-kit="case"] [data-block="note"] {
+  padding: var(--space-4) var(--space-6);
+  border: 1px dashed var(--edge);
+}

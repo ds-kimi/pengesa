@@ -2,6 +2,11 @@
   padding: 0 var(--margin) var(--space-6);
 }
 
+/* Its layout follows its own width: it is a page wide on the home page, a column in a post. */
+.check {
+  container-type: inline-size;
+}
+
 /* Room for a query of four lines, so that the page seldom moves while one types. */
 .chart {
   min-height: 27ch;
@@ -114,7 +119,7 @@
   width: 100%;
 }
 
-@media (min-width: 60rem) {
+@container (min-width: 60rem) {
   .below {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -128,7 +133,7 @@
 }
 
 /* The answer beside the query: both are on the first screen of a desk. */
-@media (min-width: 75rem) {
+@container (min-width: 75rem) {
   .stage {
     display: grid;
     grid-template-columns: minmax(0, 1fr) calc(21rem + var(--margin));

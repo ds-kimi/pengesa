@@ -1,0 +1,50 @@
+.cover {
+  display: block;
+  width: 100%;
+  height: clamp(7.5rem, 13.9vw, 14rem);
+  background: var(--cover);
+  forced-color-adjust: none;
+}
+
+.cover path {
+  vector-effect: non-scaling-stroke;
+}
+
+.thread {
+  fill: var(--thread);
+}
+
+.soft {
+  fill: var(--cover-soft);
+}
+
+.ink {
+  fill: var(--ink);
+}
+
+.page {
+  fill: var(--cover);
+}
+
+.breach {
+  fill: var(--breach);
+}
+
+.line,
+.rule,
+.threadLine,
+.breachLine {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.5;
+}
+
+.threadLine {
+  stroke: var(--thread);
+  stroke-width: 3;
+}
+
+.breachLine {
+  stroke: var(--breach);
+  stroke-width: 4;
+}

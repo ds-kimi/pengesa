@@ -12,7 +12,7 @@ interface CalloutProps {
 /** The kind is said in words by the title: the colour only repeats it. */
 export function Callout({ kind = 'note', title, children }: CalloutProps) {
   return (
-    <aside className={`stepped ${styles.callout} ${styles[kind]}`}>
+    <aside className={`stepped ${styles.callout} ${styles[kind]}`} data-block="callout">
       <p className={styles.title}>{title ?? TITLES[kind]}</p>
       <div>{children}</div>
     </aside>

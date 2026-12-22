@@ -1,0 +1,29 @@
+/* What a kit can change. Each kit gives its own colours with the names of `styles/tokens.css`,
+   so every part of the site takes them. `test/contrast.test.ts` reads each file. */
+@import "./weave.css";
+@import "./trace.css";
+@import "./case.css";
+@import "./blueprint.css";
+@import "./ledger.css";
+@import "./gate.css";
+
+[data-kit] {
+  background: var(--page);
+  color: var(--ink);
+}
+
+:where([data-kit]) {
+  /* The ground of figures and blocks, their lines, the bars of a chart, the shape of a number. */
+  --figure: var(--chart);
+  --line: 1px;
+  --bar: var(--thread);
+  --round: 0;
+  --cover: var(--chart);
+  --cover-soft: var(--rule);
+  --text-gate: clamp(2.375rem, 1.4rem + 3.6vw, 4.25rem);
+}
+
+[data-kit] [data-text] > hr {
+  max-width: var(--measure);
+  margin-block: var(--space-12);
+}

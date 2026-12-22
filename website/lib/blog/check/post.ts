@@ -2,6 +2,9 @@ import { join } from 'node:path';
 import { parsePost } from '../../markdown/parse.ts';
 import { type Node, walk } from '../../markdown/tree.ts';
 import { authorProblem } from '../authors.ts';
+import { placeProblems } from '../blocks/problems.ts';
+import { attributesOf } from '../blocks/value.ts';
+import { readChart } from '../media/chart.ts';
 import { daysTaken, type PostRead, readPosts } from '../post/read.ts';
 import { type Post, postsFolder } from '../post/types.ts';
 import { importsOf } from '../syntax/imports.ts';
@@ -11,10 +14,22 @@ import { markupProblems } from './markup.ts';
 
 const RESERVED = ['tags', 'authors'];
 
+function chartProblem(node: Node, folder: string): string | undefined {
+  try {
+    readChart(folder, String(attributesOf(node).file));
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
 function treeProblems(tree: Node, post: Post, posts: Post[], folder: string): string[] {
   const imported = importsOf(tree);
+  const places = placeProblems(tree);
   return [...walk(tree)].flatMap((node) => {
     const problems: (string | undefined)[] = markupProblems(node, imported);
+    problems.push(...places.flatMap((one) => (one.node === node ? one.problem : [])));
+    if (node.name === 'Chart') problems.push(chartProblem(node, folder));
     if (node.type === 'link' || node.type === 'definition') {
       problems.push(linkProblem(node.url ?? '', post, posts));
     }

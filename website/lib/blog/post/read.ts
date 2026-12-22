@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fieldProblems } from '../fields/problems.ts';
 import { readMatter } from './matter.ts';
-import { examplePost, type Post, type PostFields, postsFolder } from './types.ts';
+import { isSample, type Post, type PostFields, postsFolder } from './types.ts';
 
 export interface PostRead {
   slug: string;
@@ -32,11 +32,11 @@ export function readPosts(root: string = process.cwd()): PostRead[] {
     });
 }
 
-/** The days that are taken, and by which post. The example takes none. */
+/** The days that are taken, and by which post. The samples take none. */
 export function daysTaken(posts: PostRead[]): Map<string, string[]> {
   const days = new Map<string, string[]>();
   for (const { slug, post } of posts) {
-    if (!post?.date || slug === examplePost) continue;
+    if (!post?.date || isSample(slug)) continue;
     days.set(post.date, [...(days.get(post.date) ?? []), slug]);
   }
   return days;
