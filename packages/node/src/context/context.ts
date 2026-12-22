@@ -53,14 +53,13 @@ export interface RequestContext {
   readonly job?: string;
   /** For a job started by a request or a job still going on: the values of that one. */
   readonly inherited?: readonly UserValue[];
-  /** For a WebSocket message: the context of its handshake, where the user of the socket is kept. */
+  /** For a WebSocket message: its handshake, where the user of the socket is kept. */
   readonly handshake?: RequestContext;
   /** The WebSocket messages completed by the read whose listeners run in this context. */
   readonly messages?: readonly string[];
   /**
-   * Values handed to `untrusted()`: read back from storage, or a job's
-   * input. The client wrote them earlier, so they are checked like the
-   * request's own. Keyed by text, oldest first; at most 1,000.
+   * Values handed to `untrusted()`, checked like the request's own: the
+   * client wrote them earlier. Keyed by text, oldest first; at most 1,000.
    */
   stored?: Map<string, UserValue>;
   /** Changes whenever the set of stored texts changes. */
@@ -89,10 +88,7 @@ export interface RequestContext {
   lastPassedSql?: PassedSql;
   /** Outbound connections made for this request. */
   outbound?: {
-    /**
-     * `host|address|port` already checked, with the error when it was refused:
-     * one connection is reported once, and a retry is refused again.
-     */
+    /** By `host|address|port`, the error when refused: reported once, and a retry is refused again. */
     checked: Map<string, Error | undefined>;
     /** Connections no value known so far had a say in. */
     passed?: Passed;
