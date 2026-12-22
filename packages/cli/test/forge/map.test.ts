@@ -106,16 +106,20 @@ export const GET = (request: Request) => Response.json(find(request.url));`,
     expect(mapOf(files).read.files).toBe(5);
   });
 
-  it('leaves out dependencies, build output and tests, but not a route called tests', () => {
+  it('leaves out dependencies, build output and tests, but not a route called tests or dist', () => {
     const route = "export const GET = () => fetch('https://a.test');";
     const { ways } = mapOf({
       'package.json': json({ dependencies: { next: '16.0.0' } }),
       'app/api/tests/route.ts': route,
+      // Next.js answers it like any other folder.
       'app/api/dist/route.ts': route,
+      'dist/app/api/built/route.ts': route,
+      'packages/app/package.json': json({ dependencies: { next: '16.0.0' } }),
+      'packages/app/dist/app/api/built/route.ts': route,
       'tests/app/route.ts': route,
       'node_modules/x/app/route.ts': route,
     });
-    expect(ways.map(({ id }) => id)).toEqual(['GET /api/tests']);
+    expect(ways.map(({ id }) => id)).toEqual(['GET /api/dist', 'GET /api/tests']);
   });
 });
 

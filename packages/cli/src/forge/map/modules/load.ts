@@ -4,8 +4,9 @@ import type { Span } from '../read/expression.ts';
 import { readSource, type Source } from '../read/lex/tokens.ts';
 import { addExportedValues } from './exported.ts';
 import { aliasesOf } from './find/aliases.ts';
-import type { Locator } from './find/locate.ts';
+import { type Locator, locate } from './find/locate.ts';
 import { type Package, packageOf, packagesOf } from './find/packages.ts';
+import { sort } from './find/walk/entry.ts';
 import { findFiles, readText } from './find/walk/walk.ts';
 import { type Links, linksOf } from './imports.ts';
 
@@ -28,7 +29,10 @@ export interface App {
   packages: Package[];
   locator: Locator;
   tooLarge: string[];
+  /** Folders with a `next.config`. */
   nextRoots: string[];
+  /** Those whose config names `pageExtensions`: `users.page.tsx` answers `/users`. */
+  longEndings: string[];
   skipped: string[];
   stopped: boolean;
 }
@@ -50,19 +54,49 @@ export function readModule(path: string, text: string): Module {
 
 /** Reads every source file under `root`. */
 export function loadApp(root: string): App {
-  const { files, manifests, ...rest } = findFiles(root);
+  const found = findFiles(root);
+  const { files, manifests, nextConfigs, tooLarge, skipped } = found;
   const packages = packagesOf(root, manifests);
   const aliases = aliasesOf(
     root,
     packages.map(({ dir }) => dir),
   );
   const modules = new Map<string, Module>();
+  const locator = { files: new Set(files), packages, aliases };
+  const aside = { ...locator, files: new Set(found.aside) };
+  // Grows while it is read: a file left out by its name is code when code imports it.
   for (const path of files) {
     const own = packageOf(packages, path);
-    modules.set(path, { ...readModule(path, readText(root, path)), ...(own && { package: own }) });
+    const module = { ...readModule(path, readText(root, path)), ...(own && { package: own }) };
+    modules.set(path, module);
+    for (const more of importedFrom(module, locator, aside)) {
+      aside.files.delete(more);
+      sort(root, more, found);
+      if (files.at(-1) === more) locator.files.add(more);
+    }
   }
-  const locator = { files: new Set(files), packages, aliases };
-  return { root, modules, packages, locator, ...rest };
+  const longEndings = nextConfigs.filter((path) => readText(root, path).includes('pageExtensions'));
+  return {
+    ...{ root, modules, packages, locator, tooLarge, skipped, stopped: found.stopped },
+    nextRoots: nextConfigs.map(folderOf),
+    longEndings: longEndings.map(folderOf),
+  };
+}
+
+const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
+
+/** The files of `aside` that `module` imports. */
+function importedFrom(module: Module, read: Locator, aside: Locator): Set<string> {
+  const { source, imports, exports, stars, chains } = module;
+  const links = [...imports.values(), ...exports.values()];
+  const specs = new Set([...stars, ...links.flatMap((link) => ('spec' in link ? link.spec : []))]);
+  for (const { root } of chains) {
+    const said = /^(?:require|import)$/.test(root.name) && source.toks[(root.call ?? -2) + 1];
+    if (said && said.k === 's') specs.add(said.v);
+  }
+  const from = source.path;
+  const missing = [...specs].filter((spec) => spec && locate(read, spec, from) === undefined);
+  return new Set(missing.flatMap((spec) => locate(aside, spec, from) ?? []));
 }
 
 /** The chains that start inside `span`, found without going through the whole file. */
