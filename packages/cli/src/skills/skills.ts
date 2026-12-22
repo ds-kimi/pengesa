@@ -2,8 +2,9 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Io } from '../output.ts';
+import { insideProject } from '../project/inside.ts';
 import type { Consent } from './agree.ts';
-import { insideProject, skillFolders } from './places.ts';
+import { skillFolders } from './places.ts';
 import { addInstructions, copySkills, removeAll } from './steps.ts';
 
 export const SKILLS_HELP: string = `Usage: pengesa skills [--instructions | --remove] [--dir <folder>] [--yes] [--dry-run]

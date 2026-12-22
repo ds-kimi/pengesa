@@ -1,6 +1,6 @@
 import { lstatSync, readdirSync, rmdirSync, rmSync, unlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { insideProject } from '../places.ts';
+import { insideProject } from '../../project/inside.ts';
 
 /** The skills of this package present in `folder`. */
 export function presentIn(folder: string, files: ReadonlyMap<string, string>): string[] {

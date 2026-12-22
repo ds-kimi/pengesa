@@ -1,7 +1,7 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Io } from '../../output.ts';
+import { boundsOf, writeInside } from '../../project/inside.ts';
 import { proofOf } from '../check/proof.ts';
 import { FORGE_FOLDER, makeFolder, mapApp } from '../map/map.ts';
 import { coverage } from './facts/coverage.ts';
@@ -43,7 +43,7 @@ export async function forgeReport(argv: readonly string[], io: Io, cwd: string):
     io.out(REPORT_HELP);
     return 0;
   }
-  const { map, signed } = mapApp(cwd);
+  const { map, signed, unnamed } = mapApp(cwd);
   const proof = await proofOf(cwd, { traffic: values.traffic, config: values.config });
   const inUse = proof.results.filter(({ wired, verdict }) => wired && verdict === 'proved');
   const proved = proof.loaded.flatMap(({ file, detector }) =>
@@ -51,12 +51,12 @@ export async function forgeReport(argv: readonly string[], io: Io, cwd: string):
   );
   const covered = coverage(cwd, signed, proved);
   const details = values.details ?? false;
-  const facts = factsOf({ map, covered, proof }, values.name ?? map.app.name, details);
+  const facts = factsOf({ map, unnamed, covered, proof }, values.name ?? map.app.name, details);
   if (values.out === undefined) makeFolder(cwd);
   const folder = resolve(cwd, values.out ?? FORGE_FOLDER);
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, 'report.html'), reportPage(facts));
-  writeFileSync(join(folder, 'report.md'), reportMarkdown(facts));
+  const bounds = boundsOf(cwd, folder);
+  writeInside(bounds, join(folder, 'report.html'), reportPage(facts));
+  writeInside(bounds, join(folder, 'report.md'), reportMarkdown(facts));
   const shown = values.out ?? FORGE_FOLDER;
   io.out(`  Written to ${join(shown, 'report.html')} and ${join(shown, 'report.md')}\n`);
   io.out(

@@ -4,7 +4,6 @@ import { byInterest, CALLS, plural, told } from '../../map/output/words.ts';
 import type { ForgeMap, MapWay } from '../../map/types.ts';
 import { type Covered, STATES, type State } from './coverage.ts';
 import { type Row, rows } from './rows.ts';
-import { unseen } from './unseen.ts';
 
 /** What the report says. Both forms are written from this and nothing else. */
 export interface Facts {
@@ -53,6 +52,8 @@ function table({ ways }: ForgeMap): Pick<Facts, 'columns' | 'kinds'> {
 
 export interface Found {
   map: ForgeMap;
+  /** What the map does not see, without a name in it. */
+  unnamed: string[];
   covered: Covered[];
   proof: Proof;
 }
@@ -63,7 +64,11 @@ export interface Found {
  * attacker, so a page made to be posted does not say it. Reasons of a failed
  * proof are never in it: they can quote a case, or a path of the machine.
  */
-export function factsOf({ map, covered, proof }: Found, name: string, detailed: boolean): Facts {
+export function factsOf(
+  { map, unnamed, covered, proof }: Found,
+  name: string,
+  detailed: boolean,
+): Facts {
   const of = (state: State) => covered.filter((one) => one.state === state);
   const states = (Object.keys(STATES) as State[]).map((state) => ({
     ...{ state, label: STATES[state], count: of(state).length },
@@ -80,7 +85,7 @@ export function factsOf({ map, covered, proof }: Found, name: string, detailed: 
     ...table(map),
     detectors: rows(proof, detailed),
     requests: proof.requests,
-    unseen: unseen(map, detailed),
+    unseen: detailed ? map.blind : unnamed,
     ...(detailed && {
       open: byInterest(open).map((way) => ({
         ...{ id: way.id, reaches: told(way), at: `${way.file}:${way.line}` },

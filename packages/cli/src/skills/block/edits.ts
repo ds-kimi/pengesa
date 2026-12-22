@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { insideProject } from '../places.ts';
+import { insideProject } from '../../project/inside.ts';
 import { withBlock, withoutBlock } from './text.ts';
 
 const AGENTS = 'AGENTS.md';
