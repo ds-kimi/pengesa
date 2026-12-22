@@ -107,8 +107,9 @@ cite {
   color: var(--on-thread);
 }
 
+/* The long selectors here and at the end have to win over the class of a part. */
 @media (scripting: none) {
-  [data-script] {
+  :root [data-script] {
     display: none;
   }
 }
@@ -142,10 +143,11 @@ cite {
     color-scheme: only light;
   }
 
-  nav,
-  [data-script],
-  body > header > a:not([href="/"]),
-  body > header > button {
+  :root nav[aria-label],
+  :root div > button[popovertarget],
+  :root [data-script],
+  :root header > a:not([href="/"]),
+  :root header > button {
     display: none;
   }
 
