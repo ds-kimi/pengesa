@@ -450,3 +450,13 @@ And of the database drivers, function by function, against Postgres 17 and MySQL
 | the same file | MongoDB: `arrayFilters`, `find().filter()`, `aggregate().match()`, `initializeOrderedBulkOp().find()`, `db.command()`, `db.aggregate()`, `client.bulkWrite()` | Fixed |
 | `packages/node/test/hardening/pg-ways.test.ts` | the text of a `pg-query-stream`, which it keeps in its cursor; the client of `pg.native` | Fixed |
 | `packages/node/test/neon.test.ts` | `sql.transaction([...])` of `neon()` | Fixed with `guard()`; open for the automatic hook, in [`limits.md`](limits.md) |
+
+And of the hooks on files, connections and compiled code:
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/late-body.test.ts` | a client that sends its body late: once the application had called its own service, or read its own file, a body naming the same address or file was not compared with it | Fixed: what was found clean is forgotten when more of the request arrives |
+| `packages/node/test/hardening/hook-ways.test.ts` | `Function(['a', 'b'], body)`, the constructors of async and generator functions, `new vm.Script(buffer)` | Fixed |
+| the same file | a name resolved with `new dns.Resolver()`; `socket.connect('0x50', host)` | Fixed |
+| `path-x-028`, `path-x-029` | `/file?name=.env`: a plain name of a file that holds secrets | Fixed for the names in [`limits.md`](limits.md) |
+| `packages/node/test/hardening/undici-redirect.test.ts` | a redirect followed by undici's `redirect` interceptor on a connection another request opened | Fixed |
