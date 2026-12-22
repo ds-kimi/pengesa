@@ -94,6 +94,9 @@ export default defineDetector({
   not agree on is a list.
 - `reason` is logged as it is: no value of the request in it. Put that in `value`.
 - `unsure: true` reports and never blocks. Use it when a real user could do this.
+- **Second addresses.** `routes` matches the path the client asked for. When
+  `rewrites` in `next.config`, a proxy or a mounted router serves the route under
+  another path too, name that path as well.
 - For a job, `jobs: true` and `routes: ['JOB /<name given to guardJob>']`;
   `request` is then undefined.
 - Always give `routes`. A detector without them answers for no route in
