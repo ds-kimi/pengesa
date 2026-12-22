@@ -11,6 +11,7 @@ const GUARD = 'guard:postgres';
 
 interface Query {
   executed?: boolean;
+  strings?: unknown;
   reject?: (error: Error) => void;
   forEachFn?: unknown;
   cursorFn?: unknown;

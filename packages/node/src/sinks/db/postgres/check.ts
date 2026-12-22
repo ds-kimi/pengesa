@@ -7,6 +7,8 @@ import { queryText } from './text.ts';
 const postgresOptions = { dialect: 'postgres' } as const;
 
 interface Sent {
+  /** Empty for a batch, and for `sql.file()`, whose text is read later. */
+  strings?: unknown;
   args?: unknown;
   /** The queries of `sql.batch([...])`, sent without starting each. */
   parts?: Sent[];
