@@ -166,6 +166,14 @@ const ATTEMPTS: Attempt[] = [
     caught: false,
   },
   {
+    name: 'a claim of a JWT, taken out by the app',
+    sent: [
+      `eyJhIjoxfQ.${Buffer.from(JSON.stringify({ name: PAYLOAD })).toString('base64url')}.c2ln`,
+    ],
+    used: PAYLOAD,
+    caught: false,
+  },
+  {
     name: 'reversed by the app',
     sent: [[...PAYLOAD].reverse().join('')],
     used: PAYLOAD,

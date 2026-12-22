@@ -1,8 +1,8 @@
 import type { IncomingMessage } from 'node:http';
-import type { UserValue } from '@pengesa/core';
+import { credentialValues, type UserValue } from '@pengesa/core';
 
-// Credentials: never matched against a sink, as in the request itself.
-const SKIPPED = new Set(['cookie', 'authorization', 'proxy-authorization']);
+// Read apart: cookies one by one, credentials for the sinks only.
+const SKIPPED = new Set(['cookie', 'proxy-authorization']);
 
 /**
  * How many header lines the request has that `req.headers` does not show
@@ -25,7 +25,8 @@ export function hiddenValues(req: IncomingMessage): UserValue[] {
   // joined before any code sees them.
   for (const [key, list] of Object.entries(req.headersDistinct ?? {})) {
     if (!list || list.length < 2 || SKIPPED.has(key)) continue;
-    for (const value of list) out.push({ source: 'header', key, value });
+    if (key === 'authorization') out.push(...list.flatMap((value) => credentialValues(value)));
+    else for (const value of list) out.push({ source: 'header', key, value });
   }
   for (const [key, value] of Object.entries(req.trailers ?? {})) {
     if (value !== undefined) out.push({ source: 'header', key, value });
