@@ -41,6 +41,8 @@ export default { serverExternalPackages: ['mysql2'] };
 ```ts
 // or wrap the client where you create it
 import { guard } from 'pengesa/next';
+import { Pool } from 'pg';
+
 export const db = guard(new Pool());
 ```
 
@@ -67,6 +69,7 @@ export const rename = guardAction(
 ```ts
 // app/api/search/route.ts
 import { guardRoute } from 'pengesa/next';
+import { z } from 'zod';
 
 export const POST = guardRoute(
   async (request, context, input) => Response.json(await search(input.q)),
@@ -119,7 +122,7 @@ been run on Vercel**, since no deployment was made. See
 
 Your own proxy logic goes in the first argument:
 
-```ts
+```ts fragment
 export const proxy = withPengesa((request) => {
   if (!request.cookies.has('session')) return NextResponse.redirect(new URL('/login', request.url));
 }, config);

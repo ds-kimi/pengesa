@@ -44,6 +44,9 @@ Keep `app.use(pengesa())` as well: it is what settles sink blocks. If both
 a preload and `pengesa(config)` run, the first installation wins and the
 second config is not read.
 
+The file `init` writes runs no request rule. To have them, let it call the adapter,
+as for [Express](express.md#or-with-a-preload-file), from `pengesa/koa`.
+
 ## Databases
 
 Drivers are hooked when pengesa installs before they are loaded. If you

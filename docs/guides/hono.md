@@ -30,7 +30,7 @@ installed and never fire.
 
 For outbound calls a request value can steer, use `safeFetch(c)`:
 
-```ts
+```ts fragment
 app.get('/preview', async (c) => {
   const res = await safeFetch(c)(c.req.query('url')!);
   return c.text(await res.text());

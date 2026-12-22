@@ -3,7 +3,7 @@
 Every adapter takes the same config object as its first argument, and the
 same install options as its second:
 
-```ts
+```ts fragment
 pengesa(config, options);
 ```
 
@@ -94,7 +94,7 @@ The second argument. On Node adapters (`pengesa/next` `register`,
 |---|---|---|
 | `sinks` | stdout | Where events go: `stdoutSink()`, `fileSink()`, `webhookSink()`, `slackSink()`, `discordSink()`, or your own. See [events](events-and-dashboard.md). |
 | `store` | memory | Rate-limit counters. See [stores](rate-limit-stores.md). |
-| `rules` | the default pack | Replaces the rule list. Rarely needed. |
+| `rules` | the default pack in every adapter; **none** in `install` from `pengesa/node` | The list of request rules. Rarely needed. With `install` alone, deny lists, rate limits, your detectors and the sink layer run, and no request rule (`probe.*`, `sqli.request`, ...). See [with a preload file](express.md#or-with-a-preload-file). |
 | `detectors` | none | Your own checks on requests and dangerous calls. They report until `rules` sets their id to `block`. See [detectors](detectors.md). |
 | `hooks` | all on but `eval` | `{ dispatch, childProcess, outbound, fs, code }`, each `false` to leave that part of Node alone. `code` checks what `Function` and `vm` compile (rule `code.sink`). `eval: true` also replaces `globalThis.eval`, which turns every direct `eval` into an indirect one ([limits](../limits.md#javascript-code)). |
 | `blockResponse` | JSON or HTML 403 (429 on a rate limit) | Chooses the answer to a blocked request. It receives the `status` and `responseHeaders` pengesa would use; return `undefined` to keep them. |
@@ -219,7 +219,7 @@ Each event in the dashboard and the report comes with an allow entry to
 copy. It is narrow on purpose: the path and the rules that matched,
 never a bare `{ path }` that would turn everything off there.
 
-```ts
+```ts fragment
 allow: [{ path: '/api/notes', rules: ['sqli.request'] }],
 ```
 

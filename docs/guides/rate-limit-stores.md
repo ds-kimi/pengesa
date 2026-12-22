@@ -5,7 +5,7 @@ the current and the previous fixed window), under the stable rule
 `ratelimit` ([configuration](configuration.md)). Where the counters live is
 the `store` option.
 
-```ts
+```ts fragment
 rateLimits: [{ id: 'login', path: '/api/login', methods: ['POST'], limit: 5, window: '1m' }],
 ```
 
@@ -20,6 +20,7 @@ warns when rate limits run on a memory store.
 
 ```ts
 import Redis from 'ioredis';
+import { install } from 'pengesa/node'; // or any adapter
 import { RedisStore } from 'pengesa/stores';
 
 const store = new RedisStore(new Redis(process.env.REDIS_URL, {
@@ -27,7 +28,7 @@ const store = new RedisStore(new Redis(process.env.REDIS_URL, {
   commandTimeout: 200,
 }));
 
-pengesa(config, { store });
+install(config, { store });
 ```
 
 Takes a connected ioredis or node-redis client; it stays yours to close.
@@ -71,7 +72,7 @@ the site down with its database would be worse than none.
 
 A store implements `RateLimitStore` from `pengesa/stores`:
 
-```ts
+```ts fragment
 interface RateLimitStore {
   hit(key: string, windowMs: number, now: number): WindowCounts | Promise<WindowCounts>;
   peek(key: string, windowMs: number, now: number): WindowCounts | Promise<WindowCounts>;

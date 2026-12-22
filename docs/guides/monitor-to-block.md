@@ -19,6 +19,8 @@ your server code, where the hook cannot reach it. Wrap the client instead:
 
 ```ts
 import { guard } from 'pengesa/next'; // or pengesa/node, pengesa/express...
+import { Pool } from 'pg';
+
 export const db = guard(new Pool());
 ```
 
@@ -61,9 +63,9 @@ so the tools can read them:
 
 ```ts
 import { stdoutSink } from 'pengesa';
-import { fileSink } from 'pengesa/node';
+import { fileSink, install } from 'pengesa/node'; // or any adapter
 
-pengesa({ mode: 'monitor' }, { sinks: [stdoutSink(), fileSink()] });
+install({ mode: 'monitor' }, { sinks: [stdoutSink(), fileSink()] });
 ```
 
 Then look:
@@ -102,7 +104,7 @@ labelled `benign` would be blocked, so it can gate a deploy in CI.
 
 ## 5. Turn blocking on, rule by rule
 
-```ts
+```ts fragment
 pengesa({
   mode: 'block',
   rules: { 'sqli.sink': 'block', 'shell.sink': 'block', 'path.sink': 'block' },
