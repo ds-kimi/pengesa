@@ -30,7 +30,7 @@ function doing({ config, mode, forcedByEnv }: AppStatus, id: string, off: boolea
   if (off) return 'switched off after 20 failures and no success, tried again once a minute';
   if (mode === 'off') return 'off';
   // The setting of one rule wins over the mode, but not over PENGESA_MODE.
-  return config.rules?.[id] === 'block' && !forcedByEnv ? 'blocks' : 'reports';
+  return config?.rules?.[id] === 'block' && !forcedByEnv ? 'blocks' : 'reports';
 }
 
 /**
