@@ -1,15 +1,13 @@
 import { variants } from '../decode/variants.ts';
 import { flattenJson } from '../request/body/parse/json.ts';
 import type { UserValue } from '../request/body/types.ts';
-import { web } from '../web.ts';
+import { base64Text } from './base64/text.ts';
 
 // An application rarely passes a request value to a sink untouched. These are
 // the common things it does on the way: decode, trim, change case, parse
 // JSON, decode base64, normalise Unicode, collapse whitespace. A sink check
 // looks for every one of these forms.
 
-const BASE64 = /^[A-Za-z0-9+/_-]{8,}={0,2}$/;
-const utf8 = new web.TextDecoder('utf-8', { fatal: true });
 /**
  * Leaves of one JSON value that are also looked for transformed. The others
  * are looked for as they are: fields put in front of a payload must not hide
@@ -18,27 +16,6 @@ const utf8 = new web.TextDecoder('utf-8', { fatal: true });
 const TRANSFORMED_LEAVES = 64;
 /** Longer values are matched as they are, without transforms. */
 export const MAX_TRANSFORM_LENGTH = 8_192;
-
-/** True when decoded bytes hold control characters: data, not a value. */
-function isBinary(text: string): boolean {
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    if (code < 9 || (code > 13 && code < 32)) return true;
-  }
-  return false;
-}
-
-/** The text a base64 (or base64url) value decodes to, when it is text. */
-export function base64Text(value: string): string | undefined {
-  if (!BASE64.test(value)) return undefined;
-  try {
-    const binary = web.atob(value.replace(/-/g, '+').replace(/_/g, '/'));
-    const text = utf8.decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
-    return isBinary(text) ? undefined : text;
-  } catch {
-    return undefined;
-  }
-}
 
 /** String leaves and keys of a value that is itself JSON, or a JSON cookie of cookie-parser (`j:`). */
 export function jsonLeaves(sent: string): string[] {

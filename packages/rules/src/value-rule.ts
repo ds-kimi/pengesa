@@ -22,8 +22,9 @@ function reasonFor(
 ): string | undefined {
   const direct = spec.looksAt?.(value);
   if (direct || !spec.looks) return direct;
-  for (const form of context.variants(value.value).slice(0, MAX_FORMS)) {
-    const reason = spec.looks(form);
+  const forms = context.variants(value.value);
+  for (let i = 0; i < forms.length && i < MAX_FORMS; i++) {
+    const reason = spec.looks(forms[i] as string);
     if (reason) return reason;
   }
   return undefined;

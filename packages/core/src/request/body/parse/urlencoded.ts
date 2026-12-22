@@ -10,7 +10,8 @@ const MAX_DEPTH = 8;
 /** The forms of a broken escape; `qs` decodes the brackets before it gives up on the rest. */
 function broken(text: string): string[] {
   const open = text.replace(/%5b/gi, '[').replace(/%5d/gi, ']');
-  return [...new Set([...lenientForms(text, true), ...lenientForms(open, true)])];
+  const forms = lenientForms(text, true);
+  return open === text ? forms : [...new Set([...forms, ...lenientForms(open, true)])];
 }
 
 /** The forms a value has for a parser that reads its escapes as bytes of `charset`. */

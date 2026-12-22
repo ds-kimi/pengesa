@@ -28,9 +28,9 @@ export interface DetectorHit {
 
 /** The `:name` segments when a route of the detector names this request, in any reading of its path. */
 function paramsOf({ matches }: Compiled, { request, job }: Subject) {
-  const { method, path, rawPath } = request;
+  const { method, path } = request;
   if (job) return matches(method, path, job);
-  for (const reading of routerPaths(rawPath)) {
+  for (const reading of routerPaths(request)) {
     const found = matches(method, reading);
     if (found) return found;
   }

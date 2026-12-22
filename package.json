@@ -13,7 +13,7 @@
     "format": "biome format --write .",
     "test": "vitest run",
     "test:e2e": "vitest run -c vitest.e2e.config.ts",
-    "bench": "vitest bench --run",
+    "bench": "vitest bench --run --experimental.viteModuleRunner=false",
     "budgets": "node scripts/check-budgets.mjs",
     "changeset": "changeset",
     "demo": "node examples/demo/scripts/prepare.mjs && node examples/demo/attack.mjs",

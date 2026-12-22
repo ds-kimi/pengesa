@@ -14,26 +14,59 @@ function unpacked(value: unknown): unknown {
   }
 }
 
+/** A field, and its place among those of the same source. */
+interface Placed {
+  at: number;
+  value: unknown;
+}
+
+/** Every trap and every list of fields asks about the same few objects. */
+const walked = new WeakMap<object, ReadonlyMap<string, Placed>>();
+
 /**
- * The first field whose name is in `names`, at any depth. The parts of a
+ * The first field of each name in `source`, at any depth. The parts of a
  * name are read one by one, as form parsers and `$set` do: `user[role]`
  * and `user.role` hold `role`. Not recursive: a client chooses the depth.
  */
+function walk(source: unknown): ReadonlyMap<string, Placed> {
+  const found = new Map<string, Placed>();
+  const nodes = [source];
+  for (const raw of nodes) {
+    const node = unpacked(raw);
+    if (typeof node !== 'object' || node === null) continue;
+    const isList = Array.isArray(node);
+    for (const [key, value] of Object.entries(node)) {
+      for (const part of isList ? [] : key.toLowerCase().split(/[[\].]+/))
+        if (!found.has(part)) found.set(part, { at: found.size, value });
+      if (typeof value === 'string' || (typeof value === 'object' && value !== null))
+        nodes.push(value);
+    }
+  }
+  return found;
+}
+
+function fieldsOf(source: unknown): ReadonlyMap<string, Placed> {
+  if (typeof source !== 'object' || source === null) return walk(source);
+  const known = walked.get(source) ?? walk(source);
+  walked.set(source, known);
+  return known;
+}
+
+/** The first field whose name is in `names`, in the first source that has one. */
 export function sentField(
   sources: readonly unknown[],
   names: ReadonlySet<string>,
 ): SentField | undefined {
-  const nodes = [...sources];
-  for (const raw of nodes) {
-    const node = unpacked(raw);
-    if (typeof node !== 'object' || node === null) continue;
-    for (const [key, value] of Object.entries(node)) {
-      const parts = Array.isArray(node) ? [] : key.toLowerCase().split(/[[\].]+/);
-      const name = parts.find((part) => names.has(part));
-      const deeper = typeof value === 'object' && value !== null;
-      if (name !== undefined) return { name, value: deeper ? undefined : String(value) };
-      if (deeper || typeof value === 'string') nodes.push(value);
+  for (const source of sources) {
+    const fields = fieldsOf(source);
+    let first: (Placed & { name: string }) | undefined;
+    for (const name of names) {
+      const field = fields.get(name);
+      if (field && (!first || field.at < first.at)) first = { ...field, name };
     }
+    if (!first) continue;
+    const { name, value } = first;
+    return { name, value: typeof value === 'object' && value !== null ? undefined : String(value) };
   }
   return undefined;
 }
