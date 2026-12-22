@@ -1,6 +1,6 @@
 # Measurements
 
-Numbers behind the claims, with the command that produces each. Taken on an Apple M5 laptop, Node 26.3, databases in Docker. The comparisons with the engines, the runs of the real applications with every sink, the corpus, the costs and the sizes were taken again on 2026-12-22, after a review of the whole library; what says another date was not. The first three sections cover the SQL check for Postgres and the `pg` hook; the last two cover the MySQL and SQLite tokenizers and the replay corpus.
+Numbers behind the claims, with the command that produces each. Taken on an Apple M5 laptop, Node 26.3, databases in Docker. The comparisons with the engines, the runs of the real applications with every sink, the corpus, the costs and the sizes were taken again on 2026-12-22, after two reviews of the whole library; what says another date was not. The times, of a request, a query, a hook and a start, are those taken after the first review: the machine was too busy after the second. The two builds were then compared in turns on that busy machine, for a request and for a start, and the later one was not slower. The first three sections cover the SQL check for Postgres and the `pg` hook; the last two cover the MySQL and SQLite tokenizers and the replay corpus.
 
 ## Does the tokenizer agree with Postgres?
 
