@@ -59,7 +59,7 @@ export async function dashboard(argv: readonly string[], io: Io, cwd: string): P
   const labels = positionals.length ? positionals : [DEFAULT_EVENTS_FILE];
   const secret =
     values.secret ??
-    (values.ingest ? (process.env.PENGESA_DASHBOARD_SECRET ?? newSecret()) : undefined);
+    (values.ingest ? process.env.PENGESA_DASHBOARD_SECRET || newSecret() : undefined);
   const files = labels.map((file) => resolve(cwd, file));
   const running = await startDashboard({ files, labels, port, secret, root: cwd });
   io.out(howTo(running, labels, secret));

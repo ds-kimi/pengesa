@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { insideProject } from '../project/inside.ts';
 import type { EntryFile } from './files.ts';
 
 export type Outcome =
@@ -19,6 +20,6 @@ export function applyEntry(root: string, entry: EntryFile, dryRun: boolean): Out
     return { kind: text.includes('pengesa') ? 'set-up' : 'add-lines', path: existing };
   }
   if (dryRun) return { kind: 'would-create', path: entry.path };
-  writeFileSync(join(root, entry.path), entry.content, { flag: 'wx' });
+  writeFileSync(insideProject(root, entry.path), entry.content, { flag: 'wx' });
   return { kind: 'created', path: entry.path };
 }

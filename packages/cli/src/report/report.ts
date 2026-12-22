@@ -1,12 +1,12 @@
-import { writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { SecurityEvent } from '@pengesa/core';
 import { DEFAULT_EVENTS_FILE } from '@pengesa/node';
-import { readEvents } from '../events/read/files.ts';
+import { missing, readEvents } from '../events/read/files.ts';
 import { parseTime, within } from '../events/summary/period.ts';
 import { summarize } from '../events/summary/stats.ts';
 import type { Io } from '../output.ts';
+import { boundsOf, writeInside } from '../project/inside.ts';
 import { allowSection, counts, notable, totals } from './sections.ts';
 
 export const REPORT_HELP: string = `Usage: pengesa report [files...] [--since 7d] [--until <time>] [--out <file>]
@@ -61,10 +61,12 @@ export function report(argv: readonly string[], io: Io, cwd: string): number {
   const until = values.until ? parseTime(values.until) : new Date();
   const since = parseTime(values.since, until);
   const events = within(readEvents(files.map((f) => resolve(cwd, f))), since, until);
+  io.err(missing(files, cwd));
   const period = `${since.toISOString()} to ${until.toISOString()}`;
   const text = renderReport(events, period, files.join(', '));
   if (values.out) {
-    writeFileSync(resolve(cwd, values.out), text);
+    const out = resolve(cwd, values.out);
+    writeInside(boundsOf(cwd, dirname(out)), out, text);
     io.out(`Report of ${events.length} events written to ${values.out}\n`);
   } else io.out(text);
   return 0;

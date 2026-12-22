@@ -14,7 +14,10 @@ export interface Manifest {
 /** The `package.json` at `root`, or undefined when there is none or it does not parse. */
 export function readManifest(root: string): Manifest | undefined {
   try {
-    return JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as Manifest;
+    // Some Windows editors put a byte order mark first, which npm accepts.
+    const text = readFileSync(join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, '');
+    const manifest = JSON.parse(text) as Manifest | null;
+    return manifest && typeof manifest === 'object' ? manifest : undefined;
   } catch {
     return undefined;
   }

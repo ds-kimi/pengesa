@@ -5,7 +5,7 @@ import { DOCTOR_HELP, doctor } from './doctor/doctor.ts';
 import { FORGE_HELP, forge } from './forge/forge.ts';
 import { HELP } from './help.ts';
 import { INIT_HELP, init } from './init/init.ts';
-import type { Io } from './output.ts';
+import { type Io, terminalSafe } from './output.ts';
 import { REPLAY_HELP, replay } from './replay/replay.ts';
 import { REPORT_HELP, report } from './report/report.ts';
 import { ROUTES_HELP, routes } from './routes/routes.ts';
@@ -39,16 +39,22 @@ function help(topic: string | undefined, io: Io): number {
  */
 export async function run(
   argv: readonly string[],
-  io: Io,
+  terminal: Io,
   cwd: string = process.cwd(),
 ): Promise<number> {
+  // Paths, values and names in the output were chosen by clients.
+  const io: Io = {
+    ...terminal,
+    out: (text) => terminal.out(terminalSafe(text)),
+    err: (text) => terminal.err(terminalSafe(text)),
+  };
   const [name = 'help', ...rest] = argv;
   if (name === 'help' || name === '--help' || name === '-h') return help(rest[0], io);
   if (name === 'version' || name === '--version' || name === '-v') {
     io.out(`${VERSION}\n`);
     return 0;
   }
-  const command = COMMANDS[name];
+  const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (!command) {
     io.err(`Unknown command: ${name}\n\n${HELP}`);
     return 1;

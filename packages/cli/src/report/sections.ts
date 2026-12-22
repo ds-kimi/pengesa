@@ -1,7 +1,7 @@
 import type { SecurityEvent } from '@pengesa/core';
 import { allowSnippet } from '../events/summary/allow.ts';
 import type { Count, Stats } from '../events/summary/stats.ts';
-import { code, table } from './markdown.ts';
+import { code, table, word } from './markdown.ts';
 
 export function totals(stats: Stats): string {
   return table(
@@ -40,7 +40,7 @@ export function notable(events: readonly SecurityEvent[], limit = 15): string {
     return [
       event.time.replace('T', ' ').slice(0, 19),
       verdict(event),
-      `${event.request.method} ${code(event.request.path)}`,
+      `${word(event.request.method)} ${code(event.request.path)}`,
       first ? code(first.ruleId) : '',
       first?.value ? code(first.value) : '',
     ];
