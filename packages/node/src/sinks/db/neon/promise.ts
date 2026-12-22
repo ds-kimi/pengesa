@@ -19,7 +19,7 @@ function queryOf(pending: Pending): { query: string; params: QueryValues } | und
   return { query: flat.query, params: Array.isArray(flat.params) ? flat.params : undefined };
 }
 
-function verdictOf(pending: Pending): Error | undefined {
+export function verdictOf(pending: Pending): Error | undefined {
   if (verdicts.has(pending)) return verdicts.get(pending);
   const query = queryOf(pending);
   const options = { dialect: 'postgres' } as const;

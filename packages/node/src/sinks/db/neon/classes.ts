@@ -1,8 +1,9 @@
 import { markHook } from '../../../runtime/hooks.ts';
+import { type AnyMethod, isPatched, standIn } from '../../patched.ts';
 import { addHook, type Proto, patchMethod } from '../classes.ts';
 import { wrapConnect, wrapQuery } from '../pg/patch.ts';
 import { loadFile, resolveDriver } from '../resolve.ts';
-import { wrapSettle } from './promise.ts';
+import { verdictOf, wrapSettle } from './promise.ts';
 
 const HOOK = '@neondatabase/serverless';
 const GUARD = 'guard:neon';
@@ -54,10 +55,27 @@ export function isNeonHttp(db: object): boolean {
 }
 
 /**
+ * `transaction` sends its queries together and awaits none of them, so they
+ * are checked here. It is a function of each `sql` and not of a class: only
+ * `guard()` can reach it.
+ */
+function wrapTransaction(sql: object, original: AnyMethod): AnyMethod {
+  return standIn(async function transaction(this: unknown, given: unknown, ...rest: unknown[]) {
+    const queries = typeof given === 'function' ? given(sql) : given;
+    for (const query of Array.isArray(queries) ? queries : []) {
+      const blocked = verdictOf(query);
+      if (blocked) throw blocked;
+    }
+    return original.call(this, queries, ...rest);
+  }, original);
+}
+
+/**
  * `guard()` for the `sql` function of `neon()`: its queries are promises of
  * one class, reached by building one that is never awaited.
  */
 export function guardNeonHttp(db: object): void {
-  const sql = db as { query: (text: string) => object };
+  const sql = db as { query: (text: string) => object; transaction: AnyMethod };
   patchHttp(Object.getPrototypeOf(sql.query('SELECT 1')) as Proto, GUARD);
+  if (!isPatched(sql.transaction)) sql.transaction = wrapTransaction(sql, sql.transaction);
 }
