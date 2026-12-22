@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -67,15 +75,31 @@ describe('published tarball', () => {
     }
   });
 
-  it('ships only the build output, the manifest, the licence and the README', () => {
+  it('ships only the build output, the skills, the manifest, the licence and the README', () => {
     const shipped = files(unpacked).map((f) => relative(unpacked, f).split('\\').join('/'));
     const outside = shipped.filter(
-      (f) => !f.startsWith('dist/') && !['package.json', 'LICENSE', 'README.md'].includes(f),
+      (f) =>
+        !/^(?:dist\/|skills\/.*\.md$)/.test(f) &&
+        !['package.json', 'LICENSE', 'README.md'].includes(f),
     );
     expect(outside).toEqual([]);
     expect(shipped).toContain('LICENSE');
     expect(shipped).toContain('README.md');
     expect(manifest.license).toBe('Apache-2.0');
+  });
+
+  it('ships the skills of the repository, where its own command finds them', () => {
+    const own = join(pkgDir, '../../skills');
+    const names = (dir: string) =>
+      files(dir)
+        .map((f) => relative(dir, f))
+        .sort();
+    expect(names(join(unpacked, 'skills'))).toEqual(names(own));
+    const app = join(work, 'app');
+    mkdirSync(app);
+    const bin = join(unpacked, manifest.bin?.pengesa as string);
+    execFileSync(process.execPath, [bin, 'skills', '--yes'], { cwd: app, stdio: 'pipe' });
+    expect(names(join(app, '.claude/skills'))).toEqual(names(own));
   });
 
   it('bundles the internal packages instead of depending on them', () => {
