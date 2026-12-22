@@ -21,6 +21,7 @@ export default defineConfig([
       fastify: 'src/fastify.ts',
       koa: 'src/koa.ts',
       ai: 'src/ai.ts',
+      judge: 'src/judge.ts',
     },
     format: ['esm', 'cjs'],
     platform: 'neutral',

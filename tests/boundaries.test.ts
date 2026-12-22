@@ -6,8 +6,10 @@ import { describe, expect, it } from 'vitest';
 const root = join(import.meta.dirname, '..');
 const packagesDir = join(root, 'packages');
 
-// Which internal packages each package may import. Nothing imports `ai` or
-// `cli` except the command line and the published package that assembles
+// Which internal packages each package may import. No part that
+// serves requests imports `ai` or `judge`: a language model gets near them only
+// when the application itself imports `pengesa/judge` and passes it in. Only
+// the command line and `judge` use `ai`, and the published package assembles
 // everything.
 const allowed: Record<string, readonly string[]> = {
   core: [],
@@ -20,6 +22,7 @@ const allowed: Record<string, readonly string[]> = {
   hono: ['core', 'fetch', 'node', 'rules'],
   koa: ['core', 'node', 'rules'],
   ai: ['core'],
+  judge: ['core', 'ai'],
   cli: ['core', 'node', 'rules', 'ai'],
   pengesa: [
     'core',
@@ -32,6 +35,7 @@ const allowed: Record<string, readonly string[]> = {
     'hono',
     'koa',
     'ai',
+    'judge',
     'cli',
   ],
 };
