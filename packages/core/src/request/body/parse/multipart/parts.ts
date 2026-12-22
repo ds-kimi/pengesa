@@ -19,7 +19,8 @@ function boundariesOf(body: string, contentType: string): Set<string> {
   const found = new Set<string>();
   for (const [, quoted, token] of contentType.matchAll(BOUNDARY)) {
     if (quoted) found.add(quoted.replace(/\\(.)/g, '$1'));
-    else if (token?.trim()) found.add(token.trim());
+    // In a list of types the next one is not part of the boundary.
+    else for (const text of [token, token?.split(',')[0]]) if (text?.trim()) found.add(text.trim());
   }
   if (!/boundary/i.test(contentType)) return found;
   const most = found.size + MAX_FOUND;
@@ -35,7 +36,9 @@ function boundariesOf(body: string, contentType: string): Set<string> {
  * read as the line break of a delimiter. The part then ends there for some,
  * while to formidable the value goes on with the delimiter in it, and to
  * busboy without it, or without what looks like the head of a part. So what
- * follows a head like that counts as its value in all three ways.
+ * follows a head like that counts as its value in all three ways. A head with
+ * no blank line at all is the same: busboy reads on past the delimiter, and
+ * the file that follows is the value of the first field.
  */
 function partsBetween(pieces: string[], boundary: string, eol: string): Part[] {
   const parts: Part[] = [];
@@ -48,7 +51,7 @@ function partsBetween(pieces: string[], boundary: string, eol: string): Part[] {
         parts.push({ head: open, content });
     for (const content of own) parts.push({ head: piece.slice(0, blank), content });
     if (own.length) open = undefined;
-    else if (piece.endsWith(eol)) open ??= piece;
+    else open ??= piece;
   }
   return parts;
 }
@@ -57,10 +60,12 @@ function partsBetween(pieces: string[], boundary: string, eol: string): Part[] {
  * Cuts where a line starts with the delimiter and nowhere else: a value may
  * hold the delimiter in the middle of a line, and is one value to the parser
  * of the application. Lone line feeds count only when no line ends in CRLF.
+ * The first delimiter counts wherever it is: undici skips what comes before.
  */
 function cut(body: string, boundary: string): Part[] {
+  const first = Math.max(body.indexOf(`--${boundary}`), 0);
   for (const eol of ['\r\n', '\n']) {
-    const pieces = `${eol}${body}`.split(`${eol}--${boundary}`).slice(1);
+    const pieces = `${eol}${body.slice(first)}`.split(`${eol}--${boundary}`).slice(1);
     const parts = partsBetween(pieces, boundary, eol);
     if (parts.length) return parts;
   }

@@ -22,10 +22,15 @@ function param(line: string, how: RegExp, name: string): string[] {
     .map(([, , quoted, token]) => quoted?.replace(/\\(["\\])/g, '$1') ?? (token ?? '').trim());
 }
 
-/** The lines of the header `name`, folded ones joined. */
+/**
+ * The lines of the header `name`, folded ones joined. A line that starts with
+ * a blank is also one of its own, and blanks may stand before the colon: undici.
+ */
 function linesOf(head: string, name: string): string[] {
   const lines = head.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/);
-  return lines.filter((line) => line.toLowerCase().startsWith(`${name}:`));
+  const indented = head.split(/\r?\n/).filter((line) => /^[ \t]/.test(line));
+  const start = new RegExp(`^[ \\t]*${name}[ \\t]*:`, 'i');
+  return [...lines, ...indented].filter((line) => start.test(line));
 }
 
 /**

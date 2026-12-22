@@ -20,7 +20,7 @@ function base64(content: string): string[] {
 
 /** The texts parsers make of the content of a field: undici undoes base64, busboy the charset. */
 function contents(content: string, head: PartHead): string[] {
-  const encoded = head.charsets.flatMap((charset) => charsetForms(bytesOf(content), charset));
+  const encoded = charsetForms(bytesOf(content), head.charsets);
   return [textsOf(content)[0], ...encoded, ...(head.base64 ? base64(content) : [])];
 }
 
