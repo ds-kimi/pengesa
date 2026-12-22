@@ -1,7 +1,8 @@
 # pengesa.dev
 
 The site of pengesa: home page, playground, documentation and blog. Next.js, exported to
-plain files. No server, no database, no environment variable.
+plain files. No server, no database, no environment
+variable to set.
 
 It is a workspace of its own, with its own lockfile, so that installing the library does
 not install the site.
@@ -47,7 +48,8 @@ The articles are in `content/blog`, one folder each, and
 09:00 in Paris on its day: the site is built again for that. To see the site as on another day:
 
 ```sh
-SITE_BUILD_TIME=2027-01-12T08:01:00Z pnpm build
+export SITE_BUILD_TIME=2027-01-12T08:01:00Z
+pnpm build && pnpm test:built
 ```
 
 The folder `_example` is what `pnpm post new` copies. It shows in `pnpm dev`, never in the build.
