@@ -42,7 +42,7 @@ With Ollama or another local server, nothing leaves your machine.
 Events are redacted again before they leave: token shapes, credentials in
 query strings and long secrets are masked. Client addresses and emails are
 replaced by `client-1`, `client-2`... and `[email-1]`, `[email-2]`... so the
-model can still tell repeat clients and accounts apart.
+model can still tell repeat clients and accounts apart. A redirect is not followed.
 
 See the exact request first, with keys masked and no key needed:
 

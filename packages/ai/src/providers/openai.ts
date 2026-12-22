@@ -14,8 +14,8 @@ export interface OpenAiOptions {
 
 function readText(response: unknown): string {
   const choice = (
-    response as { choices?: { message?: { content?: unknown }; finish_reason?: string }[] }
-  ).choices?.[0];
+    response as { choices?: { message?: { content?: unknown }; finish_reason?: string }[] } | null
+  )?.choices?.[0];
   const content = choice?.message?.content;
   if (typeof content !== 'string' || !content) {
     throw new Error(

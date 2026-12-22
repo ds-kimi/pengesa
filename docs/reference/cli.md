@@ -176,7 +176,7 @@ Guide: [skills](../guides/skills.md).
 |---|---|
 | `--since <time>` | as for `report` |
 | `--event <n>` | for `explain` and `suggest`; 1, the default, is the newest |
-| `--limit <n>` | for `triage`: how many flagged events are sent. Default 50 |
+| `--limit <n>` | for `triage`: how many flagged events are sent, 1 to 200. Default 50 |
 | `--provider <name>` | `anthropic`, `openai` or `ollama`. Default: `PENGESA_AI_PROVIDER`, else the one whose key is set |
 | `--model <id>` | default `PENGESA_AI_MODEL`. Required for `openai` and `ollama` |
 | `--base-url <url>` | another endpoint for the same API. Default `PENGESA_AI_BASE_URL` |
