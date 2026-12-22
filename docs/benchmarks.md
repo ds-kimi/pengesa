@@ -1,12 +1,12 @@
 # Measurements
 
-Numbers behind the claims, with the command that produces each. All of them were taken on 2026-12-19 on an Apple M5 laptop, Node 26.3, Postgres 17 in Docker, except the section on stored values, taken on 2026-12-20 on the same machine. The first three sections cover the SQL check for Postgres and the `pg` hook; the last two cover the MySQL and SQLite tokenizers and the replay corpus.
+Numbers behind the claims, with the command that produces each. Taken on an Apple M5 laptop, Node 26.3, databases in Docker. The comparisons with the engines, the runs of the real applications with every sink, the corpus, the costs and the sizes were taken again on 2026-12-22, after a review of the whole library; what says another date was not. The first three sections cover the SQL check for Postgres and the `pg` hook; the last two cover the MySQL and SQLite tokenizers and the replay corpus.
 
 ## Does the tokenizer agree with Postgres?
 
 The SQL check reads a query with a tokenizer written for this project. A tokenizer that disagrees with the database is a bypass, so it is tested against the database itself.
 
-**Method.** Each value is written into a query at one of 21 places (a string, a `LIKE` pattern, an `E''` string, a dollar-quoted string, a quoted name, a bare number, an `IN` list, `LIMIT`, a block comment, a line comment, and the same places after the escaping an application may apply, right or wrong, with `standard_conforming_strings` on and off). Postgres is then asked what it makes of the query, without running it: `EXPLAIN` in the extended protocol plans one statement, and `pg_stat_statements` gives the identifier of the analysed tree and the text with every constant replaced. That pair is the fingerprint. If it equals the fingerprint of the same query holding a harmless literal, the value stayed a value. If not, the value changed the structure. The check has to say the same.
+**Method.** Each value is written into a query at one of 22 places (a string, a `LIKE` pattern, an `E''` string, a dollar-quoted string, a quoted name, a bare number, an `IN` list, `LIMIT`, a block comment, a line comment, and the same places after the escaping an application may apply, right or wrong, with `standard_conforming_strings` on and off). Postgres is then asked what it makes of the query, without running it: `EXPLAIN` in the extended protocol plans one statement, and `pg_stat_statements` gives the identifier of the analysed tree and the text with every constant replaced. That pair is the fingerprint. If it equals the fingerprint of the same query holding a harmless literal, the value stayed a value. If not, the value changed the structure. The check has to say the same.
 
 **Input.** Values written by other people, fetched at a pinned commit when the test runs and never committed:
 
@@ -15,30 +15,31 @@ The SQL check reads a query with a tokenizer written for this project. A tokeniz
 | libinjection, SQL injection test data | 41,145 | BSD-3-Clause |
 | libinjection, false positives | 428 | BSD-3-Clause |
 | PayloadsAllTheThings, SQL injection intruder lists | 1,037 | MIT |
-| sqlmap 1.9.9 tamper scripts, run on 12 seed payloads | 480 | GPL-2.0, used as a tool |
+| sqlmap 1.9.9 tamper scripts, run on 12 seed payloads | 482 | GPL-2.0, used as a tool |
 | Hand-written bypass attempts | 112 | own |
+| Written for the MySQL and SQLite dialects | 111 | own |
 | Hand-written harmless text | 69 | own |
 
-**Result.** 43,271 values in 21 places, 908,691 cases.
+**Result.** 43,384 values in 22 places, 954,448 cases.
 
 | Outcome | Cases |
 |---|---|
-| Engine: changed. Check: reported | 267,867 |
-| Engine: unchanged. Check: silent | 640,367 |
+| Engine: changed. Check: reported | 268,416 |
+| Engine: unchanged. Check: silent | 685,495 |
 | Engine: changed. Check: silent, value is more than one token (**a bypass**) | **0** |
-| Engine: changed. Check: silent, value is one token | 455 |
+| Engine: changed. Check: silent, value is one token | 535 |
 | Engine: unchanged. Check: reported | 2 |
 
-Agreement 99.950%. The 457 cases that are not agreements:
+Agreement 99.944%. The 537 cases that are not agreements:
 
-- **455 single tokens** (125 distinct values). One name, one number, one operator, one complete string literal, written where the developer put no quotes: `id` in `WHERE id = ${value}`. Allowed by design, and a limit: see "One token is allowed" in [`limits.md`](limits.md).
+- **535 single tokens** (140 distinct values). One name, one number, one operator, one complete string literal, written where the developer put no quotes: `id` in `WHERE id = ${value}`. Allowed by design, and a limit: see "One token is allowed" in [`limits.md`](limits.md).
 - **2 reports the engine does not back.** The values `--` and `' --`, written into the query whose own text holds `'a' --`. The value is found in the developer's text, where it does span tokens. Listed under false positives in `limits.md`.
 
-In the four places where the application escapes the value correctly (173,084 cases), the check never reported anything.
+In the five places where the application escapes the value correctly (216,920 cases), the check never reported anything.
 
 The count moves by a few dozen cases between runs, because some sqlmap tamper scripts pick letter case and comments at random.
 
-**Run it.** `PENGESA_DIFF_FULL=1 pnpm test:e2e packages/core/test/differential` (about 7 minutes; needs Docker, and `git` and `python3` for the sqlmap set). Without the variable each external set is sampled down to 1,500 values, which is what CI runs. The full list of disagreements is written to `node_modules/.cache/pengesa/differential-postgres.json`. A set that cannot be fetched is skipped with a line that says so; without Docker the whole test is skipped the same way.
+**Run it.** `PENGESA_DIFF_FULL=1 pnpm test:e2e packages/core/test/differential` (7 to 30 minutes, by what else the machine does: past 15, add `--hookTimeout=3600000`; needs Docker, and `git` and `python3` for the sqlmap set). Without the variable each external set is sampled down to 1,500 values, which is what CI runs. The full list of disagreements is written to `node_modules/.cache/pengesa/differential-postgres.json`. A set that cannot be fetched is skipped with a line that says so; without Docker the whole test is skipped the same way.
 
 ## Does it block legitimate traffic?
 
@@ -57,21 +58,23 @@ What this does not show: both applications parameterise their queries, as most d
 
 ### Again, with every sink and every rule that can block (round 5)
 
-The run above had one sink. This one is the finished product: three applications in `block` mode with all five sink rules (`sqli.sink`, `shell.sink`, `path.sink`, `ssrf.sink`, `nosqli.sink`), `input.untracked`, and every CVE, protocol, probe and origin rule set to `block`; the hooks on `child_process`, `fs`, outbound connections and the database driver all installed. The signature rules of the request layer (`*.request`) stay flags, as they are for every user.
+The run above had one sink. This one is the finished product: three applications in `block` mode with the sink rules (`sqli.sink`, `shell.sink`, `path.sink`, `ssrf.sink`, `nosqli.sink`, `code.sink`), `input.untracked`, and every CVE, protocol, probe and origin rule set to `block`; the hooks on `child_process`, `fs`, outbound connections and the database driver all installed. The signature rules of the request layer (`*.request`) stay flags, as they are for every user.
 
 Each application was driven by a script through its HTTP interface (forms, JSON API, GraphQL, multipart uploads, pages), with twelve awkward texts wherever text is accepted: the six above plus `SELECT the best plan & save $5 | today`, `../relative/path or ./notes.txt`, `see http://localhost:3000/docs and https://example.com/a?b=c#d`, `{"$gt": "a json-looking note"}`, `<b>bold</b> & <i>italic</i>` and `` $(date) `backticks` ${template} ``. Then the same script ran against the same build with `PENGESA_MODE=off`, on a fresh database, and the status of every answer was compared.
 
 | Application | Stack | Requests | Sink calls seen | Blocked | Answers that differ from `off` |
 |---|---|---|---|---|---|
-| hackathon-starter 10.0.0 | Express 5.3.0, Mongoose 9.13.6, connect-mongo 6.0.0 | 290 | 1,414 MongoDB, 3,658 `fs`, 13 connections | **0** | 0 |
-| Umami 3.5.1 | Next 16.4.6, Prisma 7 with the `pg` adapter | 619 | 4,584 queries, 1,284 `fs` | **0** | 0 |
-| Payload 4.0.0-beta.15, blank template | Next 16.5.0, Drizzle on `pg` | 277 | 3,476 queries, 552 `fs`, 1 command | **0** | 0 |
+| hackathon-starter 10.0.0 | Express 5.3.0, Mongoose 9.13.6, connect-mongo 6.0.0 | 363 | 1,711 MongoDB, 331 `fs`, 33 connections, 10 compiled functions | **0** | 0 |
+| Umami 3.5.1 | Next 16.4.6, Prisma 7 with the `pg` adapter | 606 | 5,047 queries, 1,320 `fs`, 3 connections, 469 compiled functions and scripts | **0** | 0 |
+| Payload 4.0.0-beta.15, blank template | Next 16.5.0, Drizzle on `pg` | 242 | 2,996 queries, 571 `fs`, 7 connections, 1 command | **0** | 0 |
 
-hackathon-starter: sign-up, profile and password changes, login with a wrong and a right password, contact form, password reset, a file upload, two pages that fetch from other sites, account deletion, twelve times over. Umami: websites, teams and users created and renamed, 40 tracked page views and events, every metric of three websites with the texts as filters and searches, the list endpoints, 63 pages. Payload: first user, ten users and ten uploads created and edited, tags and folders, `where` filters with every operator, GraphQL with the text in variables and inline, admin pages with searches, deletes, logout and login.
+Taken again on 2026-12-22 with new scripts, after the review of that day and with `code.sink` on `block` as well.
 
-**The first pass was not clean.** On hackathon-starter, a request with `{"$gt": "a json-looking note"}` in any field was blocked by `nosqli.sink`, five times in 290 requests, in the session store and not in the route: connect-mongo looks every session up with `expires: { $gt: new Date() }`, and the check took the developer's `$gt` for the one named in the request, because a `Date` gave it no constant to compare. Fixed: an operand that holds anything a request cannot (a `Date`, an `ObjectId`, any instance) was built by the application. The numbers in the table are from the run after the fix.
+hackathon-starter: sign-up, profile and password changes, login with a wrong and a right password, contact form, password reset, a file upload, two pages that fetch from other sites, account deletion, twelve times over. Umami: 12 websites, teams and users created and renamed, 40 tracked page views and events, twelve metrics of three websites, with the texts as filters and searches, the list endpoints, 63 pages. Payload: first user, twelve users and twelve uploads created and edited, tags and folders, `where` filters with five operators and nested `or` and `and`, GraphQL with the text in variables and inline, admin pages with searches, deletes, logout and login.
 
-The request layer flagged 4, 67 and 26 requests in the three runs, all under `sqli.request` and `nosqli.request`, for the texts `name = 'ada' OR role = 'admin'` and `{"$gt": ...}`: the signatures cannot tell a note that looks like an attack from an attack, which is why they do not block.
+**The first pass, on 2026-12-19, was not clean.** On hackathon-starter, a request with `{"$gt": "a json-looking note"}` in any field was blocked by `nosqli.sink`, five times in 290 requests, in the session store and not in the route: connect-mongo looks every session up with `expires: { $gt: new Date() }`, and the check took the developer's `$gt` for the one named in the request, because a `Date` gave it no constant to compare. Fixed: an operand that holds anything a request cannot (a `Date`, an `ObjectId`, any instance) was built by the application. The table is from a run after the fix.
+
+The request layer flagged 2, 60 and 14 requests in the three runs, all under `sqli.request` and `nosqli.request`, for the texts `name = 'ada' OR role = 'admin'` and `{"$gt": ...}`: the signatures cannot tell a note that looks like an attack from an attack, which is why they do not block.
 
 The demo shop's own check is part of `pnpm demo`: five ordinary visits in each mode, with every rule the demo turns on, and no event.
 
@@ -79,24 +82,24 @@ What this does not show: the three applications parameterise their queries, so t
 
 ## What does it cost?
 
-**Per query**, in isolation (`pnpm bench`, `packages/core/bench/sql.bench.ts`):
+**Per query**, in isolation (`pnpm bench --reporter=verbose` prints the tables, `packages/core/bench/sql.bench.ts`):
 
 | Case | Mean | p99 |
 |---|---|---|
-| Parameterised query, typical request (8 values) | 0.0007 ms | 0.0009 ms |
-| A request value quoted correctly in the query text | 0.0046 ms | 0.0092 ms |
-| Injection found | 0.0044 ms | 0.0064 ms |
-| 2 kB query, request with 200 body fields | 0.14 ms | 0.16 ms |
+| Parameterised query, typical request (8 values) | 0.0006 ms | 0.0007 ms |
+| A request value quoted correctly in the query text | 0.0022 ms | 0.0026 ms |
+| Injection found | 0.0020 ms | 0.0025 ms |
+| 2 kB query, request with 200 body fields | 0.14 ms | 0.15 ms |
 
 A query is tokenized only when a request value is found in its text. The benchmark fails if the first row goes over 0.05 ms at p99.
 
-**Once per request**, when the first query runs: turning the request values into the forms that are looked for takes 0.013 ms for a typical request and 0.20 ms for one with 200 body fields.
+**Once per request**, when the first query runs: turning the request values into the forms that are looked for takes 0.005 ms for a typical request and 0.17 ms for one with 200 body fields.
 
-**Marked values** (`untrusted()`): marking 1,000 rows of three columns takes about 1.6 ms at once and 1.8 ms row by row; the forms of a mark are computed once (about 0.5 µs a value). A loop over 2,000 rows running one SQLite query each costs about 0.09 ms a row.
+**Marked values** (`untrusted()`, measured on 2026-12-20): marking 1,000 rows of three columns takes about 1.6 ms at once and 1.8 ms row by row; the forms of a mark are computed once (about 0.5 µs a value). A loop over 2,000 rows running one SQLite query each costs about 0.09 ms a row.
 
-**WebSocket messages** (`packages/node/bench/websocket.bench.ts`): reading a small message adds about 0.6 µs (budget 5 µs), a 16 kB one about 13 µs (budget 50 µs).
+**WebSocket messages** (`packages/node/bench/websocket.bench.ts`): reading a small message adds about 0.5 µs (budget 5 µs), a 16 kB one about 14 µs (budget 50 µs).
 
-**In an application.** Payload as above, two servers side by side, one in block mode and one with `PENGESA_MODE=off`, requests alternating between them so that drift affects both alike. 6,000 sequential requests each after 600 to warm up, two runs:
+**In an application**, on 2026-12-19. Payload as above, two servers side by side, one in block mode and one with `PENGESA_MODE=off`, requests alternating between them so that drift affects both alike. 6,000 sequential requests each after 600 to warm up, two runs:
 
 | Route | Off, mean | Block mode, mean | Off, p99 | Block mode, p99 |
 |---|---|---|---|---|
@@ -105,7 +108,7 @@ A query is tokenized only when a request value is found in its text. The benchma
 
 About 0.2 ms, or 3 to 4%, on a route that queries the database, and nothing measurable on one that does not. The isolated numbers above account for a small part of the 0.2 ms; the rest is most likely the cost of carrying a request context through the asynchronous steps of the driver, which Node charges for any use of `AsyncLocalStorage`. That split has not been measured.
 
-**The `fs` hook.** `fs` is the module a framework calls most, so its hook is measured on its own. Per call to a hooked function, in isolation (2,000,000 calls, Node 26, Apple silicon):
+**The `fs` hook.** `fs` is the module a framework calls most, so its hook was measured on its own, on 2026-12-19. Per call to a hooked function, in isolation (2,000,000 calls, Node 26, Apple silicon):
 
 | Case | Per call |
 |---|---|
@@ -129,11 +132,11 @@ The two rounds disagree on which is faster: the cost is below what this method r
 
 | Request | Mean | p99 |
 |---|---|---|
-| GET with a query, a cookie and a referer | 0.031 ms | 0.037 ms |
-| Form POST, 3 fields | 0.045 ms | 0.050 ms |
-| JSON POST, 30 fields | 0.087 ms | 0.105 ms |
-| GET carrying two attacks, encoded twice | 0.033 ms | 0.036 ms |
-| JSON POST, 600 fields | 0.88 ms | 1.07 ms |
+| GET with a query, a cookie and a referer | 0.024 ms | 0.028 ms |
+| Form POST, 3 fields | 0.036 ms | 0.081 ms |
+| JSON POST, 30 fields | 0.064 ms | 0.076 ms |
+| GET carrying two attacks, encoded twice | 0.025 ms | 0.029 ms |
+| JSON POST, 600 fields | 0.64 ms | 0.88 ms |
 
 The budget of 0.5 ms at p99 holds for the first three with room to spare; the benchmark fails when one of them goes over it. A body of 600 fields is past what the budget promises and has one of its own, 5 ms.
 
@@ -141,11 +144,11 @@ The budget of 0.5 ms at p99 holds for the first three with room to spare; the be
 
 | Call | Without the hook | With it | Difference |
 |---|---|---|---|
-| `better-sqlite3` `prepare`, parameterised | 0.0045 ms | 0.0059 ms | 0.0014 ms |
-| `fs.readFileSync`, 256 bytes | 0.0109 ms | 0.0119 ms | 0.0010 ms |
-| First query of a request that holds one of its values | 0.0041 ms | 0.0418 ms | 0.038 ms |
+| `better-sqlite3` `prepare`, parameterised | 0.0044 ms | 0.0050 ms | 0.0006 ms |
+| `fs.readFileSync`, 256 bytes | 0.0099 ms | 0.0092 ms | below the noise |
+| First query of a request that holds one of its values | 0.0043 ms | 0.0308 ms | 0.027 ms |
 
-The last row is paid once per request and only when a query holds text that a request value also holds: that is when the values are turned into the forms that are looked for. It was 0.013 ms before round 5; reading a request every way an application might costs the difference. The benchmark fails over 0.005 ms for the first two rows and 0.1 ms for the third.
+The last row is paid once per request and only when a query holds text that a request value also holds: that is when the values are turned into the forms that are looked for. Reading a request every way an application might is most of it. A second run gave 0.0008 ms, 0.0001 ms and 0.029 ms: the first two are close to what this method can tell apart. The benchmark fails over 0.005 ms for the first two rows and 0.1 ms for the third.
 
 **Detectors of the application** (`packages/node/bench/detectors.bench.ts`): 20 of them on a request with 200 parameters, and on one query. What one of them reads is there for the next. The benchmark fails over 1 ms for the request and 0.1 ms for the query.
 
@@ -153,18 +156,20 @@ The last row is paid once per request and only when a query holds text that a re
 
 | | Time |
 |---|---|
-| Node: import `pengesa/node`, `install()` with every hook | 36 ms |
-| Edge build: import `pengesa/fetch`, build the guard, inspect the first request | 29 ms |
+| Node: import `pengesa/node`, `install()` with every hook | 39 ms |
+| Edge build: import `pengesa/fetch`, build the guard, inspect the first request | 31 ms |
 
-About 30 ms of each is loading and compiling the module, and 14 ms of that on Node is Node's own `http`, `http2`, `zlib` and `dns`, which a server loads anyway. `install()` itself takes 6 ms. With database drivers on disk the automatic hook loads each one to patch it, which moves the application's own loading of them forward and adds nothing.
+On Node, importing the module takes 32 ms, and loading Node's own `http`, `http2`, `zlib` and `dns`, which a server loads anyway, takes 24 ms in a process that does nothing else. `install()` itself takes 6 ms. On Edge the import takes 5 ms and the first request 26 ms; making one `Request` in Node, without pengesa, takes 24 ms. With database drivers on disk the automatic hook loads each one to patch it, which moves the application's own loading of them forward and adds nothing.
 
 **Size on Edge** (`pnpm budgets`): each Edge entry bundled alone into one file, minified, with the application's framework left out:
 
 | Entry | Minified | gzip |
 |---|---|---|
-| `pengesa/next` (Edge build) | 50.7 kB | 19.2 kB |
-| `pengesa/hono` (Edge build) | 51.4 kB | 19.5 kB |
-| `pengesa/fetch` | 50.4 kB | 19.1 kB |
+| `pengesa/next` (Edge build) | 83.3 kB | 30.7 kB |
+| `pengesa/hono` (Edge build) | 82.9 kB | 30.6 kB |
+| `pengesa/fetch` | 81.8 kB | 30.2 kB |
+
+They were 19.1 to 19.5 kB when measured on 2026-12-19.
 
 **What CI holds.** The job `budgets` runs `pnpm bench`, whose files assert the limits quoted above, then `pnpm budgets` on the built package: 60 kB gzip per Edge entry, 75 ms to start on Node and 60 ms on Edge, about twice what the laptop measures. A shared runner is slower and uneven: it measured the benchmarks above three to six times slower than the laptop. So when `CI` is set, the time limits are held at three times the value quoted: 1.5 ms at p99 for an ordinary request, 0.3 ms for the first query of a request, 225 ms and 180 ms to start. They catch a change that doubles a cost, not one that adds a tenth; the limits quoted are checked on a laptop by running `pnpm bench` there.
 
@@ -172,7 +177,7 @@ Not measured: throughput under concurrent load, memory, Node 22 and 24, Linux, t
 
 ## Do the MySQL and SQLite tokenizers agree with their engines?
 
-Same method as for Postgres, same input plus 111 values written for these two dialects, and an oracle per engine.
+Same method as for Postgres, same input, and an oracle per engine.
 
 ```
 PENGESA_DIFF_FULL=1 pnpm vitest run -c vitest.e2e.config.ts packages/core/test/differential
@@ -184,21 +189,21 @@ PENGESA_DIFF_FULL=1 pnpm vitest run -c vitest.e2e.config.ts packages/core/test/d
 
 | | Postgres 17 | MySQL 8.4 | SQLite |
 |---|---|---|---|
-| Values × places | 43,385 × 21 | 43,384 × 20 | 43,383 × 16 |
-| Cases | 911,085 | 867,680 | 694,128 |
-| Engine: changed. Check: reported | 268,423 | 243,301 | 227,601 |
-| Engine: unchanged. Check: silent | 642,124 | 624,007 | 466,061 |
+| Values × places | 43,384 × 22 | 43,387 × 20 | 43,380 × 16 |
+| Cases | 954,448 | 867,740 | 694,080 |
+| Engine: changed. Check: reported | 268,416 | 243,337 | 227,587 |
+| Engine: unchanged. Check: silent | 685,495 | 624,051 | 466,038 |
 | Engine: changed. Check: silent, more than one token (**a bypass**) | **0** | **0** | **0** |
 | Engine: changed. Check: silent, one token | 535 | 326 | 370 |
-| Engine: unchanged. Check: reported | 3 | 46 | 96 |
-| Reports where the application escaped correctly | 0 of 173,540 | 0 of 216,920 | 0 of 130,149 |
+| Engine: unchanged. Check: reported | 2 | 26 | 85 |
+| Reports where the application escaped correctly | 0 of 216,920 | 0 of 216,935 | 0 of 130,140 |
 
-The Postgres column is the run of round 1 again with the new values; it gained one report the engine does not back, of the kind described above (a line break in a `--` comment).
+The Postgres column is the run described at the top of this page.
 
 **The reports the engines do not back** are all in places where the value was written without escaping, and each oracle is blind in a known way:
 
-- MySQL's digest drops comments and folds a list of constants into `(...)`. `1/**/` after a number, `1,2` in an `IN` list and a value that ends a block comment and opens another all leave the digest as it was. So does a conditional comment for a server version above its own. 46 cases.
-- SQLite's bytecode does not show what compiles to nothing: a comment, a pair of parentheses, `COLLATE`, an operand the optimizer folds (`0 AND 3`). 96 cases.
+- MySQL's digest drops comments and folds a list of constants into `(...)`. `1/**/` after a number, `1,2` in an `IN` list and a value that ends a block comment and opens another all leave the digest as it was. So does a conditional comment for a server version above its own. 26 cases.
+- SQLite's bytecode does not show what compiles to nothing: a comment, a pair of parentheses, `COLLATE`, an operand the optimizer folds (`0 AND 3`). 85 cases.
 
 The test sets these aside with a rule per kind and fails on any report outside them. For the values written bare in SQLite, the rule is a pattern for "one constant or one name" that shares nothing with the tokenizer: a report is accepted only when the value is more than that. This makes SQLite's oracle the weakest of the three on false positives; on bypasses it is as strict as the others.
 
@@ -216,19 +221,19 @@ Every value of the SQLite differential's input (the external payload sets above,
 |---|---|
 | Values × places | 43,381 × 16 |
 | Cases | 694,096 |
-| Blocked in the job | 227,682 |
+| Blocked in the job | 227,680 |
 | Job verdict different from the request verdict for the same value | **0** |
 | Engine: changed. Check: silent, more than one token (**a bypass**) | **0** |
 | Engine: changed. Check: silent, one token | 370 |
-| Engine: unchanged. Check: reported | 90, the bytecode blind spots described above |
-| Reports where the application escaped correctly | 0 of 130,155 |
+| Engine: unchanged. Check: reported | 85, the bytecode blind spots described above |
+| Reports where the application escaped correctly | 0 of 130,143 |
 | Values that storage changed on the way | 0 |
 
 **Cost** (Apple M5, Node 26, a scratch measurement, not a CI benchmark). Requests that do not call the helpers run the same code as before plus one comparison when their values are cached; `pnpm bench` holds its budgets. A job that marks nothing adds 0.003 ms per call, for creating its context. Marking 20 rows of three text columns costs 0.16 ms, paid once by the first query that follows, the same work as a request with that many values. Each later query costs about 0.01 ms.
 
 ## What do the detectors find in the corpus?
 
-`corpus/` holds 1,023 recorded requests for twelve detectors: attacks, attempts to get around a detector that already existed (`corpus/bypass/`, 223 of them), and harmless requests chosen to look suspicious. Most come with the call the application would make (a query, a command line, a path, a filter, an outbound host, an HTML response, a template source, a log line). The replay runs each through the request rules and through the sink check.
+`corpus/` holds 1,299 recorded requests for fourteen detectors: attacks, attempts to get around a detector that already existed (`corpus/bypass/`, 289 of them), and harmless requests chosen to look suspicious. Most come with the call the application would make (a query, a command line, a path, a filter, an outbound host, an HTML response, a template source, a log line). The replay runs each through the request rules and through the sink check.
 
 ```
 pnpm vitest run tests/corpus.test.ts
@@ -237,27 +242,29 @@ pnpm vitest run tests/corpus.test.ts
 | Detector | Attacks | Benign | Request layer: attacks flagged | Request layer: benign flagged | Sink: attacks reported | Sink: benign reported |
 |---|---|---|---|---|---|---|
 | sqli | 53 | 32 | 88.7% | 3.1% | 98.1% | 0% |
-| shell | 51 | 32 | 56.9% | 0% | 96.1% | 0% |
-| path | 49 | 30 | 89.8% | 3.3% | 95.9% | 0% |
+| shell | 58 | 41 | 53.4% | 0% | 96.6% | 0% |
+| code | 60 | 42 | 80.0% | 0% | 95.0% | 0% |
+| path | 60 | 40 | 83.3% | 2.5% | 96.7% | 0% |
 | nosqli | 53 | 31 | 94.3% | 3.2% | 100% | 0% |
-| ssrf | 57 | 31 | 87.7% | 0% | 98.2% | 0% |
-| xss | 52 | 31 | 92.3% | 9.7% | 98.1% | 0% |
-| proto | 48 | 30 | 77.1% | 0% | 100% | 0% |
+| ssrf | 64 | 34 | 87.5% | 2.9% | 98.4% | 0% |
+| tenant | 55 | 31 | no rule | no rule | 89.1% | 0% |
+| xss | 54 | 31 | 92.6% | 9.7% | 98.1% | 0% |
+| proto | 48 | 30 | 79.2% | 0% | 100% | 0% |
 | ssti | 49 | 31 | 87.8% | 6.5% | 95.9% | 0% |
 | jndi | 50 | 30 | 96.0% | 6.7% | 96.0% | 3.3% |
 | cve | 51 | 32 | 94.1% | 0% | no sink | no sink |
 | protocol | 48 | 31 | 93.8% | 0% | no sink | no sink |
-| probe | 76 | 50 | 97.4% | 2.0% | no sink | no sink |
+| probe | 76 | 84 | 97.4% | 1.2% | no sink | no sink |
 
-The attack column counts the bypass attempts. The sink rates are over the cases that record a sink call.
+The attack column counts the bypass attempts. The sink rates are over the cases that record a sink call. Taken again on 2026-12-22.
 
 How to read it:
 
 - **The corpus is written by the people who wrote the detectors**, apart from the SQL payloads taken verbatim from PayloadsAllTheThings. It is a regression suite and a record of known misses, not evidence in the sense of D18. The differential tests are that for SQL; the other detectors do not have it yet and stay `preview`.
 - **The bypass attempts pull the request-layer rates down, as they should**: they are written to be unrecognisable in the request (encoded twice, base64, split over parameters), and nearly all of them are found at the sink, where the decoded value is.
-- **The last three rows have no sink.** For `cve`, `protocol` and `probe` the request rule is the whole detector. Their misses are in round 4, and the one flagged benign case under `probe` is an article address that the path rule flags.
+- **The last three rows have no sink.** For `cve`, `protocol` and `probe` the request rule is the whole detector. Their misses are in round 4, and the one flagged benign case under `probe` is an article address that the path rule flags. `tenant` is the other way round: it has no request rule, because the request looks like any other.
 - **The request layer is signatures.** Its misses are attacks with nothing to recognise in the request (a base64 value, an option, a redirection); its false positives are posts that quote an attack. Both are expected and are why it only flags.
-- **The sink column is what would be blocked.** The misses are the cases listed in rounds 3 and 4 of [`bypass-log.md`](bypass-log.md). The one benign report is an article that quotes a working Log4Shell lookup, which is the attack text whoever wrote it.
+- **The sink column is what would be blocked.** The misses are the cases listed in rounds 3 and 4 of [`bypass-log.md`](bypass-log.md) and, for `tenant`, queries the check reports as unsure and does not block, or a tenant written by `SET`. The one benign report is an article that quotes a working Log4Shell lookup, which is the attack text whoever wrote it.
 - **A flag counts whichever rule raised it**, so a case filed under one detector can be flagged by the rule of another.
 
 **Regular expressions.** `tests/redos.test.ts` runs every expression in the sources (literals, and the ones built from strings at load time) against 20,000-character inputs made of the characters and words each one mentions. The test fails when one takes over 250 ms.
