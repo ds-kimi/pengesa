@@ -223,6 +223,36 @@ describe('NoSQL operators', () => {
     expect(detectNoSqlInjection({ a: { $in: ['x'] } }, [json])).toBeDefined();
   });
 
+  it('sees a constant a schema cast before the query', () => {
+    const sent = (value: string): UserValue[] => [{ source: 'query', key: 'a[$ne]', value }];
+    const day = new Date('2026-01-02');
+    const id = { toHexString: () => 'a'.repeat(24) };
+    class Id {
+      toHexString = id.toHexString;
+    }
+    const cases: [unknown, string, string][] = [
+      [1, '1.0', '2'],
+      [true, 'yes', 'no'],
+      [day, '2026-01-02', '2026-01-03'],
+      [new Id(), 'A'.repeat(24), 'b'.repeat(24)],
+    ];
+    for (const [cast, same, other] of cases) {
+      expect(detectNoSqlInjection({ a: { $ne: cast } }, sent(same)), same).toBeDefined();
+      expect(detectNoSqlInjection({ a: { $ne: cast } }, sent(other)), other).toBeUndefined();
+    }
+  });
+
+  it('reads the JavaScript of $where, $function and Code as JavaScript', () => {
+    const sent = [body('v', '0||1'), body('n', 'Smith (Jr) & co')];
+    const run = (code: string) => ({
+      $expr: { $function: { body: code, args: ['$n'], lang: 'js' } },
+    });
+    expect(detectNoSqlInjection({ $where: 'this.v == 0||1' }, sent)).toBeDefined();
+    expect(detectNoSqlInjection({ $where: { code: 'this.v == 0||1' } }, sent)).toBeDefined();
+    expect(detectNoSqlInjection(run('return v == 0||1'), sent)).toBeDefined();
+    expect(detectNoSqlInjection({ $where: "this.n == 'Smith (Jr) & co'" }, sent)).toBeUndefined();
+  });
+
   // Found on hackathon-starter: connect-mongo looks a session up with
   // `expires: { $gt: new Date() }` on every request, and a profile field
   // that held JSON text with a `$gt` key was taken for its source.
