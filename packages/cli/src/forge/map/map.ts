@@ -8,9 +8,11 @@ import { LOCK_FILE } from '../lock/lock.ts';
 import { buildSigned } from './build.ts';
 import { markdown } from './output/markdown.ts';
 import { summary } from './output/summary.ts';
+import { unitsText, unitText } from './output/units.ts';
 import type { ForgeMap } from './types.ts';
 
 export const MAP_HELP: string = `Usage: pengesa forge map [--all] [--json | --markdown] [--no-write]
+       pengesa forge map --units | --unit <id>
        pengesa forge map --lock
        pengesa forge map --changed [--json]
        pengesa forge map --none <way in> --reason <text>
@@ -31,6 +33,9 @@ Reads Next.js, Express, Fastify, Hono and Koa. Writes
   --json       Print the map as JSON
   --markdown   Print the map as Markdown
   --no-write   Do not write .pengesa/forge/map.json
+  --units      List the units of work: ways in cut into pieces an agent can
+               read in one go
+  --unit       One of them, with its files, its ways in and their calls
 
 To be asked about what changes, commit ${LOCK_FILE}:
 
@@ -63,6 +68,8 @@ const OPTIONS = {
   json: { type: 'boolean' },
   markdown: { type: 'boolean' },
   'no-write': { type: 'boolean' },
+  units: { type: 'boolean' },
+  unit: { type: 'string' },
   lock: { type: 'boolean' },
   changed: { type: 'boolean' },
   none: { type: 'string' },
@@ -83,6 +90,10 @@ export async function forgeMap(argv: readonly string[], io: Io, cwd: string): Pr
   if (values.none !== undefined) return recordNone(cwd, signed, values.none, values.reason, io);
   if (values.lock) return takeAsBase(cwd, signed, io);
   if (values.changed) return showChanged(cwd, signed, values.json ?? false, io);
+  if (values.unit !== undefined || values.units) {
+    io.out(values.unit === undefined ? unitsText(map) : unitText(map, values.unit));
+    return 0;
+  }
   if (values.json) io.out(`${JSON.stringify(map, null, 2)}\n`);
   else if (values.markdown) io.out(markdown(map));
   else io.out(summary(map, values.all ?? false));

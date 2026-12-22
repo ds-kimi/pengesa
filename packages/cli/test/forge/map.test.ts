@@ -147,6 +147,21 @@ describe('pengesa forge map', () => {
     expect(existsSync(join(root, '.pengesa'))).toBe(false);
   });
 
+  it('hands out units that together hold every way in that reaches something', async () => {
+    const root = project(NEXT.files);
+    const { units, ways } = buildMap(root, 'x');
+    const list = await cli(root, 'forge', 'map', '--units');
+    for (const { id } of units) expect(list.stdout).toContain(`    ${id}: `);
+    const texts = await Promise.all(units.map(({ id }) => cli(root, 'forge', 'map', '--unit', id)));
+    const printed = texts.map(({ stdout }) => stdout).join('\n');
+    for (const { id, calls, file, line } of ways)
+      if (calls.length) expect(printed).toContain(`    ${id}  ${file}:${line}\n`);
+    expect(printed).toMatch(/findInvoice > .*src\/.*:\d+\n/);
+    const wrong = await cli(root, 'forge', 'map', '--unit', 'unit-99');
+    expect(wrong.code).toBe(1);
+    expect(wrong.stderr).toContain('--units lists them');
+  });
+
   it('explains itself, and fails outside an app', async () => {
     const root = project({ 'readme.txt': 'x' });
     expect((await cli(root, 'forge')).stdout).toContain('pengesa forge <map | check>');
