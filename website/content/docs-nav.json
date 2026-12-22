@@ -55,21 +55,21 @@
         "path": "/docs/guides/fastify",
         "label": "Fastify",
         "title": "Fastify security plugin",
-        "description": "Protect a Fastify 4 or 5 app on Node with one plugin."
+        "description": "Protect a Fastify 4 or 5 app on Node with one plugin: where to register it, and what it changes in how Fastify handles a block."
       },
       {
         "file": "docs/guides/hono.md",
         "path": "/docs/guides/hono",
         "label": "Hono",
         "title": "Hono security middleware",
-        "description": "Protect a Hono app on Node, and its requests on an Edge runtime."
+        "description": "Protect a Hono app on Node, Cloudflare Workers, Bun or Deno: what each runtime can check, and safe outbound calls."
       },
       {
         "file": "docs/guides/koa.md",
         "path": "/docs/guides/koa",
         "label": "Koa",
         "title": "Koa security middleware",
-        "description": "Protect a Koa 2 or 3 app on Node with one middleware."
+        "description": "Protect a Koa 2 or 3 app on Node with one middleware or a preload file, and wrap a bundled database driver."
       },
       {
         "file": "docs/guides/fetch.md",
@@ -168,14 +168,14 @@
         "path": "/docs/reference/cli",
         "label": "Command line",
         "title": "Command line reference",
-        "description": "Every command of npx pengesa, with its options and its exit codes."
+        "description": "Every command of npx pengesa, with its options and its exit codes, for your terminal and your CI."
       },
       {
         "file": "docs/reference/api.md",
         "path": "/docs/reference/api",
         "label": "API",
         "title": "API reference",
-        "description": "Every name that the pengesa package exports, by entry point."
+        "description": "Every name that the pengesa package exports, by entry point: adapters, detectors, event sinks, stores and AI tools."
       }
     ]
   },
@@ -215,14 +215,14 @@
         "path": "/docs/design",
         "label": "Design",
         "title": "Design decisions and their reasons",
-        "description": "The decisions behind pengesa, each with its reason."
+        "description": "The decisions behind pengesa, each with its reason: three layers, monitor by default, failing open, no guessed client address."
       },
       {
         "file": "docs/roadmap.md",
         "path": "/docs/roadmap",
         "label": "Roadmap",
         "title": "Roadmap: what is left out, and why",
-        "description": "What the first version leaves out on purpose, and why."
+        "description": "What the first version of pengesa leaves out on purpose, what was tried and dropped, and the candidates for later."
       }
     ]
   },

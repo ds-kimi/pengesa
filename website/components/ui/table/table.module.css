@@ -18,7 +18,7 @@
   text-align: right;
 }
 
-.table thead th {
+.table thead :is(th, td) {
   border-bottom: 2px solid var(--ink);
   font-weight: 700;
   vertical-align: bottom;

@@ -1,4 +1,5 @@
 import { Check } from '../../components/check/check.tsx';
+import { Breadcrumbs } from '../../components/site/trail/breadcrumbs.tsx';
 import { ButtonLink } from '../../components/ui/button/button.tsx';
 import { showEveryRow } from '../../lib/check/examples.ts';
 import { whereIs } from '../../lib/docs/pages.ts';
@@ -12,6 +13,7 @@ export default function Playground() {
   return (
     <>
       <div className={styles.head}>
+        <Breadcrumbs trail={[{ path: '/playground', label: 'Playground' }]} />
         <h1>See where a value becomes code</h1>
         <p>
           This runs the SQL detector of the pengesa package on a small shop. Try to get past it.
