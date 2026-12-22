@@ -15,18 +15,18 @@ function verdictFor(filters: unknown[], values: Parameters<typeof detectNoSqlInj
 }
 
 /**
- * Checks the filters, pipeline or update of one call on `collection`.
+ * Checks the filters, pipeline or update of one call made through `hooks`.
  * Returns the error to raise instead of making the call, else undefined.
  * The request's values, and those handed to `untrusted()`, are compared by
  * name, because the name of a field is what carries an operator
  * (`password[$ne]`).
  */
 export function checkFilters(
-  collection: unknown,
+  hooks: readonly string[],
   method: string,
   filters: unknown[],
 ): Error | undefined {
-  const [hook = 'mongodb', ...others] = hooksOf(collection);
+  const [hook = 'mongodb', ...others] = hooks;
   for (const other of others) markSeen(other);
   return checkSink({
     hook,

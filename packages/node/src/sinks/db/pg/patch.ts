@@ -3,13 +3,7 @@ import { callValues } from '../../../tenant/values.ts';
 import { type AnyMethod, mark } from '../../patched.ts';
 import { checkSql } from '../../sql.ts';
 import { backslashEscapes } from './settings.ts';
-
-/** The SQL text of the first argument of `query()`: a string or `{ text }`. */
-export function queryText(first: unknown): string | undefined {
-  if (typeof first === 'string') return first;
-  const text = (first as { text?: unknown } | null | undefined)?.text;
-  return typeof text === 'string' ? text : undefined;
-}
+import { keepQuery, queryText } from './submittable.ts';
 
 /**
  * Hands a block to the caller the way the driver reports its own errors:
@@ -27,17 +21,18 @@ function refuse(error: Error, args: unknown[]): unknown {
 }
 
 /**
- * Wraps a `query` method so the SQL is checked before the driver runs it.
+ * Wraps a `query` method so the SQL is checked before the driver runs it,
+ * and what the driver calls back stays in the request.
  * `seen` records a call through this copy of the driver.
  */
 export function wrapQuery(original: AnyMethod, hook: string, seen?: () => void): AnyMethod {
   return mark(function query(this: unknown, ...args: unknown[]) {
     seen?.();
     const text = queryText(args[0]);
-    if (text === undefined) return original.apply(this, args);
+    if (text === undefined) return original.apply(this, keepQuery(args));
     const options = { dialect: 'postgres', backslashEscapes: backslashEscapes(this) } as const;
     const blocked = checkSql(text, hook, options, callValues(args));
-    return blocked ? refuse(blocked, args) : original.apply(this, args);
+    return blocked ? refuse(blocked, args) : original.apply(this, keepQuery(args));
   });
 }
 

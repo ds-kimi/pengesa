@@ -22,6 +22,8 @@ export interface RequestPart {
   values: readonly UserValue[];
   candidates: readonly Candidate[];
   incomplete: boolean;
+  /** True when the body is in an encoding that could not be read. */
+  unread: boolean;
 }
 
 /** The tenant check of one query, with what it answered. */

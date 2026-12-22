@@ -439,3 +439,14 @@ And of the engine, its lists and its limits:
 | the same file | the rate-limit store down: the deny list and every request rule were off with it. A store that took over 20 ms to answer used up the time of the rules | Fixed |
 | `packages/node/test/restrict-only.test.ts` | `install({ restrict })` with no rules and no limits never looked at a request | Fixed |
 | `packages/core/test/engine-holds.test.ts` | an attack wave from many addresses of one IPv6 network | Fixed: counted by /64, as rate limits are |
+
+And of the database drivers, function by function, against Postgres 17 and MySQL 8.4 where a server is named:
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/node/test/e2e/driver-callbacks.e2e.ts`, `packages/node/test/hardening/callbacks.test.ts` | anything done in the callback or a query event of `pg`, `mysql2`, `mysql` or `sqlite3`, and in `forEach` of postgres.js: the driver calls back from its socket, with no request around or with another one | Fixed: callbacks are tied to the request that made the call |
+| `packages/node/test/hardening/driver-ways.test.ts` | `sql.batch([...])` of postgres.js 4; a list of fragments in version 3 | Fixed |
+| the same file | `mysql.raw(value)` among the values of a query, in `mysql` and `mysql2` | Fixed |
+| the same file | MongoDB: `arrayFilters`, `find().filter()`, `aggregate().match()`, `initializeOrderedBulkOp().find()`, `db.command()`, `db.aggregate()`, `client.bulkWrite()` | Fixed |
+| `packages/node/test/hardening/pg-ways.test.ts` | the text of a `pg-query-stream`, which it keeps in its cursor; the client of `pg.native` | Fixed |
+| `packages/node/test/neon.test.ts` | `sql.transaction([...])` of `neon()` | Fixed with `guard()`; open for the automatic hook, in [`limits.md`](limits.md) |

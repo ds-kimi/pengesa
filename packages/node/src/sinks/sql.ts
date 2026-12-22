@@ -18,10 +18,15 @@ import { checkTenantQuery } from '../tenant/sql.ts';
 import { reportSinkMatch } from './report.ts';
 import { reportUntracked } from './untracked.ts';
 
+/** `sent` is the text the driver sends when it writes raw SQL among the values into the query. */
+export interface QueryOptions extends SqlCheckOptions {
+  sent?: string | undefined;
+}
+
 function inspectSql(
   sql: string,
   hook: string,
-  options: SqlCheckOptions,
+  options: QueryOptions,
   values: QueryValues,
 ): Finding | undefined {
   markSeen(hook);
@@ -33,13 +38,14 @@ function inspectSql(
     return undefined;
   }
   const dialect = options.dialect ?? 'postgres';
-  if (context.lastPassedSql !== sql) {
-    const found = detectSqlInjection(sql, candidatesOf(context), options);
+  const sent = options.sent ?? sql;
+  if (context.lastPassedSql !== sent) {
+    const found = detectSqlInjection(sent, candidatesOf(context), options);
     const blocked = found
       ? reportMatch(runtime, context, sql, found, hook, dialect)
       : reportUntracked(runtime, context, `a query ran (${hook})`);
     if (blocked) return blocked;
-    context.lastPassedSql = sql;
+    context.lastPassedSql = sent;
   }
   return checkTenantQuery(runtime, context, { sql, values, dialect, hook });
 }
@@ -72,7 +78,7 @@ function reportMatch(
 export function checkSql(
   sql: string,
   hook: string,
-  options: SqlCheckOptions,
+  options: QueryOptions,
   values?: QueryValues,
   runsLater = false,
 ): Error | undefined {
