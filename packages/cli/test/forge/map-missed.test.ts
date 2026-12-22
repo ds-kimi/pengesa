@@ -150,8 +150,12 @@ describe('what a detector writes for a route', () => {
 });
 
 it('broken code is read in a time that grows with it', () => {
-  const started = performance.now();
-  mapOf(['express'], { 'a.js': 'const {'.repeat(20_000) });
-  // It took 20 seconds: every word read the rest of the file.
-  expect(performance.now() - started).toBeLessThan(4_000);
+  const timed = (n: number) => {
+    const started = performance.now();
+    mapOf(['express'], { 'a.js': 'const {'.repeat(n) });
+    return performance.now() - started;
+  };
+  timed(2_000);
+  // Every word read the rest of the file: four times the code took sixteen times as long.
+  expect(timed(8_000)).toBeLessThan(10 * Math.max(20, timed(2_000)));
 });
