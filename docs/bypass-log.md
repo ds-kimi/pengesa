@@ -490,3 +490,15 @@ And of the routes inventory:
 | `packages/node/test/routes.test.ts` | a token in a path, an address as a parameter name or a key, a control character: written to the status file | Fixed for what does not look like a name |
 | the same file | 500 invented paths, after which no route of the application was recorded | Fixed |
 | `packages/node/test/route-calls.test.ts` | a column name or a part of a host sent by the client, in the list to copy into `onlyQueries` and `onlyHosts` | Fixed |
+
+And of the adapters:
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/core/test/path-readings.test.ts` | `/_next/data/<build>/admin/x.json`: Next.js gives the content of `/admin/x`, past `restrict` and the limits of that path | Fixed |
+| the same file | `GET http://h?/admin/x`: the path `/` to pengesa, `/admin/x` to Fastify 4 | Fixed: both paths count |
+| `packages/next/test/guard-holds.test.ts` | a `BigInt` or an object that holds itself next to the attack, in the arguments of an action where dispatch is not hooked: no argument was compared | Fixed |
+| the same file | the attack in a `Map`, a `Set`, binary data, a nested form or a field named `__proto__` | Fixed |
+| the same file | `Content-Type: Application/JSON`: the schema of `guardRoute` read the query | Fixed |
+| `packages/next/test/proxy.test.ts`, `packages/fetch/test/guard.test.ts` | a body the client breaks off: the request was not inspected | Fixed: only its body is unknown |
+| `packages/express/test/no-dispatch.test.ts` | without dispatch, a middleware mounted under `/shop` saw `/staff/x` for `/shop/staff/x` | Fixed |
