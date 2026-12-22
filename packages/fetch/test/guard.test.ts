@@ -45,7 +45,7 @@ describe('pengesa/fetch guard', () => {
     expect(guard.read(request)?.body).toBeDefined();
   });
 
-  it('fails open on a body it cannot read', async () => {
+  it('still runs the other checks on a body it cannot read', async () => {
     const errors: unknown[] = [];
     const guard = pengesa(BLOCK, { sinks: [], onError: (e) => void errors.push(e) });
     const request = new Request(`${ORIGIN}/.env`, {
@@ -59,7 +59,7 @@ describe('pengesa/fetch guard', () => {
       },
     });
     const decision = await guard.inspect(request);
-    expect(decision).toMatchObject({ action: 'allow', error: 'no clone' });
+    expect(decision).toMatchObject({ action: 'block', blockedBy: { ruleId: 'probe.dotenv' } });
     expect(errors).toHaveLength(1);
   });
 
