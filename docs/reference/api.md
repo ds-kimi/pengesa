@@ -65,8 +65,8 @@ All take `id`, `routes` and `why`. The builders throw `PENGESA_CONFIG` for a bad
 | Name | |
 |---|---|
 | `defineDetector(detector)` | One written by you: `id`, `on`, `check`, `why`, and `routes`, `jobs`. Returns it; problems are found at start-up |
-| `onlyQueries({ shapes, jobs })` | These routes run these queries and no other |
-| `ownedBy({ table, column })` | Every query on the table is limited to the user of `setUser` |
+| `onlyQueries({ shapes, jobs })` | These routes run these SQL queries and no other. Not MongoDB |
+| `ownedBy({ table, column })` | Every SQL query on the table is limited to the user of `setUser`. Not MongoDB |
 | `onlyHosts({ hosts })` | These routes connect to these hosts |
 | `onlyFiles({ read, write })` | These routes use these files and folders, by absolute path |
 | `neverFromClient({ fields })` | The client never sends these fields. `routes` is required |
