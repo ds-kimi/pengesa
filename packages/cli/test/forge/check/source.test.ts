@@ -22,6 +22,9 @@ describe('what a detector file may not hold', () => {
     ['the way to Function by a property', "f.constructor('return 1')();"],
     ['the way to Function by a key', "f['constructor']('return 1')();"],
     ['the way to Function by a template', "f[`constructor`]('return 1')();"],
+    ['the way to Function by what a function is made of', 'Object.getPrototypeOf(f);'],
+    ['the same, by its descriptors', 'Object.getOwnPropertyDescriptors(f);'],
+    ['a list that is made later', 'Array.fromAsync([1]);'],
     ['a name written with an escape', 'pr\\u006fcess.exit();'],
     ['inside a template', ['const a = `x $', '{process.pid}`;'].join('')],
     ['after a condition', 'const a = b ? fetch : c;'],
@@ -39,6 +42,7 @@ describe('what a detector file may not hold', () => {
     ['a division after a variable named of', 'const of = 4; of / process.exit() / 2;'],
     ['a regular expression after an if', `if (a) /"/.test(b), process.exit(); // "`],
     ['a string that goes on', "const a = 'x\\\n ' + process.exit() + '';"],
+    ['a first line with a comment that starts', '#!/usr/bin/env node /*\nprocess.exit();'],
     ['a line that ends with a rare character', '// a\u2028process.exit();'],
   ])('is not misled by %s', (_, text) => {
     expect(problems(text)).not.toEqual([]);

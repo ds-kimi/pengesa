@@ -17,6 +17,8 @@ function isLabel({ toks, parent }: Source, i: number): boolean {
 function wordProblem(source: Source, i: number): string | undefined {
   const { v } = source.toks[i] as Source['toks'][number];
   if (LEADS_OUT.has(v)) return `\`${v}\` leads to code made from text`;
+  // Asynchronous though no word around it says so: `Array.fromAsync`.
+  if (v === 'fromAsync') return '`fromAsync`: a check must be synchronous';
   if (isLabel(source, i)) return undefined;
   if (v === 'async' || v === 'await') return `\`${v}\`: a check must be synchronous`;
   const next = source.toks[i + 1]?.v;
