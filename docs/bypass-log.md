@@ -538,3 +538,5 @@ And of the first ten minutes ([`first-attacks.md`](first-attacks.md)):
 | the same file, `shell-x-024` | a value in single quotes inside backticks: its backtick ends the substitution, quotes or not | Fixed |
 | the same file | `bash -ceu line`, `bash -ceuo pipefail line`, `sh -c -- line`, `bash.exe -c line`, `su app -c line`, `ssh host line`: the line was read as one argument | Fixed |
 | `packages/core/test/detect-web.test.ts`, `ssrf-x-028` | `.evil.test` after `http://example.com`; `http://10.0.0.5/` in an application that turns it into `https:` | Fixed |
+| `tests/redos.test.ts` | denial of service, monitor mode too: `<%` and 20 kB of `_` in one value held the event loop for 1.4 s in the template check of the request layer | Fixed, and the test now starts its inputs with what opens a template |
+| `packages/rules/test/cve.test.ts` | CVE-2025-29927 on the canaries and release candidates of Next.js 13, 14 and 15, and CVE-2025-55182 on those of React 19: taken for fixed, so the rule was left out and `doctor` was silent | Fixed |
