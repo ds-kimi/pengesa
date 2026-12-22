@@ -20,7 +20,7 @@ const COUNTS = new RegExp(
 );
 /** What only a measurement gives. */
 const FIGURE =
-  /\b\d[\d.,]*(?: to \d[\d.]*)? (?:ms|kB|attempts|cases|(?:normal )?requests)\b|\b\d+ of \d+\b/g;
+  /(?<![\d.,])\d[\d.,]{0,12}(?: to \d[\d.]{0,6})? (?:ms|kB|attempts|cases|(?:normal )?requests)\b|(?<!\d)\d{1,6} of \d{1,6}\b/g;
 
 function versionProblems(page: string, text: string, read: Read): Problem[] {
   return [...text.matchAll(VERSIONS)].flatMap(([whole, name = '', said = '']) => {

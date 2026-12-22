@@ -15,7 +15,7 @@ function sourceOf(spec: string, from: string, read: Read): string {
 
 /** What the source file `path` exports, a type with `type ` in front of its name. */
 function marked(path: string, read: Read): string[] {
-  const code = read(path).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
+  const code = read(path).replace(/\/\*[\s\S]*?\*\/|^[ \t]*\/\/.*$/gm, '');
   const all = [...code.matchAll(/^export \* from '([^']+)'/gm)].flatMap((m) =>
     marked(sourceOf(m[1] as string, path, read), read),
   );

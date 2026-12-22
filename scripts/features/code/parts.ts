@@ -22,7 +22,7 @@ export const commands = (read: Read = readFile): Array<[name: string, text: stri
 
 /** The npm name of each driver that is hooked, from the file of its hook. */
 function drivers(read: Read): string[] {
-  return [...read(HOOKS).matchAll(/from '\.\/(.+\/.+\.ts)'/g)].map(([, file]) => {
+  return [...read(HOOKS).matchAll(/from '\.\/([^'\n]{1,80}\.ts)'/g)].map(([, file]) => {
     const name = /^const HOOK = '([^']+)'/m.exec(read(`packages/node/src/sinks/db/${file}`))?.[1];
     if (!name) throw new Error(`${file} names no driver in HOOK: scripts/features/code/parts.ts`);
     return name;
