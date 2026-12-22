@@ -18,7 +18,7 @@ const SIGNATURES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bdata:text\/html[;,]/i, 'data: URL holding HTML'],
   [/\bsrcdoc\s*=/i, 'srcdoc attribute'],
   [
-    /<svg[\s/>][^<>]{0,300}>?\s*<(?:script|animate|set|foreignobject)\b/i,
+    /<svg[\s/>][^<>]{0,300}(?:>\s{0,300})?<(?:script|animate|set|foreignobject)\b/i,
     'SVG holding active content',
   ],
 ];
