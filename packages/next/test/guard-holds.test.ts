@@ -110,3 +110,23 @@ describe('the rate limit of a guard', () => {
       await expect(signIn(post('x', 'text/plain'), {})).rejects.toBe(redirect);
   });
 });
+
+describe('guardRoute behind a proxy that writes the port', () => {
+  const route = guardRoute(async () => new Response('ok'));
+  const from = async (origin: string, host: string) => {
+    const headers = { origin, 'x-forwarded-host': host };
+    return (await route(new Request('https://a.example/x', { method: 'POST', headers }), {}))
+      .status;
+  };
+
+  it('takes the default port of the scheme for the same site', async () => {
+    expect(await from('https://a.example', 'a.example:443')).toBe(200);
+    expect(await from('http://a.example', 'a.example:80')).toBe(200);
+  });
+
+  it('still refuses another port and another site', async () => {
+    expect(await from('https://a.example', 'a.example:8443')).toBe(403);
+    expect(await from('https://evil.example', 'a.example:443')).toBe(403);
+    expect(await from('null', 'a.example:443')).toBe(403);
+  });
+});
