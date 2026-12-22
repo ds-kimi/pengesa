@@ -5,6 +5,7 @@ import { currentContext, type RequestContext } from '../../context/context.ts';
 import { refuseCall } from '../../detectors/call.ts';
 import { markSeen } from '../../runtime/hooks.ts';
 import { getRuntime } from '../../runtime/runtime.ts';
+import { passedFor } from '../memory/passed.ts';
 import { reportSinkMatch } from '../report.ts';
 import { opOf } from './methods.ts';
 import { pathValuesOf } from './precheck.ts';
@@ -20,7 +21,9 @@ const MAX_REMEMBERED = 512;
  */
 function textOf(path: unknown): string | undefined {
   if (typeof path === 'string') return path;
-  if (path instanceof URL) return path.href;
+  // `fs` takes any object of this shape for a URL, whichever realm made it.
+  const { href, protocol } = (path ?? {}) as { href?: unknown; protocol?: unknown };
+  if (typeof href === 'string' && protocol) return href;
   if (!ArrayBuffer.isView(path)) return undefined;
   return Buffer.from(path.buffer, path.byteOffset, path.byteLength).toString('utf8');
 }
@@ -31,10 +34,15 @@ function inspect(context: RequestContext, path: string): Error | undefined {
   context.pathsChecked ??= new Map();
   const checked = context.pathsChecked;
   if (checked.has(path)) return checked.get(path);
-  if (checked.size < MAX_REMEMBERED) checked.set(path, undefined);
+  context.pathsPassed = passedFor(context.pathsPassed, values);
+  const passed = context.pathsPassed.keys;
+  if (passed.has(path)) return undefined;
   const runtime = getRuntime();
   const match = runtime && detectPathTraversal(path, values);
-  if (!runtime || !match) return undefined;
+  if (!runtime || !match) {
+    if (passed.size < MAX_REMEMBERED) passed.add(path);
+    return undefined;
+  }
   const { candidate } = match;
   const finding = reportSinkMatch(runtime, context, SINK_RULES.path, {
     reason: `path traversal: ${match.reason} (${HOOK})`,
@@ -43,7 +51,7 @@ function inspect(context: RequestContext, path: string): Error | undefined {
     value: candidate.original,
   });
   const blocked = finding && blockedError(finding.ruleId, finding.reason);
-  if (blocked && checked.has(path)) checked.set(path, blocked);
+  if (checked.size < MAX_REMEMBERED) checked.set(path, blocked);
   return blocked;
 }
 

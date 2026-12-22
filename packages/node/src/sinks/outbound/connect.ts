@@ -27,7 +27,8 @@ function optionsOf(args: unknown[]): ConnectOptions | undefined {
   if (typeof first === 'object' && first !== null) {
     return (first as ConnectOptions).path ? undefined : (first as ConnectOptions);
   }
-  if (typeof first !== 'number' && !/^\d+$/.test(String(first))) return undefined;
+  // As Node tells a port from the path of a pipe: `'0x50'` is port 80.
+  if (typeof first !== 'number' && !(Number(first) >= 0)) return undefined;
   return { port: first, host: typeof args[1] === 'string' ? args[1] : undefined };
 }
 

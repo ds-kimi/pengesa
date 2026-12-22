@@ -1,0 +1,44 @@
+import { channel } from 'node:diagnostics_channel';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { param, startApp, type TestApp } from '../support/app.ts';
+
+// undici's redirect interceptor sends the next request from the callback of a
+// socket, which another request may have opened. The package is not a
+// dependency here: the messages it publishes are, in its order.
+
+let app: TestApp;
+let first: object;
+const publish = (name: string, message: object) => channel(`undici:${name}`).publish(message);
+const socket = { remoteAddress: '127.0.0.1', remotePort: 80, destroy() {} };
+
+beforeAll(async () => {
+  app = await startApp(
+    { mode: 'monitor' },
+    {
+      '/': (req, res) => {
+        first = { origin: param(req.url, 'v') };
+        publish('request:create', { request: first });
+        res.end();
+      },
+    },
+  );
+});
+afterAll(() => app.server.close());
+
+it('checks where a redirect goes when it is followed outside any request', async () => {
+  await (await app.get('/?v=http%3A%2F%2Ffiles.example.com')).text();
+  const headers = [Buffer.from('Location'), Buffer.from('http://localhost/')];
+  publish('request:headers', { request: first, response: { statusCode: 302, headers } });
+  publish('request:trailers', { request: first, trailers: [] });
+  const second = { origin: 'http://localhost' };
+  publish('request:create', { request: second });
+  publish('client:sendHeaders', { request: second, headers: '', socket });
+  expect(app.events.map((event) => event.findings[0]?.ruleId)).toEqual(['ssrf.sink']);
+
+  // A request made later by nobody's callback belongs to nobody.
+  await Promise.resolve();
+  const third = { origin: 'http://localhost' };
+  publish('request:create', { request: third });
+  publish('client:sendHeaders', { request: third, headers: '', socket });
+  expect(app.events).toHaveLength(1);
+});

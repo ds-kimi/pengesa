@@ -23,7 +23,8 @@ export interface Reply {
 export function noteRedirect(context: RequestContext | undefined, reply: Reply): void {
   const { status, location } = reply;
   if (!context || !location || !status || status < 300 || status > 399) return;
-  const { redirects, checked } = outboundOf(context);
+  const outbound = outboundOf(context);
+  const { redirects } = outbound;
   if (redirects.length >= MAX_REDIRECTS) return;
   const source = steeredBy(context, reply.host, reply.port);
   if (!source || !URL.canParse(location, reply.base)) return;
@@ -33,5 +34,5 @@ export function noteRedirect(context: RequestContext | undefined, reply: Reply):
   redirects.push({ ...source, text: next.origin === 'null' ? next.host : next.origin });
   // A host that was let through before the request had a say in it has to
   // be looked at again.
-  checked.clear();
+  delete outbound.passed;
 }

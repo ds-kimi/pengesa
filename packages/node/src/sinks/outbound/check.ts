@@ -9,7 +9,7 @@ import {
 import { candidatesOf } from '../../context/candidates.ts';
 import type { RequestContext } from '../../context/context.ts';
 import { checkSinkIn } from '../check.ts';
-import { outboundOf } from './steered.ts';
+import { keyOf, lookUp, outboundOf } from './steered.ts';
 
 const HOOK = 'net.connect';
 
@@ -45,17 +45,13 @@ function detect(context: RequestContext, target: OutboundTarget): SinkMatch | un
   return dialled && { ...dialled, reason: `${dialled.reason}, resolved by the application` };
 }
 
-function keyOf(target: OutboundTarget, address = target.address): string {
-  return `${target.host}|${address ?? ''}|${target.port ?? ''}`;
-}
-
 /**
  * Checks one outbound connection, or one request about to be written to a
  * connection that is already open. `target.address` is the address really
  * dialled. Returns the error to fail the connection with, else undefined.
- * The same host and address are examined once per request; `alsoCovers`
- * lists the other addresses of the same DNS answer, which this check
- * settles too. A refused one is refused again without a second report, so
+ * The same host and address are examined once for the values the request
+ * has so far; `alsoCovers` lists the other addresses of the same DNS answer,
+ * which this check settles too. A refused one is refused again without a second report, so
  * a client that retries does not get through.
  */
 export function checkOutbound(
@@ -63,19 +59,24 @@ export function checkOutbound(
   target: OutboundTarget,
   alsoCovers: readonly string[] = [],
 ): Error | undefined {
-  const key = keyOf(target);
-  const known = context?.outbound?.checked;
-  if (known?.has(key)) return known.get(key);
-  const covered = [target.address, ...alsoCovers].map((address) => keyOf(target, address));
+  const seen = context && lookUp(context, target);
+  if (seen) return seen.refused;
+  let decided = false;
   const blocked = checkSinkIn(context, {
     hook: HOOK,
     counted: true,
     what: 'an outbound connection was made (net.connect)',
     detect(current) {
       const match = detect(current, target);
+      decided = match !== undefined;
       return match && { rule: SINK_RULES.ssrf, match };
     },
   });
-  if (context) for (const each of covered) outboundOf(context).checked.set(each, blocked);
+  if (!context) return blocked;
+  const { checked, passed } = outboundOf(context);
+  for (const address of [target.address, ...alsoCovers]) {
+    if (decided || blocked) checked.set(keyOf(target, address), blocked);
+    else passed?.keys.add(keyOf(target, address));
+  }
   return blocked;
 }

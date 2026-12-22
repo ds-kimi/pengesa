@@ -1,6 +1,7 @@
-import { type Candidate, namedBy } from '@pengesa/core';
+import { type Candidate, namedBy, type OutboundTarget } from '@pengesa/core';
 import { candidatesOf } from '../../context/candidates.ts';
 import type { RequestContext } from '../../context/context.ts';
+import { passedFor } from '../memory/passed.ts';
 
 type Outbound = NonNullable<RequestContext['outbound']>;
 
@@ -23,4 +24,23 @@ export function steeredBy(
 ): Candidate | undefined {
   const redirects = outboundOf(context).redirects;
   return namedBy(host, candidatesOf(context), port) ?? namedBy(host, redirects, port);
+}
+
+export function keyOf(
+  target: OutboundTarget,
+  address: string | undefined = target.address,
+): string {
+  return `${target.host}|${address ?? ''}|${target.port ?? ''}`;
+}
+
+/** What is known about a connection already looked at, or undefined when it has to be. */
+export function lookUp(
+  context: RequestContext,
+  target: OutboundTarget,
+): { refused: Error | undefined } | undefined {
+  const outbound = outboundOf(context);
+  const key = keyOf(target);
+  if (outbound.checked.has(key)) return { refused: outbound.checked.get(key) };
+  outbound.passed = passedFor(outbound.passed, candidatesOf(context));
+  return outbound.passed.keys.has(key) ? { refused: undefined } : undefined;
 }
