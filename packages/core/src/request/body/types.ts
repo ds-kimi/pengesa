@@ -16,3 +16,10 @@ export interface UserValue {
 
 /** Limits that keep parsing cheap whatever the client sends. */
 export const MAX_FIELDS = 1_000;
+
+/**
+ * The same for the query and the cookies, which cost nothing to pad: the
+ * most that fit in the 16 kB Node takes for the head of a request, so none
+ * can be pushed out there.
+ */
+export const MAX_HEAD_FIELDS = 8_192;

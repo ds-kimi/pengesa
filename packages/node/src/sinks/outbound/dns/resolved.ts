@@ -1,11 +1,9 @@
 import dns from 'node:dns';
+import { classifyHost } from '@pengesa/core';
 import { currentContext, type RequestContext } from '../../../context/context.ts';
 import { type AnyMethod, isPatched, standIn } from '../../patched.ts';
-import { outboundOf, steeredBy } from '../steered.ts';
+import { noteSteered, steeredBy } from '../steered.ts';
 import { addressesOf } from './lookup.ts';
-
-/** Addresses kept per request: more than any name answers with. */
-const MAX_RESOLVED = 64;
 
 /**
  * Remembers what a name the request chose resolved to. An application that
@@ -15,11 +13,11 @@ const MAX_RESOLVED = 64;
  */
 function note(context: RequestContext, hostname: string, answer: unknown): void {
   const source = steeredBy(context, hostname);
-  const outbound = outboundOf(context);
-  const { resolved } = outbound;
-  if (!source || resolved.length >= MAX_RESOLVED) return;
-  for (const address of addressesOf(answer)) resolved.push({ ...source, text: address });
-  delete outbound.passed;
+  if (!source) return;
+  // A connection to a public address is never refused: those would only fill the list.
+  for (const address of addressesOf(answer))
+    if (classifyHost(address) !== 'public')
+      noteSteered(context, 'resolved', { ...source, text: address });
 }
 
 /** Wraps a resolver function in its callback or its promise form. */

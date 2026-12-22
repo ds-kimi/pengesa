@@ -3,7 +3,6 @@ import {
   buildCandidates,
   type Candidate,
   MAX_CANDIDATES,
-  MAX_FIELDS,
   normalizeRequest,
   pathSegments,
   sniffText,
@@ -13,6 +12,7 @@ import { getRuntime } from '../../runtime/runtime.ts';
 import { inflateBody } from '../capture/inflate.ts';
 import { hiddenValues } from '../capture/repeated.ts';
 import type { RequestContext, RequestPart } from '../context.ts';
+import { isFull } from './full.ts';
 
 /**
  * The request with its body read both ways when it says it is encoded.
@@ -55,10 +55,7 @@ export function requestPart(context: RequestContext, hidden: number): RequestPar
   const { request, plain, unread } = readBoth(context, max);
   const more = incoming && hidden > 0 ? hiddenValues(incoming) : [];
   const values = [...request.values, ...plain, ...more, ...besides(context, request.rawPath)];
-  // Each source stops at MAX_FIELDS values, so a request with that many may
-  // have lost some. It is a sign, not a count: the cost of being wrong is
-  // one report.
-  const lost = unread || request.bodyTruncated || request.values.length >= MAX_FIELDS;
+  const lost = unread || request.bodyTruncated || isFull(request);
   // Most of the cost of a request, and one that reaches no sink needs none:
   // a detector or a report asks for the request alone.
   let built: readonly Candidate[] | undefined;

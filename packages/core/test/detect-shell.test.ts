@@ -117,6 +117,20 @@ describe('arguments of a program started without a shell', () => {
     expect(found(['-o', '/tmp/x', 'in.png'], ' -o   /tmp/x ')).toBeDefined();
   });
 
+  it('finds one of many words, or with two spaces in a row', () => {
+    const long = `${'a '.repeat(500)}-delete`;
+    expect(found(['/srv', ...long.split(' ')], long)).toBeDefined();
+    expect(found(['/srv', ...'x  -delete'.split(' ')], 'x  -delete')).toBeDefined();
+    expect(found(['/srv', '-delete', ...'a '.repeat(500).split(' ')], long)).toBeUndefined();
+  });
+
+  it('does not take long over a value sent twice, almost the same', () => {
+    const args = [...'a '.repeat(200_000).split(' '), '-x'];
+    const start = performance.now();
+    found(args, `${'a '.repeat(100_000)}-x b`);
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
+
   it('leaves alone text that mentions an option the developer wrote', () => {
     expect(found(['-n', '5', 'notes.txt'], 'use head -n to see the top')).toBeUndefined();
     expect(found(['-n', '5', 'notes.txt'], 'notes.txt')).toBeUndefined();

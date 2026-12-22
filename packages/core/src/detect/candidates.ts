@@ -10,8 +10,13 @@ export interface Candidate {
   original: string;
 }
 
-/** Most candidates kept for one request, whatever the client sends. */
+/** Past this many candidates, values are no longer looked for transformed. */
 export const MAX_CANDIDATES = 4_000;
+/**
+ * Most values looked for as they were sent. 16 kB of query and cookies hold
+ * some 4,000 different ones, and each reading of the body 1,000.
+ */
+export const MAX_SENT = 8_000;
 
 /** The segments of a raw path, as values of their own. */
 export function pathSegments(rawPath: string): UserValue[] {
@@ -33,18 +38,18 @@ export function pathSegments(rawPath: string): UserValue[] {
 export function buildCandidates(values: readonly UserValue[]): Candidate[] {
   const seen = new Map<string, Candidate>();
   const add = (text: string, { source, key, value }: UserValue) => {
-    if (!text || seen.has(text) || seen.size >= MAX_CANDIDATES) return;
+    if (!text || seen.has(text) || seen.size >= MAX_SENT) return;
     seen.set(text, { text, source, key, original: value });
   };
-  // Names after values: a query, cookies and a body full of fields hold 3,000 values, which
-  // fit, and as many names, which do not.
+  // Names after values: whatever is left out is a name first.
   for (const value of values) if (!value.isKey) add(value.value, value);
   for (const value of values) if (value.isKey) add(value.value, value);
-  for (const value of values) {
+  // Once for each text: the same field can come thousands of times.
+  for (const { source, key, original } of [...seen.values()]) {
     if (seen.size >= MAX_CANDIDATES) break;
-    for (const text of transforms(value.value)) {
+    for (const text of transforms(original)) {
       if (seen.size >= MAX_CANDIDATES) break;
-      add(text, value);
+      add(text, { source, key, value: original });
     }
   }
   return [...seen.values()];

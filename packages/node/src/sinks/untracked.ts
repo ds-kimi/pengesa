@@ -1,15 +1,24 @@
-import { type Finding, MAX_CANDIDATES, MAX_FIELDS, SINK_RULES } from '@pengesa/core';
+import {
+  type Finding,
+  MAX_CANDIDATES,
+  MAX_FIELDS,
+  MAX_HEAD_FIELDS,
+  SINK_RULES,
+} from '@pengesa/core';
 import { isIncomplete } from '../context/candidates.ts';
 import type { RequestContext } from '../context/context.ts';
 import type { Runtime } from '../runtime/runtime.ts';
 import { reportSinkMatch } from './report.ts';
 
-/** The part of the request with the most values, and how many it has. */
+const keptOf = (source: string) =>
+  source === 'query' || source === 'cookie' ? MAX_HEAD_FIELDS : MAX_FIELDS;
+
+/** The part of the request nearest to its limit, and how many values it has. */
 function fullest(context: RequestContext): [source: string, count: number] {
   const counts = new Map<string, number>();
   for (const { source } of context.cache?.base.request.values ?? [])
     counts.set(source, (counts.get(source) ?? 0) + 1);
-  return [...counts].sort((a, b) => b[1] - a[1])[0] ?? ['request', 0];
+  return [...counts].sort((a, b) => b[1] / keptOf(b[0]) - a[1] / keptOf(a[0]))[0] ?? ['request', 0];
 }
 
 /** Which limit was met, and what raises it. Never a value of the request. */
@@ -20,8 +29,8 @@ function limitMet(runtime: Runtime, context: RequestContext): string {
     return `the body is longer than the ${runtime.config.maxBodyBytes} bytes read (option body.maxBytes)`;
   if (base?.unread) return 'the body is in an encoding that could not be read';
   const [source, count] = fullest(context);
-  if (count >= MAX_FIELDS)
-    return `${count} values in the ${source}, where ${MAX_FIELDS} are kept (a fixed limit)`;
+  if (count >= keptOf(source))
+    return `${count} values in the ${source}, where ${keptOf(source)} are kept (a fixed limit)`;
   if (base && base.candidates.length >= MAX_CANDIDATES)
     return `its values have more than the ${MAX_CANDIDATES} forms kept (a fixed limit)`;
   if (context.storedFull)

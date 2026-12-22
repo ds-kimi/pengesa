@@ -1,6 +1,6 @@
 import { lenientForms } from '../decode/lenient.ts';
 import { percentDecode } from '../decode/percent.ts';
-import { MAX_FIELDS } from './body/types.ts';
+import { MAX_HEAD_FIELDS } from './body/types.ts';
 
 export type HeaderInput =
   | { forEach(cb: (value: string, key: string) => void): void }
@@ -45,7 +45,7 @@ export function parseCookies(header: string | undefined): Array<[string, string]
   const out: Array<[string, string]> = [];
   if (!header) return out;
   for (const part of header.split(';')) {
-    if (out.length >= MAX_FIELDS) break;
+    if (out.length >= MAX_HEAD_FIELDS) break;
     const eq = part.indexOf('=');
     if (eq === -1) continue;
     const name = part.slice(0, eq).trim();

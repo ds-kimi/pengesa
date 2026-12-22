@@ -422,13 +422,15 @@ And of the way a request is read, against busboy, undici, `qs`, `fast-querystrin
 |---|---|---|
 | `packages/fastify/test/hardening.test.ts` | `/users#name=...`: Fastify starts the query at `#`, and at `;` before version 5 | Fixed |
 | `packages/core/test/request-readings.test.ts` | multipart: the delimiter in the middle of a line, a `filename` inside the name or in another header, two `Content-Disposition` lines, an escape or a blank in the boundary | Fixed |
+| the same file | multipart: a value that starts with the delimiter, which busboy drops and formidable and multiparty keep; found by comparing 900,000 random bodies with busboy and undici | Fixed |
 | the same file | multipart: a part in UTF-16 or latin1, base64 with line breaks, `filename*`, folders before a file name | Fixed |
 | the same file | forms: `sort[payload]=1` and `a[b=c]=payload` as `qs` reads them, escapes in latin1, a broken escape in a name | Fixed |
 | the same file | a JSON cookie of cookie-parser, `j:["payload"]`, for every check but MongoDB's | Fixed |
 | the same file | bodies read by hand: a form with blanks under `text/plain`, one JSON document a line, XML under a form type, JSON over 8 kB in a form field, a text that starts with `$` in the arguments of a server action | Fixed |
 | the same file | GraphQL: a document sent alone, in a form or as `operations`; quotes in a comment, `\u{27}`, a tab next to an escape | Fixed |
 | the same file | XML: text cut by a comment or character data, `>` in an attribute, entities the document declares | Fixed |
-| the same file | 1,000 fields in the query, the cookies and the body: the last field was no longer looked for | Fixed |
+| `packages/node/test/hardening/padded-head.test.ts` | 1,000 fields in the query, or 1,000 cookies, before the payload: no longer looked for, only `input.untracked` said so. Found on the demo shop with a URL of 4 kB | Fixed: as many are kept as Node takes in a request head. The same in a body stays open, in [`limits.md`](limits.md) |
+| `packages/core/test/request-readings.test.ts` | 1,000 fields in the query, the cookies and the body: the last field was no longer looked for | Fixed |
 
 And of the engine, its lists and its limits:
 
@@ -460,6 +462,13 @@ And of the hooks on files, connections and compiled code:
 | the same file | a name resolved with `new dns.Resolver()`; `socket.connect('0x50', host)` | Fixed |
 | `path-x-028`, `path-x-029` | `/file?name=.env`: a plain name of a file that holds secrets | Fixed for the names in [`limits.md`](limits.md) |
 | `packages/node/test/hardening/undici-redirect.test.ts` | a redirect followed by undici's `redirect` interceptor on a connection another request opened | Fixed |
+
+And of the lists a request fills, looked for once the same cause had come back three times:
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/filled-lists.test.ts` | a redirect to an internal address after 32 others in the same request (three links of the attacker, each redirecting some ten times); an internal address after a name that has 64 | Fixed: up to 4,096 of each are remembered, once each, and public addresses not at all |
+| `packages/core/test/detect-shell.test.ts` | `spawn('find', value.split(' '))` with more than 64 words before `-delete`, or with two spaces in a row | Fixed |
 
 And of the life of a request:
 

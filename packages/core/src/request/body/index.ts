@@ -17,7 +17,7 @@ export { nameParts, parseUrlEncoded } from './parse/urlencoded.ts';
 export { xmlValues } from './parse/xml/index.ts';
 export { charsetForms, charsetOf, decodeBody } from './text/charset.ts';
 export { sniffText } from './text/sniff.ts';
-export { MAX_FIELDS, type UserValue, type ValueSource } from './types.ts';
+export { MAX_FIELDS, MAX_HEAD_FIELDS, type UserValue, type ValueSource } from './types.ts';
 
 const utf8 = new web.TextEncoder();
 const URL_ENCODED = 'application/x-www-form-urlencoded';

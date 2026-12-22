@@ -64,13 +64,15 @@ afterAll(async () => {
   fs.rmSync(root, { recursive: true });
 });
 
+const forms = Array.from({ length: 1_500 }, (_, i) => `&${i}=V${i}`).join('');
+
 it.each([
   ['/fetch', () => innerUrl, 'ssrf.sink'],
   ['/file', () => '../secret.txt', 'path.sink'],
   ['/file-promise', () => '../secret.txt', 'path.sink'],
   ['/unlisted', () => '', 'outbound.deny'],
-  // More fields than are kept.
-  ['/untracked', () => 'x', 'input.untracked', '&a=1'.repeat(1_500)],
+  // More forms than are kept.
+  ['/untracked', () => 'x', 'input.untracked', forms],
 ] as [string, () => string, string, string?][])(
   '%s refuses every attempt and reports one',
   async (path, value, rule, more = '') => {

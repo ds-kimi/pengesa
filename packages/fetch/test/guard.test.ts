@@ -16,6 +16,13 @@ describe('pengesa/fetch guard', () => {
     expect(events[0]).toMatchObject({ type: 'block' });
   });
 
+  it.each([204, 205, 304])('answers a status that has no body: %i', async (status) => {
+    const blockResponse = () => ({ status, body: 'no', contentType: 'text/plain' });
+    const guard = pengesa(BLOCK, { sinks: [], blockResponse });
+    const res = await guard.check(new Request(`${ORIGIN}/.env`));
+    expect([res?.status, await res?.text()]).toEqual([status, '']);
+  });
+
   it('lets a benign request through with nothing to report', async () => {
     const { events, sinks } = capture();
     const guard = pengesa(BLOCK, { sinks });
