@@ -8,6 +8,13 @@ const GAP = 2;
 /** A state with one way in among thousands still has to be seen. */
 const THIN = 4;
 
+/** Never rounded to all or to none: 999 of 1,000 leaves one that nobody watches. */
+function share(count: number, all: number): string {
+  const rounded = Math.round((count / all) * 100);
+  if (rounded === 100 && count < all) return '>99%';
+  return rounded === 0 && count ? '<1%' : `${rounded}%`;
+}
+
 /** Who looks after the ways in that may reach something: one bar, and its numbers in a table. */
 export function states({ states: list, reaching }: Facts): Html {
   if (!reaching) return html``;
@@ -21,7 +28,7 @@ export function states({ states: list, reaching }: Facts): Html {
   });
   const rows = list.map(
     ({ state, label, count }) =>
-      html`<tr><td><span class="key s-${state}"></span>${label}</td><td class="num">${count}</td><td class="num">${Math.round((count / reaching) * 100)}%</td></tr>`,
+      html`<tr><td><span class="key s-${state}"></span>${label}</td><td class="num">${count}</td><td class="num">${share(count, reaching)}</td></tr>`,
   );
   return html`<figure><svg class="bar" viewBox="0 0 ${WIDTH} 28" preserveAspectRatio="none" role="img" aria-label="Who looks after the ways in, as in the table below">${parts}</svg>
 <table><thead><tr><th>Ways in that may reach a dangerous call</th><th class="num">Count</th><th class="num">Share</th></tr></thead><tbody>${rows}</tbody></table></figure>
