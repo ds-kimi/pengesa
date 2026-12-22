@@ -259,3 +259,31 @@ How to read it:
 - **A flag counts whichever rule raised it**, so a case filed under one detector can be flagged by the rule of another.
 
 **Regular expressions.** `tests/redos.test.ts` runs every expression in the sources (literals, and the ones built from strings at load time) against 20,000-character inputs made of the characters and words each one mentions. The test fails when one takes over 250 ms.
+
+## Does `pengesa forge map` see what is in the code?
+
+The map is read with the tokenizer of this repository and no parser, so that it needs no dependency and gives the same answer on every machine. This compares it with a real parser (`oxc-parser`) on applications we did not write. The parser side is separate code (`scripts/forge/`): it lists the routes and the dangerous calls each application spells out, then follows every path the map gives, function by function. Taken on 2026-12-22, same machine.
+
+```sh
+node scripts/forge/measure-map.mjs <app folder>
+```
+
+| Application | Code | Time | Routes in the code | Found | Dangerous calls in the code | Reached | Paths given | Right |
+|---|---|---|---|---|---|---|---|---|
+| Umami 3.5.1 (`71b7be5`) | 1,276 files, 130,148 lines | 0.8 s | 216 | 216 | 215 | 201 | 3,577 | 3,574 |
+| hackathon-starter 10.0.0 (`45829bb`) | 16 files, 6,954 lines | 0.06 s | 104 | 104 | 118 | 97 | 116 | 116 |
+| Payload 4.0.0-beta.15 (`c3bb921`), blank template | 16 files, 1,176 lines | 0.02 s | 10 | 10 | 0 | 0 | 0 | 0 |
+| Payload, website template | 158 files, 12,039 lines | 0.05 s | 14 | 14 | 39 | 32 | 38 | 38 |
+| Payload, ecommerce template | 222 files, 17,991 lines | 0.06 s | 12 | 12 | 49 | 43 | 48 | 48 |
+
+No route was missed and none was invented. The blank template has no dangerous call of its own: its API is inside `@payloadcms/next`, and the map says so.
+
+**The 48 calls not reached**, read one by one. 22 cannot be reached by a request: 11 are in functions nothing calls, 6 run in the browser, 4 run at build time, 1 at start-up. **26 are real misses:**
+
+- 20 in hackathon-starter are in passport strategies: callbacks given to a library at start-up, which it calls later.
+- 3 are in hooks of a Payload collection, for the same reason.
+- 3 are in layouts, which the map does not count with their pages.
+
+**The paths.** "Right" means each function on the way does name the next one, and the last one holds the call. It does not mean that a request takes that path: the map follows names, not values. The script confirms all but 8. Read by hand, 5 of those are right (a component imported under another name) and 3, on Umami's `/mcp`, are wrong.
+
+What this does not show: the list of dangerous calls is made of the spellings these applications use, so a library that neither side knows is missed by both. The map was corrected on these same applications while it was written; another one may do worse. The names it takes for a check of the caller are a guess and were not measured. Fastify and Hono are only covered by small fixtures with keys written by hand (`packages/cli/test/forge/`).

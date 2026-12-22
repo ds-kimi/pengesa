@@ -2,6 +2,7 @@ import { VERSION } from '@pengesa/core';
 import { AI_HELP, ai } from './ai/ai.ts';
 import { DASHBOARD_HELP, dashboard } from './dashboard/dashboard.ts';
 import { DOCTOR_HELP, doctor } from './doctor/doctor.ts';
+import { FORGE_HELP, forge } from './forge/forge.ts';
 import { HELP } from './help.ts';
 import { INIT_HELP, init } from './init/init.ts';
 import type { Io } from './output.ts';
@@ -20,6 +21,7 @@ const COMMANDS: Record<string, [Command, string]> = {
   dashboard: [dashboard, DASHBOARD_HELP],
   report: [report, REPORT_HELP],
   routes: [routes, ROUTES_HELP],
+  forge: [forge, FORGE_HELP],
   ai: [ai, AI_HELP],
 };
 

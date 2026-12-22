@@ -1,0 +1,66 @@
+import type { App, Module } from '../modules/load.ts';
+import type { Place } from '../reach/follow.ts';
+import type { Chain, Step } from '../read/chains.ts';
+import { databasePackage } from './database/declared.ts';
+import { databaseQuery } from './database/query.ts';
+import { type CallKind, GLOBALS, PACKAGES, SENDS_FILE } from './tables.ts';
+import { isBuilt } from './text.ts';
+
+/** A dangerous call the app's code makes. */
+export interface Dangerous {
+  kind: CallKind;
+  /** As written: `db.query`, `fs.readFile`. */
+  call: string;
+  file: string;
+  line: number;
+  /** Its text is put together from values (SQL and commands). */
+  built?: true;
+}
+
+type Match = { kind: CallKind; step: Step };
+
+function byPackage(place: Place, chain: Chain): Match | undefined {
+  if (!('package' in place)) return undefined;
+  const steps = [chain.root, ...chain.steps].filter(({ call }) => call !== undefined);
+  for (const [pattern, kind, names] of PACKAGES) {
+    if (!pattern.test(place.package)) continue;
+    // The name in the package, not the one the file gave it: `import { exec as run }`.
+    const real = place.rest.at(0) ?? place.name;
+    const step = names === true ? steps[0] : steps.find(({ name }) => names.has(name));
+    if (step) return { kind, step };
+    if (names !== true && names.has(real) && steps[0]) return { kind, step: steps[0] };
+  }
+  return undefined;
+}
+
+function byName(chain: Chain): Match | undefined {
+  const { root, steps } = chain;
+  const isGlobal = root.name === 'globalThis' ? steps[0] : root;
+  if (isGlobal?.call !== undefined && Object.hasOwn(GLOBALS, isGlobal.name))
+    return { kind: GLOBALS[isGlobal.name] as CallKind, step: isGlobal };
+  const file = steps.find(({ name, call }) => call !== undefined && SENDS_FILE.has(name));
+  return file && { kind: 'file', step: file };
+}
+
+/** The dangerous call `chain` makes, if it makes one. `place` is where the chain leads. */
+export function dangerousCall(
+  app: App,
+  module: Module,
+  chain: Chain,
+  place: Place | undefined,
+): Dangerous | undefined {
+  // `new Pool()` and `new PrismaClient()` make a handle; only `new Function()` runs something.
+  if (chain.made && chain.root.name !== 'Function') return undefined;
+  const isDatabase = place && 'package' in place && databasePackage(place.package);
+  const found =
+    (place && !isDatabase ? byPackage(place, chain) : undefined) ??
+    databaseQuery(app, module, place, chain) ??
+    (place ? undefined : byName(chain));
+  if (!found) return undefined;
+  const { kind, step } = found;
+  const names = [chain.root, ...chain.steps];
+  const call = names.slice(0, names.indexOf(step) + 1).map(({ name }) => name);
+  const { path: file } = module.source;
+  const built = (kind === 'sql' || kind === 'shell') && isBuilt(module, step);
+  return { kind, call: call.join('.'), file, line: step.line, ...(built && { built }) };
+}
