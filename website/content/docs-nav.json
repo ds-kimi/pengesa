@@ -1,0 +1,381 @@
+[
+  {
+    "title": "Start",
+    "pages": [
+      {
+        "file": "docs/guides/README.md",
+        "path": "/docs",
+        "label": "Overview",
+        "title": "Documentation: protect a Node app",
+        "description": "Where to start with pengesa: protect an app in five minutes, write rules of your own, or let a coding agent do it."
+      },
+      {
+        "file": "README.md",
+        "section": "quick-start",
+        "path": "/docs/quick-start",
+        "label": "Quick start",
+        "title": "Quick start: install pengesa in a Node app",
+        "description": "Install pengesa in a Next.js, Express, Fastify, Hono or Koa app, check that its hooks work, and read the first report."
+      },
+      {
+        "file": "docs/guides/monitor-to-block.md",
+        "path": "/docs/guides/monitor-to-block",
+        "label": "From monitor to block",
+        "title": "From monitor to block without breaking an app",
+        "description": "The steps from watching to blocking, in the order that breaks nothing, and how to go back."
+      },
+      {
+        "file": "docs/guides/configuration.md",
+        "path": "/docs/guides/configuration",
+        "label": "Configuration",
+        "title": "Configuration: every option and its default",
+        "description": "Every option of pengesa, with its default and the reason for it: rules, rate limits, deny lists, tenants, outbound hosts."
+      }
+    ]
+  },
+  {
+    "title": "Your framework",
+    "pages": [
+      {
+        "file": "docs/guides/next.md",
+        "path": "/docs/guides/next",
+        "label": "Next.js",
+        "title": "Secure Next.js server actions and routes",
+        "description": "Protect a Next.js 15 or 16 app: route handlers, server actions, bundled database drivers and the Edge runtime."
+      },
+      {
+        "file": "docs/guides/express.md",
+        "path": "/docs/guides/express",
+        "label": "Express and NestJS",
+        "title": "Express and NestJS security middleware",
+        "description": "Protect an Express 4 or 5 app, or a NestJS app, in the code or with a preload file."
+      },
+      {
+        "file": "docs/guides/fastify.md",
+        "path": "/docs/guides/fastify",
+        "label": "Fastify",
+        "title": "Fastify security plugin",
+        "description": "Protect a Fastify 4 or 5 app on Node with one plugin: where to register it, and what it changes in how Fastify handles a block."
+      },
+      {
+        "file": "docs/guides/hono.md",
+        "path": "/docs/guides/hono",
+        "label": "Hono",
+        "title": "Hono security middleware",
+        "description": "Protect a Hono app on Node, Cloudflare Workers, Bun or Deno: what each runtime can check, and safe outbound calls."
+      },
+      {
+        "file": "docs/guides/koa.md",
+        "path": "/docs/guides/koa",
+        "label": "Koa",
+        "title": "Koa security middleware",
+        "description": "Protect a Koa 2 or 3 app on Node with one middleware or a preload file, and wrap a bundled database driver."
+      },
+      {
+        "file": "docs/guides/fetch.md",
+        "path": "/docs/guides/fetch",
+        "label": "Fetch API servers",
+        "title": "SvelteKit, Nuxt, Astro and Workers security",
+        "description": "Protect SvelteKit, React Router, Nuxt, Astro, Cloudflare Workers, or any server that takes a Request."
+      }
+    ]
+  },
+  {
+    "title": "Rules of your own",
+    "pages": [
+      {
+        "file": "docs/guides/forge.md",
+        "path": "/docs/guides/forge",
+        "label": "Forge",
+        "title": "Forge: security rules for your own app",
+        "description": "Map the ways into your app, write a detector for a rule only your app has, and prove that it works."
+      },
+      {
+        "file": "docs/guides/recipes.md",
+        "path": "/docs/guides/recipes",
+        "label": "Recipes",
+        "title": "Recipes: check who owns a record, and more",
+        "description": "Ten complete detectors to copy, with the cases that prove them: ownership, prices, roles, coupons, tenants and more."
+      },
+      {
+        "file": "docs/guides/detectors.md",
+        "path": "/docs/guides/detectors",
+        "label": "Detectors",
+        "title": "Write a security detector for your app",
+        "description": "The ready-made detectors of pengesa, and how to write one for your own app."
+      },
+      {
+        "file": "docs/guides/skills.md",
+        "path": "/docs/guides/skills",
+        "label": "Skills for coding agents",
+        "title": "Security skills for coding agents",
+        "description": "The five skills that teach a coding agent to set pengesa up and write detectors: what to ask, what each writes and costs."
+      }
+    ]
+  },
+  {
+    "title": "Run it",
+    "pages": [
+      {
+        "file": "docs/guides/events-and-dashboard.md",
+        "path": "/docs/guides/events-and-dashboard",
+        "label": "Events and dashboard",
+        "title": "Security events, dashboard and report",
+        "description": "Where events go, how to read them in the dashboard and the report, and the list of routes your app serves."
+      },
+      {
+        "file": "docs/guides/rate-limit-stores.md",
+        "path": "/docs/guides/rate-limit-stores",
+        "label": "Rate-limit stores",
+        "title": "Rate limiting in Node: memory, Redis, KV",
+        "description": "Count requests in memory, Redis, Upstash or Workers KV, or in a store of your own."
+      },
+      {
+        "file": "docs/guides/troubleshooting.md",
+        "path": "/docs/guides/troubleshooting",
+        "label": "Troubleshooting",
+        "title": "Troubleshooting: no report, or a user blocked",
+        "description": "Nothing is reported, a detector is refused, or a normal user was blocked: what to look at first."
+      },
+      {
+        "file": "docs/guides/ai.md",
+        "path": "/docs/guides/ai",
+        "label": "AI tooling",
+        "title": "Explain security events with a model",
+        "description": "Let a language model explain and sort events. Optional, and never in the path of a request."
+      }
+    ]
+  },
+  {
+    "title": "Look it up",
+    "pages": [
+      {
+        "file": "docs/reference/rules.md",
+        "path": "/docs/rules",
+        "label": "Rules",
+        "title": "Every rule id and what it means",
+        "description": "Every rule id that pengesa can report, what it looks at, and its level."
+      },
+      {
+        "file": "docs/cve/README.md",
+        "path": "/cve",
+        "label": "Known vulnerabilities",
+        "title": "Next.js and React vulnerabilities covered",
+        "description": "The vulnerabilities of Next.js and React that pengesa has a rule for: open versions, the fix, and what to do until then."
+      },
+      {
+        "file": "docs/reference/cli.md",
+        "path": "/docs/reference/cli",
+        "label": "Command line",
+        "title": "Command line reference",
+        "description": "Every command of npx pengesa, with its options and its exit codes, for your terminal and your CI."
+      },
+      {
+        "file": "docs/reference/api.md",
+        "path": "/docs/reference/api",
+        "label": "API",
+        "title": "API reference",
+        "description": "Every name that the pengesa package exports, by entry point: adapters, detectors, event sinks, stores and AI tools."
+      }
+    ]
+  },
+  {
+    "title": "How far it goes",
+    "pages": [
+      {
+        "file": "docs/limits.md",
+        "path": "/docs/limits",
+        "label": "Limits",
+        "title": "Limits: what pengesa does not catch",
+        "description": "What pengesa does not catch, one case at a time. Read it before you rely on a layer."
+      },
+      {
+        "file": "docs/benchmarks.md",
+        "path": "/docs/benchmarks",
+        "label": "Measurements",
+        "title": "Measurements: misses, false reports, cost",
+        "description": "How often the SQL check agrees with real databases, false reports on real apps, and the cost of a request."
+      },
+      {
+        "file": "docs/forge-results.md",
+        "path": "/docs/forge-results",
+        "label": "Forge results",
+        "title": "What detectors written by agents stopped",
+        "description": "What detectors written by coding agents stopped and missed on three apps."
+      },
+      {
+        "file": "docs/threat-model.md",
+        "path": "/docs/threat-model",
+        "label": "Threat model",
+        "title": "Threat model: what is defended, and how",
+        "description": "What pengesa is built to stop, which layer does it, and what it leaves alone."
+      },
+      {
+        "file": "docs/design.md",
+        "path": "/docs/design",
+        "label": "Design",
+        "title": "Design decisions and their reasons",
+        "description": "The decisions behind pengesa, each with its reason: three layers, monitor by default, failing open, no guessed client address."
+      },
+      {
+        "file": "docs/roadmap.md",
+        "path": "/docs/roadmap",
+        "label": "Roadmap",
+        "title": "Roadmap: what is left out, and why",
+        "description": "What the first version of pengesa leaves out on purpose, what was tried and dropped, and the candidates for later."
+      }
+    ]
+  },
+  {
+    "title": "Rules, one by one",
+    "under": "/docs/rules",
+    "pages": [
+      {
+        "file": "docs/rules/sqli.sink.md",
+        "path": "/docs/rules/sqli.sink",
+        "label": "sqli.sink",
+        "title": "sqli.sink: a value changed a SQL query",
+        "description": "A value of a request changed a SQL query: how to tell an attack from a mistake, how to fix the query, and how to block it."
+      },
+      {
+        "file": "docs/rules/nosqli.sink.md",
+        "path": "/docs/rules/nosqli.sink",
+        "label": "nosqli.sink",
+        "title": "nosqli.sink: MongoDB operator injection",
+        "description": "A request added an operator such as $ne to a MongoDB filter: what it means, how to fix the route, and how to block it."
+      },
+      {
+        "file": "docs/rules/shell.sink.md",
+        "path": "/docs/rules/shell.sink",
+        "label": "shell.sink",
+        "title": "shell.sink: a value changed a shell command",
+        "description": "A value of a request changed a shell command: how to tell if it is an attack, what to check, and how to fix the call."
+      },
+      {
+        "file": "docs/rules/path.sink.md",
+        "path": "/docs/rules/path.sink",
+        "label": "path.sink",
+        "title": "path.sink: path traversal in Node",
+        "description": "A value of a request led out of a folder: how to tell if it is path traversal, and how to open files safely in Node."
+      },
+      {
+        "file": "docs/rules/ssrf.sink.md",
+        "path": "/docs/rules/ssrf.sink",
+        "label": "ssrf.sink",
+        "title": "ssrf.sink: SSRF in Node, found and fixed",
+        "description": "A value of a request chose a connection inside your network (SSRF): what to check now, and how to fix the call."
+      },
+      {
+        "file": "docs/rules/code.sink.md",
+        "path": "/docs/rules/code.sink",
+        "label": "code.sink",
+        "title": "code.sink: a value became JavaScript code",
+        "description": "A value of a request became JavaScript code in Function or vm: what to check now, and how to do without it."
+      },
+      {
+        "file": "docs/rules/tenant.sink.md",
+        "path": "/docs/rules/tenant.sink",
+        "label": "tenant.sink",
+        "title": "tenant.sink: a query without its account",
+        "description": "A query ran without the account of the request: how to tell a real leak from a query that spans accounts."
+      },
+      {
+        "file": "docs/rules/outbound.deny.md",
+        "path": "/docs/rules/outbound.deny",
+        "label": "outbound.deny",
+        "title": "outbound.deny: a host that is not listed",
+        "description": "The app connected to a host that is not on your list: how to find the code that did it, and what to do."
+      },
+      {
+        "file": "docs/rules/input.untracked.md",
+        "path": "/docs/rules/input.untracked",
+        "label": "input.untracked",
+        "title": "input.untracked: a request too large",
+        "description": "A request was too large to be compared in full: when that matters, and how to read more of it."
+      },
+      {
+        "file": "docs/rules/ratelimit.md",
+        "path": "/docs/rules/ratelimit",
+        "label": "ratelimit",
+        "title": "ratelimit: more requests than you allow",
+        "description": "A client went over a limit that you set: brute force, or many people behind one address, and how to tell."
+      },
+      {
+        "file": "docs/rules/csrf.origin.md",
+        "path": "/docs/rules/csrf.origin",
+        "label": "csrf.origin",
+        "title": "csrf.origin: a call from another site",
+        "description": "Another site called your app with the cookies of a visitor (CSRF): how to tell, and how to allow your own sites."
+      },
+      {
+        "file": "docs/rules/wave.scan.md",
+        "path": "/docs/rules/wave.scan",
+        "label": "wave.scan",
+        "title": "wave.scan: one address scans your app",
+        "description": "One address asked for many files that you do not have: what a scan means, what to check, and how to refuse it."
+      },
+      {
+        "file": "docs/rules/lists.md",
+        "path": "/docs/rules/lists",
+        "label": "Lists you set",
+        "title": "ip.deny and the other lists you set",
+        "description": "ip.deny, ip.restrict, user.deny and ua.deny: why a request was refused by one of your lists, and how to correct it."
+      },
+      {
+        "file": "docs/rules/request-values.md",
+        "path": "/docs/rules/request-values",
+        "label": ".request rules",
+        "title": ".request rules: a value like an attack",
+        "description": "sqli.request, xss.request, jndi.request and the others: a value looked like an attack, and what that does and does not mean."
+      },
+      {
+        "file": "docs/rules/protocol.md",
+        "path": "/docs/rules/protocol",
+        "label": "protocol rules",
+        "title": "protocol rules: requests that misuse HTTP",
+        "description": "Internal Next.js headers, method overrides, NUL characters and oversized headers: attack, or a proxy of your own."
+      },
+      {
+        "file": "docs/rules/probes.md",
+        "path": "/docs/rules/probes",
+        "label": "probe rules",
+        "title": "probe rules: requests for .env, .git and more",
+        "description": "Requests for .env, .git, wp-login.php and the like: what a scanner looks for, and what to do if a file was served."
+      },
+      {
+        "file": "docs/rules/known-vulnerabilities.md",
+        "path": "/docs/rules/known-vulnerabilities",
+        "label": "cve rules",
+        "title": "cve rules: known vulnerabilities tried",
+        "description": "What the cve rules of pengesa report, why the update comes first, and what each rule does not see."
+      }
+    ]
+  },
+  {
+    "title": "Vulnerabilities",
+    "under": "/cve",
+    "pages": [
+      {
+        "file": "docs/cve/cve-2026-29057.md",
+        "path": "/cve/cve-2026-29057",
+        "label": "CVE-2026-29057",
+        "title": "CVE-2026-29057: Next.js request smuggling",
+        "description": "Next.js rewrites let a request hide another (request smuggling). Open and fixed versions, and what to do until you update."
+      },
+      {
+        "file": "docs/cve/cve-2025-55182.md",
+        "path": "/cve/cve-2025-55182",
+        "label": "CVE-2025-55182",
+        "title": "CVE-2025-55182 (React2Shell): am I affected?",
+        "description": "React2Shell: anybody runs code on a server with React Server Components or Next.js. Open and fixed versions, and the fix."
+      },
+      {
+        "file": "docs/cve/cve-2025-29927.md",
+        "path": "/cve/cve-2025-29927",
+        "label": "CVE-2025-29927",
+        "title": "CVE-2025-29927: Next.js middleware bypass",
+        "description": "Next.js middleware can be skipped with a header, and the sign-in check in it. Open and fixed versions, and the fix."
+      }
+    ]
+  }
+]

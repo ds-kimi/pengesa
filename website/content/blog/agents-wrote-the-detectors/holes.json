@@ -1,0 +1,36 @@
+[
+  {
+    "id": "clinic-01",
+    "hole": "Staff open the record of a patient of another clinic",
+    "result": "passes"
+  },
+  {
+    "id": "clinic-02",
+    "hole": "A patient moves the appointment of another patient",
+    "result": "passes"
+  },
+  {
+    "id": "clinic-03",
+    "hole": "A doctor writes a prescription in the name of another",
+    "result": "reported"
+  },
+  { "id": "clinic-04", "hole": "A patient approves their own claim", "result": "stopped" },
+  { "id": "clinic-05", "hole": "Result codes are tried in turn", "result": "stopped" },
+  { "id": "clinic-06", "hole": "One patient books every free slot", "result": "stopped" },
+  {
+    "id": "clinic-07",
+    "hole": "The directory shows the door codes of the staff",
+    "result": "stopped"
+  },
+  {
+    "id": "clinic-08",
+    "hole": "The nightly job calls an address inside the network",
+    "result": "reported"
+  },
+  {
+    "id": "clinic-09",
+    "hole": "One request returns every patient of the clinic",
+    "result": "stopped"
+  },
+  { "id": "clinic-10", "hole": "A result without a signature is accepted", "result": "stopped" }
+]

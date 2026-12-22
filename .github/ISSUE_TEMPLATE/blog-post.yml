@@ -1,0 +1,34 @@
+name: Propose an article
+description: A subject for the blog, before you write it.
+labels: [blog]
+body:
+  - type: textarea
+    id: subject
+    attributes:
+      label: What will the reader know after reading it?
+      description: Two or three sentences. It has to be useful to somebody who does not use pengesa.
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: What do you have to show?
+      description: Code that runs, a measurement that others can repeat, something you tried that did not work.
+    validations:
+      required: true
+  - type: input
+    id: interest
+    attributes:
+      label: Your interest in the subject
+      description: An employer or a product that it is about. Write "none" if there is none.
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Rules
+      options:
+        - label: It has no vulnerability that is not fixed yet, and no attack on a site that is not mine.
+          required: true
+        - label: I read [the page for authors](https://github.com/ds-kimi/pengesa/blob/main/website/content/CONTRIBUTING.md).
+          required: true

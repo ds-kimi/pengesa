@@ -1,0 +1,157 @@
+---
+title: Every block that an article can use
+description: Each block of the blog, with what to write to get it, in the look that the article has chosen.
+author: ds-kimi
+tags: [node, sql-injection]
+kit: weave
+cover: The words of the title, drawn the way of the kit, with the longest one in red
+draft: true
+---
+
+import { TryIt } from './scene.tsx';
+
+<Summary>
+  - A value from a visitor should stay **one piece** of the query.
+  - When it does not, the query does something that nobody wrote.
+  - Send it as a parameter, and the question does not come up.
+</Summary>
+
+Text is Markdown: **strong**, *leaning*, `code`, [a page of the site](/docs/limits). A
+<Term means="The smallest part of a query that has a meaning: a name, a number, a sign, a text between quotes.">token</Term>
+is explained where it is first used.
+
+## A heading says what the part is about
+
+- A list has the sign of the kit.
+- So has a second line.
+
+1. A numbered list is for an order.
+2. This comes second.
+
+<Note>
+  A note can be skipped. What cannot be skipped is a callout.
+</Note>
+
+<Callout title="So far">On an Edge runtime only the request layer runs.</Callout>
+
+<Callout kind="caution">Code already running in the process can unhook everything.</Callout>
+
+<Callout kind="limit">A query for the row of somebody else looks like any other query.</Callout>
+
+### A smaller heading
+
+<Steps>
+  1. **The request arrives.** Its values are kept beside it.
+  2. **The app writes a query.** Nothing is checked yet.
+  3. **The query leaves.** Here the two are compared.
+</Steps>
+
+<Timeline>
+  - **2025-12-03** The vulnerability is published, with its fix.
+  - **2026-12-22** The list of versions on this site is read again.
+</Timeline>
+
+## Two sides
+
+<Compare>
+  <Side title="Parameter">
+    The driver sends the value on its own. It cannot become code.
+  </Side>
+  <Side title="Escaped text">
+    The value is written in the query. One forgotten place is enough.
+  </Side>
+</Compare>
+
+<Change about="The same search, before and after">
+  <Side title="Before">
+    ```js
+    // app/users.js
+    await db.query(`SELECT id FROM users WHERE name = '${name}'`);
+    ```
+  </Side>
+  <Side title="After">
+    ```js
+    // app/users.js
+    await db.query('SELECT id FROM users WHERE name = $1', [name]);
+    ```
+  </Side>
+</Change>
+
+<Tabs about="A parameter in each driver">
+  <Tab title="pg">
+    ```js
+    await db.query('SELECT id FROM users WHERE name = $1', [name]);
+    ```
+  </Tab>
+  <Tab title="mysql2">
+    ```js
+    await db.execute('SELECT id FROM users WHERE name = ?', [name]);
+    ```
+  </Tab>
+  <Tab title="better-sqlite3">
+    ```js
+    db.prepare('SELECT id FROM users WHERE name = ?').all(name);
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## Numbers, pictures and code
+
+<Chart file="./cases.json" />
+
+<Slider
+  label="Queries in one request"
+  min={0}
+  max={50}
+  start={8}
+  results={[{ name: 'Queries in a hundred such requests', base: 0, each: 100 }]}
+/>
+
+<Figure
+  caption="The live check of this site, on a value that became code."
+  points={[
+    { x: 40, y: 35, text: 'The quote that ends the text too early.' },
+    { x: 55, y: 35, text: 'A condition that is always true.' },
+  ]}
+>
+  ![A query in which the value of the visitor is in several red pieces](./check.png)
+</Figure>
+
+| Engine | What ends a text |
+|---|---|
+| Postgres | `'` |
+| MySQL | `'`, or `"` |
+
+```console
+$ npm install pengesa
+$ npx pengesa doctor
+```
+
+```js
+// app/users.js
+const found = await db.query('SELECT id FROM users WHERE name = $1', [name]); // one value
+```
+
+<Quote by="docs/limits.md">
+  A query for the row of somebody else looks like any other query.
+</Quote>
+
+## To try
+
+<LiveCheck value="' OR 1=1 --" />
+
+<Quiz question="Which one can still change the query?">
+  <Option why="The driver sends it apart from the query.">A value sent as a parameter</Option>
+  <Option right why="Without quotes around it, nothing has to be closed first.">
+    A value written where a number is expected
+  </Option>
+</Quiz>
+
+<Checklist title="Before you merge">
+  <Task>Each query has its values as parameters</Task>
+  <Task>Names of columns come from a list</Task>
+</Checklist>
+
+<TryIt description="A field for a name and the query that it ends up in. With O'Brien, the quote closes the text too early." />

@@ -1,0 +1,45 @@
+.term button {
+  padding: 0;
+  border: 0;
+  border-bottom: 2px dotted var(--thread);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: help;
+}
+
+.term button:hover {
+  border-bottom-style: solid;
+}
+
+.term button:active {
+  color: var(--thread);
+}
+
+.meaning {
+  inset: auto var(--margin) var(--space-4);
+  max-width: 24rem;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-6);
+  border: 2px solid var(--ink);
+  background: var(--raised);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+/* Under the word it explains, or at the bottom of the window where this is not known. */
+@supports (position-area: bottom) {
+  .meaning {
+    inset: auto;
+    width: min(22rem, 100vw - 2 * var(--margin));
+    margin: var(--space-2) 0;
+    position-area: bottom span-right;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline,
+      bottom span-all;
+  }
+}

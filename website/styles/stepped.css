@@ -1,0 +1,49 @@
+/* The edge of the mark, for any box: corners cut in two steps of --step, filled with
+   --fill. It is drawn on ::before so that the focus ring of the box is not cut too. */
+.stepped {
+  --step: 4px;
+  position: relative;
+  isolation: isolate;
+}
+
+.stepped::before {
+  --near: var(--step);
+  --far: calc(2 * var(--step));
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--fill);
+  clip-path: polygon(
+    var(--far) 0,
+    calc(100% - var(--far)) 0,
+    calc(100% - var(--far)) var(--near),
+    calc(100% - var(--near)) var(--near),
+    calc(100% - var(--near)) var(--far),
+    100% var(--far),
+    100% calc(100% - var(--far)),
+    calc(100% - var(--near)) calc(100% - var(--far)),
+    calc(100% - var(--near)) calc(100% - var(--near)),
+    calc(100% - var(--far)) calc(100% - var(--near)),
+    calc(100% - var(--far)) 100%,
+    var(--far) 100%,
+    var(--far) calc(100% - var(--near)),
+    var(--near) calc(100% - var(--near)),
+    var(--near) calc(100% - var(--far)),
+    0 calc(100% - var(--far)),
+    0 var(--far),
+    var(--near) var(--far),
+    var(--near) var(--near),
+    var(--far) var(--near)
+  );
+}
+
+/* Clipped fills disappear when the system replaces backgrounds: the shape becomes a frame. The
+   gate of the verdict draws itself with the colours of the system. */
+@media (forced-colors: active) {
+  .stepped:not([data-shut])::before {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    clip-path: none;
+  }
+}

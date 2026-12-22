@@ -1,0 +1,114 @@
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6) var(--space-12);
+  padding: var(--space-8) var(--margin);
+}
+
+.pitch,
+.text {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-4);
+  max-width: var(--measure);
+}
+
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8) var(--space-16);
+  padding: var(--space-24) var(--margin) 0;
+}
+
+.ordinary {
+  display: grid;
+  gap: var(--space-8);
+  padding-top: var(--space-24);
+}
+
+.ordinary .text {
+  box-sizing: content-box;
+  padding-inline: var(--margin);
+  max-width: min(var(--measure), 100% - 2 * var(--margin));
+}
+
+.ordinary .pair {
+  display: grid;
+  gap: var(--space-6) var(--space-12);
+  padding-block: var(--space-6) var(--space-12);
+}
+
+.codes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+/* A prompt is a paragraph, not code: it wraps. */
+.prompt pre {
+  width: auto;
+  white-space: pre-wrap;
+}
+
+.measures > div {
+  display: grid;
+  gap: var(--space-2) var(--space-16);
+  padding: var(--space-6) 0;
+  border-top: 1px solid var(--rule);
+}
+
+.measures dt {
+  font-size: var(--text-l);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.measures dd {
+  max-width: var(--measure);
+}
+
+.limits ul {
+  display: grid;
+  gap: var(--space-4);
+  max-width: var(--measure);
+  padding-left: var(--space-6);
+}
+
+@media (min-width: 60rem) {
+  .hero {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    padding-top: var(--space-12);
+  }
+
+  .hero h1 {
+    grid-column: 1 / -1;
+  }
+
+  .section {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+
+  .section > h2,
+  .measures {
+    grid-column: 1 / -1;
+  }
+
+  .measures > div {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+
+  .ordinary .pair {
+    font-size: 1.5rem;
+  }
+}
+
+@media (min-width: 75rem) {
+  .ordinary .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: min(1.75rem, (100vw - 2 * var(--margin)) / 46);
+  }
+}

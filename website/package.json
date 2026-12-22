@@ -1,0 +1,39 @@
+{
+  "name": "pengesa-website",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@11.18.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "node --import ./scripts/sources.mjs scripts/post/post.ts check --local && next build && node scripts/seo/changes.mjs && node scripts/headers/headers.mjs",
+    "start": "node scripts/serve.mjs",
+    "typecheck": "next typegen && tsc",
+    "lint": "pnpm --dir .. lint",
+    "test": "node --import ./scripts/sources.mjs --test 'test/**/*.test.ts'",
+    "test:built": "node --import ./scripts/sources.mjs --test 'built/*.test.ts'",
+    "post": "node --import ./scripts/sources.mjs scripts/post/post.ts",
+    "budgets": "node scripts/check-budgets.mjs",
+    "budgets:baseline": "node scripts/measure-baseline.mjs"
+  },
+  "dependencies": {
+    "@mdx-js/mdx": "3.1.1",
+    "lowlight": "3.3.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remark-gfm": "4.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "chrome-launcher": "1.2.3",
+    "lighthouse": "13.9.1",
+    "oxc-parser": "0.163.0",
+    "typescript": "7.1.2"
+  }
+}

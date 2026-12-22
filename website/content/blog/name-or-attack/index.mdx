@@ -1,0 +1,120 @@
+---
+title: How to tell O'Brien from an attack
+description: Why a filter that looks for quotes refuses real names, and how counting the tokens of the query tells a name from an SQL injection.
+author: ds-kimi
+tags: [sql-injection, node]
+kit: weave
+cover: A woven band of green lozenges, one for each word of the title, with the longest one broken in red pieces
+interest: The author makes pengesa, which works the way this article describes.
+draft: true
+---
+
+import { TwoReaders } from './scene.tsx';
+
+Somebody called O'Brien signs up on your site and gets an error page. Somewhere, a filter saw an
+apostrophe and decided it was under attack.
+
+The filter has a point. An SQL injection often starts with that same character. If you only look
+at what was sent, the two cannot be told apart with any confidence. You have to look at what the
+database will read.
+
+<Summary>
+  - A filter in front of the app judges a text without knowing what it is for.
+  - In the query, a name is one token, whatever it contains. An attack is several.
+  - So count them, just before the query leaves.
+  - Use parameters anyway. Then there is nothing to count.
+</Summary>
+
+## What a filter sees
+
+A filter of this kind takes two lines:
+
+```js
+const suspect = /'|--|;|\b(?:or|select|union|drop)\b/i;
+if (suspect.test(value)) refuse();
+```
+
+It stops `' OR 1=1 --`. It also stops O'Brien, *Rock 'n' roll*, and anybody looking for a drop
+table or desk. You can make the pattern longer. An attacker can still encode the value in a
+way that your app decodes later and the filter does not, and the names keep bouncing.
+
+## What the database sees
+
+A database does not read a query letter by letter. It first cuts it into
+<Term means="The smallest part of a query that has a meaning: a name, a number, a sign, a text between quotes.">tokens</Term>.
+A text between quotes is one token, and what is inside it does not matter:
+
+```sql
+SELECT name FROM products WHERE name = 'O''Brien'
+```
+
+The doubled quote is how SQL writes an apostrophe inside a text. Here O'Brien is one token,
+`'O''Brien'`. An injection has to do the opposite. To change the query it must end the text and
+add something: a word, a sign, a comment. It cannot stay one token and still do its work.
+
+Try both readers on the same value. Each character is a thread, and each token a piece of cloth.
+
+<TwoReaders description="The same value as two readers see it. A filter refuses O'Brien because of the apostrophe. In the query, with its quote doubled, the name is one token among fourteen, and pengesa lets it through. The value ' OR 1=1 -- pasted without care is in several tokens, and is reported." />
+
+Now untick the box while the name is O'Brien. pengesa reports it, and it is right to do so. It is
+not an attack, but the query is broken: the apostrophe ends the text, and `Brien` is left outside
+where the database expects SQL. The person sees an error, and the next person to find that field
+may know what to do with it. The bug is in the app and not in the name.
+
+## Counting is harder than it looks
+
+The idea fits in one sentence. Most of the work is in agreeing with the database about where a
+token ends, because each one has its own rules. Three mistakes we made on the way, all from the
+[bypass log](https://github.com/ds-kimi/pengesa/blob/main/docs/bypass-log.md):
+
+- `it's`, written correctly as `it''s`, was reported. The text `'s` also appears right after the
+  first quote, and seen from there it covers two tokens.
+- `- 1` in a place for a number was reported. We counted a sign, a space and a number. Postgres
+  reads one number.
+- In MySQL, `x\` before a `%` was reported. The backslash took the `%` with it, which is harmless.
+
+Each of these would have refused somebody who had done nothing.
+
+The same value can also be safe on one database and an attack on another. With doubled quotes,
+`\' OR 1=1 --` stays one token on Postgres with its usual settings. MySQL takes the backslash as
+an escape, the text ends early, and the rest runs. Try it here: the app doubles the quotes, and you
+can change the database.
+
+<LiveCheck value="\' OR 1=1 --" way="doubled" dialect="mysql" />
+
+## How we know that it agrees
+
+We asked the databases. Some 43,000 values, most of them attacks collected by other people, were
+each written in 16 to 21 places of a query. The database said whether the query had changed, and
+the check had to say the same.
+
+| | Postgres 17 | MySQL 8.4 | SQLite |
+|---|---|---|---|
+| Cases | 911,085 | 867,680 | 694,128 |
+| Changed by more than one token, and not reported | 0 | 0 | 0 |
+| Changed by a single token, and not reported | 535 | 326 | 370 |
+| Reported where the app had escaped correctly | 0 of 173,540 | 0 of 216,920 | 0 of 130,149 |
+
+The last row is the one for O'Brien. The third row is a real gap: one bare word, where the app
+wrote no quotes, can still name another column. [The limits](/docs/limits#one-token-is-allowed)
+explain why it is allowed.
+
+We also ran real apps with blocking on, and typed `O'Brien's "blog" -- drafts` and other awkward
+texts wherever they take text. In the last run, three apps answered 1,186 requests and refused
+none. The first pass was not that clean: a note that looked like JSON was refused five times, until
+that was fixed. All three apps use parameters, so little of what we typed was ever part of a query.
+The table above is the harder test.
+
+The method and the commands are in [the measurements](/docs/benchmarks).
+
+## What to do in your app
+
+<Checklist title="So that O'Brien can sign up">
+  <Task>Send every value as a parameter: `WHERE name = $1`</Task>
+  <Task>Take out filters that refuse quotes or words in ordinary fields</Task>
+  <Task>For a column or a sort order, choose from a list that you wrote</Task>
+  <Task>Add `O'Brien` to the names in your tests</Task>
+</Checklist>
+
+With a parameter the value never enters the query, and nobody has to count anything. A check at
+the query is for the one place where somebody forgot.

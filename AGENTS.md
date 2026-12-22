@@ -9,6 +9,7 @@ writes into an `AGENTS.md` is another thing: it is for apps that **use** it.
 
 - Where things are, and where to start a change: [`ARCHITECTURE.md`](ARCHITECTURE.md)
 - How to contribute a rule, a parser, an adapter or a corpus case: [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- The site, in `website/`, with its own install and commands: [`website/README.md`](website/README.md)
 - Why it is built this way: [`docs/design.md`](docs/design.md). What it misses: [`docs/limits.md`](docs/limits.md)
 
 ## Commands

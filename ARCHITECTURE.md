@@ -63,7 +63,9 @@ All are private but `pengesa`, which bundles them. What each may import is enfor
 Around them: `skills/` (Markdown for coding agents, shipped in the package), `corpus/`
 (attack and normal requests, replayed by the tests), `templates/` (a rule and an adapter
 to copy), `examples/`, `scripts/` (structure limits, budgets, media, forge measures),
-`tests/` (what spans packages, and two apps with planted holes in `tests/forge/`).
+`tests/` (what spans packages, and two apps with planted holes in `tests/forge/`),
+`website/` (the site: a workspace of its own, which reads `docs/`, `brand/` and
+`packages/core/src/detect/`; its commands are in `website/README.md`).
 
 ## Shared state
 
@@ -103,6 +105,8 @@ app writes: `packages/node/src/runtime/status.ts`.
 | the corpus | `corpus/README.md` | `corpus/attacks/sqli.json`, `corpus/benign/sqli.json` | `tests/corpus.test.ts` |
 | what something costs | `packages/node/bench/`, `packages/core/bench/`, `scripts/budgets/` | | `pnpm bench`, `pnpm budgets` |
 | a page of the docs | `docs/guides/`, `docs/reference/` | `docs/guides/recipes.md` | `tests/docs.test.ts` |
+| the page of a rule or a vulnerability | `docs/rules/`, `docs/cve/` | `docs/rules/sqli.sink.md` | `website/test/reference/` |
+| an article of the blog | `website/content/CONTRIBUTING.md`, `website/lib/blog/` | `website/content/blog/_example/` | `website/test/blog/` |
 
 An AI reviewer at run time was built, measured, and left out because it held too many
 ordinary visitors: [the numbers](docs/benchmarks.md), and D11 in the design. There is

@@ -1,0 +1,25 @@
+.scene {
+  display: grid;
+  gap: var(--space-2);
+  max-width: var(--measure);
+  padding: var(--space-6);
+  background: var(--chart);
+}
+
+.scene input {
+  min-height: 2.75rem;
+  padding-inline: var(--space-3);
+  border: 2px solid var(--ink);
+  background: var(--raised);
+  color: var(--ink);
+  font: inherit;
+}
+
+.scene code {
+  overflow-wrap: anywhere;
+}
+
+.scene figcaption {
+  color: var(--muted);
+  font-size: var(--text-s);
+}

@@ -1,0 +1,61 @@
+/* A gate: stone, iron, and nothing that is not load-bearing. No colour but the red of what was
+   stopped. The heaviest type and the thickest lines of the six. */
+[data-kit="gate"] {
+  --page: light-dark(#e6e6e4, #2c2e33);
+  --chart: light-dark(#d5d5d2, #1f2125);
+  --raised: light-dark(#f8f8f6, #3f4249);
+  --rule: light-dark(#bfbfbb, #4c5058);
+  --chart-line: light-dark(#cacac6, #282b30);
+  --edge: light-dark(#66676a, #a1a5ae);
+  --ink: light-dark(#121315, #fafafa);
+  --muted: light-dark(#46474b, #cbced4);
+  --thread: light-dark(#121315, #fafafa);
+  --thread-strong: light-dark(#3a3b40, #d8dae0);
+  --on-thread: light-dark(#f8f8f6, #1f2125);
+  --thread-tint: light-dark(#f8f8f6, #3f4249);
+  --quiet-hover: light-dark(#adada8, #50545c);
+  --breach: light-dark(#c8161d, #f0545a);
+  --on-breach: light-dark(#ffffff, #1a0405);
+  --cover: var(--chart);
+  --callout-step: 12px;
+  --line: 4px;
+}
+
+[data-kit="gate"] article > h1 {
+  font-size: var(--text-gate);
+  font-weight: 800;
+  line-height: 1;
+}
+
+[data-kit="gate"] [data-text] > h2 {
+  max-width: none;
+  padding-top: var(--space-4);
+  border-top: 0.75rem solid var(--ink);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+}
+
+[data-kit="gate"] [data-text] > ul {
+  list-style: square;
+}
+
+[data-kit="gate"] [data-text] > ul > li::marker {
+  color: var(--ink);
+  font-size: 1.25em;
+}
+
+[data-kit="gate"] hr {
+  height: 0.75rem;
+  border: 0;
+  background: var(--ink);
+}
+
+[data-kit="gate"] [data-block="summary"] {
+  border-bottom: 0;
+  border-top-width: 0.75rem;
+  border-color: var(--ink);
+}
+
+[data-kit="gate"] [data-block="chart"] td::before {
+  height: 2rem;
+}

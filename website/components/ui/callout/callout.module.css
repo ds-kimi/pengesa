@@ -1,0 +1,43 @@
+.callout {
+  --step: var(--callout-step, 6px);
+  display: grid;
+  gap: var(--space-1);
+  max-width: var(--measure);
+  padding: var(--space-6) var(--space-8);
+}
+
+.callout > div > * + * {
+  margin-top: var(--space-3);
+}
+
+.callout a {
+  color: inherit;
+}
+
+.title {
+  font-weight: 750;
+}
+
+.note {
+  --fill: var(--thread-tint);
+}
+
+.note .title {
+  color: var(--thread);
+}
+
+.caution {
+  --fill: var(--weld-tint);
+}
+
+.caution .title {
+  color: var(--weld-text);
+}
+
+.limit {
+  --fill: var(--breach-tint);
+}
+
+.limit .title {
+  color: var(--breach-text);
+}

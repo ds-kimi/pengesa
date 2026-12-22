@@ -1,0 +1,79 @@
+.scene {
+  border-block: 1px solid var(--ink);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  padding-block: var(--space-4);
+  border-bottom: 4px double var(--ink);
+}
+
+.head p {
+  font-size: var(--text-l);
+}
+
+.head strong {
+  font-size: var(--text-3xl);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.scene ul.holes {
+  padding: 0;
+  list-style: none;
+}
+
+.scene .holes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-6);
+  margin: 0;
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--rule);
+}
+
+.scene label {
+  display: grid;
+  flex: 1 1 20rem;
+  grid-template-columns: 1.375rem minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+  cursor: pointer;
+}
+
+.scene label:hover {
+  color: var(--thread);
+}
+
+.scene input {
+  width: 1.375rem;
+  height: 1.375rem;
+  margin: 0.1875rem 0 0;
+  accent-color: var(--thread);
+}
+
+.scene li > strong {
+  padding-left: calc(1.375rem + var(--space-3));
+  color: var(--weld-text);
+}
+
+.scene li > strong[data-result="stopped"] {
+  color: var(--thread);
+}
+
+.scene li > strong[data-result="passes"] {
+  color: var(--breach-text);
+}
+
+.scene figcaption {
+  max-width: var(--measure);
+  padding-block: var(--space-4);
+  color: var(--muted);
+  font-size: 1rem;
+}

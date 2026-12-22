@@ -31,7 +31,8 @@ All of these run in CI and must pass before a merge.
 [`ARCHITECTURE.md`](ARCHITECTURE.md) follows one request through the code, lists the
 packages with what each may import, and says for each kind of change which files to
 open, what to copy and which test to run. [`AGENTS.md`](AGENTS.md) is the short version
-for coding agents.
+for coding agents. The site is in [`website/`](website/README.md), with its own
+install and its own CI.
 
 ## Rules for the code
 
@@ -61,6 +62,12 @@ Start from [`templates/rule`](templates/rule/README.md). In short: one file
 in `packages/rules/src/<group>/`, a permanent id, `level: 'preview'`,
 tests, and attack and benign cases in the corpus. The benign cases count
 as much as the attacks: requests that look like the attack and are not.
+
+Each rule is explained in `docs/rules/`, on a page of its own or under a
+heading of its family: what it saw, attack or false alarm, what to do, and
+how to block or allow. A rule for a vulnerability also has a page in
+`docs/cve/`. The tests of the site fail when one is missing, and replay
+every example.
 
 A rule id is never renamed or reused. A rule ships as `preview` and is
 promoted to `stable` in a later release, after it has run against the
@@ -104,6 +111,12 @@ Say where a payload comes from in `source`. A payload from another
 project goes in only if its licence allows it; see
 [`docs/research.md`](docs/research.md#external-payload-sets-and-their-licences).
 
+## Writing an article
+
+The blog of the site is open to everybody:
+[`website/content/CONTRIBUTING.md`](website/content/CONTRIBUTING.md) says
+what fits, and how to go from a clone to a pull request.
+
 ## Commits and pull requests
 
 - Small commits, conventional messages: `feat(rules): ...`, `fix(node): ...`.
@@ -115,3 +128,4 @@ project goes in only if its licence allows it; see
 
 By contributing you agree that your contribution is licensed under
 Apache-2.0, as section 5 of the [licence](LICENSE) says. There is no CLA.
+The text of an article is under CC BY 4.0.

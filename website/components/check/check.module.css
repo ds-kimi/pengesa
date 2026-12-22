@@ -1,0 +1,208 @@
+.value {
+  padding: 0 var(--margin) var(--space-6);
+}
+
+/* Its layout follows its own width: it is a page wide on the home page, a column in a post. */
+.check {
+  container-type: inline-size;
+}
+
+/* Room for a query of four lines, so that the page seldom moves while one types. */
+.chart {
+  min-height: 27ch;
+  min-width: 0;
+}
+
+.below {
+  display: grid;
+  gap: var(--space-8) var(--space-12);
+  padding: var(--space-8) var(--margin);
+}
+
+.verdict {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 11rem;
+  padding: var(--space-8) var(--margin) 0;
+}
+
+.verdict > p,
+.said {
+  max-width: var(--measure);
+}
+
+.said {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.passes,
+.reported {
+  color: var(--thread);
+  font-size: var(--text-xl);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.reported {
+  color: var(--breach-text);
+}
+
+.gate {
+  --step: 5px;
+  --fill: var(--ink);
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-bottom: var(--space-2);
+}
+
+.gate::after,
+.door {
+  content: "";
+  position: absolute;
+  top: 0.875rem;
+  right: 1rem;
+  bottom: 0;
+  left: 1rem;
+  background: var(--page);
+}
+
+.door {
+  z-index: 1;
+  background: var(--breach);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform var(--quick);
+}
+
+.gate[data-shut="true"] .door {
+  transform: none;
+}
+
+@media (forced-colors: active) {
+  .gate {
+    --fill: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .gate::after {
+    background: Canvas;
+  }
+
+  .door {
+    background: LinkText;
+  }
+}
+
+.reason {
+  color: var(--muted);
+}
+
+.groups {
+  display: contents;
+}
+
+.examples {
+  display: flex;
+  align-content: start;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.examples legend {
+  padding: 0 0 var(--space-2);
+  font-weight: 650;
+}
+
+.examples button[aria-pressed="true"] {
+  --fill: var(--thread);
+  color: var(--on-thread);
+}
+
+.settings {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+}
+
+.settings > div {
+  width: 100%;
+}
+
+@container (min-width: 60rem) {
+  .below {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .settings {
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr 1fr auto;
+    align-items: end;
+    max-width: 68rem;
+  }
+}
+
+/* The answer beside the query: both are on the first screen of a desk. */
+@container (min-width: 75rem) {
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) calc(21rem + var(--margin));
+    border-block: 1px solid var(--rule);
+  }
+
+  .stage .chart {
+    padding-right: var(--space-4);
+    font-size: 2.125rem;
+  }
+
+  .verdict {
+    padding: var(--space-8) var(--margin) var(--space-8) var(--space-8);
+  }
+}
+
+/* The one moment of the site: the value arrives in the query character by character, each
+   piece says what it does, the rest of the query is lost and the gate shuts. It starts from
+   what is on the page without it, and ends there. */
+@media (prefers-reduced-motion: no-preference) {
+  .playing {
+    --begin: 500ms;
+    --key: 70ms;
+  }
+
+  /* The value starts at the 47th character of the query of the home page. */
+  .playing :global(.stepped[style*="--at"]) {
+    animation: arrive 260ms calc(var(--begin) + (var(--at) - 47) * var(--key)) ease-out backwards;
+  }
+
+  .playing small {
+    animation: appear 200ms calc(var(--begin) + 900ms + (var(--at) - 47) * var(--key)) backwards;
+  }
+
+  .playing .door {
+    animation: shut 260ms calc(var(--begin) + 2000ms) ease-in backwards;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-3ch);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes shut {
+  from {
+    transform: scaleY(0);
+  }
+}

@@ -1,0 +1,69 @@
+/* A book of measurements, written with a copying pencil: violet, and it cannot be rubbed out.
+   Ruled paper, double lines under what is final, no boxes. */
+[data-kit="ledger"] {
+  --page: light-dark(#fcfbfd, #1d1626);
+  --chart: light-dark(#f1edf5, #130e1a);
+  --raised: light-dark(#ffffff, #31263f);
+  --rule: light-dark(#d9cfe2, #443657);
+  --chart-line: light-dark(#e6dfec, #1f182a);
+  --edge: light-dark(#7d6a8f, #a08bb8);
+  --ink: light-dark(#1d1426, #faf7fc);
+  --muted: light-dark(#594a68, #cabbd9);
+  --thread: light-dark(#612a7c, #ddb8ee);
+  --thread-strong: light-dark(#451a5b, #f0dcf8);
+  --on-thread: light-dark(#fcfbfd, #1d1626);
+  --thread-tint: light-dark(#e9d9f1, #482a5a);
+  --quiet-hover: light-dark(#c8bad4, #56456c);
+  --cover: var(--page);
+  --figure: transparent;
+}
+
+[data-kit="ledger"] article > h1 {
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--ink);
+  border-bottom: 4px double var(--ink);
+}
+
+[data-kit="ledger"] [data-text] > h2 {
+  max-width: none;
+  padding-bottom: var(--space-2);
+  border-bottom: 4px double var(--thread);
+}
+
+[data-kit="ledger"] [data-text] > :is(ul, ol) > li {
+  margin: 0;
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--rule);
+}
+
+[data-kit="ledger"] [data-text] > ul {
+  padding: 0;
+  list-style: none;
+}
+
+[data-kit="ledger"] hr {
+  height: 4px;
+  border: 0;
+  border-block: 1px solid var(--ink);
+}
+
+/* An account has lines above and below, and no sides. */
+[data-kit="ledger"]
+  [data-block]:is(
+    [data-block="chart"],
+    [data-block="slider"],
+    [data-block="quiz"],
+    [data-block="checklist"]
+  ) {
+  padding-inline: 0;
+  border-width: 1px 0;
+  border-color: var(--ink);
+}
+
+[data-kit="ledger"] [data-block="chart"] tr {
+  border-bottom: 1px solid var(--rule);
+}
+
+[data-kit="ledger"] [data-block="chart"] td::before {
+  height: 0.5rem;
+}

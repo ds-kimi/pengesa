@@ -1,0 +1,97 @@
+.steps,
+.timeline {
+  max-width: 44rem;
+}
+
+.steps > ol {
+  counter-reset: step;
+  padding: 0;
+  list-style: none;
+}
+
+.steps > ol > li {
+  position: relative;
+  counter-increment: step;
+  margin: 0;
+  padding: 0 0 var(--space-8) var(--space-16);
+}
+
+.steps > ol > li::before {
+  content: counter(step);
+  position: absolute;
+  z-index: 1;
+  top: -0.25rem;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--round);
+  background: var(--page);
+  font-weight: 750;
+  line-height: 1;
+}
+
+.steps > ol > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 2rem;
+  bottom: 0.25rem;
+  left: calc(1.125rem - var(--line) / 2);
+  border-left: var(--line) solid var(--edge);
+}
+
+.timeline > ul {
+  position: relative;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline > ul::before {
+  content: "";
+  position: absolute;
+  top: 0.75rem;
+  bottom: 0;
+  left: calc(0.5rem - var(--line) / 2);
+  border-left: var(--line) solid var(--edge);
+  transform-origin: top;
+}
+
+.timeline > ul > li {
+  position: relative;
+  margin: 0;
+  padding: 0 0 var(--space-6) var(--space-8);
+}
+
+.timeline > ul > li::before {
+  content: "";
+  position: absolute;
+  top: 0.4375rem;
+  left: 0;
+  width: 1rem;
+  height: 1rem;
+  border: 3px solid var(--page);
+  border-radius: var(--round);
+  background: var(--thread);
+}
+
+.timeline > ul > li strong:first-child {
+  display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .timeline[data-drawn="wait"] > ul::before {
+    transform: scaleY(0);
+  }
+
+  .timeline[data-drawn="now"] > ul::before {
+    animation: run 900ms ease-out;
+  }
+}
+
+@keyframes run {
+  from {
+    transform: scaleY(0);
+  }
+}

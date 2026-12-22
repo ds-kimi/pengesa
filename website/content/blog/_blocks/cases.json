@@ -1,0 +1,10 @@
+{
+  "title": "Queries judged by each database, then by its tokenizer in pengesa",
+  "counts": "Cases",
+  "source": { "name": "docs/benchmarks.md", "url": "/docs/benchmarks" },
+  "rows": [
+    { "name": "Postgres 17", "value": 911085 },
+    { "name": "MySQL 8.4", "value": 867680 },
+    { "name": "SQLite", "value": 694128 }
+  ]
+}
