@@ -170,14 +170,25 @@ describe('queryShape, long input', () => {
     'in (1) ',
     '[1]',
   ];
+  // Another program can hold the processor during one run, hardly during three.
+  const fastest = (run: () => void): number => {
+    let best = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < 3 && best >= 250; i++) {
+      const started = performance.now();
+      run();
+      best = Math.min(best, performance.now() - started);
+    }
+    return best;
+  };
   it('takes time in step with the length', () => {
     for (const dialect of DIALECTS) {
       for (const unit of units) {
         for (const lead of ['', 'insert into t values ', 'select 1 in (']) {
           const sql = lead + unit.repeat(20_000 / unit.length);
-          const started = performance.now();
-          queryShape(sql, dialect);
-          expect(performance.now() - started, `${dialect} ${lead}${unit}`).toBeLessThan(250);
+          expect(
+            fastest(() => queryShape(sql, dialect)),
+            `${dialect} ${lead}${unit}`,
+          ).toBeLessThan(250);
         }
       }
     }
