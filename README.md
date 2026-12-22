@@ -68,12 +68,12 @@ Coding agents used the skill on test apps with holes planted in them. The clinic
 
 | | Shop, used to improve the skill | **Clinic, never seen before** |
 |---|---|---|
-| Planted attacks stopped by the built-in rules | 0 of 12 | 0 of 10 |
-| Planted attacks stopped with the forged detectors | 10 of 12 | **6 of 10** |
-| Holes named in the agents' report | 12 of 12 | 10 of 10 |
-| Normal visits served | 14 of 14 | **10 of 10** |
+| Planted attacks stopped by the built-in rules | <!-- sync:shop.builtin -->0<!-- /sync --> of <!-- sync:shop.holes -->12<!-- /sync --> | <!-- sync:clinic.builtin -->0<!-- /sync --> of <!-- sync:clinic.holes -->10<!-- /sync --> |
+| Planted attacks stopped with the forged detectors | <!-- sync:shop.stopped -->10<!-- /sync --> of <!-- sync:shop.holes -->12<!-- /sync --> | **<!-- sync:clinic.stopped -->6<!-- /sync --> of <!-- sync:clinic.holes -->10<!-- /sync -->** |
+| Holes named in the agents' report | <!-- sync:shop.named -->12<!-- /sync --> of <!-- sync:shop.holes -->12<!-- /sync --> | <!-- sync:clinic.named -->10<!-- /sync --> of <!-- sync:clinic.holes -->10<!-- /sync --> |
+| Normal visits served | <!-- sync:shop.visits -->14<!-- /sync --> of <!-- sync:shop.visits -->14<!-- /sync --> | **<!-- sync:clinic.visits -->10<!-- /sync --> of <!-- sync:clinic.visits -->10<!-- /sync -->** |
 
-What got through: opening *one* record of somebody else when the query does not name the owner (three times), a refund larger than its order, and two attacks that were reported but not blocked. On a real app, Umami, the detectors written for a part of it refused none of 717 normal requests. Both test apps are small and were written for this project, and each figure is one run with one model.
+What got through: opening *one* record of somebody else when the query does not name the owner (three times), a refund larger than its order, and two attacks that were reported but not blocked. On a real app, Umami, the detectors written for a part of it refused none of <!-- sync:umami.requests -->717<!-- /sync --> normal requests. Both test apps are small and were written for this project, and each figure is one run with one model.
 
 ## Quick start
 
@@ -135,36 +135,79 @@ Three layers, and each one blocks only what it can be sure of ([`docs/design.md`
 - The sink layer (Node only) hooks the calls an attack needs: database drivers, `child_process`, `fs`, outbound connections. Once its rule is set to `'block'`, it blocks when a value from the current request is in the call and changes its structure: it closes a quoted string, adds a shell operator, walks out of a folder with `../`, makes the server connect to a private address. A parameterised query, or a value the app escaped, passes whatever it contains.
 - The developer layer is `guardAction` and `guardRoute`, for Next.js server actions and route handlers. They add an origin check, a rate limit, an `auth` callback and input validation with any Standard Schema (zod, valibot, arktype). `guard(db)` protects a database client the automatic hooks cannot reach. `guardJob` and `untrusted` cover work with no request, such as queues and cron jobs, and values that come back from storage.
 
-Beyond the three layers, all local and off until configured:
-
-- Rate limits answer 429 with `Retry-After` and `RateLimit` headers, are keyed by address, by user (`setUser`) or by your own function, and can count only failed responses (`count: 'failures'`) for login forms.
-- Lists you write: `deny.users` (`user.deny`), per-route address restriction `restrict` (`ip.restrict`), user-agent substrings and the named groups `group:ai-crawlers` and `group:seo-crawlers` (`ua.deny`), and an outbound host allow list `outbound.allow` (`outbound.deny`).
-- Code injection at `Function` and `vm`, and at `eval` when you opt in with `hooks: { eval: true }` (`code.sink`, `code.request`).
-- Tenant isolation: with `tenant` set and `setTenant(id)` called, a SQL query on a tenant table without `tenant_id = <id>` is reported as `tenant.sink` (`withoutTenant(fn)` for admin work).
-- Attack waves: many probes from one address become one `wave.scan` event, and `waves.block` refuses that address in this instance for a while.
-- A routes inventory (`pengesa routes`, dashboard panel): which routes reach which sink, with parameter names and never values.
-- `otlpSink` sends events to any OpenTelemetry collector.
-
 When pengesa blocks at a sink, the dangerous call doesn't happen. The query is never sent, or the command never runs, and the request gets a 403.
 
 pengesa reports a hook as active only after a real call has gone through it. When one never does, it's usually because a bundler inlined the database driver. `doctor` tells you, and `guard(db)` fixes it.
 
+## What is in it
+
+All of it runs in your process. What needs a setting is off until you write it.
+
+<!-- sync:features -->
+
+- **[Injection checks at the call](docs/guides/monitor-to-block.md)**: SQL and NoSQL queries, shell commands, file paths and outbound connections are compared with the values of the request, and stopped when one changed their structure.
+- **[Code injection](docs/rules/code.sink.md)**: What `Function` and `vm` compile is checked, and `eval` too when you opt in with `hooks: { eval: true }`.
+- **[Stored values and jobs](docs/guides/monitor-to-block.md#1-check-the-hooks-fired)**: `untrusted` marks a value that comes back from storage, and `guardJob` covers work with no request, such as queues and cron jobs.
+- **[Request rules](docs/reference/rules.md)**: Scanner probes, protocol abuse and values that look like an attack are reported before your code runs.
+- **[Known vulnerabilities](docs/cve/README.md)**: Requests with the shape of a known Next.js or React exploit are reported, until you update.
+- **[Monitor, then block](docs/guides/configuration.md)**: Nothing blocks until you say so, one rule at a time, and `PENGESA_MODE` turns it all off without a deploy.
+- **[Rate limits](docs/guides/configuration.md#rate-limit-answer)**: Counted by address, by user or by your own function, for every request or only the failed ones, and answered with 429 and `Retry-After`.
+- **[Shared counters](docs/guides/rate-limit-stores.md)**: Rate limits count in memory, or in Redis, Upstash or Workers KV when you run several instances.
+- **[Lists you write](docs/rules/lists.md)**: Refuse addresses, users (`setUser`) and user agents, crawlers by group included, or keep a path for the addresses you name.
+- **[Outbound allow list](docs/guides/configuration.md#outbound-allow-list)**: With `outbound.allow`, a connection to a host that is not listed is reported or refused.
+- **[Tenant isolation](docs/guides/configuration.md#tenant-isolation)**: Once `setTenant` names the tenant, a SQL query on its tables that does not filter on it is reported.
+- **[Attack waves](docs/guides/events-and-dashboard.md#attack-waves)**: Many probes from one address become one event, and `waves.block` refuses that address for a while.
+- **[Guards for Next.js](docs/guides/next.md#server-actions-and-route-handlers)**: `guardAction` and `guardRoute` add an origin check, a rate limit, your `auth` callback and a schema to one server action or route.
+- **[Forge](docs/guides/forge.md)** *(in the next release)*: Lists the ways into your app and the dangerous calls they may reach, proves the detectors you wrote, and asks about new routes in CI.
+- **[Detectors of your own](docs/guides/detectors.md)** *(in the next release)*: Ready-made ones for who owns a record, fields a client never sends, ids tried in turn and more, or one you write.
+- **[Skills for coding agents](docs/guides/skills.md)** *(in the next release)*: Your coding agent sets pengesa up, writes detectors and reads the events, with instructions copied into your project.
+- **[Setup and health](docs/guides/troubleshooting.md)**: `init` writes the entry file, and `doctor` says which hooks saw a real call and what protects nothing.
+- **[Replay](docs/guides/monitor-to-block.md#4-replay-before-you-switch)**: Shows what recorded requests would have triggered, before you turn blocking on.
+- **[Events where you want them](docs/guides/events-and-dashboard.md#where-events-go)**: Standard output, a file, a webhook, Slack, Discord, any OpenTelemetry collector, or a sink of your own.
+- **[Dashboard and report](docs/guides/events-and-dashboard.md#dashboard)**: A page on your machine shows events live, and `report` sums up a period in Markdown.
+- **[Routes inventory](docs/guides/events-and-dashboard.md#routes)**: Which routes the app served and which dangerous calls they reach, with the names of parameters and never their values.
+- **[AI tooling](docs/guides/ai.md)**: A model of your choice explains and sorts events after secrets are taken out. Optional, and never in the path of a request.
+
+<!-- /sync -->
+
+The commands, each with its options in the [reference](docs/reference/cli.md):
+
+<!-- sync:commands -->
+
+| `npx pengesa` | |
+|---|---|
+| [`init`](docs/reference/cli.md#init) | Set pengesa up in this app, in monitor mode |
+| [`doctor`](docs/reference/cli.md#doctor) | Check versions, hooks and settings of this app |
+| [`replay`](docs/reference/cli.md#replay) | Replay recorded requests and show what would be blocked |
+| [`dashboard`](docs/reference/cli.md#dashboard) | Watch events live on a local page |
+| [`routes`](docs/reference/cli.md#routes) | List the routes the app served and the sinks they reach |
+| [`forge`](docs/reference/cli.md#forge-map) | Map the ways into this app, and prove the detectors written for it *(in the next release)* |
+| [`skills`](docs/reference/cli.md#skills) | Copy the skills for coding agents into this project *(in the next release)* |
+| [`report`](docs/reference/cli.md#report) | Write a Markdown summary of a period |
+| [`ai`](docs/reference/cli.md#ai) | Optional model help: explain, triage, suggest, report |
+
+<!-- /sync -->
+
 ## What works where
+
+<!-- sync:frameworks -->
 
 | Framework | Runtime | Request layer | Sink layer | Developer layer | Entry |
 |---|---|---|---|---|---|
-| Next.js 16 and 15 | Node (`next start`, standalone, self-hosted) | yes | yes | yes | `pengesa/next` in `instrumentation.ts` |
-| Next.js 16 and 15 | Vercel functions (Node), **unverified** | yes, through `proxy.ts` / `middleware.ts` | `guardRoute`, `guardAction`, `guard(db)` | yes | `npx pengesa init --edge` |
-| Next.js 16 and 15 | Edge runtime | yes | no | no | `withPengesa` in `proxy.ts` / `middleware.ts` |
-| Express 4 and 5 | Node | yes, with the adapter | yes | `guard(db)` | `pengesa/express` |
-| Fastify 4 and 5 | Node | yes, with the adapter | yes | `guard(db)` | `pengesa/fastify` |
-| Hono 4 and 5 | Node (`@hono/node-server`) | yes, with the adapter | yes | `guard(db)` | `pengesa/hono` |
-| Koa 2 and 3 | Node | yes, with the adapter | yes | `guard(db)` | `pengesa/koa` |
-| Hono 4 and 5 | Bun, Deno, Cloudflare Workers | yes | no (`safeFetch` for outbound calls) | no | `pengesa/hono` |
-| SvelteKit, React Router, Nuxt, Astro, any Fetch server | Node or Edge | yes | on Node, with `--import ./pengesa.mjs` | no | `pengesa/fetch` |
-| NestJS | Node, on Express | yes | yes | `guard(db)` | recipe in [`examples/nest`](examples/nest) |
+| [Next.js](docs/guides/next.md) 15 and 16 | Node (`next start`, standalone, self-hosted) | yes | yes | yes | `pengesa/next` in `instrumentation.ts` |
+| [Next.js](docs/guides/next.md) 15 and 16 | Vercel functions (Node), **unverified** | yes, through `proxy.ts` / `middleware.ts` | `guardRoute`, `guardAction`, `guard(db)` | yes | `npx pengesa init --edge` |
+| [Next.js](docs/guides/next.md) 15 and 16 | Edge runtime | yes | no | no | `withPengesa` in `proxy.ts` / `middleware.ts` |
+| [Express](docs/guides/express.md) 4 and 5 | Node | yes, with the adapter | yes | `guard(db)` | `pengesa/express` |
+| [NestJS](docs/guides/express.md) | Node, on Express | yes | yes | `guard(db)` | recipe in [`examples/nest`](examples/nest) |
+| [Fastify](docs/guides/fastify.md) 4 and 5 | Node | yes, with the adapter | yes | `guard(db)` | `pengesa/fastify` |
+| [Hono](docs/guides/hono.md) 4 and 5 | Node (`@hono/node-server`) | yes, with the adapter | yes | `guard(db)` | `pengesa/hono` |
+| [Hono](docs/guides/hono.md) 4 and 5 | Bun, Deno, Cloudflare Workers | yes | no (`safeFetch` for outbound calls) | no | `pengesa/hono` |
+| [Koa](docs/guides/koa.md) 2 and 3 | Node | yes, with the adapter | yes | `guard(db)` | `pengesa/koa` |
+| [SvelteKit, React Router, Nuxt, Astro, any Fetch server](docs/guides/fetch.md) | Node or Edge | yes | on Node, with `--import ./pengesa.mjs` | no | `pengesa/fetch` |
 
-"Unverified" means built for and documented, never run there: no deployment was made. Node 22, 24 and 26. Database drivers: `pg`, `postgres`, `mysql2`, `mysql`, `better-sqlite3`, `sqlite3`, `node:sqlite`, `@libsql/client`, `@neondatabase/serverless`, `mongodb`. Rate-limit stores: memory (default), Redis, Upstash, Workers KV.
+<!-- /sync -->
+
+"Unverified" means built for and documented, never run there: no deployment was made. Node <!-- sync:node -->22, 24 and 26<!-- /sync -->. Database drivers: <!-- sync:drivers -->`pg`, `postgres`, `mysql2`, `mysql`, `better-sqlite3`, `sqlite3`, `node:sqlite`, `@libsql/client`, `@neondatabase/serverless`, `mongodb`<!-- /sync -->. Rate-limit stores: memory (default), Redis, Upstash, Workers KV.
 
 ## What it does not do
 
@@ -188,10 +231,10 @@ Every bypass attempt made so far, including the ones that worked and how each wa
 
 A test suite written by the detector's own author proves little, so each detector is checked against evidence its author didn't write ([`docs/benchmarks.md`](docs/benchmarks.md)):
 
-- The SQL check was run against Postgres 17, MySQL 8.4 and SQLite themselves: 954,404 / 911,043 / 737,545 cases where the engine's own parse decides whether the value changed the query. Injections the engine saw and the check missed: zero, in all three.
-- Three real applications (hackathon-starter, Umami, Payload) driven through their normal flows in block mode with every sink rule on: 1,211 requests, 0 blocked, 0 answers different from a run with pengesa off.
-- Round 5 of the [bypass log](docs/bypass-log.md), against the finished product: 103 attempts: 48 caught, 48 got through and were fixed, 7 got through and are documented limits.
-- Cost on an Apple M5, Node 26: 0.024 ms for the request layer on a GET, 0.0006 ms added to a `better-sqlite3` `prepare`, 39 ms at start-up, 32.6 to 32.9 kB gzipped on Edge.
+- The SQL check was run against Postgres 17, MySQL 8.4 and SQLite themselves: <!-- sync:sql.postgres -->954,404<!-- /sync --> / <!-- sync:sql.mysql -->911,043<!-- /sync --> / <!-- sync:sql.sqlite -->737,545<!-- /sync --> cases where the engine's own parse decides whether the value changed the query. Injections the engine saw and the check missed: zero, in all three.
+- Three real applications (hackathon-starter, Umami, Payload) driven through their normal flows in block mode with every sink rule on: <!-- sync:apps.requests -->1,610<!-- /sync --> requests, 0 blocked, 0 answers different from a run with pengesa off.
+- Round 5 of the [bypass log](docs/bypass-log.md), against the finished product: <!-- sync:bypass.attempts -->103<!-- /sync --> attempts: <!-- sync:bypass.caught -->48<!-- /sync --> caught, <!-- sync:bypass.fixed -->48<!-- /sync --> got through and were fixed, <!-- sync:bypass.open -->7<!-- /sync --> got through and are documented limits.
+- Cost on an Apple M5, Node 26: <!-- sync:cost.request -->0.024<!-- /sync --> ms for the request layer on a GET, <!-- sync:cost.prepare -->0.0006<!-- /sync --> ms added to a `better-sqlite3` `prepare`, <!-- sync:cost.start -->39<!-- /sync --> ms at start-up, <!-- sync:edge.smallest -->32.6<!-- /sync --> to <!-- sync:edge.largest -->32.9<!-- /sync --> kB gzipped on Edge.
 
 ## Compared with the alternatives
 

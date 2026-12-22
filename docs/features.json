@@ -1,0 +1,345 @@
+[
+  {
+    "id": "injection",
+    "name": "Injection checks at the call",
+    "text": "SQL and NoSQL queries, shell commands, file paths and outbound connections are compared with the values of the request, and stopped when one changed their structure.",
+    "since": "0.2.0",
+    "guide": "docs/guides/monitor-to-block.md",
+    "rules": ["sqli.sink", "nosqli.sink", "shell.sink", "path.sink", "ssrf.sink", "input.untracked"],
+    "options": ["body.maxBytes", "hooks.childProcess", "hooks.dispatch", "hooks.fs", "hooks.outbound", "root"],
+    "exports": ["guard"],
+    "drivers": ["pg", "postgres", "mysql2", "mysql", "better-sqlite3", "sqlite3", "node:sqlite", "@libsql/client", "@neondatabase/serverless", "mongodb"]
+  },
+  {
+    "id": "code",
+    "name": "Code injection",
+    "text": "What `Function` and `vm` compile is checked, and `eval` too when you opt in with `hooks: { eval: true }`.",
+    "since": "0.4.0",
+    "guide": "docs/rules/code.sink.md",
+    "rules": ["code.sink", "code.request"],
+    "options": ["hooks.code", "hooks.eval"]
+  },
+  {
+    "id": "stored",
+    "name": "Stored values and jobs",
+    "text": "`untrusted` marks a value that comes back from storage, and `guardJob` covers work with no request, such as queues and cron jobs.",
+    "since": "0.2.0",
+    "guide": "docs/guides/monitor-to-block.md#1-check-the-hooks-fired",
+    "exports": ["guardJob", "untrusted"]
+  },
+  {
+    "id": "request-rules",
+    "name": "Request rules",
+    "text": "Scanner probes, protocol abuse and values that look like an attack are reported before your code runs.",
+    "since": "0.2.0",
+    "guide": "docs/reference/rules.md",
+    "rules": [
+      "sqli.request", "nosqli.request", "shell.request", "path.request", "ssrf.request", "xss.request", "ssti.request", "jndi.request", "proto.pollution",
+      "protocol.internal-header", "protocol.method-override", "protocol.null-byte", "protocol.oversized-header",
+      "probe.dotenv", "probe.vcs", "probe.secrets", "probe.cms", "probe.server-tools", "probe.scanner-agent"
+    ],
+    "options": ["timeBudgetMs"]
+  },
+  {
+    "id": "cve",
+    "name": "Known vulnerabilities",
+    "text": "Requests with the shape of a known Next.js or React exploit are reported, until you update.",
+    "since": "0.2.0",
+    "guide": "docs/cve/README.md",
+    "rules": ["cve.2025-55182", "cve.2025-29927", "cve.2026-29057"],
+    "options": ["versions"]
+  },
+  {
+    "id": "modes",
+    "name": "Monitor, then block",
+    "text": "Nothing blocks until you say so, one rule at a time, and `PENGESA_MODE` turns it all off without a deploy.",
+    "since": "0.2.0",
+    "guide": "docs/guides/configuration.md",
+    "options": ["mode", "rules", "allow.path", "allow.ip", "allow.rules", "blockResponse"],
+    "exports": ["isBlockedError"]
+  },
+  {
+    "id": "rate-limits",
+    "name": "Rate limits",
+    "text": "Counted by address, by user or by your own function, for every request or only the failed ones, and answered with 429 and `Retry-After`.",
+    "since": "0.2.0",
+    "guide": "docs/guides/configuration.md#rate-limit-answer",
+    "rules": ["ratelimit"],
+    "options": [
+      "rateLimits.id", "rateLimits.path", "rateLimits.methods", "rateLimits.limit", "rateLimits.window", "rateLimits.key", "rateLimits.count",
+      "trustProxy"
+    ]
+  },
+  {
+    "id": "stores",
+    "name": "Shared counters",
+    "text": "Rate limits count in memory, or in Redis, Upstash or Workers KV when you run several instances.",
+    "since": "0.2.0",
+    "guide": "docs/guides/rate-limit-stores.md",
+    "adapters": ["pengesa/stores"],
+    "options": ["store"],
+    "exports": ["MemoryStore", "RedisStore", "UpstashStore", "KvStore"]
+  },
+  {
+    "id": "lists",
+    "name": "Lists you write",
+    "text": "Refuse addresses, users (`setUser`) and user agents, crawlers by group included, or keep a path for the addresses you name.",
+    "since": "0.2.0",
+    "guide": "docs/rules/lists.md",
+    "rules": ["ip.deny", "ip.restrict", "user.deny", "ua.deny"],
+    "options": ["deny.ips", "deny.users", "deny.userAgents", "restrict.path", "restrict.ips"],
+    "exports": ["setUser"]
+  },
+  {
+    "id": "outbound",
+    "name": "Outbound allow list",
+    "text": "With `outbound.allow`, a connection to a host that is not listed is reported or refused.",
+    "since": "0.4.0",
+    "guide": "docs/guides/configuration.md#outbound-allow-list",
+    "rules": ["outbound.deny"],
+    "options": ["outbound.allow"]
+  },
+  {
+    "id": "tenants",
+    "name": "Tenant isolation",
+    "text": "Once `setTenant` names the tenant, a SQL query on its tables that does not filter on it is reported.",
+    "since": "0.4.0",
+    "guide": "docs/guides/configuration.md#tenant-isolation",
+    "rules": ["tenant.sink"],
+    "options": ["tenant.column", "tenant.tables", "tenant.ignore"],
+    "exports": ["setTenant", "withoutTenant"]
+  },
+  {
+    "id": "waves",
+    "name": "Attack waves",
+    "text": "Many probes from one address become one event, and `waves.block` refuses that address for a while.",
+    "since": "0.4.0",
+    "guide": "docs/guides/events-and-dashboard.md#attack-waves",
+    "rules": ["wave.scan"],
+    "options": ["waves.block"]
+  },
+  {
+    "id": "guards",
+    "name": "Guards for Next.js",
+    "text": "`guardAction` and `guardRoute` add an origin check, a rate limit, your `auth` callback and a schema to one server action or route.",
+    "since": "0.2.0",
+    "guide": "docs/guides/next.md#server-actions-and-route-handlers",
+    "rules": ["csrf.origin"],
+    "exports": ["guardAction", "guardRoute"]
+  },
+  {
+    "id": "forge",
+    "name": "Forge",
+    "text": "Lists the ways into your app and the dangerous calls they may reach, proves the detectors you wrote, and asks about new routes in CI.",
+    "since": "next",
+    "guide": "docs/guides/forge.md",
+    "commands": ["forge", "forge map", "forge check", "forge report"],
+    "exports": ["defineCases"]
+  },
+  {
+    "id": "detectors",
+    "name": "Detectors of your own",
+    "text": "Ready-made ones for who owns a record, fields a client never sends, ids tried in turn and more, or one you write.",
+    "since": "next",
+    "guide": "docs/guides/detectors.md",
+    "options": ["detectors"],
+    "exports": ["defineDetector", "ownedBy", "onlyQueries", "onlyHosts", "onlyFiles", "neverFromClient", "sequence", "trap", "queryShape"]
+  },
+  {
+    "id": "skills",
+    "name": "Skills for coding agents",
+    "text": "Your coding agent sets pengesa up, writes detectors and reads the events, with instructions copied into your project.",
+    "since": "next",
+    "guide": "docs/guides/skills.md",
+    "commands": ["skills"]
+  },
+  {
+    "id": "setup",
+    "name": "Setup and health",
+    "text": "`init` writes the entry file, and `doctor` says which hooks saw a real call and what protects nothing.",
+    "since": "0.2.0",
+    "guide": "docs/guides/troubleshooting.md",
+    "commands": ["init", "doctor", "help", "version"],
+    "options": ["log", "onError", "status"],
+    "exports": ["hookReport", "describeHook", "startupLine", "VERSION", "STATE_KEY", "part", "engineVersion"]
+  },
+  {
+    "id": "replay",
+    "name": "Replay",
+    "text": "Shows what recorded requests would have triggered, before you turn blocking on.",
+    "since": "0.2.0",
+    "guide": "docs/guides/monitor-to-block.md#4-replay-before-you-switch",
+    "commands": ["replay"]
+  },
+  {
+    "id": "events",
+    "name": "Events where you want them",
+    "text": "Standard output, a file, a webhook, Slack, Discord, any OpenTelemetry collector, or a sink of your own.",
+    "since": "0.2.0",
+    "guide": "docs/guides/events-and-dashboard.md#where-events-go",
+    "options": ["sinks"],
+    "exports": ["stdoutSink", "fileSink", "DEFAULT_EVENTS_FILE", "webhookSink", "slackSink", "discordSink", "otlpSink", "batchSink"]
+  },
+  {
+    "id": "dashboard",
+    "name": "Dashboard and report",
+    "text": "A page on your machine shows events live, and `report` sums up a period in Markdown.",
+    "since": "0.2.0",
+    "guide": "docs/guides/events-and-dashboard.md#dashboard",
+    "commands": ["dashboard", "report"]
+  },
+  {
+    "id": "routes",
+    "name": "Routes inventory",
+    "text": "Which routes the app served and which dangerous calls they reach, with the names of parameters and never their values.",
+    "since": "0.4.0",
+    "guide": "docs/guides/events-and-dashboard.md#routes",
+    "commands": ["routes"]
+  },
+  {
+    "id": "ai",
+    "name": "AI tooling",
+    "text": "A model of your choice explains and sorts events after secrets are taken out. Optional, and never in the path of a request.",
+    "since": "0.2.0",
+    "guide": "docs/guides/ai.md",
+    "commands": ["ai"],
+    "adapters": ["pengesa/ai"],
+    "exports": [
+      "ANTHROPIC_DEFAULT_MODEL", "OLLAMA_URL", "REPORT_SAMPLE", "anthropicProvider", "openAiProvider", "resolveProvider", "describeRequest", "send",
+      "redactForAi", "scrub", "explainPrompt", "triagePrompt", "suggestPrompt", "reportPrompt", "parseTriage", "parseSuggestion"
+    ]
+  },
+  {
+    "id": "next",
+    "name": "Next.js",
+    "text": "One `instrumentation.ts` covers a Node server, and `proxy.ts` or `middleware.ts` the Edge runtime.",
+    "since": "0.2.0",
+    "guide": "docs/guides/next.md",
+    "adapters": ["pengesa/next"],
+    "exports": ["register", "withPengesa"],
+    "runs": [
+      {
+        "app": "Next.js",
+        "package": "next",
+        "runtime": "Node (`next start`, standalone, self-hosted)",
+        "layers": ["yes", "yes", "yes"],
+        "entry": "`pengesa/next` in `instrumentation.ts`"
+      },
+      {
+        "app": "Next.js",
+        "package": "next",
+        "runtime": "Vercel functions (Node), **unverified**",
+        "layers": ["yes, through `proxy.ts` / `middleware.ts`", "`guardRoute`, `guardAction`, `guard(db)`", "yes"],
+        "entry": "`npx pengesa init --edge`"
+      },
+      {
+        "app": "Next.js",
+        "package": "next",
+        "runtime": "Edge runtime",
+        "layers": ["yes", "no", "no"],
+        "entry": "`withPengesa` in `proxy.ts` / `middleware.ts`"
+      }
+    ]
+  },
+  {
+    "id": "express",
+    "name": "Express and NestJS",
+    "text": "One middleware first and one for errors last, or a preload file that leaves the code alone.",
+    "since": "0.2.0",
+    "guide": "docs/guides/express.md",
+    "adapters": ["pengesa/express"],
+    "exports": ["pengesa", "pengesaErrors"],
+    "runs": [
+      {
+        "app": "Express",
+        "package": "express",
+        "runtime": "Node",
+        "layers": ["yes, with the adapter", "yes", "`guard(db)`"],
+        "entry": "`pengesa/express`"
+      },
+      {
+        "app": "NestJS",
+        "runtime": "Node, on Express",
+        "layers": ["yes", "yes", "`guard(db)`"],
+        "entry": "recipe in [`examples/nest`](examples/nest)"
+      }
+    ]
+  },
+  {
+    "id": "fastify",
+    "name": "Fastify",
+    "text": "One plugin, registered before your routes.",
+    "since": "0.2.0",
+    "guide": "docs/guides/fastify.md",
+    "adapters": ["pengesa/fastify"],
+    "runs": [
+      {
+        "app": "Fastify",
+        "package": "fastify",
+        "runtime": "Node",
+        "layers": ["yes, with the adapter", "yes", "`guard(db)`"],
+        "entry": "`pengesa/fastify`"
+      }
+    ]
+  },
+  {
+    "id": "hono",
+    "name": "Hono",
+    "text": "One middleware, on Node and on Cloudflare Workers, Bun and Deno, with `safeFetch` where outbound connections cannot be hooked.",
+    "since": "0.2.0",
+    "guide": "docs/guides/hono.md",
+    "adapters": ["pengesa/hono"],
+    "options": ["clientIp"],
+    "exports": ["safeFetch"],
+    "runs": [
+      {
+        "app": "Hono",
+        "package": "hono",
+        "runtime": "Node (`@hono/node-server`)",
+        "layers": ["yes, with the adapter", "yes", "`guard(db)`"],
+        "entry": "`pengesa/hono`"
+      },
+      {
+        "app": "Hono",
+        "package": "hono",
+        "runtime": "Bun, Deno, Cloudflare Workers",
+        "layers": ["yes", "no (`safeFetch` for outbound calls)", "no"],
+        "entry": "`pengesa/hono`"
+      }
+    ]
+  },
+  {
+    "id": "koa",
+    "name": "Koa",
+    "text": "One middleware, or a preload file that leaves the code alone.",
+    "since": "0.4.0",
+    "guide": "docs/guides/koa.md",
+    "adapters": ["pengesa/koa"],
+    "runs": [
+      {
+        "app": "Koa",
+        "package": "koa",
+        "runtime": "Node",
+        "layers": ["yes, with the adapter", "yes", "`guard(db)`"],
+        "entry": "`pengesa/koa`"
+      }
+    ]
+  },
+  {
+    "id": "fetch",
+    "name": "Any other server",
+    "text": "A guard for whatever takes a `Request` and gives a `Response`, and `install` for any Node process.",
+    "since": "0.2.0",
+    "guide": "docs/guides/fetch.md",
+    "adapters": ["pengesa/fetch", "pengesa/node"],
+    "exports": ["install", "currentContext", "runWithContext"],
+    "runs": [
+      {
+        "app": "SvelteKit, React Router, Nuxt, Astro, any Fetch server",
+        "runtime": "Node or Edge",
+        "layers": ["yes", "on Node, with `--import ./pengesa.mjs`", "no"],
+        "entry": "`pengesa/fetch`"
+      }
+    ]
+  }
+]

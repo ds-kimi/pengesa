@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { cli, json, project } from '../packages/cli/test/support/project.ts';
 import { ENGINE_RULES, RULE_IDS, SINK_RULES } from '../packages/core/src/index.ts';
 import { defaultRules, serverRules } from '../packages/rules/src/index.ts';
+import { exportsOf } from '../scripts/features/code/exports.ts';
 import { anchors, blocks, namedFiles, ownLinks, pages, read, root } from './support/docs.ts';
-import { exportsOf } from './support/exports.ts';
 
 /** The part of a page under the heading `title`, up to the next one of its level. */
 function section(text: string, title: string): string {
