@@ -46,6 +46,13 @@ export function ownPages(): SitePage[] {
 function aboutProject(): SitePage[] {
   return [
     {
+      path: '/features',
+      title: 'Features: what pengesa does, one by one',
+      description:
+        'Each thing that pengesa does in a Node app, in one sentence, with the version it came in and the guide to set it up.',
+      changed: filesChanged(['docs/features.json', 'website/lib/features/list.ts']),
+    },
+    {
       path: '/changelog',
       title: 'Changelog: every released version',
       description:

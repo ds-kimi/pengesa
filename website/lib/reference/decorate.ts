@@ -1,4 +1,5 @@
 import { posix } from 'node:path';
+import { allFeatures } from '../features/read.ts';
 import { slug } from '../markdown/headings.ts';
 import { RULES_FOLDER, ruleOfHeading, rulePlaces } from './places.ts';
 import { ruleFacts } from './rules.ts';
@@ -43,8 +44,16 @@ function linkIds(source: string, file: string): string {
   });
 }
 
+/** A guide that is only about features of the next version says so under its title. */
+function addRelease(source: string, file: string): string {
+  const about = allFeatures.filter(({ guide }) => guide.split('#')[0] === file);
+  if (!about.length || about.some(({ since }) => since !== 'next')) return source;
+  return source.replace(/^# .*$/m, '$&\n\n*Not released yet: this comes with the next version.*');
+}
+
 /** Adds to a document of the reference what is only in the code. */
 export function decorate(source: string, file: string): string {
   if (file.startsWith(`${RULES_FOLDER}/`)) return addFacts(source);
-  return file === 'docs/reference/rules.md' ? linkIds(source, file) : source;
+  if (file === 'docs/reference/rules.md') return linkIds(source, file);
+  return addRelease(source, file);
 }

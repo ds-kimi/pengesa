@@ -1,6 +1,7 @@
 import { readAuthor } from '../../../lib/blog/authors.ts';
 import { postMarkdown } from '../../../lib/blog/markdown.ts';
 import { pageMarkdown } from '../../../lib/docs/markdown.ts';
+import { featuresMarkdown } from '../../../lib/features/list.ts';
 import { changelogMarkdown, readReleases } from '../../../lib/history/releases.ts';
 import { markdownPath } from '../../../lib/seo/metadata.ts';
 import { type SitePage, sitePages } from '../../../lib/seo/pages.ts';
@@ -25,6 +26,7 @@ function drawn(path: string) {
 async function textOf({ path, doc, post }: SitePage): Promise<string> {
   if (doc) return pageMarkdown(doc);
   if (post) return postMarkdown(post, readAuthor(post.author).name);
+  if (path === '/features') return featuresMarkdown();
   if (path === '/changelog') return changelogMarkdown(readReleases());
   return `${tidy(await wordsOfElement(drawn(path)))}\n`;
 }

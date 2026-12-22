@@ -1,4 +1,9 @@
-/** What the home page claims, each with the file that shows it. `source` holds each `proof` word for word. */
+import { measured } from '../lib/figures.ts';
+
+/**
+ * What the home page claims, each with the file that shows it. A figure is read from that file.
+ * What is said in words has its `proof` there, word for word.
+ */
 export interface Measure {
   question: string;
   answer: string;
@@ -9,11 +14,9 @@ export interface Measure {
 export const measures: Measure[] = [
   {
     question: 'Does it see the injections that the databases see?',
-    answer:
-      'Tried with 954,404 cases on Postgres 17, 911,043 on MySQL 8.4 and 737,545 on SQLite, each judged by the engine itself. It missed no value that became more than one token. It does not look at values that stay one token.',
+    answer: `Tried with ${measured('sql.postgres')} cases on Postgres 17, ${measured('sql.mysql')} on MySQL 8.4 and ${measured('sql.sqlite')} on SQLite, each judged by the engine itself. It missed no value that became more than one token. It does not look at values that stay one token.`,
     source: 'docs/benchmarks.md',
     proof: [
-      '| Cases | 954,404 | 911,043 | 737,545 |',
       '(**a bypass**) | **0** | **0** | **0** |',
       '| Engine: changed. Check: silent, one token | 535 | 327 | 371 |',
     ],
@@ -33,29 +36,21 @@ export const measures: Measure[] = [
   },
   {
     question: 'Can one get past it?',
-    answer:
-      'Yes. Of 103 attempts on the finished product, 48 were caught as they came. 48 got through and were fixed. 7 still get through, and are written down as limits.',
+    answer: `Yes. Of ${measured('bypass.attempts')} attempts on the finished product, ${measured('bypass.caught')} were caught as they came. ${measured('bypass.fixed')} got through and were fixed. ${measured('bypass.open')} still get through, and are written down as limits.`,
     source: 'docs/bypass-log.md',
-    proof: [
-      '103 attempts',
-      '48 were caught as they came, 48 got through and were fixed, 7 are limits',
-    ],
+    proof: [],
   },
   {
     question: 'Can an agent write the rules of my app?',
-    answer:
-      'In part. On a small clinic app it had never seen, with 10 planted holes, the built-in rules stopped none and the detectors written by the agent stopped 6. All 10 normal visits worked. One run, one model.',
+    answer: `In part. On a small clinic app it had never seen, with ${measured('clinic.holes')} planted holes, the built-in rules stopped none and the detectors written by the agent stopped ${measured('clinic.stopped')}. All ${measured('clinic.visits')} normal visits worked. One run, one model.`,
     source: 'docs/forge-results.md',
-    proof: [
-      '6 of 10 planted attacks were stopped, and 10 of 10 normal visits were served',
-      'The built-in rules alone stop none of the ten',
-    ],
+    proof: ['The built-in rules alone stop none of the ten'],
   },
   {
     question: 'Does it slow the app down?',
-    answer: '0.024 ms for a GET request with a query, a cookie and a referer, on an Apple M5.',
+    answer: `${measured('cost.request')} ms for a GET request with a query, a cookie and a referer, on an Apple M5.`,
     source: 'docs/benchmarks.md',
-    proof: ['| GET with a query, a cookie and a referer | 0.024 ms |', 'Apple M5'],
+    proof: ['Apple M5'],
   },
 ];
 

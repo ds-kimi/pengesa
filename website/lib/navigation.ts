@@ -13,6 +13,7 @@ export const headerPages: NavigationItem[] = [
 
 export const footerPages: NavigationItem[] = [
   ...headerPages,
+  { href: '/features', label: 'Features' },
   { href: '/docs/rules', label: 'Rules' },
   { href: '/cve', label: 'Known vulnerabilities' },
   { href: '/changelog', label: 'Changelog' },
