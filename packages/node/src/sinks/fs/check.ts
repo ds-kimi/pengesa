@@ -24,10 +24,10 @@ function textOf(path: unknown): string | undefined {
 function inspect(context: RequestContext, path: string): Error | undefined {
   const values = pathValuesOf(context);
   if (!values.length) return undefined;
-  context.pathsChecked ??= new Set();
+  context.pathsChecked ??= new Map();
   const checked = context.pathsChecked;
-  if (checked.has(path)) return undefined;
-  if (checked.size < MAX_REMEMBERED) checked.add(path);
+  if (checked.has(path)) return checked.get(path);
+  if (checked.size < MAX_REMEMBERED) checked.set(path, undefined);
   const runtime = getRuntime();
   const match = runtime && detectPathTraversal(path, values);
   if (!runtime || !match) return undefined;
@@ -38,7 +38,9 @@ function inspect(context: RequestContext, path: string): Error | undefined {
     key: candidate.key,
     value: candidate.original,
   });
-  return finding && blockedError(finding.ruleId, finding.reason);
+  const blocked = finding && blockedError(finding.ruleId, finding.reason);
+  if (blocked && checked.has(path)) checked.set(path, blocked);
+  return blocked;
 }
 
 /**

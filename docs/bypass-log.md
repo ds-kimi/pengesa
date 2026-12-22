@@ -334,3 +334,7 @@ One gap is documentation only: a value the server fetched or kept (an OAuth prof
 | beyond `prod-x-130` | a driver copy loaded through a path pengesa never resolved; copies of drivers other than `pg` |
 
 All are in `limits.md`. Also listed there, not proven: Next.js `'use cache'` and revalidation, Socket.IO long-polling, statement caches keyed by SQL text, and the status file shared by every process of one app.
+
+## Found on the way: a second attempt (2026-12-22)
+
+In block mode a refused outbound connection or file access went through when the application tried it again in the same request, as an HTTP client that retries does. The hooks remember what they checked, so that one call is reported once, and that memory did not say that the answer was a refusal. It held for `ssrf.sink`, `path.sink` and `outbound.deny`. The refusal is now remembered with the target and given again (`packages/node/test/hardening/retry.test.ts`). SQL, MongoDB and shell calls were not affected: they are checked every time until one passes.

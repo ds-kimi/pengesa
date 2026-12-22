@@ -55,23 +55,27 @@ function keyOf(target: OutboundTarget, address = target.address): string {
  * dialled. Returns the error to fail the connection with, else undefined.
  * The same host and address are examined once per request; `alsoCovers`
  * lists the other addresses of the same DNS answer, which this check
- * settles too.
+ * settles too. A refused one is refused again without a second report, so
+ * a client that retries does not get through.
  */
 export function checkOutbound(
   context: RequestContext | undefined,
   target: OutboundTarget,
   alsoCovers: readonly string[] = [],
 ): Error | undefined {
-  if (context?.outbound?.checked.has(keyOf(target))) return undefined;
-  return checkSinkIn(context, {
+  const key = keyOf(target);
+  const known = context?.outbound?.checked;
+  if (known?.has(key)) return known.get(key);
+  const covered = [target.address, ...alsoCovers].map((address) => keyOf(target, address));
+  const blocked = checkSinkIn(context, {
     hook: HOOK,
     counted: true,
     what: 'an outbound connection was made (net.connect)',
     detect(current) {
-      const checked = outboundOf(current).checked;
-      for (const address of [target.address, ...alsoCovers]) checked.add(keyOf(target, address));
       const match = detect(current, target);
       return match && { rule: SINK_RULES.ssrf, match };
     },
   });
+  if (context) for (const each of covered) outboundOf(context).checked.set(each, blocked);
+  return blocked;
 }
