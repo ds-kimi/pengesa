@@ -1,4 +1,5 @@
 import { clientKey } from '../../ratelimit/key.ts';
+import { segmentPath } from '../../request/paths.ts';
 import type { NormalizedRequest } from '../../request/types.ts';
 import type { Level } from '../../rules/rule.ts';
 import type { DetectorCalls, DetectorKind, DetectorMatch } from '../types.ts';
@@ -25,6 +26,15 @@ export interface DetectorHit {
   unsure: boolean;
 }
 
+/** The `:name` segments when a route of the detector names this request, in either reading of its path. */
+function paramsOf({ matches }: Compiled, { request, job }: Subject) {
+  const { method, path, rawPath } = request;
+  const params = matches(method, path, job);
+  if (params || job) return params;
+  const other = segmentPath(rawPath);
+  return other === undefined ? undefined : matches(method, other);
+}
+
 /** Reads what a check returned; throws when it is not an answer. */
 function answerOf(raw: unknown): DetectorMatch | undefined {
   if (raw === undefined || raw === null) return undefined;
@@ -41,10 +51,10 @@ function check<K extends DetectorKind>(
   call: DetectorCalls[K],
   subject: Subject,
 ): DetectorHit | undefined {
-  const { detector, matches, faults, memory } = compiled;
+  const { detector, faults, memory } = compiled;
   const { request, job, ip, user, tenant } = subject;
   if (faults.off) return undefined;
-  const params = matches(request.method, request.path, job);
+  const params = paramsOf(compiled, subject);
   if (!params) return undefined;
   try {
     const found = answerOf(

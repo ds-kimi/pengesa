@@ -93,6 +93,18 @@ describe('request detectors in the engine', () => {
     expect((await strict.engine.inspect(order(1, '/shops/S1'))).action).toBe('allow');
   });
 
+  it.each([
+    ['/shops/S1%2Fx/orders', 'S1/x'],
+    ['/shops/S1%252fx/orders', 'S1/x'],
+    ['/shops/S1%5C/orders', 'S1'],
+    ['/shops/S1\\x/orders', 'S1/x'],
+    ['/a/../shops/%2F/orders', '/'],
+    ['/shops/S1%2F/orders', 'S1'],
+  ])('see the segment that holds a slash in %s', async (path, value) => {
+    const { engine } = start([price], { 'app.price': 'block' });
+    expect((await engine.inspect(order(1, path))).blockedBy).toMatchObject({ value });
+  });
+
   it('do not run when off, or for a request on the allow list', async () => {
     const off = start([price], { 'app.price': 'off' });
     expect((await off.engine.inspect(order(1))).action).toBe('allow');

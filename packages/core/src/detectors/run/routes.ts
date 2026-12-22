@@ -1,5 +1,5 @@
 import { JOB_METHOD } from '../../events/event.ts';
-import { compilePathPattern } from '../../request/paths.ts';
+import { compilePathPattern, INNER_SLASH } from '../../request/paths.ts';
 import type { Detector } from '../types.ts';
 import { splitRoute } from '../validate.ts';
 
@@ -25,7 +25,9 @@ function compileRoute(route: string): RouteMatch {
     if (!same || !matches(path)) return undefined;
     if (!names.length) return NONE;
     const parts = path.split('/').filter(Boolean);
-    return Object.fromEntries(names.map(([name, at]) => [name, parts[at] ?? '']));
+    return Object.fromEntries(
+      names.map(([name, at]) => [name, (parts[at] ?? '').replaceAll(INNER_SLASH, '/')]),
+    );
   };
 }
 
