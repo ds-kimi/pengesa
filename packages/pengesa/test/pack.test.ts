@@ -142,6 +142,19 @@ describe('published tarball', () => {
     expect(leaks.map((f) => relative(unpacked, f))).toEqual([]);
   });
 
+  it('leaves webpack no call to `createRequire` that it would replace with `undefined`', () => {
+    // The command line is the one file nobody bundles.
+    const named = files(join(unpacked, 'dist')).filter(
+      (f) =>
+        f.endsWith('.js') &&
+        !f.endsWith('cli.js') &&
+        /import\s*\{[^}]*\bcreateRequire\b[^}]*\}\s*from\s*['"](?:node:)?module['"]/.test(
+          readFileSync(f, 'utf8'),
+        ),
+    );
+    expect(named.map((f) => relative(unpacked, f))).toEqual([]);
+  });
+
   it('points every export and the bin at a file in the tarball', () => {
     const all = [...targets(manifest.exports), ...targets(manifest.bin)];
     const missing = all.filter((t) => !existsSync(join(unpacked, t)));
