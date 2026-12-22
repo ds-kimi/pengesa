@@ -1,8 +1,7 @@
 # pengesa.dev
 
 The site of pengesa: home page, playground, documentation and blog. Next.js, exported to
-plain files. No server, no database, no environment
-variable to set.
+plain files. No server, no database, no variable to set.
 
 It is a workspace of its own, with its own lockfile, so that installing the library does
 not install the site.
