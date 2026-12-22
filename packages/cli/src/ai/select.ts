@@ -35,7 +35,12 @@ export function nthNewest(events: readonly SecurityEvent[], n: number): Security
   return event;
 }
 
+/** Past this, the answer of the model would be cut and could not be read. */
+const MOST = 200;
+
 /** Flagged events only, newest `limit`: what triage is for. Blocks need no verdict to act on. */
 export function toTriage(events: readonly SecurityEvent[], limit: number): SecurityEvent[] {
+  if (!Number.isInteger(limit) || limit < 1 || limit > MOST)
+    throw new Error(`--limit: give a number from 1 to ${MOST}`);
   return events.filter((event) => event.type === 'flag').slice(-limit);
 }

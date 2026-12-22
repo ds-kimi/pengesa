@@ -2,9 +2,13 @@ import type { Suggestion, TriageItem } from '@pengesa/ai';
 import type { SecurityEvent } from '@pengesa/core';
 import { terminalSafe } from '../output.ts';
 
+// Kept on one line: a model that a payload talked into it could otherwise write
+// a "proposed change" of its own under the verdict.
+const flat = (text: string): string => terminalSafe(text.replace(/\s+/g, ' '));
+
 function oneLine(event: SecurityEvent): string {
   const rules = [...new Set(event.findings.map((f) => f.ruleId))].join(', ');
-  return terminalSafe(
+  return flat(
     `${event.time.slice(0, 19).replace('T', ' ')} ${event.request.method} ${event.request.path} ${rules}`,
   );
 }
@@ -17,7 +21,7 @@ export function formatTriage(
   const groups: Record<string, string[]> = { attack: [], 'false-positive': [], unclear: [] };
   for (const item of items) {
     const event = events[item.n - 1];
-    if (event) groups[item.verdict]?.push(`  ${oneLine(event)}\n    ${terminalSafe(item.reason)}`);
+    if (event) groups[item.verdict]?.push(`  ${oneLine(event)}\n    ${flat(item.reason)}`);
   }
   const titles: Record<string, string> = {
     attack: 'Attacks',
@@ -34,7 +38,7 @@ export function formatTriage(
 
 /** A suggestion: the verdict, the model's reason, and the change to apply by hand. */
 export function formatSuggestion(event: SecurityEvent, suggestion: Suggestion): string {
-  const head = `${oneLine(event)}\nVerdict: ${suggestion.verdict}\n${terminalSafe(suggestion.reason)}\n`;
+  const head = `${oneLine(event)}\nVerdict: ${suggestion.verdict}\n${flat(suggestion.reason)}\n`;
   if (!suggestion.diff) return `${head}\nNo config change proposed.\n`;
   return `${head}\nProposed change to your pengesa config (not applied):\n${suggestion.diff}\n`;
 }

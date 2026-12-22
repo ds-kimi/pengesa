@@ -6,12 +6,15 @@ import { maskEmails } from './email.ts';
 // emails, credentials passed in query strings, and long opaque strings that
 // are more likely a token than an attack.
 const QUERY_SECRET =
-  /([?&;](?:[\w.-]*(?:token|key|secret|pass(?:word)?|auth|session|sig(?:nature)?|code|jwt)[\w.-]*)=)[^&#\s]*/gi;
-const OPAQUE = /\b[A-Za-z0-9_-]{40,}\b/g;
+  /((?:^|[?&;\s])(?:[\w.-]*(?:token|key|secret|pass(?:word)?|auth|session|sig(?:nature)?|code|jwt)[\w.-]*)=)[^&#\s]*/gi;
+const OPAQUE = /\b(?:[A-Za-z0-9_-]{40,}|[0-9a-f]{32,}|[0-9A-F]{32,})\b/g;
+// Keys of well-known services that are shorter than that.
+const KEYS = /\b(?:AIza[\w-]{35}|glpat-[\w-]{20,}|xox[a-z]-[\w-]{10,}|sk-[\w-]{16,})/g;
 
 /** `text` with secrets, emails and token-like strings replaced. */
 export function scrub(text: string, nameOf?: (email: string) => string): string {
   return maskEmails(maskSecrets(text), nameOf)
     .replace(QUERY_SECRET, `$1${MASK}`)
+    .replace(KEYS, '[token]')
     .replace(OPAQUE, '[token]');
 }

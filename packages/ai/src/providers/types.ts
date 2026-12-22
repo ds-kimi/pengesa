@@ -15,7 +15,7 @@ export interface HttpRequest {
 /** The part of `fetch` the providers use, so tests can pass their own. */
 export type AiFetch = (
   url: string,
-  init: { method: 'POST'; headers: Record<string, string>; body: string },
+  init: { method: 'POST'; headers: Record<string, string>; body: string; redirect: 'error' },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; text(): Promise<string> }>;
 
 /**

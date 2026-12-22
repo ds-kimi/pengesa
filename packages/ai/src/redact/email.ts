@@ -1,6 +1,8 @@
-const LOCAL = /^[A-Za-z0-9._%+-]$/;
-const DOMAIN = /^[A-Za-z0-9.-]$/;
-const TOP_LEVEL = /\.[A-Za-z]{2,}$/;
+const LOCAL = /^[\p{L}\p{M}\p{N}._%+-]$/u;
+const DOMAIN = /^[\p{L}\p{M}\p{N}.-]$/u;
+const TOP_LEVEL = /\.(?:[\p{L}\p{M}]{2,}|xn--[a-z0-9-]+)$/iu;
+/** `@` as a URL holds it, encoded once or twice. */
+const ENCODED_AT = /%(?:25)?40/g;
 
 /**
  * `text` with every email address replaced by what `nameOf` gives, `[email]` by default. A scan outward
@@ -12,6 +14,13 @@ export function maskEmails(
   text: string,
   nameOf: (email: string) => string = () => '[email]',
 ): string {
+  const plain = text.replace(ENCODED_AT, '@');
+  const masked = maskPlain(plain, nameOf);
+  // With no address in it, the text keeps its own spelling: it may be the payload.
+  return masked === plain ? text : masked;
+}
+
+function maskPlain(text: string, nameOf: (email: string) => string): string {
   let out = '';
   let done = 0;
   for (let at = text.indexOf('@'); at >= 0; at = text.indexOf('@', at + 1)) {

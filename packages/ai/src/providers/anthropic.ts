@@ -28,12 +28,11 @@ export interface AnthropicOptions {
 function readText(response: unknown): string {
   const message = response as {
     stop_reason?: string;
-    content?: { type?: string; text?: string }[];
-  };
-  if (message.stop_reason === 'refusal') throw new Error('the model declined this request');
-  const text = (message.content ?? [])
-    .filter((block) => block.type === 'text' && typeof block.text === 'string')
-    .map((block) => block.text)
+    content?: ({ type?: string; text?: string } | null)[];
+  } | null;
+  if (message?.stop_reason === 'refusal') throw new Error('the model declined this request');
+  const text = (Array.isArray(message?.content) ? message.content : [])
+    .map((block) => (block?.type === 'text' && typeof block.text === 'string' ? block.text : ''))
     .join('');
   if (!text) throw new Error('the model returned no text');
   return text;

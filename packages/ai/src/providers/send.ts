@@ -24,13 +24,18 @@ export async function send(provider: Provider, prompt: Prompt, fetch: AiFetch): 
     method: 'POST',
     headers: request.headers,
     body: JSON.stringify(request.body),
+    // `fetch` takes `x-api-key` and the body along to the host of a redirect.
+    redirect: 'error',
     ...({ signal: AbortSignal.timeout(TIMEOUT_MS) } as object),
   });
   if (!res.ok) {
     const detail = (await res.text().catch(() => '')).slice(0, 300);
     throw new Error(`${provider.name} answered HTTP ${res.status}${detail ? `: ${detail}` : ''}`);
   }
-  return provider.read(await res.json());
+  const answer = await res.json().catch((error: unknown) => {
+    throw new Error(`${provider.name} answered with something that is not JSON: ${String(error)}`);
+  });
+  return provider.read(answer);
 }
 
 // A loop rather than `/\/+$/`, which backtracks quadratically on a long run
