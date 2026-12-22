@@ -7,13 +7,20 @@ It watches the calls an attack needs (SQL and NoSQL queries, shell commands, fil
 ## Docs
 
 - [README](README.md): install, first run, what works where
-- [Guides](docs/guides/README.md): configuration, monitor to block, Next.js, Express, Fastify, Hono, Koa, Fetch API servers, rate-limit stores, events and dashboard, AI tooling
+- [Guides](docs/guides/README.md): configuration, monitor to block, Next.js, Express, Fastify, Hono, Koa, Fetch API servers, rate-limit stores, events and dashboard, troubleshooting, AI tooling
+- [Forge](docs/guides/forge.md): map the ways into an app, write detectors for the rules only that app has, prove them, keep them up to date in CI
+- [Detectors](docs/guides/detectors.md) and [recipes](docs/guides/recipes.md): the ready-made ones, how to write one, and ten complete ones with their cases
+- [Skills](docs/guides/skills.md): the five skills for coding agents, what each writes and costs
+- [Command line](docs/reference/cli.md), [API](docs/reference/api.md), [rules](docs/reference/rules.md): every command, export and rule id
+- [Forge results](docs/forge-results.md): what forged detectors stopped and missed on three apps
 - [Design](docs/design.md): the decisions and the reason for each
 - [Threat model](docs/threat-model.md): what is defended, against whom
 - [Limits](docs/limits.md): what it does not catch, one case at a time
 - [Measurements](docs/benchmarks.md): agreement with Postgres, MySQL and SQLite, false positives on real applications, cost per request
 - [Bypass log](docs/bypass-log.md): every attempt to get past it, including the ones that worked
 - [Roadmap](docs/roadmap.md): what v1 leaves out on purpose, and why
+- [Architecture](ARCHITECTURE.md): the path of one request through the code, the packages, and where to start a change
+- [AGENTS.md](AGENTS.md): how to work on this repository, for coding agents
 - [Security policy](SECURITY.md): how to report a bypass
 
 ## Examples

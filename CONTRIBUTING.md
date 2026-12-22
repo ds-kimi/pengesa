@@ -28,23 +28,10 @@ All of these run in CI and must pass before a merge.
 
 ## How the repository is laid out
 
-One published package, `pengesa`, assembled from private workspace
-packages ([design, D12](docs/design.md)):
-
-```
-packages/core       engine, detectors, rate limit, events (Edge-safe)
-packages/rules      request-layer rules, one file per rule
-packages/node       sink layer for Node
-packages/fetch      request layer for any Fetch API server (Edge-safe)
-packages/next, express, fastify, hono   adapters
-packages/ai, cli    the command line and its optional AI tooling
-packages/pengesa    the published package: subpath exports and bin
-corpus/             attack and benign requests, replayed by the tests
-examples/           demo shop and framework recipes
-```
-
-`tests/boundaries.test.ts` fails the build if a package imports one it
-may not, or if `core`, `rules` or `fetch` import a Node builtin.
+[`ARCHITECTURE.md`](ARCHITECTURE.md) follows one request through the code, lists the
+packages with what each may import, and says for each kind of change which files to
+open, what to copy and which test to run. [`AGENTS.md`](AGENTS.md) is the short version
+for coding agents.
 
 ## Rules for the code
 
