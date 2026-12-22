@@ -15,6 +15,9 @@ pnpm start                              # serves out/ as a real host would
 pnpm budgets                            # Lighthouse and script weight, needs Chrome
 ```
 
+The look, and the reasons for it, are in [`DESIGN.md`](DESIGN.md). In `pnpm dev`, the page
+`/design` shows every part in every state. A file named `page.dev.tsx` is never built.
+
 `pnpm lint` runs the checks of the repository, and needs `pnpm install` at the root too.
 
 The budgets are in `scripts/budgets/limits.mjs`. The weight of an empty page is in

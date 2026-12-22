@@ -5,8 +5,15 @@ import type { NextConfig } from 'next';
 // Turbopack refuses to resolve a file outside its root.
 const repository = join(import.meta.dirname, '..');
 
+// `page.dev.tsx` is a page while developing and an ignored file in the build.
+const developing = process.env.NODE_ENV === 'development';
+
 const config: NextConfig = {
+  pageExtensions: developing ? ['dev.tsx', 'tsx', 'ts'] : ['tsx', 'ts'],
   output: 'export',
+  // `next dev` would write its own AGENTS.md here: the one of the repository is enough.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   reactStrictMode: true,
   turbopack: { root: repository },
   outputFileTracingRoot: repository,

@@ -1,0 +1,84 @@
+# Design
+
+What the site looks like, and why. `brand/` comes first, then this file, then taste.
+Every part in every state: `pnpm dev`, then <http://localhost:3000/design>. That page is
+not in the build.
+
+## The idea
+
+A kilim is woven on a grid, one cell at a time, and so is a query. pengesa asks one
+question: is the value from the visitor still one piece?
+
+- **It is:** the value is one long lozenge, blue.
+- **It is not:** the value is several lozenges, red, and each one says what it does.
+
+The lozenge has the stepped edge of the mark. You can read the verdict from the number of
+pieces, before the colour and without it. This picture is the one loud thing on the site.
+Everything around it stays quiet.
+
+What we do not do, because every security tool does: a centred title, one coloured word in
+it, two buttons side by side, and a drawing of a dashboard. We show the query.
+
+## Colour
+
+Tokens are in `styles/tokens.css`, light and dark in one line. `test/contrast.test.ts`
+checks each pair that is used, at WCAG 2.2 AA.
+
+| Token | Means |
+|---|---|
+| `page`, `chart`, `raised` | The page; what lies on the grid, and code; fields |
+| `ink`, `muted` | Text; text that can be skipped |
+| `thread` | A value that stayed a value, links, focus |
+| `breach` | A value that became code, or something refused |
+| `weld` | Careful. Yellow, from the plant kilims were dyed with |
+
+- **Red means one thing.** Outside the mark, it marks what broke out or was refused. A red
+  button would say "danger" about the wrong thing, so the main button is ink.
+- **Dark is indigo, not black.** Red on near-black is what half of security looks like, and
+  the red of the mark is hard to see there. The night page is the blue of the dye.
+- Paper is the `#FAFAF7` of the brand: almost white, no cream.
+- The mark never changes colour. The red of the pieces is a little lighter in the dark.
+
+## Type
+
+- **Atkinson Hyperlegible Next** for everything that is read, titles included.
+- **Atkinson Hyperlegible Mono** for code, queries and values.
+
+They were drawn so that no letter is taken for another: `0` and `O`, `1`, `l` and `I`. The
+whole product is about one character read as something else.
+
+Space Grotesk is the voice of the logo and stays in it. Three files, about 90 kB, and the
+italic is only fetched by pages that use it. Body 18 px, lines of at most `--measure`.
+Mono is for code, never for labels or decoration.
+
+## Shape and space
+
+- The stepped edge is the class `stepped`, with `--fill` and `--step`. It is for things
+  that carry a meaning or an action: pieces, buttons, callouts. Fields, code and tables are
+  plain rectangles.
+- No shadow, no gradient, no blur, no rounded corner. The lines of the chart are drawn with
+  `linear-gradient`, but nothing fades.
+- The chart is measured in `ch`: one cell is one character. A line of 33 characters fills
+  a phone.
+- Text starts at the left. Spaces come from the `--space-*` scale.
+
+## Parts
+
+| Part | Rules |
+|---|---|
+| `Button`, `ButtonLink` | One `main` per view. The rest is `quiet`. `busy` keeps the width and says what it is doing |
+| `CopyButton` | Says "Copied" where it said "Copy" |
+| `Callout` | `note`, `caution`, `limit`. The title says the kind in words |
+| `CodeBlock` | Always named: a file, or "Terminal". Four roles of colour |
+| `Table` | Numbers to the right, with `data-number`. Scrolls in its own box |
+| `Field` | The label is always visible. The error says what is wrong, under the field |
+| `Query` | One line per clause. A label is two to four words, and says what the piece does |
+
+## Motion
+
+It answers an action, in 140 ms, on colour only. The one exception is the live check on the
+home page. With reduced motion nothing moves, and every state is shown complete.
+
+## Links
+
+Plain `<a>`, no client router: each page is a file, and the browser loads it.
