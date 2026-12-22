@@ -34,6 +34,7 @@ proof either: the map does not know whether the check is enough.
 | `--all` | every way in, not only the first to look at |
 | `--json`, `--markdown` | the whole map, for a script or a pull request |
 | `--no-write` | do not write `.pengesa/forge/map.json` |
+| `--lock`, `--changed`, `--none` | see [below](#be-asked-about-what-changes) |
 
 It reads Next.js (App Router, server actions, `pages/api`), Express, Fastify,
 Hono and Koa. It does not follow code inside packages, functions chosen at
@@ -43,3 +44,154 @@ parser on five applications is in
 [the measurements](../benchmarks.md#does-pengesa-forge-map-see-what-is-in-the-code).
 
 To turn what you find into a check, see [detectors of your own](detectors.md).
+
+## Prove a detector
+
+A detector nobody tried is a guess. Put each one in `pengesa/detectors/`, with
+its cases next to it:
+
+```text
+pengesa/detectors/invoice-owner.ts
+pengesa/detectors/invoice-owner.cases.ts
+```
+
+```ts
+// invoice-owner.ts
+import { ownedBy } from 'pengesa';
+
+export default ownedBy({
+  id: 'app.invoice-owner',
+  routes: ['GET /api/invoices/:id'],
+  table: 'invoices',
+  column: 'owner_id',
+});
+```
+
+```ts
+// invoice-owner.cases.ts
+import { defineCases } from 'pengesa';
+import invoiceOwner from './invoice-owner';
+
+const own = (id: number) => ({
+  name: `ann opens invoice ${id}, which is hers`,
+  request: { url: `/api/invoices/${id}` },
+  user: 'ann',
+  call: { text: 'SELECT * FROM invoices WHERE id = $1 AND owner_id = $2', values: [id, 'ann'] },
+});
+
+export default defineCases(invoiceOwner, {
+  attacks: [
+    {
+      name: 'ann opens the invoice of bob',
+      request: { url: '/api/invoices/2' },
+      user: 'ann',
+      call: { text: 'SELECT * FROM invoices WHERE id = $1', values: [2] },
+    },
+    {
+      name: 'nobody is signed in',
+      request: { url: '/api/invoices/2' },
+      call: { text: 'SELECT * FROM invoices WHERE id = $1', values: [2] },
+    },
+  ],
+  normal: [1, 2, 3, 4, 5].map(own),
+});
+```
+
+```sh
+npx pengesa forge check
+```
+
+```text
+  proved     app.invoice-owner  pengesa/detectors/invoice-owner.ts
+             2 attacks caught, 2 that nothing else refuses; 5 normal cases let through
+
+  1 proved; no recorded traffic to replay
+```
+
+Nothing is sent and no query is made: the detector is shown the calls the
+cases describe. It is **proved** when all of this holds:
+
+1. it catches every attack case, of which there are at least 2;
+2. it lets every normal case through, of which at least 5 reach its check;
+3. at least one attack gets through without it, with every built-in rule in
+   block mode and the other detectors of the app in place;
+4. its files only compute. They import `pengesa` and files next to them, and
+   hold nothing async, no network, file, process or timer, and no code made
+   from text.
+
+It is **redundant** when only the third is missing: delete it. Otherwise it is
+**rejected**, with the reason. The exit code is 1 when a detector in use is not
+proved, so the command can run in CI. With a `pengesa/detectors/index.ts`, "in
+use" means that this file imports it; without one, every detector is.
+
+What a proof does not say: the cases are yours. A detector is as good as the
+calls written in them, so copy the queries from the code or from
+`pengesa routes --shapes`, not from memory. The fourth check reads the words of
+the file before anything runs. It is not a sandbox: review a detector like any
+other code.
+
+### Cases
+
+| Field | |
+|---|---|
+| `name` | what happens, in plain words |
+| `request` | `url`, and `method`, `headers`, `body`, `ip` when they matter. A `body` that is not a text is sent as JSON |
+| `job` | the name given to `guardJob`, in place of `request` |
+| `user`, `tenant` | the ids given to `setUser` and `setTenant` |
+| `call` | what the detector looks at: `{ text, values, dialect }` for `sql`, `{ collection, method, filter, update }` for `mongo`, `{ command, args }` for `shell`, `{ path, op }` for `file`, `{ host, port }` for `outbound`. None for `request` |
+| `steps` | several of the above in order, for a detector that counts. `after` is the time since the step before, in milliseconds |
+
+Write a `path` the way the code builds it, with its `..`. A shell call with
+`args` is a program started without a shell.
+
+### Recorded traffic
+
+Put recorded requests in `.pengesa/forge/traffic/`, or name them with
+`--traffic`. The files are those of `pengesa replay`, and a request can also
+have a `user` and a `tenant`. A detector that would report one of them stays
+proved, and the request is listed: read it before you turn the detector on.
+
+### TypeScript
+
+The files run as they are, on Node 22.18 or later. Node 22.15 to 22.17 needs
+`NODE_OPTIONS=--experimental-strip-types`. JavaScript files work on both.
+
+## Be asked about what changes
+
+A new route is where a new hole is. Record the app as it is now, and commit the
+file:
+
+```sh
+npx pengesa forge map --lock      # writes pengesa/map.lock.json
+```
+
+From then on, in CI or in a git hook:
+
+```sh
+npx pengesa forge check --changed
+```
+
+It lists the ways in that are new, that make a call they did not make, that
+give a call something else, or that lost a check of the caller. It proves the
+detectors whose `routes` name them, and fails while one of them has neither a
+detector nor an answer. **Most need no detector.** Say so, with the reason:
+
+```sh
+npx pengesa forge map --none "GET /api/search" --reason "public, bound values only"
+```
+
+The reason is kept in `pengesa/map.lock.json` and holds until that way in
+changes again. `forge map --changed` gives the same list without failing.
+
+- The file holds names and digests: no source, no query, no line number.
+  Moving code, renaming a file, comments and layout change nothing. A
+  formatter that adds or removes brackets around a value can.
+- Calls that a quarter of the app goes through, such as the query behind the
+  session, are kept once, as `shared code`, and asked about once.
+- A detector without `routes` watches everywhere, so it answers for no route in
+  particular. Server actions have no route to name either: answer for them, and
+  name the detector in the reason.
+- `forge map --lock` takes everything as it is, unanswered or not, and says what
+  it took. Use it after a look at the whole app, not to get a check to pass.
+- `--changed` follows the code, not the detectors. Run `forge check` without it
+  as well, so that a detector edited on its own is proved again.

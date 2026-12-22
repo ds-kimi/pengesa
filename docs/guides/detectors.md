@@ -189,6 +189,12 @@ client makes throw on purpose.
 - The first detector that refuses a request also refuses every dangerous
   call the request makes after that.
 
+## Prove it
+
+`npx pengesa forge check` runs a detector against attacks and normal uses that
+you write next to it, and says whether the built-in rules would have been
+enough. See [prove a detector](forge.md#prove-a-detector).
+
 ## When one fails
 
 A detector that throws, or returns something else than an answer, lets the call
