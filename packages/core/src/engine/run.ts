@@ -4,6 +4,7 @@ import { type EventSink, emitEvent } from '../events/sink.ts';
 import { normalizeRequest } from '../request/normalize.ts';
 import type { NormalizedRequest, RequestLike } from '../request/types.ts';
 import { ALLOW, type Decision } from '../rules/decision.ts';
+import { inTime } from './budget.ts';
 
 function report(onError: (error: unknown) => void, error: unknown): void {
   try {
@@ -26,8 +27,13 @@ async function publish(
       report(onError, new Error(`rules failed: ${decision.ruleErrors.join('; ')}`));
     if (!decision.findings.length && !decision.error) return;
     const event = createEvent(decision, request, config.mode);
-    await emitEvent(sinks, event, (sink, error) =>
+    const sent = emitEvent(sinks, event, (sink, error) =>
       report(onError, new Error(`sink ${sink}: ${String(error)}`)),
+    );
+    await inTime(
+      sent,
+      'PENGESA_SINK',
+      `one of the sinks ${sinks.map(({ name }) => name).join(', ')}`,
     );
   } catch (error) {
     report(onError, error);

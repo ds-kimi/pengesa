@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { blockedError, detectPathTraversal, SINK_RULES } from '@pengesa/core';
 import { currentContext, type RequestContext } from '../../context/context.ts';
 import { refuseCall } from '../../detectors/call.ts';
+import { isQuiet } from '../../detectors/quiet.ts';
 import { markSeen } from '../../runtime/hooks.ts';
 import { getRuntime } from '../../runtime/runtime.ts';
 import { passedFor } from '../memory/passed.ts';
@@ -75,6 +76,8 @@ function detectFile(
  */
 export function checkPaths(args: unknown[], count: number, name: string): Error | undefined {
   markSeen(HOOK);
+  // Not the file of the events: a client could name it and stop the log.
+  if (isQuiet()) return undefined;
   const context = currentContext();
   if (!context && !getRuntime()?.detectors) return undefined;
   try {

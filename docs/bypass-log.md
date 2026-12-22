@@ -547,3 +547,5 @@ And of the first ten minutes ([`first-attacks.md`](first-attacks.md)):
 | `packages/core/test/request-readings.test.ts` | multipart: a first delimiter that does not start a line (undici), a head with no blank line followed by a file part (busboy), a header line that starts with a blank (undici) | Fixed |
 | the same file | the payload as a name after a dot (`sort.payload=asc`, Hono with `dot`) or in brackets that do not close | Fixed |
 | `packages/rules/test/cve.test.ts` | CVE-2025-55182: a form past the inspection limit was reported only when its type came without a boundary, which no real form does | Fixed |
+| `packages/node/test/hardening/own-delivery.test.ts` | an attack request that also names the host of the webhook: `ssrf.sink` refused the delivery of its own event, so no alert left. An `outbound.allow` without the webhook's host did the same for every event | Fixed: files and connections of the event sinks are not checked |
+| `packages/core/test/engine-bounds.test.ts` | a rate-limit key or a probe path of 16 kB, kept whole up to 50,000 and 150,000 times: gigabytes of memory | Fixed: the start and a hash are kept |

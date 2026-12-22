@@ -18,6 +18,27 @@ export function clientKey(ip: string): string {
   return `${formatIp({ version: 6, bytes: network })}/64`;
 }
 
+/** Longer keys are kept as their start and a hash. */
+const MAX_KEY = 100;
+
+/**
+ * `text` in a bounded length, a different one for a different text. The
+ * client writes these, and tens of thousands are kept: whole, they would be
+ * gigabytes, and Cloudflare KV refuses a key over 512 bytes.
+ */
+export function shortKey(text: string): string {
+  if (text.length <= MAX_KEY) return text;
+  let a = 0x811c9dc5;
+  let b = 0x9e3779b9;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    a = Math.imul(a ^ code, 0x01000193);
+    b = Math.imul(b ^ code, 0x5bd1e995) ^ (b >>> 15);
+  }
+  const hash = [a, b].map((part) => (part >>> 0).toString(36)).join('.');
+  return `${text.slice(0, MAX_KEY)}#${text.length}.${hash}`;
+}
+
 /** Who is counting: the request layer (address and function keys) or `setUser` (user keys). */
 export interface RateLimitWho {
   ip: string | undefined;
@@ -35,11 +56,11 @@ export function keyFor(
   who: RateLimitWho,
 ): string | undefined {
   if ((limit.key === 'user') !== (who.user !== undefined)) return undefined;
-  if (limit.key === 'user') return `u:${who.user}`;
+  if (limit.key === 'user') return `u:${shortKey(String(who.user))}`;
   if (limit.key === 'ip') return who.ip === undefined ? undefined : clientKey(who.ip);
   try {
     const key = limit.key(request);
-    return typeof key === 'string' ? `f:${key}` : undefined;
+    return typeof key === 'string' ? `f:${shortKey(key)}` : undefined;
   } catch {
     return undefined;
   }

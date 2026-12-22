@@ -15,7 +15,7 @@ function quietStore(): AsyncLocalStorage<true> {
   return store;
 }
 
-/** True while an event is being written. */
+/** True while an event is being written, also from the timer of a batch. */
 export function isQuiet(): boolean {
   return quietStore().getStore() === true;
 }
@@ -24,10 +24,14 @@ export function isQuiet(): boolean {
  * The same sinks, with their own calls out of the detectors' sight. An
  * event about a file or a connection is itself written to a file or sent
  * to a host: seen by the detector that caused it, it would cause the next.
+ * The checks of files and connections leave them alone as well.
  */
 export function quietSinks(sinks: readonly EventSink[]): EventSink[] {
-  return sinks.map((sink) => ({
-    name: sink.name,
-    write: (event) => quietStore().run(true, () => sink.write(event)),
-  }));
+  const store = quietStore();
+  return sinks.map((sink: EventSink & { flush?: () => Promise<void> }) => {
+    // The application calls `flush()` on the sink it made, in the middle of a request.
+    const flush = sink.flush?.bind(sink);
+    if (flush && !Object.isFrozen(sink)) sink.flush = () => store.run(true, flush);
+    return { name: sink.name, write: (event) => store.run(true, () => sink.write(event)) };
+  });
 }

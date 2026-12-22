@@ -21,6 +21,13 @@ export function canonicalPath(rawPath: string): string {
   return decoded.endsWith('/') && path !== '/' ? `${path}/` : path;
 }
 
+/** A segment of a pattern as `canonicalPath` spells it: `/caf%C3%A9` is `/café`. */
+function plainSegment(segment: string): string {
+  const plain = percentDecodeDeep(segment);
+  // An encoded star is a star in the address, never a wildcard.
+  return plain.includes('*') ? segment : plain;
+}
+
 /**
  * Compiles a path pattern:
  * - `/login` matches that path exactly (a trailing slash is ignored);
@@ -33,7 +40,10 @@ export function canonicalPath(rawPath: string): string {
  * other spelling is a 404, and counting it costs nothing.
  */
 export function compilePathPattern(pattern: string): (path: string) => boolean {
-  const segments = pattern.toLowerCase().split('/').filter(Boolean);
+  const segments = pattern
+    .split('/')
+    .filter(Boolean)
+    .map((s) => plainSegment(s).toLowerCase());
   const deep = segments[segments.length - 1] === '**';
   if (deep) segments.pop();
   return (path: string) => {

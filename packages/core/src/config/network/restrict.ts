@@ -3,8 +3,8 @@ import type { TrustProxy } from '../../ip/client.ts';
 import { checkPathPattern } from '../../request/paths.ts';
 import type { ResolvedConfig, RestrictEntry } from '../types.ts';
 import { isObject, show } from '../values.ts';
-import { allowAllWarnings, allowKeyWarnings } from './keys.ts';
-import { allowIpWarnings } from './lists.ts';
+import { allowAllWarnings, allowKeyWarnings, patternWarnings } from './keys.ts';
+import { allowIpWarnings, FIRST_ADDRESS } from './lists.ts';
 
 function entryProblems(entry: unknown, where: string): string[] {
   if (!isObject(entry)) return [`${where} must be an object with path and ips`];
@@ -49,6 +49,8 @@ export function restrictIpWarnings(
   restrict: readonly RestrictEntry[],
   trustProxy: TrustProxy,
 ): string[] {
+  if (trustProxy === true && restrict.length)
+    return [`restrict works on addresses, and ${FIRST_ADDRESS}`];
   if (trustProxy !== false) return [];
   return restrict.map(
     (entry, i) =>
@@ -58,11 +60,12 @@ export function restrictIpWarnings(
 
 /** Startup warnings for the lists that open or close a path. */
 export function ipWarnings(
-  config: Pick<ResolvedConfig, 'allow' | 'restrict' | 'rules' | 'trustProxy'>,
+  config: Pick<ResolvedConfig, 'allow' | 'restrict' | 'rateLimits' | 'rules' | 'trustProxy'>,
 ): string[] {
   return [
     ...allowKeyWarnings(config.allow),
     ...allowAllWarnings(config),
+    ...patternWarnings(config),
     ...allowIpWarnings(config.allow, config.trustProxy),
     ...restrictIpWarnings(config.restrict, config.trustProxy),
   ];

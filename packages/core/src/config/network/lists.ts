@@ -80,6 +80,10 @@ export function readTrustProxy(raw: unknown, problems: string[]): TrustProxy {
   return false;
 }
 
+/** What `trustProxy: true` means for a check on the address. */
+export const FIRST_ADDRESS =
+  'trustProxy: true takes the first address of X-Forwarded-For, which any client can write unless the proxy replaces the header (most add to it). Set trustProxy to the number of proxies.';
+
 /**
  * Warnings for `allow` entries with an `ip` while `trustProxy` is off.
  * Behind a proxy every client then has the proxy's address, so the entry
@@ -87,6 +91,8 @@ export function readTrustProxy(raw: unknown, problems: string[]): TrustProxy {
  * for an app that clients reach directly.
  */
 export function allowIpWarnings(allow: readonly AllowEntry[], trustProxy: TrustProxy): string[] {
+  if (trustProxy === true && allow.some((entry) => entry.ip !== undefined))
+    return [`allow has entries by ip, and ${FIRST_ADDRESS}`];
   if (trustProxy !== false) return [];
   return allow.flatMap((entry, i) => {
     if (entry.ip === undefined) return [];
