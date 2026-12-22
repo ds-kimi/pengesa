@@ -1,0 +1,6 @@
+# Its presence makes this folder a workspace of its own: installing the library never
+# installs the site, and the site's dependencies stay out of the library's lockfile.
+packages:
+  - .
+allowBuilds:
+  sharp: false

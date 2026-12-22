@@ -63,7 +63,9 @@ All are private but `pengesa`, which bundles them. What each may import is enfor
 Around them: `skills/` (Markdown for coding agents, shipped in the package), `corpus/`
 (attack and normal requests, replayed by the tests), `templates/` (a rule and an adapter
 to copy), `examples/`, `scripts/` (structure limits, budgets, media, forge measures),
-`tests/` (what spans packages, and two apps with planted holes in `tests/forge/`).
+`tests/` (what spans packages, and two apps with planted holes in `tests/forge/`),
+`website/` (the site: a workspace of its own, which reads `docs/`, `brand/` and
+`packages/core/src/detect/`; its commands are in `website/README.md`).
 
 ## Shared state
 
