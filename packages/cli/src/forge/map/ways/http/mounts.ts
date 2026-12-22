@@ -4,8 +4,9 @@ import { placeOf } from '../../reach/follow.ts';
 import type { Chain, Step } from '../../read/chains.ts';
 import { argumentsOf, type Span } from '../../read/expression.ts';
 import { membersOf } from '../../read/members.ts';
-import { parameterKey, routerKey } from './router.ts';
-import { textsOf } from './routes.ts';
+import { childAt, isInline } from './child.ts';
+import { parameterKey, routerKey } from './router/router.ts';
+import { textsOf } from './routes/texts.ts';
 
 /** One router placed under another, or handed to a function that fills it. */
 export interface Mount {
@@ -27,34 +28,24 @@ export interface Guard {
   prefix: string;
 }
 
-/** The router, or the plugin function taking one, that the argument `span` names. */
-function childAt(app: App, module: Module, span: Span): string | undefined {
-  const { source } = module;
-  const chain = chainsIn(module, span)[0];
-  const inline =
-    source.toks[span.from]?.v === '(' || /^(async|function)$/.test(source.toks[span.from]?.v ?? '');
-  if (inline) return parameterKey(module, span);
-  if (!chain || chain.at > span.from + 1) return undefined;
-  const key = routerKey(app, module, chain);
-  if (key && chain.to >= span.to) return key;
-  const place = placeOf(app, module, chain);
-  if (!place || 'package' in place) return undefined;
-  return parameterKey(place.module, place.span);
-}
-
 /** The prefix in the options of Fastify's `register(plugin, { prefix: '/x' })`. */
-function prefixIn(module: Module, options: Span | undefined): string {
+export function prefixIn(module: Module, options: Span | undefined): string {
   if (!options || module.source.toks[options.from]?.v !== '{') return '';
   const span = membersOf(module.source, options.from).get('prefix');
   return (span && textsOf(module, { from: span.from + 2, to: span.to })[0]) ?? '';
 }
 
-function fromStep(app: App, module: Module, router: string, step: Step, at: number) {
+function fromStep(app: App, module: Module, router: string, step: Step, at: number): Placed {
   const args = argumentsOf(module.source, step.call as number);
   const { path: file } = module.source;
   const mounts: Mount[] = [];
   const names: string[] = [];
+  const middleware: Span[] = [];
   const isRegister = step.name === 'register';
+  // `route('/books', books)` and `mount()` take no middleware, and what a plugin
+  // written in place checks is for its own routes.
+  const checks =
+    /^(use|addHook)$/.test(step.name) || (isRegister && args[0] && !isInline(module, args[0]));
   const [first] = args;
   // The first text of `addHook` names a moment, not a path.
   const text = first && step.name !== 'addHook' ? textsOf(module, first, false)[0] : undefined;
@@ -62,21 +53,25 @@ function fromStep(app: App, module: Module, router: string, step: Step, at: numb
   for (const arg of isRegister ? args.slice(0, 1) : args) {
     const child = childAt(app, module, arg);
     if (child && child !== router) mounts.push({ parent: router, child, prefix, file, at });
-    for (const chain of chainsIn(module, arg)) {
+    if (/^(use|addHook)$/.test(step.name)) middleware.push(arg);
+    for (const chain of checks ? chainsIn(module, arg) : []) {
       const name = accessCheck(module.source, chain, true);
       if (name) names.push(name);
     }
   }
-  return { mounts, guards: names.length ? [{ router, file, at, names, prefix }] : [] };
+  return { mounts, middleware, guards: names.length ? [{ router, file, at, names, prefix }] : [] };
+}
+
+export interface Placed {
+  mounts: Mount[];
+  guards: Guard[];
+  /** The code given to `use()` and `addHook()`: it answers no route of its own that the map can name. */
+  middleware: Span[];
 }
 
 /** What `chain` places on the router it starts from. */
-export function placedBy(
-  app: App,
-  module: Module,
-  chain: Chain,
-): { mounts: Mount[]; guards: Guard[] } {
-  const found = { mounts: [] as Mount[], guards: [] as Guard[] };
+export function placedBy(app: App, module: Module, chain: Chain): Placed {
+  const found: Placed = { mounts: [], guards: [], middleware: [] };
   const takes = chain.steps.filter(
     ({ name, call }) => call !== undefined && /^(use|register|route|addHook|mount)$/.test(name),
   );
@@ -85,6 +80,7 @@ export function placedBy(
     const placed = fromStep(app, module, router as string, step, chain.at);
     found.mounts.push(...placed.mounts);
     found.guards.push(...placed.guards);
+    found.middleware.push(...placed.middleware);
   }
   return found;
 }

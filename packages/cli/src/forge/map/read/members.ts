@@ -53,6 +53,9 @@ export function membersOf(source: Source, open: number): Map<string, Span> {
       const to = memberEnd(source, i, close);
       members.set(tok.v, { from: i, to });
       i = to + 1;
+    } else if (tok?.v === '{') {
+      // `static { … }` ends with its brace, whatever follows on the line.
+      i = Math.max(i, match[i] as number) + 1;
     } else {
       i = Math.max(expressionEnd(source, i), match[i] as number) + 1;
     }

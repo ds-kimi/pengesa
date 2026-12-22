@@ -2,7 +2,7 @@ import type { Source } from './lex/tokens.ts';
 
 const KEYWORDS = new Set(
   `break case catch class const continue debugger default delete do else enum export extends
-  finally for function if in instanceof interface let new of return static super switch throw try
+  finally for function if in instanceof interface let new of return static switch throw try
   type typeof var void while with yield async await as from implements declare readonly public
   private protected abstract namespace satisfies keyof infer is null true false undefined string
   number boolean unknown any never object`.split(/\s+/),

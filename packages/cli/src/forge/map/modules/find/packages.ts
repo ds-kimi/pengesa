@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { readText } from './walk.ts';
+import { readText } from './walk/walk.ts';
 
 /** One `package.json` of the repository. */
 export interface Package {
@@ -9,6 +9,9 @@ export interface Package {
   main?: string;
   /** Everything it declares, whatever the list. */
   uses: Readonly<Record<string, string>>;
+  /** Its `exports` and `imports`, as written. */
+  exports?: unknown;
+  imports?: unknown;
 }
 
 function readPackage(root: string, path: string): Package {
@@ -16,10 +19,12 @@ function readPackage(root: string, path: string): Package {
   try {
     const json = JSON.parse(readText(root, path)) as Record<string, unknown>;
     const uses = { ...(json.devDependencies as object), ...(json.dependencies as object) };
-    const { name, main } = json;
+    const { name, main, exports, imports } = json;
     return {
       dir,
       uses,
+      exports,
+      imports,
       ...(typeof name === 'string' ? { name } : {}),
       ...(typeof main === 'string' ? { main } : {}),
     };

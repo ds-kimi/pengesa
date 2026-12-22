@@ -66,7 +66,11 @@ function handleOf(app: App, module: Module, decl: Decl, depth: number): Family |
 export function databaseOf(app: App, place: Place | undefined, depth = 0): Family | undefined {
   if (!place) return undefined;
   if ('package' in place) return databasePackage(place.package);
-  const { module, decl, span } = place;
+  const { module, decl, span, value } = place;
+  // `this.db = createPool()`: a field holds what the call gives.
+  const [made] = value ? chainsIn(module, { from: value.from, to: value.from + 1 }) : [];
+  if (value && made && made.to >= value.to && depth <= MAX_DEPTH)
+    return familyIn(app, module, [value], depth);
   // A class or a method that queries is the app's own code: it is followed, not named.
   if (decl.kind === 'class' || span !== decl) return undefined;
   return handleOf(app, module, decl, depth);
