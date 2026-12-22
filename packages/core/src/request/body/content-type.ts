@@ -28,3 +28,8 @@ export function headerParam(header: string, name: string): string | undefined {
   if (!m) return undefined;
   return (m[1] ?? m[2] ?? '').trim();
 }
+
+/** True for the start of an object, a list or a text, after any blanks. */
+export function startsJson(body: string): boolean {
+  return /^[[{"]/.test(body.trimStart());
+}

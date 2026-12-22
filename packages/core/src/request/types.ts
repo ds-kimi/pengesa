@@ -37,6 +37,8 @@ export interface NormalizedRequest {
   contentType: string;
   /** Undefined when there is no body or it is not text. */
   body: string | undefined;
+  /** The same bytes read as UTF-8, when the content type names another charset. */
+  bodyAsUtf8?: string | undefined;
   /** True when part of the body is out of sight: cut by the adapter, or in a charset that is not decoded. */
   bodyTruncated: boolean;
   socketIp: string | undefined;

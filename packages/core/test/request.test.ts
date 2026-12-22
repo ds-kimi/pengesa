@@ -206,6 +206,42 @@ describe('normalizeRequest', () => {
     expect([unknown.body, unknown.bodyTruncated]).toEqual([undefined, true]);
   });
 
+  it('reads JSON under a type or a charset that hides it, as `request.json()` does', () => {
+    const json = '{"q":"x\' OR 1=1 --","n":{"é":1}}';
+    const valuesOf = (type: string, body: Uint8Array) => {
+      const headers = { 'content-type': type };
+      const { values } = normalizeRequest({ method: 'POST', url: '/', headers, body });
+      return values.filter(({ source }) => source === 'body').map(({ value }) => value);
+    };
+    const types = ['application/x-www-form-urlencoded', 'multipart/form-data; boundary=b'];
+    const charsets = ['utf-16', 'utf-16be', 'utf-32', 'utf-7', 'ibm866', 'x-made-up'];
+    types.push(...charsets.map((name) => `application/json; charset=${name}`));
+    const blanks = `${' '.repeat(300)}\n`;
+    for (const type of types) {
+      for (const text of [json, blanks + json])
+        expect({ type, values: valuesOf(type, new TextEncoder().encode(text)) }).toMatchObject({
+          values: expect.arrayContaining(["x' OR 1=1 --", 'é']),
+        });
+    }
+    // One broken byte does not make it something else than text: the handler reads the rest.
+    const broken = new Uint8Array([...new TextEncoder().encode(json.slice(0, -1)), 0x2c, 0x22]);
+    const bytes = new Uint8Array([...broken, 0xff, ...new TextEncoder().encode('":1}')]);
+    expect(valuesOf('image/png', bytes)).toContain("x' OR 1=1 --");
+  });
+
+  it('reads a form as a form only', () => {
+    const { values, bodyAsUtf8 } = normalizeRequest({
+      method: 'POST',
+      url: '/',
+      headers: { 'content-type': 'application/x-www-form-urlencoded; charset=utf-8' },
+      body: new TextEncoder().encode('a=[1]&b={x}'),
+    });
+    expect(values.filter(({ source }) => source === 'body').map(({ value }) => value)).toEqual([
+      ...['a', '[1]', 'b', '{x}'],
+    ]);
+    expect(bodyAsUtf8).toBeUndefined();
+  });
+
   it('lists a value with a broken escape in the forms lenient decoders give it', () => {
     const req = normalizeRequest({
       method: 'GET',

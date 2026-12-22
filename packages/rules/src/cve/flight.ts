@@ -22,8 +22,9 @@ function isReply(request: NormalizedRequest): boolean {
 }
 
 function check(request: NormalizedRequest, vulnerable: boolean): RuleMatch | undefined {
-  const scanner = flightScanner({ percentEncoded: request.contentType === FORM });
-  if (request.body !== undefined && scanner.push(request.body))
+  const percentEncoded = request.contentType === FORM;
+  const texts = [request.body, request.bodyAsUtf8];
+  if (texts.some((text) => text !== undefined && flightScanner({ percentEncoded }).push(text)))
     return {
       reason: 'a Flight reference that walks through __proto__, constructor or prototype',
       source: 'body',

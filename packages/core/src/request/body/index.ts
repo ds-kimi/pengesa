@@ -1,4 +1,4 @@
-import { mediaType } from './content-type.ts';
+import { mediaType, startsJson } from './content-type.ts';
 import { graphqlValues, isGraphqlField } from './parse/graphql.ts';
 import { flattenJson } from './parse/json.ts';
 import { parseMultipart } from './parse/multipart.ts';
@@ -12,8 +12,10 @@ export { flattenJson } from './parse/json.ts';
 export { parseMultipart } from './parse/multipart.ts';
 export { parseUrlEncoded } from './parse/urlencoded.ts';
 export { xmlValues } from './parse/xml.ts';
-export { decodeBody, sniffText } from './text/charset.ts';
+export { decodeAsUtf8, decodeBody, sniffText } from './text/charset.ts';
 export { MAX_FIELDS, type UserValue, type ValueSource } from './types.ts';
+
+const URL_ENCODED = 'application/x-www-form-urlencoded';
 
 /** Fields and their names, each a value of its own. */
 function pairs(fields: Array<[string, string]>, out: UserValue[]): void {
@@ -63,11 +65,11 @@ export function bodyValues(body: string, contentType: string): UserValue[] {
   const out: UserValue[] = [];
   if (type === 'application/json' || type.endsWith('+json')) {
     if (json(body, out)) return out;
-  } else if (type === 'application/x-www-form-urlencoded') {
-    pairs(parseUrlEncoded(body), out);
-    return out;
-  } else if (type === 'multipart/form-data') {
-    pairs(parseMultipart(body, contentType), out);
+  } else if (type === URL_ENCODED || type === 'multipart/form-data') {
+    const isUrlEncoded = type === URL_ENCODED;
+    pairs(isUrlEncoded ? parseUrlEncoded(body) : parseMultipart(body, contentType), out);
+    // `request.json()` reads JSON under any type, and no form starts like JSON.
+    if (startsJson(body)) untyped(body, type, out);
     return out;
   }
   untyped(body, type, out);

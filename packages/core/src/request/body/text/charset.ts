@@ -1,6 +1,7 @@
 import { web } from '../../../web.ts';
-import { headerParam } from '../content-type.ts';
+import { headerParam, startsJson } from '../content-type.ts';
 import { utf7Decode } from './utf7.ts';
+import { utf32 } from './utf32.ts';
 
 const loose = new web.TextDecoder('utf-8', { fatal: false });
 const strict = new web.TextDecoder('utf-8', { fatal: true });
@@ -14,15 +15,8 @@ function latin1(bytes: Uint8Array): string {
   return out;
 }
 
-function utf32(bytes: Uint8Array, bigEndian: boolean): string {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength - (bytes.length % 4));
-  let out = '';
-  for (let i = 0; i < view.byteLength; i += 4) {
-    const point = view.getUint32(i, !bigEndian);
-    out += point <= 0x10ffff ? String.fromCodePoint(point) : '\ufffd';
-  }
-  return out;
-}
+const charsetOf = (contentType: string) =>
+  (headerParam(contentType, 'charset') ?? '').toLowerCase();
 
 /**
  * The body as text in the charset its content type names, the way a body
@@ -30,7 +24,7 @@ function utf32(bytes: Uint8Array, bigEndian: boolean): string {
  * the body is then input nobody has looked at, and the caller says so.
  */
 export function decodeBody(bytes: Uint8Array, contentType: string): string | undefined {
-  const charset = (headerParam(contentType, 'charset') ?? '').toLowerCase();
+  const charset = charsetOf(contentType);
   if (!charset || ASCII_BASED.test(charset)) return loose.decode(bytes);
   if (charset === 'utf-7' || charset === 'utf7') return utf7Decode(latin1(bytes));
   if (charset.startsWith('utf-32')) return utf32(bytes, charset.endsWith('be'));
@@ -41,12 +35,28 @@ export function decodeBody(bytes: Uint8Array, contentType: string): string | und
   }
 }
 
-/** The body as text when its bytes are UTF-8 text, whatever its type says. */
+/**
+ * The body as UTF-8 when its charset names something else, else undefined.
+ * `request.json()` and `request.text()` ignore the charset, and a client
+ * picks it: read only as it says, the body would hide what the handler reads.
+ */
+export function decodeAsUtf8(bytes: Uint8Array, contentType: string): string | undefined {
+  const charset = charsetOf(contentType);
+  return !charset || ASCII_BASED.test(charset) ? undefined : loose.decode(bytes);
+}
+
+/**
+ * The body as text when its bytes are UTF-8 text, whatever its type says.
+ * JSON with a broken byte in it is still text: `request.json()` replaces
+ * the byte and reads the rest.
+ */
 export function sniffText(bytes: Uint8Array): string | undefined {
+  let text: string;
   try {
-    const text = strict.decode(bytes);
-    return text.includes('\0') ? undefined : text;
+    text = strict.decode(bytes);
   } catch {
-    return undefined;
+    text = loose.decode(bytes);
+    if (!startsJson(text)) return undefined;
   }
+  return text.includes('\0') ? undefined : text;
 }

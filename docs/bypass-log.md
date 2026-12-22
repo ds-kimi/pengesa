@@ -350,3 +350,17 @@ All are in `limits.md`. Also listed there, not proven: Next.js `'use cache'` and
 ## Found on the way: a second attempt (2026-12-22)
 
 In block mode a refused outbound connection or file access went through when the application tried it again in the same request, as an HTTP client that retries does. The hooks remember what they checked, so that one call is reported once, and that memory did not say that the answer was a refusal. It held for `ssrf.sink`, `path.sink` and `outbound.deny`. The refusal is now remembered with the target and given again (`packages/node/test/hardening/retry.test.ts`). SQL, MongoDB and shell calls were not affected: they are checked every time until one passes.
+
+## Found on the way: a body that says it is something else (2026-12-22)
+
+Agents that were asked to get past detectors written for a test app sent its JSON as `application/x-www-form-urlencoded`, which is what `curl -d` does, and later with `charset=utf-16`. `request.json()` looks at neither, so the handler read the fields and pengesa did not. This was not only a gap of detectors: tried on `sqli.sink` in block mode, on a handler that calls `request.json()` (Next.js, Hono, any Fetch API server), the injection ran. Every sink rule was open to it. Express and Fastify parse by content type and were not.
+
+| Case | What was sent | Outcome |
+|---|---|---|
+| `prod-x-133` | JSON as `application/x-www-form-urlencoded` | Fixed |
+| `prod-x-134` | JSON as `multipart/form-data` | Fixed |
+| `prod-x-135` | JSON with `charset=utf-16` | Fixed |
+| `prod-x-136` | JSON with `charset=utf-7` | Fixed |
+| `prod-x-137` | JSON with one byte that is not UTF-8, as `image/png` | Fixed |
+
+JSON is now read as JSON under a form type as well, a body with a charset that is not an ASCII one is read a second time as UTF-8, and text that starts like JSON is read whatever broken bytes it holds. `cve.2025-55182` looks at both readings. A detector gets the fields of every reading in `request.body`, with a list where they disagree. One gap stays, in `limits.md`: a form parsed by hand from a body that is also valid JSON.
