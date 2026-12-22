@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RouteRecord } from '@pengesa/node/internal';
 import { describe, expect, it } from 'vitest';
-import { routesPanel } from '../src/dashboard/view/routes/panel.ts';
+import { routesPanel } from '../src/dashboard/view/running/routes.ts';
 import { cli, json, project } from './support/project.ts';
 
 const ROUTES: RouteRecord[] = [

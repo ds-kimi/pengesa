@@ -5,7 +5,8 @@ export function plural(n: number, word: string): string {
   return `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`;
 }
 
-const NAMES: Readonly<Record<CallKind, string>> = {
+/** The kinds of call as the map names them, the most dangerous first. */
+export const CALLS: Readonly<Record<CallKind, string>> = {
   code: 'runs code',
   shell: 'commands',
   sql: 'SQL',
@@ -13,13 +14,13 @@ const NAMES: Readonly<Record<CallKind, string>> = {
   file: 'files',
   outbound: 'other servers',
 };
-const KINDS = Object.keys(NAMES) as CallKind[];
+const KINDS = Object.keys(CALLS) as CallKind[];
 
 /** `SQL (3), files`: the kinds of call a way in may reach. */
 export function told({ calls }: MapWay): string {
   return KINDS.flatMap((kind) => {
     const n = calls.filter((call) => call.kind === kind).length;
-    return n ? [n > 1 ? `${NAMES[kind]} (${n})` : NAMES[kind]] : [];
+    return n ? [n > 1 ? `${CALLS[kind]} (${n})` : CALLS[kind]] : [];
   }).join(', ');
 }
 

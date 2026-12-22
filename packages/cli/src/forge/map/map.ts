@@ -56,10 +56,16 @@ export function mapApp(root: string): ReturnType<typeof buildSigned> {
   return buildSigned(root, manifest.name ?? basename(root));
 }
 
-/** Writes the map, in a folder that keeps itself out of git. */
+export const FORGE_FOLDER = '.pengesa/forge';
+
+/** Makes the folder for what forge writes, which keeps itself out of git. */
+export function makeFolder(root: string): void {
+  mkdirSync(join(root, FORGE_FOLDER), { recursive: true });
+  writeFileSync(join(root, FORGE_FOLDER, '.gitignore'), '*\n');
+}
+
 function save(root: string, map: ForgeMap): void {
-  mkdirSync(join(root, '.pengesa/forge'), { recursive: true });
-  writeFileSync(join(root, '.pengesa/forge/.gitignore'), '*\n');
+  makeFolder(root);
   writeFileSync(join(root, MAP_FILE), `${JSON.stringify(map, null, 2)}\n`);
 }
 

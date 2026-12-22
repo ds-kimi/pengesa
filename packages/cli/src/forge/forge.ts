@@ -1,13 +1,15 @@
 import type { Io } from '../output.ts';
 import { CHECK_HELP, forgeCheck } from './check/check.ts';
 import { forgeMap, MAP_HELP } from './map/map.ts';
+import { forgeReport, REPORT_HELP } from './report/report.ts';
 
-export const FORGE_HELP: string = `Usage: pengesa forge <map | check> [options]
+export const FORGE_HELP: string = `Usage: pengesa forge <map | check | report> [options]
 
 Detectors written for this one app, and proved.
 
-  map    List the ways into this app and the dangerous calls they may reach
-  check  Prove the detectors of this app against their own cases
+  map     List the ways into this app and the dangerous calls they may reach
+  check   Prove the detectors of this app against their own cases
+  report  Write a page about both that can be shared
 
 Run pengesa forge <command> --help for its options.
 `;
@@ -17,6 +19,7 @@ type Command = (argv: readonly string[], io: Io, cwd: string) => Promise<number>
 const COMMANDS: Readonly<Record<string, [Command, string]>> = {
   map: [forgeMap, MAP_HELP],
   check: [forgeCheck, CHECK_HELP],
+  report: [forgeReport, REPORT_HELP],
 };
 
 /** `pengesa forge`. */

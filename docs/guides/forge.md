@@ -191,6 +191,34 @@ proved, and the request is listed: read it before you turn the detector on.
 The files run as they are, on Node 22.18 or later. Node 22.15 to 22.17 needs
 `NODE_OPTIONS=--experimental-strip-types`. JavaScript files work on both.
 
+## Share what you did
+
+```sh
+npx pengesa forge report
+```
+
+It writes `.pengesa/forge/report.html` and `report.md`: how many ways in there
+are and what they may reach, how many a proved detector watches, the detectors
+with their proof, and what stays open. The page is one file. It loads nothing,
+runs no script, and reads well in light, in dark and on paper.
+
+It is made to be posted, so it holds counts and the names of your detectors, and
+no route, file, query, reason or value from a case. The name of the app is on
+it: `--name` puts another one. Read it once before you share it.
+
+`--details` is for your team. It names the ways in that nobody watches, with
+their code, which is a list for an attacker: do not publish that one.
+
+| In the page | |
+|---|---|
+| Watched by a proved detector | a detector in use, proved, whose `routes` name it |
+| A check of the caller is in sight | by its name, as in `forge map` |
+| Answered: needs no detector | recorded with `--none`, and not changed since |
+| Started by the app itself | a job: there is no caller to check |
+| No detector, check or answer yet | what stays open. A public page can rightly be here |
+
+`--out` names another folder. `--traffic` and `--config` are those of `forge check`.
+
 ## Be asked about what changes
 
 A new route is where a new hole is. Record the app as it is now, and commit the
