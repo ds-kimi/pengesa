@@ -53,8 +53,8 @@ test('the numbers of the articles are in the documents', () => {
     const chart = ['stopped', 'tokens'].map((name) => `${folder}/${name}.json`).filter(existsSync);
     const text = [`${folder}/index.mdx`, ...chart].map(read).join('\n');
     for (const [number] of text.matchAll(/\d+,\d{3}|\d+\.\d{2}(?= US| dollars)/g)) {
-      // Rounded, and the sum of 290, 619 and 277.
-      if (['43,000', '1,186'].includes(number)) continue;
+      // Rounded, and the sum of 363, 606 and 242.
+      if (['43,000', '1,211'].includes(number)) continue;
       assert.ok(
         documents.some((document) => document.includes(number)),
         `${slug}: ${number}`,

@@ -1,8 +1,9 @@
 # `input.untracked`: a request too large to be compared in full
 
-A request carried more than pengesa keeps: a body over 1 MB, or more than 1,000 values from
-one place. Then the app made a dangerous call, such as a query. What was kept was compared
-with the call, and nothing matched. The rest was not compared.
+A request carried more than pengesa keeps: a body over 1 MB, or more than 1,000 values in it,
+for example. Then the app made a dangerous call, such as a query. What was kept was compared
+with the call, and nothing matched. The rest was not compared. The event names the limit that
+was met.
 
 So the event does not say that something bad was in the request. It says that nobody looked
 at a part of it.
@@ -21,7 +22,8 @@ at a part of it.
    app.use('/api/login', express.json({ limit: '10kb' }));
    ```
 
-2. Where large bodies are normal, let pengesa read more of them. It costs memory and time.
+2. Where large bodies are normal, let pengesa read more of them. It costs memory and time. This
+   raises the size only: the number of values is a fixed limit.
 
 ## Change what the rule does
 

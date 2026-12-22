@@ -10,10 +10,10 @@ export const measures: Measure[] = [
   {
     question: 'Does it see the injections that the databases see?',
     answer:
-      'Tried with 911,085 cases on Postgres 17, 867,680 on MySQL 8.4 and 694,128 on SQLite, each judged by the engine itself. It missed no value that became more than one token. It does not look at values that stay one token.',
+      'Tried with 954,448 cases on Postgres 17, 867,740 on MySQL 8.4 and 694,080 on SQLite, each judged by the engine itself. It missed no value that became more than one token. It does not look at values that stay one token.',
     source: 'docs/benchmarks.md',
     proof: [
-      '| Cases | 911,085 | 867,680 | 694,128 |',
+      '| Cases | 954,448 | 867,740 | 694,080 |',
       '(**a bypass**) | **0** | **0** | **0** |',
       '| Engine: changed. Check: silent, one token | 535 | 326 | 370 |',
     ],
@@ -21,13 +21,13 @@ export const measures: Measure[] = [
   {
     question: 'Does it block normal use?',
     answer:
-      'Three open source apps ran in block mode: hackathon-starter (290 requests), Umami (619) and Payload (277). None was blocked, after one mistake was found and fixed. All three send their values as parameters.',
+      'Three open source apps ran in block mode: hackathon-starter (363 requests), Umami (606) and Payload (242). None was blocked, after one mistake was found and fixed. All three send their values as parameters.',
     source: 'docs/benchmarks.md',
     proof: [
-      '| 290 | 1,414 MongoDB, 3,658 `fs`, 13 connections | **0** |',
-      '| 619 | 4,584 queries, 1,284 `fs` | **0** |',
-      '| 277 | 3,476 queries, 552 `fs`, 1 command | **0** |',
-      'The first pass was not clean',
+      '| 363 | 1,711 MongoDB, 331 `fs`, 33 connections, 10 compiled functions | **0** |',
+      '| 606 | 5,047 queries, 1,320 `fs`, 3 connections, 469 compiled functions and scripts | **0** |',
+      '| 242 | 2,996 queries, 571 `fs`, 7 connections, 1 command | **0** |',
+      'The first pass, on 2026-12-19, was not clean.',
       'the three applications parameterise their queries',
     ],
   },
@@ -53,9 +53,9 @@ export const measures: Measure[] = [
   },
   {
     question: 'Does it slow the app down?',
-    answer: '0.031 ms for a GET request with a query, a cookie and a referer, on an Apple M5.',
+    answer: '0.024 ms for a GET request with a query, a cookie and a referer, on an Apple M5.',
     source: 'docs/benchmarks.md',
-    proof: ['| GET with a query, a cookie and a referer | 0.031 ms |', 'Apple M5'],
+    proof: ['| GET with a query, a cookie and a referer | 0.024 ms |', 'Apple M5'],
   },
 ];
 

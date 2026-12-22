@@ -3,8 +3,8 @@
   "counts": "Cases",
   "source": { "name": "docs/benchmarks.md", "url": "/docs/benchmarks" },
   "rows": [
-    { "name": "Postgres 17", "value": 911085 },
-    { "name": "MySQL 8.4", "value": 867680 },
-    { "name": "SQLite", "value": 694128 }
+    { "name": "Postgres 17", "value": 954448 },
+    { "name": "MySQL 8.4", "value": 867740 },
+    { "name": "SQLite", "value": 694080 }
   ]
 }
