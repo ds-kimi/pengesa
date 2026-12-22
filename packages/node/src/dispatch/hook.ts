@@ -2,7 +2,8 @@ import http from 'node:http';
 import http2, { type ServerHttp2Stream } from 'node:http2';
 import https from 'node:https';
 import { markHook, markSeen } from '../runtime/hooks.ts';
-import { handleHandshake, handleRequest } from './handle.ts';
+import { handleRequest } from './handle.ts';
+import { handleHandshake } from './layer/handshake.ts';
 import { handleStream } from './stream.ts';
 
 const PATCHED: unique symbol = Symbol.for('pengesa.patched') as never;

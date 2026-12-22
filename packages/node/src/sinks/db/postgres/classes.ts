@@ -1,22 +1,20 @@
 import { dirname, join } from 'node:path';
 import { markHook } from '../../../runtime/hooks.ts';
-import { templateValues } from '../../../tenant/values.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
-import { addHook, checkSqlOn, type Proto, patchMethod } from '../classes.ts';
+import { keepCallback } from '../callbacks.ts';
+import { addHook, type Proto, patchMethod } from '../classes.ts';
 import { loadFile, resolveDriver } from '../resolve.ts';
-import { queryText } from './text.ts';
+import { checkQuery } from './check.ts';
 
 const HOOK = 'postgres';
 const GUARD = 'guard:postgres';
 
-// The backslash setting of the server is not read from this driver, so a
-// query that holds a backslash is read both ways.
-const postgresOptions = { dialect: 'postgres' } as const;
-
 interface Query {
   executed?: boolean;
-  args?: unknown;
+  strings?: unknown;
   reject?: (error: Error) => void;
+  forEachFn?: unknown;
+  cursorFn?: unknown;
 }
 
 /**
@@ -28,10 +26,10 @@ interface Query {
 function wrapHandle(original: AnyMethod): AnyMethod {
   return standIn(function handle(this: Query, ...args: unknown[]) {
     if (this.executed || typeof this.reject !== 'function') return original.apply(this, args);
-    const text = queryText(this);
-    const values = templateValues(this.args);
-    const blocked =
-      text === undefined ? undefined : checkSqlOn(this, text, postgresOptions, values);
+    const blocked = checkQuery(this);
+    // Called for each batch of rows, while the driver reads its socket.
+    if (this.forEachFn) this.forEachFn = keepCallback(this.forEachFn);
+    if (this.cursorFn) this.cursorFn = keepCallback(this.cursorFn);
     if (!blocked) return original.apply(this, args);
     this.executed = true;
     this.reject(blocked);

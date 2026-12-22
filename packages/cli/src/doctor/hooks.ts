@@ -80,7 +80,7 @@ export function detectorLines(snapshot: StatusSnapshot): Line[] {
   if (off.length)
     lines.push({
       level: 'warn',
-      text: `switched off after failing 20 times in a row, until the app restarts: ${off.join(', ')}. The app's log has the error.`,
+      text: `switched off after failing 20 times in a row without ever working, and tried again once a minute: ${off.join(', ')}. The app's log has the error.`,
     });
   return lines;
 }

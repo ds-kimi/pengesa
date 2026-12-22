@@ -28,6 +28,9 @@ const routes: Record<string, Handler> = {
   '/query': rows((v) => sql.query(unsafe(v))),
   '/guarded': rows((v) => guarded.query(unsafe(v))),
   '/raw': rows((v) => sql`SELECT name FROM users WHERE ${sql.unsafe(`name = '${v}'`)}`),
+  '/transaction': rows((v) => guarded.transaction([sql.query('SELECT 1'), sql.query(unsafe(v))])),
+  '/transaction-fn': rows((v) => guarded.transaction((tx) => [tx.query(unsafe(v))])),
+  '/transaction-bound': rows((v) => guarded.transaction((tx) => [tx.query(BOUND, [v])])),
   '/then': rows((v) => sql.query(unsafe(v)).then((r) => r)),
   '/pool': rows((v) => pool.query(unsafe(v))),
   '/bound': rows((v) => sql.query(BOUND, [v])),
@@ -37,7 +40,9 @@ const routes: Record<string, Handler> = {
 beforeAll(async () => {
   neonConfig.fetchFunction = async (_url: string, init: { body: string }) => {
     sent.push(init.body);
-    const body = { command: 'SELECT', fields: [], rows: [], rowCount: 0 };
+    const one = { command: 'SELECT', fields: [], rows: [], rowCount: 0 };
+    const { queries } = JSON.parse(init.body) as { queries?: unknown[] };
+    const body = queries ? { results: queries.map(() => one) } : one;
     return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
   };
   app = await startApp({ mode: 'block', rules: { 'sqli.sink': 'block' } }, routes);
@@ -49,7 +54,7 @@ afterAll(async () => {
 });
 
 describe('@neondatabase/serverless', () => {
-  it.each(['/query', '/guarded', '/raw', '/then', '/pool'])(
+  it.each(['/query', '/guarded', '/raw', '/then', '/pool', '/transaction', '/transaction-fn'])(
     'blocks an injection through %s before anything is sent',
     async (path) => {
       sent.length = 0;
@@ -58,11 +63,14 @@ describe('@neondatabase/serverless', () => {
     },
   );
 
-  it.each(['/bound', '/template'])('sends the same input as a parameter in %s', async (path) => {
-    sent.length = 0;
-    await expectAllowed(app, path, [ATTACK, ...AWKWARD]);
-    expect(sent).toHaveLength(AWKWARD.length + 1);
-  });
+  it.each(['/bound', '/template', '/transaction-bound'])(
+    'sends the same input as a parameter in %s',
+    async (path) => {
+      sent.length = 0;
+      await expectAllowed(app, path, [ATTACK, ...AWKWARD]);
+      expect(sent).toHaveLength(AWKWARD.length + 1);
+    },
+  );
 
   it('reports both hooks as active, with no internal error', () => {
     const byName = Object.fromEntries(hookReport().hooks.map((h) => [h.name, h.status]));

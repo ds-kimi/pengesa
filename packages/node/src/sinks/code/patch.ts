@@ -13,18 +13,25 @@ const VM_METHODS = [
 
 const EVAL = 'eval';
 
-const strings = (list: unknown[]): list is string[] => list.every((x) => typeof x === 'string');
-
-/** `Function(a, b, body)`: the parameters and the body are compiled as one function. */
+/**
+ * `Function(a, b, body)`: the parameters and the body are compiled as one
+ * function, each turned into text first. A list of names is one parameter
+ * text (`Function(['a', 'b'], body)`, as lodash's templates write it).
+ */
 const functionSource: Source = (args) => {
-  if (!args.length || !strings(args)) return undefined;
-  return `function anonymous(${args.slice(0, -1).join(',')}\n) {\n${args.at(-1)}\n}`;
+  if (!args.length) return undefined;
+  const texts = args.map(String);
+  return `function anonymous(${texts.slice(0, -1).join(',')}\n) {\n${texts.at(-1)}\n}`;
 };
+
+/** `async () => {}` and the two kinds of generator each have a constructor that is no global. */
+const KINDS = [async () => {}, function* () {}, async function* () {}];
 
 /** `vm` takes the code first; `compileFunction` takes parameter names second. */
 const vmSource: Source = ([code, params]) => {
-  if (typeof code !== 'string') return undefined;
-  return Array.isArray(params) && strings(params) ? `${params.join(',')}\n${code}` : code;
+  // `vm.Script` compiles a `Buffer` too, read as text.
+  if (code === undefined || code === null) return undefined;
+  return Array.isArray(params) ? `${params.join(',')}\n${code}` : String(code);
 };
 
 /**
@@ -40,6 +47,12 @@ export function hookCode(): void {
       writable: true,
       configurable: true,
     });
+  }
+  for (const kind of KINDS) {
+    const proto = Object.getPrototypeOf(kind) as { constructor: object };
+    if (isPatched(proto.constructor)) continue;
+    const value = guard(proto.constructor, 'Function', functionSource);
+    Object.defineProperty(proto, 'constructor', { value, configurable: true });
   }
   markHook('Function', 'installed');
   const target = vm as unknown as Record<string, object>;

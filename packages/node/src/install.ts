@@ -7,8 +7,10 @@ import {
   type EngineOptions,
   type PengesaConfig,
   parseIp,
+  safely,
   stdoutSink,
 } from '@pengesa/core';
+import { keepGiven, warnDifferent } from './again.ts';
 import { quietSinks } from './detectors/quiet.ts';
 import { hookDispatch } from './dispatch/hook.ts';
 import { hookReport } from './runtime/hooks.ts';
@@ -84,7 +86,8 @@ function installHooks(runtime: Runtime, options: InstallOptions): void {
 }
 
 function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime {
-  const { now = Date.now, onError = (error) => console.error('[pengesa]', error) } = options;
+  const { now = Date.now } = options;
+  const onError = safely(options.onError ?? ((error) => console.error('[pengesa]', error)));
   const given = options.sinks ?? [stdoutSink()];
   const sinks = options.detectors?.length ? quietSinks(given) : given;
   // The hooks run the detectors: at dispatch the engine has no body for them.
@@ -129,15 +132,16 @@ export function startupLine(runtime: Runtime): string {
 /**
  * Installs pengesa in this Node process: the request layer in front of
  * every HTTP server and the hooks on the sinks. Call it once at startup. A
- * second call, also from a second bundled copy, returns the first
- * installation. With mode `off` nothing is hooked at all. Throws only for
- * an invalid configuration.
+ * second call, also from a second bundled copy, returns the first installation
+ * and reports what it wanted otherwise. Mode `off` hooks nothing. Throws only
+ * for an invalid configuration.
  */
 export function install(config: PengesaConfig = {}, options: InstallOptions = {}): Runtime {
   const existing = getRuntime();
-  if (existing) return existing;
+  if (existing) return warnDifferent(existing, config, options);
   const runtime = createRuntime(config, options);
   setRuntime(runtime);
+  keepGiven(config);
   if (runtime.config.mode !== 'off') installHooks(runtime, options);
   keepStatus(runtime, config, options);
   const log = options.log ?? ((line: string) => console.log(line));

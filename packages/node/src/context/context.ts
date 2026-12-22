@@ -3,8 +3,9 @@ import type { Candidate, Finding, NormalizedRequest, RequestLike, UserValue } fr
 import type { Detected } from '../detectors/state.ts';
 import type { Calls } from '../runtime/routes/calls.ts';
 import { contextStore } from '../runtime/runtime.ts';
+import type { Passed } from '../sinks/memory/passed.ts';
 
-/** The part of the request body captured so far. */
+/** The request body captured so far. */
 export interface CapturedBody {
   chunks: Buffer[];
   bytes: number;
@@ -22,6 +23,8 @@ export interface RequestPart {
   values: readonly UserValue[];
   candidates: readonly Candidate[];
   incomplete: boolean;
+  /** True when the body is in an encoding that could not be read. */
+  unread: boolean;
 }
 
 /** The tenant check of one query, with what it answered. */
@@ -44,9 +47,11 @@ export interface RequestContext {
   readonly incoming?: IncomingMessage;
   /** Where this server received the request; absent outside HTTP dispatch. */
   readonly local?: { address: string | undefined; port: number | undefined };
+  /** True once it is over; without it, `res` says so. */
+  readonly ended?: () => boolean;
   /** Set for a context started by `guardJob()`: its name, and no HTTP request. */
   readonly job?: string;
-  /** For a job started while a request was answered: that request's values. */
+  /** For a job started by a request or a job still going on: the values of that one. */
   readonly inherited?: readonly UserValue[];
   /** The WebSocket messages completed by the read whose listeners run in this context. */
   readonly messages?: readonly string[];
@@ -87,6 +92,8 @@ export interface RequestContext {
      * one connection is reported once, and a retry is refused again.
      */
     checked: Map<string, Error | undefined>;
+    /** Connections no value known so far had a say in. */
+    passed?: Passed;
     /** Hosts that a response from a host the request named redirected to. */
     redirects: Candidate[];
     /** Addresses that a name the request chose was resolved to by the application. */
@@ -108,18 +115,17 @@ export interface RequestContext {
   /** The queries and hosts of this request, for the same inventory. */
   calls?: Calls;
   /**
-   * File paths already checked, with the error when one was refused: one
+   * File paths the request decided, with the error when one was refused: one
    * open goes through several hooked functions, and a retry is refused again.
    */
   pathsChecked?: Map<string, Error | undefined>;
+  /** File paths no value known so far had a say in. */
+  pathsPassed?: Passed;
   /** What the application's detectors did for this request. */
   detected?: Detected;
 }
 
-/**
- * Starts a context for a request received by a Node HTTP server. There is
- * no `res` for a request that asks for another protocol (`upgrade`).
- */
+/** The context of a request a Node HTTP server received; no `res` when it asks for an `upgrade`. */
 export function createContext(req: IncomingMessage, res?: ServerResponse): RequestContext {
   const head: RequestLike = {
     method: req.method ?? 'GET',

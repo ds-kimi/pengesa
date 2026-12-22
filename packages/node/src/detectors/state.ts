@@ -6,6 +6,8 @@ import { state } from '../runtime/runtime.ts';
 export interface Detected {
   /** True until the body has arrived: `request` detectors wait for it. */
   waiting: boolean;
+  /** To call when the handler begins to answer; true when it was answered in its place. */
+  beforeAnswer?: () => boolean;
   /** True once the `request` detectors ran, which they do once. */
   done: boolean;
   /** Why a `request` detector refused this request. */

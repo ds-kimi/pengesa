@@ -1,6 +1,6 @@
 import type { ServerResponse } from 'node:http';
 import type { ServerHttp2Stream } from 'node:http2';
-import { blockedResponse, type RateLimitRetry } from '@pengesa/core';
+import { type BlockedResponse, blockedResponse, type RateLimitRetry } from '@pengesa/core';
 
 /** What decided a block: its rule, and a rate limit's retry. */
 export interface BlockCause {
@@ -10,7 +10,10 @@ export interface BlockCause {
 
 import type { RequestContext } from '../context/context.ts';
 import { getRuntime } from '../runtime/runtime.ts';
-import { makeInert } from './inert.ts';
+import { makeInert, makeStreamInert } from './inert.ts';
+
+const HOP =
+  /^(?:connection|keep-alive|proxy-connection|transfer-encoding|upgrade|http2-settings)$/i;
 
 function headerOf(context: RequestContext, name: string): string | undefined {
   const value = (context.head.headers as Record<string, string | string[] | undefined>)?.[name];
@@ -18,7 +21,10 @@ function headerOf(context: RequestContext, name: string): string | undefined {
 }
 
 /** What a blocked request is answered with: the default page or `blockResponse`. */
-function answerFor(context: RequestContext, { ruleId, retry }: BlockCause = { ruleId: undefined }) {
+export function answerFor(
+  context: RequestContext,
+  { ruleId, retry }: BlockCause = { ruleId: undefined },
+): BlockedResponse {
   const path = (context.head.url.split('?')[0] ?? '/').replace(/^[a-z]+:\/\/[^/]*/i, '') || '/';
   return blockedResponse(
     { path, headers: { get: (name) => headerOf(context, name) }, ruleId, retry },
@@ -49,7 +55,7 @@ export function respondBlocked(context: RequestContext, cause?: BlockCause): boo
 }
 
 /**
- * The same answer on an HTTP/2 stream that no handler has seen yet. False
+ * The same answer on an HTTP/2 stream. False
  * when the stream already answered or closed.
  */
 export function respondStreamBlocked(
@@ -59,12 +65,16 @@ export function respondStreamBlocked(
 ): boolean {
   if (stream.headersSent || stream.destroyed || stream.closed) return false;
   const answer = answerFor(context, cause);
+  // HTTP/2 has no such headers, and Node throws on them.
+  const own = Object.entries(answer.headers ?? {}).filter(([name]) => !HOP.test(name));
+  context.refused = true;
   stream.respond({
-    ...answer.headers,
+    ...Object.fromEntries(own),
     ':status': answer.status,
     'content-type': answer.contentType,
     'cache-control': 'no-store',
   });
   stream.end(answer.body);
+  makeStreamInert(stream);
   return true;
 }

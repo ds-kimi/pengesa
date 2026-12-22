@@ -439,3 +439,35 @@ And of the engine, its lists and its limits:
 | the same file | the rate-limit store down: the deny list and every request rule were off with it. A store that took over 20 ms to answer used up the time of the rules | Fixed |
 | `packages/node/test/restrict-only.test.ts` | `install({ restrict })` with no rules and no limits never looked at a request | Fixed |
 | `packages/core/test/engine-holds.test.ts` | an attack wave from many addresses of one IPv6 network | Fixed: counted by /64, as rate limits are |
+
+And of the database drivers, function by function, against Postgres 17 and MySQL 8.4 where a server is named:
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/node/test/e2e/driver-callbacks.e2e.ts`, `packages/node/test/hardening/callbacks.test.ts` | anything done in the callback or a query event of `pg`, `mysql2`, `mysql` or `sqlite3`, and in `forEach` of postgres.js: the driver calls back from its socket, with no request around or with another one | Fixed: callbacks are tied to the request that made the call |
+| `packages/node/test/hardening/driver-ways.test.ts` | `sql.batch([...])` of postgres.js 4; a list of fragments in version 3 | Fixed |
+| the same file | `mysql.raw(value)` among the values of a query, in `mysql` and `mysql2` | Fixed |
+| the same file | MongoDB: `arrayFilters`, `find().filter()`, `aggregate().match()`, `initializeOrderedBulkOp().find()`, `db.command()`, `db.aggregate()`, `client.bulkWrite()` | Fixed |
+| `packages/node/test/hardening/pg-ways.test.ts` | the text of a `pg-query-stream`, which it keeps in its cursor; the client of `pg.native` | Fixed |
+| `packages/node/test/neon.test.ts` | `sql.transaction([...])` of `neon()` | Fixed with `guard()`; open for the automatic hook, in [`limits.md`](limits.md) |
+
+And of the hooks on files, connections and compiled code:
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/late-body.test.ts` | a client that sends its body late: once the application had called its own service, or read its own file, a body naming the same address or file was not compared with it | Fixed: what was found clean is forgotten when more of the request arrives |
+| `packages/node/test/hardening/hook-ways.test.ts` | `Function(['a', 'b'], body)`, the constructors of async and generator functions, `new vm.Script(buffer)` | Fixed |
+| the same file | a name resolved with `new dns.Resolver()`; `socket.connect('0x50', host)` | Fixed |
+| `path-x-028`, `path-x-029` | `/file?name=.env`: a plain name of a file that holds secrets | Fixed for the names in [`limits.md`](limits.md) |
+| `packages/node/test/hardening/undici-redirect.test.ts` | a redirect followed by undici's `redirect` interceptor on a connection another request opened | Fixed |
+
+And of the life of a request:
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/request-life.test.ts` | a `request` detector set to block, on a route that does not read a body: `Content-Length: 5` on the `GET` made it report only | Fixed: it runs when the handler begins to answer |
+| the same file | twenty requests that make a detector throw, which switched it off for everybody until the restart | Fixed: one that worked before stays on |
+| the same file | a client that leaves before it sent its body, so that a detector never ran | Fixed: reported |
+| `packages/node/test/hardening/other-protocols.test.ts` | a WebSocket handshake past `deny.ips`, `restrict`, rate limits and the rules of the request layer | Fixed: refused on its socket |
+| the same file | failed logins over HTTP/2, not counted by `count: 'failures'` | Fixed |
+| the same file | a value of a WebSocket message, a raw HTTP/2 stream or an outer job, used in a `guardJob()` started there | Fixed |

@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { callValues } from '../../../tenant/values.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
 import { checkSqlOn } from '../classes.ts';
+import { filledText, sendKept } from './filled.ts';
 
 /** The SQL of the first argument: a string, `{ sql }` or a query command. */
 function textOf(first: unknown): string | undefined {
@@ -56,10 +57,13 @@ function refuse(error: Error, args: unknown[]): unknown {
 export function wrapSend(original: AnyMethod, method: string): AnyMethod {
   return standIn(function send(this: unknown, ...args: unknown[]) {
     const text = textOf(args[0]);
-    if (text === undefined) return original.apply(this, args);
-    const options = { dialect: 'mysql', backslashEscapes: backslashEscapes(this) } as const;
+    if (text === undefined) return sendKept(original, method, this, args);
     const values = method === 'prepare' ? undefined : callValues(args);
+    // Only `query` fills the values in here; `execute` sends them apart.
+    const named = (args[0] as { namedPlaceholders?: unknown }).namedPlaceholders;
+    const sent = method === 'query' ? filledText(this, text, values, named) : undefined;
+    const options = { dialect: 'mysql', backslashEscapes: backslashEscapes(this), sent } as const;
     const blocked = checkSqlOn(this, text, options, values);
-    return blocked ? refuse(blocked, args) : original.apply(this, args);
+    return blocked ? refuse(blocked, args) : sendKept(original, method, this, args);
   }, original);
 }
