@@ -3,12 +3,19 @@ import type { Tok } from './tokens.ts';
 const CLOSES: Readonly<Record<string, string>> = { ')': '(', ']': '[', '}': '{' };
 const OPENS = new Set(['(', '[', '{', '${']);
 
+const isBracket = ({ k, v }: Tok) =>
+  k === 'p' && (OPENS.has(v) || v === '`' || Object.hasOwn(CLOSES, v));
+
 /**
  * Matches every bracket with its partner. A closing bracket that has none
  * closes nothing, and an open one left behind is dropped, so one line that
  * was misread costs that line and not the rest of the file.
  */
-export function link(toks: readonly Tok[]): { match: Int32Array; parent: Int32Array } {
+export function link(toks: readonly Tok[]): {
+  match: Int32Array;
+  parent: Int32Array;
+  unbalanced: boolean;
+} {
   const match = new Int32Array(toks.length).fill(-1);
   const parent = new Int32Array(toks.length).fill(-1);
   const open: number[] = [];
@@ -32,5 +39,5 @@ export function link(toks: readonly Tok[]): { match: Int32Array; parent: Int32Ar
       if (at >= 0) close(i, at);
     }
   });
-  return { match, parent };
+  return { match, parent, unbalanced: toks.some((tok, i) => match[i] === -1 && isBracket(tok)) };
 }

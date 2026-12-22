@@ -6,7 +6,7 @@ import { addExportedValues } from './exported.ts';
 import { aliasesOf } from './find/aliases.ts';
 import type { Locator } from './find/locate.ts';
 import { type Package, packageOf, packagesOf } from './find/packages.ts';
-import { findFiles, readText } from './find/walk.ts';
+import { findFiles, readText } from './find/walk/walk.ts';
 import { type Links, linksOf } from './imports.ts';
 
 /** One file of the app, read. */
@@ -28,6 +28,8 @@ export interface App {
   packages: Package[];
   locator: Locator;
   tooLarge: string[];
+  nextRoots: string[];
+  skipped: string[];
   stopped: boolean;
 }
 
@@ -36,8 +38,11 @@ export function readModule(path: string, text: string): Module {
   const decls = declarationsOf(source);
   const links = linksOf(source);
   addExportedValues(source, decls, links);
-  const [first] = source.toks;
-  const directive = first?.k === 's' ? { directive: first.v } : {};
+  const isText = source.toks.findIndex(({ k, v }) => k !== 's' && v !== ';');
+  const said = source.toks
+    .slice(0, Math.max(0, isText))
+    .find(({ v }) => /^use (client|server)$/.test(v));
+  const directive = said ? { directive: said.v } : {};
   const all = [...decls.values()].flat();
   const opened = new Set(all.flatMap(({ member, init }) => (member && init ? [init] : [])));
   return { source, decls, chains: chainsOf(source), opened, ...links, ...directive };
@@ -45,7 +50,7 @@ export function readModule(path: string, text: string): Module {
 
 /** Reads every source file under `root`. */
 export function loadApp(root: string): App {
-  const { files, manifests, tooLarge, stopped } = findFiles(root);
+  const { files, manifests, ...rest } = findFiles(root);
   const packages = packagesOf(root, manifests);
   const aliases = aliasesOf(
     root,
@@ -57,7 +62,7 @@ export function loadApp(root: string): App {
     modules.set(path, { ...readModule(path, readText(root, path)), ...(own && { package: own }) });
   }
   const locator = { files: new Set(files), packages, aliases };
-  return { root, modules, packages, locator, tooLarge, stopped };
+  return { root, modules, packages, locator, ...rest };
 }
 
 /** The chains that start inside `span`, found without going through the whole file. */

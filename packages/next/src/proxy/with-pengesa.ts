@@ -4,8 +4,9 @@ import {
   type EngineOptions,
   type PengesaConfig,
 } from '@pengesa/core';
-import { blockedFetchResponse, requestLikeOf } from '@pengesa/fetch';
+import { blockedFetchResponse } from '@pengesa/fetch';
 import { rulesFor, type Versions } from '@pengesa/rules';
+import { inspectorOf } from './inspector.ts';
 
 export interface ProxyOptions extends Omit<EngineOptions, 'env' | 'now'> {
   /**
@@ -43,14 +44,10 @@ export function createWithPengesa(inspected: () => boolean): WithPengesa {
   return (handler, config = {}, options = {}) => {
     const rules = options.rules ?? rulesFor(options.versions);
     const engine = createEngine(config, { ...options, rules });
-    const max = engine.config.maxBodyBytes;
+    const inspect = inspectorOf(engine, options);
     return async (request, ...rest) => {
       if (!inspected()) {
-        // A failing `clientIp` or an unreadable body lets the request through.
-        const decision = await Promise.resolve()
-          .then(() => requestLikeOf(request, max, options.clientIp?.(request)))
-          .then((like) => engine.inspect(like))
-          .catch(() => undefined);
+        const decision = await inspect(request);
         if (decision?.action === 'block')
           return blockedFetchResponse(
             request,

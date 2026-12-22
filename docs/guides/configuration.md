@@ -138,7 +138,8 @@ response status must be seen. In `pengesa/fetch`, `withPengesa` and on
 Edge such a limit stops the app at start-up with a config error. The
 Next guards take `rateLimit: { count: 'failures' }` too: there a failure
 is a response of 400 or more other than 429, or a thrown error, a refused
-`auth` included.
+`auth` included. A call that ends in `redirect()` is not a failure: return an
+error from a sign-in that fails, a redirect back to the form is not counted.
 
 ## Outbound allow list
 

@@ -152,6 +152,21 @@ export const GET = async () => Response.json(await query('SELECT name FROM produ
     expect(await changed(root)).toMatchObject([{ what: ['given something else: query()'] }]);
   });
 
+  it.each([
+    ['a constant', "export const FIND = 'SELECT name FROM products';", 'FIND'],
+    ['a member', "export const Q = { other: 'x', find: `SELECT name FROM products` };", 'Q.find'],
+  ])('sees a query text that is %s of another file', async (_, text, name) => {
+    const route = `import { pool } from '../../../../lib/db';
+import { ${name.split('.')[0]} } from '../../../../lib/texts';
+export const GET = async () => Response.json(await pool.query(${name}));
+`;
+    const root = await locked({ 'lib/texts.ts': text, [ROUTE]: route });
+    edit(root, 'lib/texts.ts', text.replace("'x'", "'y'"));
+    expect(await changed(root)).toEqual([]);
+    edit(root, 'lib/texts.ts', text.replace('SELECT name', 'SELECT price'));
+    expect(await changed(root)).toMatchObject([{ what: ['given something else: sql pool.query'] }]);
+  });
+
   it('does not take every edit of a handler for a change of what wraps it', async () => {
     const lib = `import { pool } from './db';
 export const signedIn = (run: () => unknown) => async () => {
@@ -252,6 +267,11 @@ describe('forge check --changed', () => {
       { id: 'GET /api/invoices/:id', answered: true, detectors: ['app.invoice-owner'] },
     ]);
     expect(found).toMatchObject({ code: 0, verdicts: { 'app.invoice-owner': 'proved' } });
+
+    // A new base does not call a watched route unanswered.
+    const lock = readFileSync(join(root, LOCK), 'utf8');
+    expect((await cli(root, 'forge', 'map', '--lock')).stdout).not.toContain('without an answer');
+    edit(root, LOCK, lock);
 
     // Deleting the detector opens the question again.
     rmSync(join(root, 'pengesa/detectors/invoice-owner.ts'));

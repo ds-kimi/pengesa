@@ -1,8 +1,9 @@
 import type { App, Module } from '../../modules/load.ts';
+import type { Node } from '../../reach/signature.ts';
 import { joinPath, nodeAt, type Way } from '../way.ts';
+import { keyIn, readBase } from './bases.ts';
 import { type Guard, handedOver, type Mount, placedBy } from './mounts.ts';
-import { routerKey } from './router.ts';
-import { type OwnRoute, routesIn, textsOf } from './routes.ts';
+import { type OwnRoute, routesIn } from './routes/routes.ts';
 
 interface Placed extends OwnRoute {
   module: Module;
@@ -14,8 +15,9 @@ interface Tree {
   routes: Placed[];
   mounts: Mount[];
   guards: Guard[];
-  /** Hono's `basePath('/api')`, by router. */
+  /** Hono's `basePath('/api')` and Koa's `prefix`, by router. */
   bases: Map<string, string>;
+  middleware: Node[];
 }
 
 const FRAMEWORKS =
@@ -25,21 +27,21 @@ const MAX_PLACES = 10;
 
 /** Everything the app puts on its routers, file by file. */
 function readTree(app: App): Tree {
-  const tree: Tree = { routes: [], mounts: [], guards: [], bases: new Map() };
+  const tree: Tree = { routes: [], mounts: [], guards: [], bases: new Map(), middleware: [] };
+  // Asked of the whole repository: a workspace may declare its framework at the
+  // root, and a `package.json` with only a `type` may sit next to the code.
+  if (!app.packages.some(({ uses }) => Object.keys(uses).some((name) => FRAMEWORKS.test(name))))
+    return tree;
   for (const module of app.modules.values()) {
-    if (!Object.keys(module.package?.uses ?? {}).some((name) => FRAMEWORKS.test(name))) continue;
     if (module.directive === 'use client') continue;
     for (const chain of module.chains) {
-      const { mounts, guards } = placedBy(app, module, chain);
+      const { mounts, guards, middleware } = placedBy(app, module, chain);
       tree.mounts.push(...mounts, ...handedOver(app, module, chain));
       tree.guards.push(...guards);
-      const base = chain.steps.find(({ name }) => name === 'basePath');
-      const text =
-        base && textsOf(module, { from: (base.call ?? 0) + 1, to: (base.call ?? 0) + 1 })[0];
-      const based = text && routerKey(app, module, chain);
-      if (based) tree.bases.set(based, text);
+      tree.middleware.push(...middleware.map((span) => nodeAt(module, 'middleware', span)));
+      readBase(app, module, chain, tree);
       const own = routesIn(module, chain);
-      const router = own.length ? routerKey(app, module, chain) : undefined;
+      const router = own.length ? keyIn(app, module, chain) : undefined;
       if (router)
         for (const route of own) tree.routes.push({ ...route, module, router, at: chain.at });
     }
@@ -87,19 +89,27 @@ function placesOf(
 }
 
 /** The routes of Express, Fastify, Hono and Koa routers, with the prefixes they are mounted under. */
-export function httpWays(app: App): Way[] {
+export function httpWays(app: App): { ways: Way[]; middleware: Node[] } {
   const tree = readTree(app);
   const found: Way[] = [];
-  for (const { module, router, at, methods, paths, line, code } of tree.routes) {
+  for (const { module, router, at, methods, paths, line, code, checks } of tree.routes) {
     const { path: file } = module.source;
     const starts = [nodeAt(module, 'handler', code)];
     for (const own of paths) {
-      for (const { path, before } of placesOf(tree, router, { file, at, path: joinPath(own) })) {
+      for (const { path, before: above } of placesOf(tree, router, {
+        file,
+        at,
+        path: joinPath(own),
+      })) {
+        const before = [...above, ...checks];
         const base = { kind: 'route' as const, path, file, line, starts, before };
         for (const method of methods.length ? methods : ['ANY'])
           found.push({ ...base, method: method.toUpperCase() });
       }
     }
   }
-  return found;
+  // `use('/x', r.routes(), r.allowedMethods())` places one router twice.
+  const idOf = ({ method, path, file, line }: Way) => `${method} ${path} ${file}:${line}`;
+  const ways = [...new Map(found.map((way) => [idOf(way), way])).values()];
+  return { ways, middleware: tree.middleware };
 }

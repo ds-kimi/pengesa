@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { createEngine, normalizeRequest, pathReadings } from '../src/index.ts';
+
+// Addresses under which a framework answers with another page than the path says.
+
+const readings = (url: string) =>
+  pathReadings(normalizeRequest({ method: 'GET', url, headers: {} }).rawPath);
+
+describe('the readings of a path', () => {
+  it.each([
+    ['/_next/data/b1/admin/x.json', '/admin/x'],
+    ['/_next/data/b1/admin/x.json/', '/admin/x'],
+    ['/_next/data/b1//admin/x.json', '/admin/x'],
+    ['/_next/data/b1/%61dmin/x.json', '/admin/x'],
+    ['/base/_next/data/b1/admin.json', '/base/admin'],
+    ['/_next/data/b1/index.json', '/'],
+    ['/_next/data/b1/', '/'],
+  ])('%s is a page of Next.js', (url, page) => {
+    expect(readings(url)).toContain(page);
+  });
+
+  it.each(['/_next/data', '/_next/data/b1', '/_next/static/a.json', '/a.json'])(
+    '%s is only itself',
+    (url) => {
+      expect(readings(url)).toEqual([url]);
+    },
+  );
+
+  it.each(['http://h?/admin/x', 'http://h#/admin/x', 'http://h?a=1/admin/x?b=2'])(
+    '%s is `/` to Express and `/admin/x` to Fastify 4',
+    (url) => {
+      expect(readings(url)).toEqual(['/', '/admin/x']);
+    },
+  );
+});
+
+it.each(['/_next/data/b1/admin/x.json', 'http://h?/admin/x'])(
+  'applies `restrict` to %s, and no `allow` of the page',
+  async (url) => {
+    const engine = createEngine(
+      {
+        mode: 'block',
+        restrict: [{ path: '/admin/**', ips: ['10.0.0.0/8'] }],
+        allow: [{ path: '/admin/**' }],
+      },
+      { sinks: [] },
+    );
+    const asked = (ip: string) =>
+      engine.inspect({ method: 'GET', url, headers: {}, platformIp: ip });
+    expect((await asked('192.0.2.1')).blockedBy?.ruleId).toBe('ip.restrict');
+    expect((await asked('10.0.0.1')).action).toBe('allow');
+  },
+);

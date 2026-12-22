@@ -1,5 +1,6 @@
 import { JOB_METHOD } from '../../events/event.ts';
-import { compilePathPattern, INNER_SLASH, literalPath, pathReadings } from '../../request/paths.ts';
+import { compilePathPattern } from '../../request/paths.ts';
+import { INNER_SLASH, literalPath, pathReadings } from '../../request/readings/readings.ts';
 import type { Detector } from '../types.ts';
 import { splitRoute } from '../validate.ts';
 

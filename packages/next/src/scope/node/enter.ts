@@ -1,8 +1,8 @@
 import type { RateLimitRetry, RequestLike } from '@pengesa/core';
 import type { RequestContext } from '@pengesa/node';
 import { detectRequest, type Runtime } from '@pengesa/node/internal';
-import { argsAsJson } from '../args.ts';
 import { actionHeaders } from '../headers.ts';
+import { argsAsJson } from '../values.ts';
 
 /** A context for a request that was not seen at dispatch (no `res` to answer on). */
 export function contextOf(like: RequestLike): RequestContext {

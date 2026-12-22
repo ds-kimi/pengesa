@@ -1,14 +1,15 @@
 import { blindSpots, frameworksOf } from './blind.ts';
 import { type App, loadApp } from './modules/load.ts';
-import { nextProxy } from './proxy.ts';
 import { reachOf } from './reach/reach.ts';
 import type { Known } from './reach/signature.ts';
 import type { ForgeMap, MapWay } from './types.ts';
 import { sharedFiles, unitsOf } from './units.ts';
+import { unlisted } from './unlisted.ts';
 import { actionWays } from './ways/actions.ts';
 import { httpWays } from './ways/http/http.ts';
 import { jobWays } from './ways/jobs.ts';
-import { nextWays } from './ways/next.ts';
+import { nextWays } from './ways/next/next.ts';
+import { nextProxy } from './ways/next/proxy.ts';
 import { nodeAt, type Way } from './ways/way.ts';
 
 const ORDER = ['route', 'action', 'page', 'job'];
@@ -45,13 +46,13 @@ function describe(app: App, way: Way, known: Known): Signed {
   return { way: described, signature };
 }
 
-function waysOf(app: App): Way[] {
+function waysOf(app: App, http: readonly Way[]): Way[] {
   const found = [...app.modules.values()].flatMap((module) => [
     ...nextWays(app, module),
     ...actionWays(module),
     ...jobWays(app, module),
   ]);
-  return [...found, ...httpWays(app)].sort(
+  return [...found, ...http].sort(
     (a, b) =>
       ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) ||
       a.path.localeCompare(b.path) ||
@@ -65,11 +66,12 @@ function waysOf(app: App): Way[] {
 export function buildSigned(root: string, name: string): { map: ForgeMap; signed: Signed[] } {
   const app = loadApp(root);
   const known: Known = new Map();
-  const signed = waysOf(app).map((way) => describe(app, way, known));
+  const http = httpWays(app);
+  const signed = waysOf(app, http.ways).map((way) => describe(app, way, known));
   const ways = signed.map(({ way }) => way);
   const modules = [...app.modules.values()];
   const proxies = modules.flatMap((module) => {
-    const proxy = nextProxy(module);
+    const proxy = nextProxy(app, module);
     if (!proxy) return [];
     const whole = nodeAt(module, 'proxy', { from: 0, to: module.source.toks.length - 1 });
     return [{ ...proxy, checks: reachOf(app, [whole], known).checks }];
@@ -84,7 +86,7 @@ export function buildSigned(root: string, name: string): { map: ForgeMap; signed
     proxies,
     shared,
     units: unitsOf(app, ways, shared),
-    blind: blindSpots(app, ways),
+    blind: [...unlisted(app, http.middleware, known), ...blindSpots(app, ways)],
   };
   return { map, signed };
 }
