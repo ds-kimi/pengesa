@@ -9,7 +9,7 @@ import {
   detectPathTraversal,
   detectShellInjection,
   detectSsrf,
-} from '../src/index.ts';
+} from '../packages/core/src/index.ts';
 
 // Random values from a fixed seed, judged by the program that reads them in
 // real life: the URL parser, `path.resolve`, a shell.
