@@ -53,6 +53,8 @@ export interface RequestContext {
   readonly job?: string;
   /** For a job started by a request or a job still going on: the values of that one. */
   readonly inherited?: readonly UserValue[];
+  /** For a WebSocket message: the context of its handshake, where the user of the socket is kept. */
+  readonly handshake?: RequestContext;
   /** The WebSocket messages completed by the read whose listeners run in this context. */
   readonly messages?: readonly string[];
   /**

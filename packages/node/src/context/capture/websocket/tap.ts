@@ -24,13 +24,18 @@ function messageContext(handshake: RequestContext, out: FrameOutput): RequestCon
     const text = binary ? sniffText(data) : data.toString('utf8');
     if (text) messages.push(text);
   }
-  const { head, local, incoming, ended } = handshake;
+  const { head, local, incoming, ended, user, tenant, userChecked, userDenied } = handshake;
   const body = { chunks: [], bytes: 0, truncated: out.incomplete };
   return {
     head,
     res: undefined,
     body,
     messages,
+    handshake,
+    ...(user && { user }),
+    ...(tenant !== undefined && { tenant }),
+    // Reported when the user was named: not once more for each message.
+    ...(userChecked !== undefined && { userChecked, userDenied }),
     ...(local && { local }),
     ...(incoming && { incoming }),
     ...(ended && { ended }),

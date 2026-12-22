@@ -3,10 +3,11 @@ import { currentContext, type RequestContext } from '../context/context.ts';
 import { respondBlocked } from '../dispatch/respond.ts';
 import { getRuntime, type Runtime } from '../runtime/runtime.ts';
 import { deniedUser } from './deny.ts';
+import { idText, keepIdentity, sayUnusable } from './identity.ts';
 
 /** The user an application names; only `id` is kept and reported. */
 export interface PengesaUser {
-  id: string | number;
+  id: string | number | bigint;
 }
 
 /** Counts the rate limits keyed by user; a block answers 429 on the response. */
@@ -32,11 +33,15 @@ async function countUser(runtime: Runtime, context: RequestContext, id: string):
 export function setUser(user: PengesaUser): Promise<void> {
   const runtime = getRuntime();
   const context = currentContext();
-  const id = user?.id;
   if (!runtime || !context || runtime.config.mode === 'off') return Promise.resolve();
-  if ((typeof id !== 'string' && typeof id !== 'number') || id === '') return Promise.resolve();
-  context.user = { id: String(id) };
+  const id = idText(user?.id);
+  if (id === undefined) {
+    // Nobody is signed in: `setUser({ id: session?.userId })` says so.
+    if (user?.id) sayUnusable(runtime, 'setUser', user.id);
+    return Promise.resolve();
+  }
+  keepIdentity(context, { user: { id } });
   const denied = deniedUser(runtime, context);
   if (denied?.action === 'block') throw blockedError(denied.ruleId, denied.reason);
-  return denied ? Promise.resolve() : countUser(runtime, context, String(id));
+  return denied ? Promise.resolve() : countUser(runtime, context, id);
 }
