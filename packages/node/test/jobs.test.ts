@@ -40,6 +40,25 @@ describe('in monitor mode', () => {
     expect(currentContext()).toBeUndefined();
   });
 
+  it('leaves a failed job nobody awaits to the process, as without pengesa', async () => {
+    const lost: unknown[] = [];
+    const others = process.listeners('unhandledRejection');
+    process.removeAllListeners('unhandledRejection');
+    process.on('unhandledRejection', (reason) => lost.push(reason));
+    const failure = new Error('lost');
+    void guardJob('fails', () => Promise.reject(failure))();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    process.removeAllListeners('unhandledRejection');
+    for (const listener of others) process.on('unhandledRejection', listener);
+    expect(lost).toEqual([failure]);
+    await expect(guardJob('fails', () => Promise.reject(failure))()).rejects.toBe(failure);
+  });
+
+  it('hands on a promise that carries something, as `promisify(exec)` gives', async () => {
+    const child = Object.assign(Promise.resolve('out'), { child: 1 });
+    expect(guardJob('runs', () => child)()).toBe(child);
+  });
+
   it('says once that untrusted() outside a request or job checks nothing', () => {
     expect(untrusted(ATTACK)).toBe(ATTACK);
     expect(untrusted({ a: ATTACK })).toEqual({ a: ATTACK });

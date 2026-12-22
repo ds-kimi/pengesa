@@ -13,7 +13,15 @@ function liveValues(): readonly UserValue[] {
   return parent && !ended ? valuesOf(parent) : [];
 }
 
-/** Runs a handler and calls `end` when it is over, without touching what it returns or throws. */
+/** True for a promise that is nothing more, so that another one can take its place. */
+const isBare = (promise: Promise<unknown>): boolean =>
+  Object.getPrototypeOf(promise) === Promise.prototype && !Object.keys(promise).length;
+
+/**
+ * Runs a handler and calls `end` when it is over. The caller gets the promise
+ * that comes after `end`: with a second one on the side, a job that fails and
+ * that nobody awaits would no longer be an unhandled rejection.
+ */
 export function whenDone<R>(run: () => R, end: () => void): R {
   let pending = false;
   try {
@@ -21,7 +29,10 @@ export function whenDone<R>(run: () => R, end: () => void): R {
     // Only a real promise: calling `then` starts a lazy query.
     if (result instanceof Promise) {
       pending = true;
-      result.then(end, end);
+      const next = result.finally(end);
+      // `promisify(exec)` gives one that carries its process: the caller needs that very one.
+      if (isBare(result)) return next as R;
+      next.catch(() => {});
     }
     return result;
   } finally {
