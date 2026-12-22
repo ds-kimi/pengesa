@@ -88,6 +88,19 @@ describe('published tarball', () => {
     expect(manifest.license).toBe('Apache-2.0');
   });
 
+  it('ships a README whose links work on npm, each one to a file of the repository', () => {
+    const readme = readFileSync(join(unpacked, 'README.md'), 'utf8');
+    const urls = [...readme.matchAll(/(?:\]\(|\b(?:src|srcset|href)=")([^)"\s]+)/g)].map(
+      (m) => m[1] as string,
+    );
+    expect(urls.filter((url) => !/^(?:https:\/\/|#)/.test(url))).toEqual([]);
+    const own =
+      /^https:\/\/(?:raw\.githubusercontent\.com\/ds-kimi\/pengesa|github\.com\/ds-kimi\/pengesa\/blob)\/HEAD\/([^#?]+)/;
+    const paths = urls.flatMap((url) => own.exec(url)?.[1] ?? []);
+    expect(paths).toContain('brand/lockup-on-light.svg');
+    expect(paths.filter((path) => !existsSync(join(pkgDir, '../..', path)))).toEqual([]);
+  });
+
   it('ships the skills of the repository, where its own command finds them', () => {
     const own = join(pkgDir, '../../skills');
     const names = (dir: string) =>
