@@ -6,7 +6,7 @@ it('names the rule of a block that a failed fetch wraps', async () => {
   const answer = pengesaErrors(undefined, {
     blockResponse: ({ ruleId }) => {
       seen.push(ruleId);
-      return { status: 403, body: 'no' };
+      return { status: 403, body: 'no', contentType: 'text/plain' };
     },
   });
   const cause = Object.assign(new Error('blocked'), {
