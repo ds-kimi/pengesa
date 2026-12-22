@@ -35,7 +35,9 @@ export interface BatchedSink extends EventSink {
  * that fails is reported through `onError` and not retried.
  */
 export function batchSink(name: string, send: Send, options: BatchOptions = {}): BatchedSink {
-  const { maxBatch = 50, flushMs = 1000, maxQueue = 1000 } = options;
+  const { flushMs = 1000, maxQueue = 1000 } = options;
+  // A batch of none, or of `Number(undefined)`, would be sent for ever.
+  const maxBatch = Math.max(1, Math.floor(options.maxBatch ?? 50) || 50);
   const onError = options.onError ?? ((error: unknown) => web.console.error('[pengesa]', error));
   const { queue, run } = createQueue(name, send, maxBatch, onError);
   return {

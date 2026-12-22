@@ -1,3 +1,4 @@
+import { shortKey } from '../ratelimit/key.ts';
 import { touch } from '../ratelimit/lru.ts';
 
 /** Distinct probe paths from one address that make a wave. */
@@ -58,7 +59,7 @@ export class WaveTracker {
     }
     touch(this.#entries, ip, track, this.#maxKeys);
     if (track.reported) return undefined;
-    track.paths.add(path);
+    track.paths.add(shortKey(path));
     for (const rule of rules) track.rules.add(rule);
     if (track.paths.size < WAVE_PATHS) return undefined;
     track.reported = true;
