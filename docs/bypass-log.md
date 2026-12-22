@@ -290,6 +290,18 @@ Beyond the reviewer's case, the payload sets of the SQLite differential test (li
 
 Both are in `limits.md`, under "The value has to come from the current request".
 
+Since 2026-12-22 the application can close both, and three limits of round 4 and of the SQL check, with a detector of its own ([guide](guides/detectors.md)). Each was run on two routes with the same code, one with the detector and one without, every built-in rule in block mode (`packages/node/test/detectors/limits.test.ts`):
+
+| Case | Without | Detector | With |
+|---|---|---|---|
+| `prod-x-104`, the digest in `guardJob()`, nothing marked | every row | `onlyQueries` on `JOB /digest` | Refused |
+| `prod-x-108` | every row | `onlyQueries` | Refused |
+| `sqli-x-011` | every row | `onlyQueries` | Refused |
+| one token: `ORDER BY password`, `WHERE id = id` | runs | `onlyQueries` | Refused |
+| `ssrf-x-019` | connects | `onlyHosts` | Refused |
+
+They stay limits: a route that names no detector is as open as before.
+
 ## Round 7: structural gaps (2026-12-20)
 
 An audit of the assumptions under the sink check rather than of the detectors: is the request in context wherever a sink runs, is a marked value always checked, does a hook that fired cover every call of its kind. It found ten gaps at release 0.2.0. Three of them bypassed the round-6 fix itself: the 1,000-value cap on marks was a per-job total, so a digest over about 166 users of three columns stopped checking the rest (500 rows for one `pg` column, whose result metadata was marked too); a `guardJob` started lazily from a request kept that request's context, allow list included, for the life of the process; and `guardJob`/`untrusted` in a process that never called `install()` did nothing and said nothing. The others: WebSocket messages ran with no context; HTTP/2's raw `stream` API got none; `path.join(base, value, 'file')` hid any climb behind the app's file name; `fs.glob`, `mkdtemp` and `readlink` were not hooked; a second copy of `pg` made the report read `active` while the copy in use was unhooked; and an `ip` allow entry behind a same-host proxy without `trustProxy` turned every check off for every client. The record is `corpus/product/round-7.json`, each entry naming the test that makes it.

@@ -95,6 +95,7 @@ The second argument. On Node adapters (`pengesa/next` `register`,
 | `sinks` | stdout | Where events go: `stdoutSink()`, `fileSink()`, `webhookSink()`, `slackSink()`, `discordSink()`, or your own. See [events](events-and-dashboard.md). |
 | `store` | memory | Rate-limit counters. See [stores](rate-limit-stores.md). |
 | `rules` | the default pack | Replaces the rule list. Rarely needed. |
+| `detectors` | none | Your own checks on requests and dangerous calls. They report until `rules` sets their id to `block`. See [detectors](detectors.md). |
 | `hooks` | all on but `eval` | `{ dispatch, childProcess, outbound, fs, code }`, each `false` to leave that part of Node alone. `code` checks what `Function` and `vm` compile (rule `code.sink`). `eval: true` also replaces `globalThis.eval`, which turns every direct `eval` into an indirect one ([limits](../limits.md#javascript-code)). |
 | `blockResponse` | JSON or HTML 403 (429 on a rate limit) | Chooses the answer to a blocked request. It receives the `status` and `responseHeaders` pengesa would use; return `undefined` to keep them. |
 | `log` | `console.log` | Where the start-up line goes; `false` for none. |
