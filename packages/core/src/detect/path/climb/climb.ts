@@ -1,4 +1,4 @@
-import { escapedTail, segmentsOf } from './segments.ts';
+import { escapedTail, segmentsOf } from '../segments.ts';
 
 // `path.join(base, value, 'file')` applies the climb and then adds the
 // application's own names, so what the climb left is no longer at the end.

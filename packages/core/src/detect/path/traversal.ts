@@ -1,7 +1,8 @@
 import { web } from '../../web.ts';
 import type { Candidate } from '../candidates.ts';
 import type { SinkMatch } from '../match.ts';
-import { climbs } from './climb.ts';
+import { besideFolder } from './climb/beside.ts';
+import { climbs } from './climb/climb.ts';
 import { secretName } from './secret.ts';
 import { isAbsolute, isFileUrl, normalForm } from './segments.ts';
 
@@ -72,5 +73,8 @@ export function detectPathTraversal(
       climbs(target, value) ?? replacesRoot(target, value) ?? namesSecret(target, value);
     if (reason) return { reason, candidate };
   }
-  return undefined;
+  const candidate = besideFolder(target, candidates);
+  return (
+    candidate && { reason: 'value names a file that another value, "..", leads to', candidate }
+  );
 }

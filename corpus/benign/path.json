@@ -38,5 +38,22 @@
   {"id": "path-b-037", "source": "own", "request": {"method": "GET", "url": "/docs?page=guide%2F..%2Fintro"}, "sink": {"kind": "path", "argument": "/srv/docs/intro/index.md"}, "expect": {"request": "allow", "sink": "allow"}},
   {"id": "path-b-038", "source": "own", "note": "The sample settings a repository publishes.", "request": {"method": "GET", "url": "/file?name=.env.example"}, "sink": {"kind": "path", "argument": "/srv/app/public/.env.example"}, "expect": {"request": "allow", "sink": "allow"}},
   {"id": "path-b-039", "source": "own", "note": "A search for the name, and another file.", "request": {"method": "GET", "url": "/search?q=.env"}, "sink": {"kind": "path", "argument": "/srv/app/public/index.html"}, "expect": {"request": "allow", "sink": "allow"}},
-  {"id": "path-b-040", "source": "own", "note": "One word of the request in the path the application chose.", "request": {"method": "GET", "url": "/docs?page=config"}, "sink": {"kind": "path", "argument": "/srv/repos/shop/.git/config"}, "expect": {"request": "allow", "sink": "allow"}}
+  {"id": "path-b-040", "source": "own", "note": "One word of the request in the path the application chose.", "request": {"method": "GET", "url": "/docs?page=config"}, "sink": {"kind": "path", "argument": "/srv/repos/shop/.git/config"}, "expect": {"request": "allow", "sink": "allow"}},
+  {
+    "id": "path-b-041",
+    "source": "own",
+    "note": "A search for two dots, on a page whose template has the name of its address.",
+    "request": {
+      "method": "GET",
+      "url": "/search?q=.."
+    },
+    "sink": {
+      "kind": "path",
+      "argument": "/srv/app/views/search.html"
+    },
+    "expect": {
+      "request": "allow",
+      "sink": "allow"
+    }
+  }
 ]

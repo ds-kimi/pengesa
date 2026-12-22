@@ -104,6 +104,33 @@ describe('path traversal', () => {
   });
 });
 
+describe('a single ".." and the name of the file, as two values', () => {
+  const found = (path: string, ...values: UserValue[]) =>
+    detectPathTraversal(path, buildCandidates(values))?.reason;
+  const at = (source: UserValue['source'], value: string): UserValue => ({
+    source,
+    key: value,
+    value,
+  });
+  const step = at('query', '..');
+
+  it('is a climb once the app joined them', () => {
+    const file = at('query', 'report.pdf');
+    expect(found('/srv/report.pdf', step, file)).toContain('another value');
+    expect(found('/srv/report.pdf', at('query', '..\\'), file)).toBeDefined();
+    expect(found('/srv/a/b.txt', at('path', '%2e%2e'), at('path', 'a%2fb.txt'))).toBeDefined();
+  });
+
+  it('is nothing when one of them has no part in the path', () => {
+    expect(found('/srv/report.pdf', step)).toBeUndefined();
+    expect(found('/srv/report.pdf', step, at('query', 'port.pdf'))).toBeUndefined();
+    expect(found('/srv/views/search.html', step, at('path', 'search'))).toBeUndefined();
+    // `GET /logo.png?q=..`: the address of a file is not a climb.
+    expect(found('/srv/public/logo.png', step, at('path', 'logo.png'))).toBeUndefined();
+    expect(found('/srv/en', step, at('header', 'en'))).toBeUndefined();
+  });
+});
+
 describe('SSRF targets', () => {
   const dotted = (host: string) => {
     const ip = addressOf(host);
