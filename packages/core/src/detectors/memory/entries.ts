@@ -1,14 +1,27 @@
+import { forget, forgetOldest, forgetOver } from './forget.ts';
+
 /** One count: its uses, and the values it has seen. */
 export interface Entry {
   until: number;
   hits: number;
   /** Digests, never the values. */
   values: Set<number>;
+  /** Who made it. */
+  client: string;
+}
+
+/** One use of a count. */
+export interface Use {
+  client: string;
+  windowMs: number;
+  now: number;
 }
 
 /** The counts of one detector, the one used longest ago first. */
 export interface Entries {
   readonly byKey: Map<string, Entry>;
+  /** The keys each client made, in the order it made them. */
+  readonly made: Map<string, Set<string>>;
   /** Values held by all the counts together. */
   values: number;
 }
@@ -18,17 +31,22 @@ export const MAX_ENTRIES = 20_000;
 /** Values kept per detector: twenty thousand clients could otherwise hold a thousand each. */
 export const MAX_ALL_VALUES = 200_000;
 
+/**
+ * Counts one client can hold. One request can name twenty thousand coupons,
+ * and would push out the count of the one it used before.
+ */
+export const MAX_OWN_ENTRIES = 5_000;
+
 export function createEntries(): Entries {
-  return { byKey: new Map(), values: 0 };
+  return { byKey: new Map(), made: new Map(), values: 0 };
 }
 
-function forget(entries: Entries, key: string): void {
-  entries.values -= entries.byKey.get(key)?.values.size ?? 0;
-  entries.byKey.delete(key);
-}
-
-/** The count of `key`, new when its window is over; a window starts at the first use. */
-export function entryOf(entries: Entries, key: string, windowMs: number, now: number): Entry {
+/**
+ * The count of `key`, new when its window is over; a window starts at the
+ * first use. What a client starts past its share goes into one count.
+ */
+export function entryOf(entries: Entries, key: string, use: Use): Entry {
+  const { client, windowMs, now } = use;
   const known = entries.byKey.get(key);
   if (known && known.until > now) {
     entries.byKey.delete(key);
@@ -36,8 +54,13 @@ export function entryOf(entries: Entries, key: string, windowMs: number, now: nu
     return known;
   }
   forget(entries, key);
-  const entry = { until: now + windowMs, hits: 0, values: new Set<number>() };
+  forgetOver(entries, client, now);
+  const own = entries.made.get(client) ?? new Set();
+  const rest = `* ${client}`;
+  if (own.size >= MAX_OWN_ENTRIES && key !== rest) return entryOf(entries, rest, use);
+  const entry = { until: now + windowMs, hits: 0, values: new Set<number>(), client };
   entries.byKey.set(key, entry);
+  entries.made.set(client, own.add(key));
   while (entries.byKey.size > MAX_ENTRIES) forgetOldest(entries);
   return entry;
 }
@@ -48,9 +71,4 @@ export function addValue(entries: Entries, entry: Entry, value: number): void {
   entry.values.add(value);
   entries.values += entry.values.size - before;
   while (entries.values > MAX_ALL_VALUES) forgetOldest(entries);
-}
-
-function forgetOldest(entries: Entries): void {
-  const { value: oldest } = entries.byKey.keys().next();
-  if (oldest !== undefined) forget(entries, oldest);
 }

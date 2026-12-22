@@ -471,3 +471,13 @@ And of the life of a request:
 | `packages/node/test/hardening/other-protocols.test.ts` | a WebSocket handshake past `deny.ips`, `restrict`, rate limits and the rules of the request layer | Fixed: refused on its socket |
 | the same file | failed logins over HTTP/2, not counted by `count: 'failures'` | Fixed |
 | the same file | a value of a WebSocket message, a raw HTTP/2 stream or an outer job, used in a `guardJob()` started there | Fixed |
+
+And of the detectors an application writes, before their first release:
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/request-life.test.ts` | `Content-Encoding: gzip` on a body that is not compressed: no detector saw its fields | Fixed |
+| `packages/core/test/builders.test.ts` | `sequence`: one request with 20,000 codes made it forget the code used before | Fixed: a client has a share, and such a request is found |
+| the same file | `sequence`: ids behind 200 zeros, ids in `/invoices/7%2F..%2Fx`, `order[coupon]` of a form, `[["code"]]` | Fixed |
+| the same file | `neverFromClient`: the field inside JSON held in a field of a form | Fixed |
+| `packages/core/test/detectors.test.ts` | a body that takes longer to read than the time budget, so that the detectors after it were skipped | Fixed: detectors have no time limit |

@@ -28,6 +28,19 @@ export default neverFromClient({ id: 'app.price', routes: ['POST /orders'], fiel
     expect(found.json.detectors).toMatchObject([{ verdict: 'proved', onlyHere: 2 }]);
   });
 
+  it('request: a user is not known yet, whatever the case says', async () => {
+    const detector = `import { defineDetector } from 'pengesa';
+export default defineDetector({ id: 'app.d', on: 'request', why: 'x',
+  check: ({ user }) => (user === 'eve' ? { reason: 'eve' } : undefined) });`;
+    const by = (user: string, n: number) => ({ ...get(`/a?n=${n}`), name: `${user} ${n}`, user });
+    const found = await prove(
+      detector,
+      [by('eve', 1), by('eve', 2)],
+      five((n) => by('ann', n)),
+    );
+    expect(found.verdicts).toEqual({ 'app.d': 'rejected' });
+  });
+
   it('outbound: a public host is only seen by the detector, an inside one by both', async () => {
     const detector = `import { onlyHosts } from 'pengesa';
 export default onlyHosts({ id: 'app.hosts', routes: ['GET /preview'], hosts: ['img.test'] });`;

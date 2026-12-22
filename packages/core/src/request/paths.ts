@@ -29,7 +29,7 @@ export const INNER_SLASH = '\ue000';
  * Express and Fastify do: `/orders/7%2Fx/refund` is the refund of `7/x`, not
  * a path of four segments.
  */
-function literalPath(rawPath: string): string {
+export function literalPath(rawPath: string): string {
   const segments = rawPath.split('/').map((segment) => percentDecodeDeep(segment));
   return segments.map((segment) => segment.replace(/[/\\]/g, INNER_SLASH)).join('/');
 }

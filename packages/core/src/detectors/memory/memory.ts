@@ -12,7 +12,8 @@ export interface MemoryScope {
 /**
  * What a detector remembers, about the client being served: its user, else
  * its address (the /64 of an IPv6 one). Kept in this process only, and bounded: under a flood of
- * clients the ones not seen for longest are forgotten.
+ * clients the ones not seen for longest are forgotten. One client starts at
+ * most 5,000 counts in a window; what it starts after that is one count.
  */
 export interface DetectorMemory extends MemoryScope {
   /** The same counts over every client. */
@@ -22,7 +23,12 @@ export interface DetectorMemory extends MemoryScope {
 /** The memory of one detector: `of(client)` is what its check is given. */
 export function createMemory(now: () => number): { of(client: string): DetectorMemory } {
   const entries = createEntries();
-  // A client's name starts with `:`, so none can be called "everyone".
-  const everyone = scopeOf(entries, '', now);
-  return { of: (client) => ({ ...scopeOf(entries, `:${client}`, now), everyone }) };
+  return {
+    of(name) {
+      // A client's name starts with `:`, so none can be called "everyone".
+      const client = `:${name}`;
+      const everyone = scopeOf(entries, '', now, client);
+      return { ...scopeOf(entries, client, now), everyone };
+    },
+  };
 }

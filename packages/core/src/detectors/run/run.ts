@@ -1,10 +1,10 @@
 import { clientKey } from '../../ratelimit/key.ts';
-import { pathReadings } from '../../request/paths.ts';
 import type { NormalizedRequest } from '../../request/types.ts';
 import type { Level } from '../../rules/rule.ts';
 import type { DetectorCalls, DetectorKind, DetectorMatch } from '../types.ts';
 import { requestView } from '../view/request.ts';
 import type { Compiled, Detectors } from './compile.ts';
+import { routerPaths } from './routes.ts';
 
 /** Who and what a call belongs to. */
 export interface Subject {
@@ -29,10 +29,9 @@ export interface DetectorHit {
 /** The `:name` segments when a route of the detector names this request, in any reading of its path. */
 function paramsOf({ matches }: Compiled, { request, job }: Subject) {
   const { method, path, rawPath } = request;
-  const params = matches(method, path, job);
-  if (params || job) return params;
-  for (const other of pathReadings(rawPath)) {
-    const found = matches(method, other);
+  if (job) return matches(method, path, job);
+  for (const reading of routerPaths(rawPath)) {
+    const found = matches(method, reading);
     if (found) return found;
   }
   return undefined;
@@ -83,7 +82,9 @@ function check<K extends DetectorKind>(
 /**
  * Runs the detectors of one kind on a call, and hands each find to `stop`,
  * which says whether the call is refused; the rest are then skipped. Never
- * throws for a detector: one that fails lets the call through.
+ * throws for a detector: one that fails lets the call through. There is no
+ * time limit: a client that sends a large body would decide which checks of
+ * the application are skipped.
  */
 export function runDetectors<K extends DetectorKind, T>(
   detectors: Detectors,
@@ -91,10 +92,8 @@ export function runDetectors<K extends DetectorKind, T>(
   call: DetectorCalls[K],
   subject: Subject,
   stop: (hit: DetectorHit) => T | undefined,
-  overBudget: () => boolean = () => false,
 ): T | undefined {
   for (const compiled of detectors.get(kind) ?? []) {
-    if (overBudget()) return undefined;
     const hit = check(compiled, call, subject);
     const refused = hit && stop(hit);
     if (refused) return refused;

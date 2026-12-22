@@ -44,6 +44,6 @@ export function requestView(
   params: Readonly<Record<string, string>> = {},
 ): DetectorRequest {
   const { method, path } = request;
-  const own = { method, path, params: { ...request.params, ...params }, ip };
+  const own = { method, path, params: { ...params, ...request.params }, ip };
   return Object.assign(Object.create(sharedOf(request)) as Shared, own);
 }

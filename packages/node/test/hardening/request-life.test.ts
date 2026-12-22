@@ -110,6 +110,16 @@ describe('a body the handler does not read', () => {
   });
 });
 
+it('a body that is not in the encoding its header names is still looked at', async () => {
+  const read: Handler = async (req, res) => void res.end(await readBody(req));
+  app = await startApp(HELD, { '/x': read }, { detectors: [role] });
+  for (const encoding of ['gzip', 'br', 'none-of-them']) {
+    const headers = { 'content-encoding': encoding };
+    const init = { method: 'POST', headers, body: '{"role":1}' };
+    expect([encoding, (await fetch(`${app.server.url}/x`, init)).status]).toEqual([encoding, 403]);
+  }
+});
+
 it('a client that leaves before its body is sent is reported', async () => {
   app = await startApp(HELD, { '/x': () => {} }, { detectors: [role] });
   await raw('POST /x?role=admin HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\n');
