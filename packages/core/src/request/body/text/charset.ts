@@ -1,22 +1,27 @@
 import { web } from '../../../web.ts';
-import { headerParam, startsJson } from '../content-type.ts';
+import { headerParam } from '../content-type.ts';
+import { binaryText } from './bytes.ts';
 import { utf7Decode } from './utf7.ts';
 import { utf32 } from './utf32.ts';
 
 const loose = new web.TextDecoder('utf-8', { fatal: false });
-const strict = new web.TextDecoder('utf-8', { fatal: true });
-/** Charsets in which ASCII bytes are the ASCII characters, read as UTF-8. */
-const ASCII_BASED = /^(?:utf-?8|us-ascii|ascii|iso-8859-\d+|latin1|windows-125\d)$/;
+/** Charsets in which ASCII bytes are the ASCII characters, read as UTF-8 first. */
+const ASCII_BASED = /^(?:utf-?8|us-ascii|ascii|iso-8859-\d+|latin-?1|binary|windows-125\d)$/;
 
-function latin1(bytes: Uint8Array): string {
-  let out = '';
-  for (let i = 0; i < bytes.length; i += 8192)
-    out += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return out;
-}
-
-const charsetOf = (contentType: string) =>
+export const charsetOf = (contentType: string): string =>
   (headerParam(contentType, 'charset') ?? '').toLowerCase();
+
+function decodeAs(bytes: Uint8Array, charset: string): string | undefined {
+  if (charset === 'utf-7' || charset === 'utf7') return utf7Decode(binaryText(bytes));
+  if (charset.startsWith('utf-32')) return utf32(bytes, charset.endsWith('be'));
+  // Half a character at the end is dropped by Node and iconv, not replaced.
+  const whole = charset.startsWith('utf-16') ? bytes.length - (bytes.length % 2) : bytes.length;
+  try {
+    return new web.TextDecoder(charset).decode(bytes.subarray(0, whole));
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * The body as text in the charset its content type names, the way a body
@@ -25,38 +30,17 @@ const charsetOf = (contentType: string) =>
  */
 export function decodeBody(bytes: Uint8Array, contentType: string): string | undefined {
   const charset = charsetOf(contentType);
-  if (!charset || ASCII_BASED.test(charset)) return loose.decode(bytes);
-  if (charset === 'utf-7' || charset === 'utf7') return utf7Decode(latin1(bytes));
-  if (charset.startsWith('utf-32')) return utf32(bytes, charset.endsWith('be'));
-  try {
-    return new web.TextDecoder(charset).decode(bytes);
-  } catch {
-    return undefined;
-  }
+  return !charset || ASCII_BASED.test(charset) ? loose.decode(bytes) : decodeAs(bytes, charset);
 }
 
 /**
- * The body as UTF-8 when its charset names something else, else undefined.
- * `request.json()` and `request.text()` ignore the charset, and a client
- * picks it: read only as it says, the body would hide what the handler reads.
+ * Every text that readers who honour `charset`, or ignore it, make of the
+ * same bytes; none when it says UTF-8. `latin1` has two readings: the
+ * Encoding standard means windows-1252, iconv and Node one character a byte.
  */
-export function decodeAsUtf8(bytes: Uint8Array, contentType: string): string | undefined {
-  const charset = charsetOf(contentType);
-  return !charset || ASCII_BASED.test(charset) ? undefined : loose.decode(bytes);
-}
-
-/**
- * The body as text when its bytes are UTF-8 text, whatever its type says.
- * JSON with a broken byte in it is still text: `request.json()` replaces
- * the byte and reads the rest.
- */
-export function sniffText(bytes: Uint8Array): string | undefined {
-  let text: string;
-  try {
-    text = strict.decode(bytes);
-  } catch {
-    text = loose.decode(bytes);
-    if (!startsJson(text)) return undefined;
-  }
-  return text.includes('\0') ? undefined : text;
+export function charsetForms(bytes: Uint8Array, charset: string): string[] {
+  if (!charset || /^utf-?8$/.test(charset)) return [];
+  const forms = [loose.decode(bytes), decodeAs(bytes, charset)];
+  if (ASCII_BASED.test(charset)) forms.push(binaryText(bytes));
+  return [...new Set(forms.filter((form) => form !== undefined))];
 }

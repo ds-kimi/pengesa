@@ -2,7 +2,6 @@ const TEXTUAL = new Set([
   '',
   'application/json',
   'application/x-www-form-urlencoded',
-  'multipart/form-data',
   'application/xml',
   'application/graphql',
   'application/x-ndjson',
@@ -16,9 +15,7 @@ export function mediaType(contentType: string): string {
 /** Content types whose body is read and inspected. Others are left alone. */
 export function isTextual(contentType: string): boolean {
   const type = mediaType(contentType);
-  return (
-    TEXTUAL.has(type) || type.startsWith('text/') || type.endsWith('+json') || type.endsWith('+xml')
-  );
+  return TEXTUAL.has(type) || /^(?:text|multipart)\//.test(type) || /\+(?:json|xml)$/.test(type);
 }
 
 /** Reads a parameter such as `boundary` or `filename` from a header value. */

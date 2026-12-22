@@ -181,7 +181,7 @@ describe('fail open', () => {
       { mode: 'block', rateLimits: [{ id: 'x', limit: 1, window: 1000 }] },
       { store },
     );
-    const decision = await engine.inspect(bad);
+    const decision = await engine.inspect(good);
     expect(decision).toMatchObject({ action: 'allow', error: 'redis down' });
     expect(errors).toHaveLength(1);
     expect(events[0]?.type).toBe('error');

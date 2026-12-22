@@ -1,4 +1,4 @@
-import { createEngine } from '@pengesa/core';
+import { createEngine, normalizeRequest } from '@pengesa/core';
 import { describe, expect, test } from 'vitest';
 import { defaultRules } from '../src/index.ts';
 
@@ -64,6 +64,17 @@ const large = {
     rows: Array.from({ length: 200 }, (_, i) => ({ id: i, note: `Leave parcel ${i} at the door` })),
   }),
 };
+// What a sink makes of an upload: a file is cut out, not read.
+const upload = {
+  ...get,
+  method: 'POST',
+  headers: { ...headers, 'content-type': 'multipart/form-data; boundary=b' },
+  body: Buffer.concat([
+    Buffer.from('--b\r\nContent-Disposition: form-data; name="f"; filename="a.png"\r\n\r\n'),
+    Buffer.alloc(900_000, '\xff\x80x', 'latin1'),
+    Buffer.from('\r\n--b--\r\n'),
+  ]),
+};
 const attack = {
   ...get,
   url: '/search?q=%2527%2520OR%25201%253D1%2520--%2520&file=..%2F..%2Fetc%2Fpasswd',
@@ -78,6 +89,8 @@ const RUNNER = process.env.CI ? 3 : 1;
 const P99_BUDGET_MS = 0.5 * RUNNER;
 // A body of 200 fields is the size past which the budget is not promised.
 const LARGE_P99_BUDGET_MS = 5 * RUNNER;
+// One slow step over the bytes (25 ms in a draft) would hold every other request.
+const UPLOAD_BUDGET_MS = 10 * RUNNER;
 
 describe('request layer, default rules', () => {
   test('ordinary requests stay within the p99 budget', async ({ bench }) => {
@@ -95,5 +108,10 @@ describe('request layer, default rules', () => {
     ])
       expect(result.get(name).latency.p99, name).toBeLessThan(P99_BUDGET_MS);
     expect(result.get('JSON POST, 600 fields').latency.p99).toBeLessThan(LARGE_P99_BUDGET_MS);
+  });
+
+  test('a 900 kB upload does not hold the event loop', async ({ bench }) => {
+    const result = await bench('upload', () => void normalizeRequest(upload).values).run();
+    expect(result.latency.p50).toBeLessThan(UPLOAD_BUDGET_MS);
   });
 });

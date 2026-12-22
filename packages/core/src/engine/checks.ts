@@ -19,6 +19,8 @@ export interface EngineChecks {
   limits: readonly CompiledRateLimit[];
   store: RateLimitStore;
   now(): number;
+  /** Internal errors. Never throws. */
+  onError(error: unknown): void;
 }
 
 /** The deny list as a finding. */
@@ -41,13 +43,13 @@ export function denyFinding(
  */
 export function restrictFinding(
   checks: EngineChecks,
-  path: string,
+  paths: readonly string[],
   ip: ParsedIp | null,
   ipText: string | undefined,
   skips: Skips,
 ): Finding | undefined {
   if (!ip || isSkipped(skips, ENGINE_RULES.ipRestrict.id)) return undefined;
-  const broken = checks.restrict(path, ip);
+  const broken = checks.restrict(paths, ip);
   if (!broken) return undefined;
   return toFinding(checks.config, ENGINE_RULES.ipRestrict, {
     reason: `client address is not allowed on ${broken.path}`,
@@ -58,29 +60,41 @@ export function restrictFinding(
 /** `deny.ips`, then `restrict`: the checks on the client address alone. */
 export function addressFinding(
   checks: EngineChecks,
-  path: string,
+  paths: readonly string[],
   ip: ParsedIp | null,
   ipText: string | undefined,
   skips: Skips,
 ): Finding | undefined {
-  return denyFinding(checks, ip, ipText, skips) ?? restrictFinding(checks, path, ip, ipText, skips);
+  return (
+    denyFinding(checks, ip, ipText, skips) ?? restrictFinding(checks, paths, ip, ipText, skips)
+  );
 }
 
-/** Counts the request against the rate limits; a finding when one is exceeded. */
+/**
+ * Counts the request against the rate limits; a finding when one is
+ * exceeded. A store that fails is kept apart: the request is then not
+ * counted, and the deny list and the rules still apply to it.
+ */
 export async function rateLimitFinding(
   checks: EngineChecks,
   request: NormalizedRequest,
   who: RateLimitWho,
   skips: Skips,
-): Promise<Finding | undefined> {
-  if (!checks.limits.length || isSkipped(skips, ENGINE_RULES.rateLimit.id)) return undefined;
-  const hit = await checkRateLimits(checks.limits, checks.store, request, who, checks.now());
-  if (!hit) return undefined;
-  return toFinding(checks.config, ENGINE_RULES.rateLimit, {
-    reason: `rate limit "${hit.id}" exceeded: ${Math.ceil(hit.count)} requests for ${hit.limit} per ${hit.windowMs} ms`,
-    key: hit.id,
-    retry: { limit: hit.limit, windowMs: hit.windowMs, resetMs: hit.resetMs },
-  });
+): Promise<{ finding?: Finding | undefined; error?: string }> {
+  if (!checks.limits.length || isSkipped(skips, ENGINE_RULES.rateLimit.id)) return {};
+  try {
+    const hit = await checkRateLimits(checks.limits, checks.store, request, who, checks.now());
+    if (!hit) return {};
+    const finding = toFinding(checks.config, ENGINE_RULES.rateLimit, {
+      reason: `rate limit "${hit.id}" exceeded: ${Math.ceil(hit.count)} requests for ${hit.limit} per ${hit.windowMs} ms`,
+      key: hit.id,
+      retry: { limit: hit.limit, windowMs: hit.windowMs, resetMs: hit.resetMs },
+    });
+    return { finding };
+  } catch (error) {
+    checks.onError(error);
+    return { error: String((error as Error)?.message ?? error) };
+  }
 }
 
 /** The user deny list as a finding. */

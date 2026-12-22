@@ -4,7 +4,7 @@ import type { PengesaConfig, ResolvedConfig } from '../config/types.ts';
 import { compileDetectors } from '../detectors/run/compile.ts';
 import { warnUnhooked } from '../detectors/run/findings.ts';
 import type { Detector } from '../detectors/types.ts';
-import { PengesaError } from '../errors.ts';
+import { PengesaError, safely } from '../errors.ts';
 import { type EventSink, stdoutSink } from '../events/sink.ts';
 import { IpList } from '../ip/cidr.ts';
 import { compileRestrict } from '../ip/restrict.ts';
@@ -67,11 +67,8 @@ function buildInspector(
   if (bad.length)
     throw new PengesaError('PENGESA_CONFIG', `Invalid rules:\n  - ${bad.join('\n  - ')}`);
   const problems = runtimeProblems(config, rules, options.countsFailures === true);
-  if (problems.length)
-    throw new PengesaError(
-      'PENGESA_CONFIG',
-      `Invalid pengesa config:\n  - ${problems.join('\n  - ')}`,
-    );
+  const text = `Invalid pengesa config:\n  - ${problems.join('\n  - ')}`;
+  if (problems.length) throw new PengesaError('PENGESA_CONFIG', text);
   const now = options.now ?? Date.now;
   return {
     config,
@@ -85,6 +82,7 @@ function buildInspector(
     store: options.store ?? new MemoryStore(),
     waves: new WaveTracker(),
     now,
+    onError,
   };
 }
 
@@ -94,7 +92,9 @@ function buildInspector(
  */
 export function createEngine(input: PengesaConfig = {}, options: EngineOptions = {}): Engine {
   const config = resolveConfig(input, options.env);
-  const onError = options.onError ?? ((error: unknown) => web.console.error('[pengesa]', error));
+  const onError = safely(
+    options.onError ?? ((error: unknown) => web.console.error('[pengesa]', error)),
+  );
   const inspector = buildInspector(config, options, onError);
   warnUnhooked(inspector.detectors, onError);
   const sinks = options.sinks ?? [stdoutSink()];

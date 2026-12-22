@@ -36,7 +36,10 @@ export function buildCandidates(values: readonly UserValue[]): Candidate[] {
     if (!text || seen.has(text) || seen.size >= MAX_CANDIDATES) return;
     seen.set(text, { text, source, key, original: value });
   };
-  for (const value of values) add(value.value, value);
+  // Names after values: a query, cookies and a body full of fields hold 3,000 values, which
+  // fit, and as many names, which do not.
+  for (const value of values) if (!value.isKey) add(value.value, value);
+  for (const value of values) if (value.isKey) add(value.value, value);
   for (const value of values) {
     if (seen.size >= MAX_CANDIDATES) break;
     for (const text of transforms(value.value)) {

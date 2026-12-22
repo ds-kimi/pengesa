@@ -9,6 +9,7 @@ import {
   isSkipped,
   type NormalizedRequest,
   parseIp,
+  pathReadings,
   type ResolvedConfig,
   type RuleMatch,
   toFinding,
@@ -34,7 +35,7 @@ export function createReporter(
   const allow = compileAllow(config.allow);
   return (request, rule, match) => {
     const ip = clientIp(request, config.trustProxy);
-    const skips = allow(request.path, ip === undefined ? null : parseIp(ip));
+    const skips = allow(pathReadings(request.rawPath), ip === undefined ? null : parseIp(ip));
     if (isSkipped(skips, rule.id)) return undefined;
     const finding = toFinding(config, rule, match);
     if (!finding) return undefined;

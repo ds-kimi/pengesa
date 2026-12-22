@@ -39,7 +39,11 @@ describe('paths', () => {
 
 describe('targets and headers', () => {
   it('splits absolute and origin-form targets', () => {
-    expect(splitTarget('https://x.test/a?b=1#h')).toEqual({ rawPath: '/a', rawQuery: 'b=1' });
+    expect(splitTarget('https://x.test/a?b=1#h')).toEqual({
+      rawPath: '/a',
+      rawQuery: 'b=1',
+      looseQuery: 'b=1#h',
+    });
     expect(splitTarget('https://x.test?q')).toEqual({ rawPath: '/', rawQuery: 'q' });
     expect(splitTarget('a/b')).toEqual({ rawPath: '/a/b', rawQuery: '' });
   });
@@ -230,7 +234,7 @@ describe('normalizeRequest', () => {
   });
 
   it('reads a form as a form only', () => {
-    const { values, bodyAsUtf8 } = normalizeRequest({
+    const { values, bodyOthers } = normalizeRequest({
       method: 'POST',
       url: '/',
       headers: { 'content-type': 'application/x-www-form-urlencoded; charset=utf-8' },
@@ -239,7 +243,7 @@ describe('normalizeRequest', () => {
     expect(values.filter(({ source }) => source === 'body').map(({ value }) => value)).toEqual([
       ...['a', '[1]', 'b', '{x}'],
     ]);
-    expect(bodyAsUtf8).toBeUndefined();
+    expect(bodyOthers).toEqual([]);
   });
 
   it('lists a value with a broken escape in the forms lenient decoders give it', () => {

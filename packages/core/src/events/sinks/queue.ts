@@ -1,4 +1,4 @@
-import { PengesaError } from '../../errors.ts';
+import { PengesaError, safely } from '../../errors.ts';
 import { web } from '../../web.ts';
 import type { SecurityEvent } from '../event.ts';
 
@@ -49,8 +49,9 @@ export function createQueue(
   name: string,
   send: Send,
   max: number,
-  onError: OnError,
+  report: OnError,
 ): { queue: Queue; run: () => Promise<void> } {
+  const onError = safely(report);
   const queue: Queue = {
     events: [],
     sending: undefined,

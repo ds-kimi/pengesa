@@ -66,9 +66,10 @@ After a WebSocket handshake, each message the client sends is read from the sock
 
 ## How a body is read
 
-A client picks the headers, so they are not trusted to say what the body is. A body is read as its content type says, and when it does not parse as that, or the type says nothing (`text/plain`, `application/octet-stream`, an image type, none), it is read every way an application could: as one value, as JSON, as a form, as XML (element text and attributes, character references resolved), and as GraphQL (arguments written in the query text). JSON under a form type is read as both, since `request.json()` does not look at the type. A body with a `Content-Encoding` is read inflated and as sent. Text is decoded from UTF-8, UTF-16, UTF-32 and UTF-7, by charset or by its byte order mark; when the charset is not an ASCII one the bytes are read as UTF-8 too, as `request.json()` and `request.text()` do. A header sent twice gives every value it was sent with, and trailers count as headers. A percent escape that is broken is read the way a lenient decoder reads it, next to the raw text.
+A client picks the headers, so they are not trusted to say what the body is. A body is read as its content type says, and when it does not parse as that, or the type says nothing (`text/plain`, `application/octet-stream`, an image type, none), it is read every way an application could: as one value, as JSON, as a form, as XML (element text and attributes, character references resolved), and as GraphQL (arguments written in the query text). JSON under a form type is read as both, since `request.json()` does not look at the type. A body with a `Content-Encoding` is read inflated and as sent. Text is decoded from UTF-8, UTF-16, UTF-32 and UTF-7, by charset or by its byte order mark; when the charset is not an ASCII one the bytes are read as UTF-8 too, as `request.json()` and `request.text()` do. A header sent twice gives every value it was sent with, and trailers count as headers. A percent escape that is broken is read the way each lenient decoder reads it, next to the raw text. Escapes in a form are bytes of the charset it names. A part of a multipart body is read in its own charset and, when it says so, out of base64; a part that one parser takes for a file and another for a field counts as both. A query that starts at `#` or `;` is read too, since Fastify's router does (`;` before version 5).
 
 - **A form parsed by hand from a body sent as JSON.** `new URLSearchParams(await request.text())` also accepts a body that is valid JSON and holds `&name=value` inside a text. It is read as JSON, so the value is seen only inside that longer text. `request.formData()` refuses such a body.
+- **A binary type over a binary start.** Under a type such as `image/png`, a body with a zero or a broken byte is read only when it starts like JSON, XML or a form. An application that parses such a body by hand without looking at the type, and skips what comes first, is not covered.
 - **What is in a file.** A file part of a multipart body gives its file name and nothing else. An application that parses an uploaded CSV, spreadsheet or archive and writes a cell into a query unescaped is not seen (`prod-x-042`): the content of an upload is not text the request layer can cut into values without knowing the format, and a 1 MB cap on it would be the first thing padded past.
 - **Formats that are not listed** (protobuf, MessagePack, CBOR, YAML, a body the application decrypts) are read as one value at most.
 
@@ -76,7 +77,7 @@ A client picks the headers, so they are not trusted to say what the body is. A b
 
 To bound the work per request, pengesa keeps at most 1,000 values per source, 4,000 forms in total, and the first `maxBodyBytes` of the body (1 MB by default). Values longer than 8 kB are looked for as sent and trimmed, without the other transformed forms, unless blanks alone made them that long. Of a value that is itself JSON, every field is looked for as it is and the first 64 also transformed.
 
-Every value is kept as it was sent before any transformed form is, so padding a request with thousands of fields cannot push an untouched payload out. What can be lost is a transformed form (a double-encoded payload after 4,000 other forms) and anything past the body cap.
+Every value is kept as it was sent before any transformed form is, so padding a request with thousands of fields cannot push an untouched payload out. What can be lost is a transformed form (a double-encoded payload after 4,000 other forms), a payload that is itself the name of a field when the query, the cookies and the body are all full, and anything past the body cap.
 
 A request that went over one of these limits and then runs a query is reported under the rule `input.untracked`. It is `preview`, so it only logs unless the configuration sets it to `block`. Setting it to `block` closes the gap at the price of refusing large legitimate uploads on routes that query the database.
 
@@ -244,11 +245,14 @@ These rules look at the request alone. All of them are `preview`.
 - **An IPv6 client is counted by its /64.** A subscriber is handed at least that much and can send every request from a new address inside it. Clients behind one /64 (a mobile carrier's gateway, an office) share a count, as clients behind one IPv4 address do. A client with a /48 or a /56 has 65,536 or 256 times the limit.
 - **The limit follows the address pengesa was told to trust** (D6 in [`design.md`](design.md)): forged `X-Forwarded-For`, `X-Real-IP`, `Forwarded`, `CF-Connecting-IP` and `True-Client-IP` headers change nothing unless `trustProxy` says a proxy writes them, and then only the entries the trusted proxies added count.
 
+- **`count: 'failures'` counts answers.** Attempts sent at the same moment are all let in before the first one has failed; the limit holds from the next one on. Add a limit that counts every request next to it.
+- **The time budget is for the request layer only.** After `timeBudgetMs` (20 ms) the rules that are left are skipped, and the event says `timedOut` if another rule found something; when none did, nothing is reported. A busy machine gets there, and so can a client that sends a large body where body rules run. Deny lists, `restrict`, rate limits and every sink check are outside the budget.
+
 ## Per-route address restriction
 
 - **`restrict` checks the address pengesa was told to trust.** With `trustProxy` off behind a proxy every client has the proxy's address: a list that holds it lets everyone in, one that does not refuses everyone. pengesa warns at startup and in `doctor`.
 - **A request without a known address is not refused** by `restrict`: nothing proves it comes from outside. A TCP connection always has one; it can be missing on Edge without `clientIp`.
-- **Paths match the canonical path**, as `allow` does, so `/x/..%2fadmin` is checked as `/admin`. A route the router reaches under another spelling than the decoded path (a framework that does not decode `%2f`) is restricted under the decoded one.
+- **A path is matched in every reading a router may take**: decoded with `..` resolved, split before it is decoded (`/admin/a%2Fb` is two segments to Express), and cut at `;`. `restrict` and rate limits apply when one reading matches, an `allow` entry only when all do. A second address the framework gives the same page is not known: add it to the list.
 - **It is a request-layer check.** It does not replace authentication on the restricted routes.
 
 ## User-agent deny list
@@ -367,7 +371,7 @@ Where each build has been run:
 
 ## Shared rate-limit stores
 
-- **A store that fails lets the request through** and reports the error (`PENGESA_STORE` for Upstash, the client's own error for Redis). A Redis client that queues commands while it reconnects (ioredis does by default) makes requests wait for it; set `maxRetriesPerRequest` and a command timeout on the client.
+- **A store that fails leaves the request uncounted** (the deny lists and the rules still apply) and reports the error (`PENGESA_STORE` for Upstash, the client's own error for Redis). A Redis client that queues commands while it reconnects (ioredis does by default) makes requests wait for it; set `maxRetriesPerRequest` and a command timeout on the client. `UpstashStore` gives up after 2 seconds.
 - **`KvStore` is best effort.** Two hits read at the same moment count as one, and a count written in one location takes up to a minute to reach the others. It slows a client down; it is not an exact limit.
 - **Redis and Upstash** were tested against a stand-in server that speaks the Redis protocol and the Upstash REST format, with the real ioredis 6.2 and node-redis 6.4 clients. Docker was not available to run a real Redis. KV was tested against Miniflare's namespace.
 

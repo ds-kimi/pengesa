@@ -3,6 +3,7 @@ import type { TrustProxy } from '../../ip/client.ts';
 import { checkPathPattern } from '../../request/paths.ts';
 import type { ResolvedConfig, RestrictEntry } from '../types.ts';
 import { isObject, show } from '../values.ts';
+import { allowKeyWarnings } from './keys.ts';
 import { allowIpWarnings } from './lists.ts';
 
 function entryProblems(entry: unknown, where: string): string[] {
@@ -55,11 +56,12 @@ export function restrictIpWarnings(
   );
 }
 
-/** Startup warnings for every list matched on the client address. */
+/** Startup warnings for the lists that open or close a path. */
 export function ipWarnings(
   config: Pick<ResolvedConfig, 'allow' | 'restrict' | 'trustProxy'>,
 ): string[] {
   return [
+    ...allowKeyWarnings(config.allow),
     ...allowIpWarnings(config.allow, config.trustProxy),
     ...restrictIpWarnings(config.restrict, config.trustProxy),
   ];

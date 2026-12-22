@@ -91,7 +91,7 @@ function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime 
   const { detectors, ...rest } = options;
   const engine = createEngine(config, { ...rest, sinks, countsFailures: true });
   const allow = compileAllow(engine.config.allow);
-  const { denyIps } = engine.config;
+  const { denyIps, restrict } = engine.config;
   const rateLimits = engine.config.rateLimits.filter((limit) => limit.key !== 'user');
   const failures = engine.config.rateLimits.some((limit) => limit.count === 'failures');
   return {
@@ -101,10 +101,10 @@ function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime 
     detectors: compileDetectors(detectors, { config: engine.config, now, onError }),
     // A failures limit keyed by user still needs dispatch to watch the response.
     inspectsRequests: Boolean(
-      options.rules?.length || rateLimits.length || denyIps.length || failures,
+      options.rules?.length || rateLimits.length || denyIps.length || restrict.length || failures,
     ),
     countsFailures: failures,
-    allow: (path, ip) => allow(path, ip === undefined ? null : parseIp(ip)),
+    allow: (paths, ip) => allow(paths, ip === undefined ? null : parseIp(ip)),
     blockResponse: options.blockResponse,
     onError,
   };

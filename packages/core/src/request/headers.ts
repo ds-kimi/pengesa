@@ -59,20 +59,32 @@ export function parseCookies(header: string | undefined): Array<[string, string]
   return out;
 }
 
+export interface Target {
+  rawPath: string;
+  rawQuery: string;
+  /**
+   * The query for a router that starts it at `#` or `;` as well, when that is
+   * another one. Fastify reads `/find#id=1` as `/find?id=1` (`;` too, before
+   * version 5), and a server gets the `#` when the client is no browser.
+   */
+  looseQuery?: string;
+}
+
 /** Splits a request target into raw path and raw query without normalising it. */
-export function splitTarget(url: string): { rawPath: string; rawQuery: string } {
+export function splitTarget(url: string): Target {
   let rest = url;
-  const hash = rest.indexOf('#');
-  if (hash !== -1) rest = rest.slice(0, hash);
   const scheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.exec(rest);
   if (scheme) {
     const afterAuthority = rest.slice(scheme[0].length);
-    const slash = afterAuthority.search(/[/?]/);
+    const slash = afterAuthority.search(/[/?#]/);
     rest = slash === -1 ? '/' : afterAuthority.slice(slash);
   }
+  const loose = /[?#;]/.exec(rest);
+  const looseQuery = loose ? rest.slice(loose.index + 1) : '';
+  rest = rest.split('#', 1)[0] as string;
   const q = rest.indexOf('?');
   let rawPath = q === -1 ? rest : rest.slice(0, q);
   const rawQuery = q === -1 ? '' : rest.slice(q + 1);
   if (!rawPath.startsWith('/')) rawPath = `/${rawPath}`;
-  return { rawPath, rawQuery };
+  return { rawPath, rawQuery, ...(looseQuery !== rawQuery && { looseQuery }) };
 }
