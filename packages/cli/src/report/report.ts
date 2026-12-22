@@ -5,7 +5,7 @@ import { DEFAULT_EVENTS_FILE } from '@pengesa/node';
 import { missing, readEvents } from '../events/read/files.ts';
 import { parseTime, within } from '../events/summary/period.ts';
 import { summarize } from '../events/summary/stats.ts';
-import type { Io } from '../output.ts';
+import { type Io, terminalSafe } from '../output.ts';
 import { boundsOf, writeInside } from '../project/inside.ts';
 import { allowSection, counts, notable, totals } from './sections.ts';
 
@@ -60,13 +60,16 @@ export function report(argv: readonly string[], io: Io, cwd: string): number {
   const files = positionals.length ? positionals : [DEFAULT_EVENTS_FILE];
   const until = values.until ? parseTime(values.until) : new Date();
   const since = parseTime(values.since, until);
+  // "No events" would read as good news.
+  if (since >= until) throw new Error('--since is not before --until: no event can be in between');
   const events = within(readEvents(files.map((f) => resolve(cwd, f))), since, until);
   io.err(missing(files, cwd));
   const period = `${since.toISOString()} to ${until.toISOString()}`;
   const text = renderReport(events, period, files.join(', '));
   if (values.out) {
     const out = resolve(cwd, values.out);
-    writeInside(boundsOf(cwd, dirname(out)), out, text);
+    // Somebody will `cat` it, and the values in it were chosen by clients.
+    writeInside(boundsOf(cwd, dirname(out)), out, terminalSafe(text));
     io.out(`Report of ${events.length} events written to ${values.out}\n`);
   } else io.out(text);
   return 0;

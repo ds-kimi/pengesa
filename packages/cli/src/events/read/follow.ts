@@ -2,7 +2,8 @@ import { closeSync, openSync, readSync, statSync } from 'node:fs';
 import type { SecurityEvent } from '@pengesa/core';
 import { parseEvents } from './parse.ts';
 
-interface Cursor {
+/** How far a file was read. */
+export interface Cursor {
   offset: number;
   /** Bytes after the last newline: a text could end inside a letter. */
   rest: Buffer;
@@ -48,8 +49,14 @@ function newLines(path: string, cursor: Cursor): string {
   return now.size === cursor.offset ? before : before + readTo(path, cursor, now.size);
 }
 
+/** The end of the file as it is now; its start when it is not written yet. */
+export function endOf(path: string): Cursor {
+  const now = statSync(path, { throwIfNoEntry: false });
+  return { offset: now?.size ?? 0, rest: Buffer.alloc(0), ino: now?.ino ?? 0 };
+}
+
 /**
- * Calls `onEvents` with each event appended to `path` from now on. Polls,
+ * Calls `onEvents` with each event appended to `path` past `cursor`. Polls,
  * because file watching misses renames on some systems and rotation is a
  * rename. Each poll compares the file with what was read so far, not with
  * the previous poll: `fs.watchFile` takes its first look in the background,
@@ -60,13 +67,8 @@ export function follow(
   path: string,
   onEvents: (events: SecurityEvent[]) => void,
   intervalMs = 500,
+  cursor: Cursor = endOf(path),
 ): () => void {
-  const cursor: Cursor = { offset: 0, rest: Buffer.alloc(0), ino: 0 };
-  try {
-    ({ size: cursor.offset, ino: cursor.ino } = statSync(path));
-  } catch {
-    // Not written yet: follow from its first line.
-  }
   const timer = setInterval(() => {
     let text: string;
     try {
