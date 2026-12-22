@@ -1,16 +1,13 @@
-import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http';
+import type { IncomingHttpHeaders } from 'node:http';
 import type { ServerHttp2Stream } from 'node:http2';
 import { bindEvents } from '../context/bind.ts';
 import type { RequestContext } from '../context/context.ts';
 import { getRuntime } from '../runtime/runtime.ts';
 import { noteRequest } from '../runtime/traffic.ts';
+import { watchFailures } from '../user/failures.ts';
+import { keepContext, latestContext, respondOn } from './layer/compat.ts';
 import { captureBody, inspectThenEmit } from './layer/inspect.ts';
-import { type BlockCause, respondStreamBlocked } from './respond.ts';
-
-// A compatibility server (`http2.createServer(handler)`) answers each
-// stream by emitting `request` from its own `stream` listener. That request
-// is the stream's: it is not counted, captured or judged a second time.
-const contexts = new WeakMap<object, RequestContext>();
+import type { BlockCause } from './respond.ts';
 
 function streamContext(stream: ServerHttp2Stream, headers: IncomingHttpHeaders): RequestContext {
   const socket = stream.session?.socket;
@@ -21,7 +18,8 @@ function streamContext(stream: ServerHttp2Stream, headers: IncomingHttpHeaders):
     socketIp: socket?.remoteAddress,
   };
   const local = { address: socket?.localAddress, port: socket?.localPort };
-  return { head, res: undefined, local, body: { chunks: [], bytes: 0, truncated: false } };
+  const body = { chunks: [], bytes: 0, truncated: false };
+  return { head, res: undefined, local, body, ended: () => stream.writableEnded };
 }
 
 /**
@@ -38,7 +36,7 @@ export function handleStream(
   let context: RequestContext | undefined;
   const runtime = getRuntime();
   const respond = (cause: BlockCause | undefined) =>
-    context !== undefined && respondStreamBlocked(stream, context, cause);
+    context !== undefined && respondOn(stream, context, cause);
   try {
     if (runtime && runtime.config.mode !== 'off') {
       const fields = (headers ?? {}) as IncomingHttpHeaders;
@@ -46,7 +44,9 @@ export function handleStream(
       noteRequest(fields);
       captureBody(runtime, context, stream, respond, stream);
       bindEvents(stream, context);
-      contexts.set(stream, context);
+      keepContext(stream, context);
+      const started = context;
+      watchFailures(runtime, stream, () => latestContext(stream, started));
     }
   } catch (error) {
     runtime?.onError(error);
@@ -54,22 +54,4 @@ export function handleStream(
   }
   if (!runtime || !context) return emit();
   return inspectThenEmit(runtime, context, emit, respond);
-}
-
-/**
- * The context for a compatibility `request` whose stream already has one:
- * the same request, body and all, with the response objects the handler
- * holds. Undefined for any other request.
- */
-export function compatContext(
-  req: IncomingMessage,
-  res: ServerResponse,
-): RequestContext | undefined {
-  const stream = (req as { stream?: object }).stream;
-  const started = stream && contexts.get(stream);
-  if (!started) return undefined;
-  const context: RequestContext = { ...started, res, incoming: req };
-  bindEvents(req, context);
-  bindEvents(res, context);
-  return context;
 }

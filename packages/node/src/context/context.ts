@@ -5,7 +5,7 @@ import type { Calls } from '../runtime/routes/calls.ts';
 import { contextStore } from '../runtime/runtime.ts';
 import type { Passed } from '../sinks/memory/passed.ts';
 
-/** The part of the request body captured so far. */
+/** The request body captured so far. */
 export interface CapturedBody {
   chunks: Buffer[];
   bytes: number;
@@ -47,9 +47,11 @@ export interface RequestContext {
   readonly incoming?: IncomingMessage;
   /** Where this server received the request; absent outside HTTP dispatch. */
   readonly local?: { address: string | undefined; port: number | undefined };
+  /** True once it is over; without it, `res` says so. */
+  readonly ended?: () => boolean;
   /** Set for a context started by `guardJob()`: its name, and no HTTP request. */
   readonly job?: string;
-  /** For a job started while a request was answered: that request's values. */
+  /** For a job started by a request or a job still going on: the values of that one. */
   readonly inherited?: readonly UserValue[];
   /** The WebSocket messages completed by the read whose listeners run in this context. */
   readonly messages?: readonly string[];
@@ -123,10 +125,7 @@ export interface RequestContext {
   detected?: Detected;
 }
 
-/**
- * Starts a context for a request received by a Node HTTP server. There is
- * no `res` for a request that asks for another protocol (`upgrade`).
- */
+/** The context of a request a Node HTTP server received; no `res` when it asks for an `upgrade`. */
 export function createContext(req: IncomingMessage, res?: ServerResponse): RequestContext {
   const head: RequestLike = {
     method: req.method ?? 'GET',

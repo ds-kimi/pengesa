@@ -24,7 +24,7 @@ function messageContext(handshake: RequestContext, out: FrameOutput): RequestCon
     const text = binary ? sniffText(data) : data.toString('utf8');
     if (text) messages.push(text);
   }
-  const { head, local, incoming } = handshake;
+  const { head, local, incoming, ended } = handshake;
   const body = { chunks: [], bytes: 0, truncated: out.incomplete };
   return {
     head,
@@ -33,6 +33,7 @@ function messageContext(handshake: RequestContext, out: FrameOutput): RequestCon
     messages,
     ...(local && { local }),
     ...(incoming && { incoming }),
+    ...(ended && { ended }),
   };
 }
 

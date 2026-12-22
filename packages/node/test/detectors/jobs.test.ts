@@ -146,16 +146,17 @@ describe('request detectors', () => {
     expect(ids()).toEqual(['app.trap', 'app.trap']);
   });
 
-  it('report a handshake, which has no answer to refuse', async () => {
+  it('refuse a handshake, with an answer on its socket', async () => {
     const server = http.createServer();
     server.on('upgrade', (_req, socket) => socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'));
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address() as AddressInfo;
     const headers = { connection: 'Upgrade', upgrade: 'other' };
-    await new Promise((resolve) =>
+    const answer = await new Promise((resolve) =>
       http.get({ port, host: '127.0.0.1', path: '/trap', headers }, resolve).on('error', resolve),
     );
     server.close();
-    expect(events[0]).toMatchObject({ type: 'flag', findings: [{ ruleId: 'app.trap' }] });
+    expect((answer as http.IncomingMessage).statusCode).toBe(403);
+    expect(events[0]).toMatchObject({ type: 'block', findings: [{ ruleId: 'app.trap' }] });
   });
 });
