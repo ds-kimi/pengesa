@@ -37,8 +37,10 @@ export interface NormalizedRequest {
   contentType: string;
   /** Undefined when there is no body or it is not text. */
   body: string | undefined;
-  /** The same bytes read as UTF-8, when the content type names another charset. */
-  bodyAsUtf8?: string | undefined;
+  /** The other texts the same bytes are, when the content type names a charset other than UTF-8. */
+  bodyOthers: readonly string[];
+  /** The body as it was handed over, when that was bytes: a part of a form has a charset of its own. */
+  bodyBytes?: Uint8Array | undefined;
   /** True when part of the body is out of sight: cut by the adapter, or in a charset that is not decoded. */
   bodyTruncated: boolean;
   socketIp: string | undefined;

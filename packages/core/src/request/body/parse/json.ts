@@ -22,8 +22,11 @@ function frameOf(node: object, path: string): Frame {
 }
 
 function leaf(value: unknown, path: string, out: UserValue[]): void {
-  if (typeof value === 'string') out.push({ source: 'body', key: path, value });
-  else if (typeof value === 'number' || typeof value === 'boolean')
+  if (typeof value === 'string') {
+    out.push({ source: 'body', key: path, value });
+    // The arguments of a React server action: a text that starts with `$` is sent with two.
+    if (value.startsWith('$$')) out.push({ source: 'body', key: path, value: value.slice(1) });
+  } else if (typeof value === 'number' || typeof value === 'boolean')
     out.push({ source: 'body', key: path, value: String(value) });
 }
 

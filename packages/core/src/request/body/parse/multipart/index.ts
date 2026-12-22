@@ -1,29 +1,32 @@
-import { headerParam } from '../content-type.ts';
-import { MAX_FIELDS } from '../types.ts';
+import { web } from '../../../../web.ts';
+import { bytesOf, utf8Of } from '../../text/bytes.ts';
+import { charsetForms } from '../../text/charset.ts';
+import { MAX_FIELDS } from '../../types.ts';
+import { type PartHead, readHead } from './head.ts';
+import { partsOf } from './parts.ts';
 
-const BOUNDARY = /(?:^|;)\s*boundary\s*=\s*(?:"([^"]*)"|([^;]*))/gi;
+type Pairs = Array<[string, string]>;
 
-/**
- * Every `boundary` parameter of the content type. Parsers disagree on which
- * one counts when there are two, so a body is read with each.
- */
-function boundariesOf(contentType: string): string[] {
-  const found = [...contentType.matchAll(BOUNDARY)].map((m) => (m[1] ?? m[2] ?? '').trim());
-  return [...new Set(found.filter(Boolean))];
+/** Base64 the way `Buffer.from` reads it: whatever is no digit is skipped. */
+function base64(content: string): string[] {
+  const digits = (content.split('=')[0] as string).replace(/-/g, '+').replace(/_/g, '/');
+  const clean = digits.replace(/[^A-Za-z0-9+/]/g, '');
+  try {
+    return [utf8Of(web.atob(clean.length % 4 === 1 ? clean.slice(0, -1) : clean))];
+  } catch {
+    return [];
+  }
 }
 
-function readPart(part: string): [string, string] | undefined {
-  const crlf = part.indexOf('\r\n\r\n');
-  const sep = crlf === -1 ? part.indexOf('\n\n') : crlf;
-  if (sep === -1) return undefined;
-  const head = part.slice(0, sep);
-  let value = part.slice(sep + (crlf === -1 ? 2 : 4));
-  if (value.endsWith('\r\n')) value = value.slice(0, -2);
-  else if (value.endsWith('\n')) value = value.slice(0, -1);
-  const disposition = /content-disposition:([^\r\n]*)/i.exec(head)?.[1] ?? '';
-  const name = headerParam(disposition, 'name') ?? '';
-  const filename = headerParam(disposition, 'filename');
-  return [name, filename ?? value];
+/** The texts parsers make of the content of a field: undici undoes base64, busboy the charset. */
+function contents(content: string, head: PartHead): string[] {
+  const encoded = head.charsets.flatMap((charset) => charsetForms(bytesOf(content), charset));
+  return [utf8Of(content), ...encoded, ...(head.base64 ? base64(content) : [])];
+}
+
+/** A file name as sent and without its folders, which busboy and formidable cut off. */
+function fileNames(name: string): string[] {
+  return [name, name.replace(/^.*[/\\]/s, ''), name.replace(/^.*\\/s, '')];
 }
 
 /**
@@ -34,14 +37,34 @@ export function parseMultipart(
   body: string,
   contentType: string,
   limit: number = MAX_FIELDS,
-): Array<[string, string]> {
-  const out: Array<[string, string]> = [];
-  for (const boundary of boundariesOf(contentType)) {
-    for (const part of body.split(`--${boundary}`).slice(1)) {
-      if (out.length >= limit || part.startsWith('--')) break;
-      const field = readPart(part);
-      if (field) out.push(field);
-    }
+): Pairs {
+  const out: Pairs = [];
+  for (const { head, content } of partsOf(body, contentType)) {
+    if (out.length >= limit) break;
+    const { names, files, field } = readHead(head);
+    const name = names[0] ?? '';
+    if (files.length) out.push([name, files[0] as string]);
+    if (field) out.push([name, content]);
+  }
+  return out;
+}
+
+/**
+ * The same with every form a parser may give a name, a file name or a
+ * value. `binary` is the body with one character per byte: a part names its
+ * own charset, and busboy reads the names in latin1 unless told otherwise.
+ */
+export function multipartForms(binary: string, contentType: string): Pairs {
+  const out: Pairs = [];
+  for (const { head, content } of partsOf(binary, contentType)) {
+    if (out.length >= MAX_FIELDS) break;
+    const read = readHead(head);
+    const names = new Set(read.names.flatMap((name) => [utf8Of(name), name]));
+    const name = [...names][0] ?? '';
+    const files = read.files.flatMap(fileNames).flatMap((file) => [utf8Of(file), file]);
+    for (const other of [...names].slice(1)) out.push([other, '']);
+    const texts = new Set([...files, ...(read.field ? contents(content, read) : [])]);
+    for (const text of texts) out.push([name, text]);
   }
   return out;
 }

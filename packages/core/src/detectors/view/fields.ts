@@ -27,7 +27,7 @@ function parseJson(body: string): unknown {
 function readings(body: string, contentType: string): unknown[] {
   const type = mediaType(contentType);
   const json = parseJson(body);
-  if (type === 'multipart/form-data') return [byName(parseMultipart(body, contentType)), json];
+  if (type.startsWith('multipart/')) return [byName(parseMultipart(body, contentType)), json];
   if (type === 'application/x-www-form-urlencoded') return [byName(parseUrlEncoded(body)), json];
   return [json];
 }
@@ -52,8 +52,8 @@ function together(objects: readonly object[]): Record<string, unknown> {
  * reading the handler takes: the fields of each are there.
  */
 export function parseBody(request: NormalizedRequest): unknown {
-  const { body, bodyAsUtf8, contentType } = request;
-  const texts = [...new Set([body, bodyAsUtf8])].filter((text) => text !== undefined);
+  const { body, bodyOthers, contentType } = request;
+  const texts = [body, ...bodyOthers].filter((text) => text !== undefined);
   const all = texts
     .flatMap((text) => readings(text, contentType))
     .filter((value) => value !== undefined);

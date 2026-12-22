@@ -40,8 +40,9 @@ export function base64Text(value: string): string | undefined {
   }
 }
 
-/** String leaves and keys of a value that is itself JSON. */
-export function jsonLeaves(value: string): string[] {
+/** String leaves and keys of a value that is itself JSON, or a JSON cookie of cookie-parser (`j:`). */
+export function jsonLeaves(sent: string): string[] {
+  const value = sent.startsWith('j:') ? sent.slice(2) : sent;
   const first = value.trimStart()[0];
   if (first !== '{' && first !== '[' && first !== '"') return [];
   try {

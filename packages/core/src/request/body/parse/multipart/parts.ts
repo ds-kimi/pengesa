@@ -1,0 +1,54 @@
+/** One part as it was sent: its header lines, and what follows the blank line. */
+export interface Part {
+  head: string;
+  content: string;
+}
+
+const BOUNDARY = /(?:^|;)\s*boundary\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;]*))/gi;
+/** A line that is followed by the header of a part. */
+const DELIMITER = /(?:^|\n)--([^\r\n]+)\r?\n(?=content-)/gi;
+/** Delimiters taken from the body itself, next to those of the content type. */
+const MAX_FOUND = 4;
+
+/**
+ * Every boundary the body may be cut at. Parsers disagree on which
+ * parameter counts when there are two, and on quotes, escapes and blanks in
+ * it, so the lines that stand where a boundary does are tried as well.
+ */
+function boundariesOf(body: string, contentType: string): Set<string> {
+  const found = new Set<string>();
+  for (const [, quoted, token] of contentType.matchAll(BOUNDARY)) {
+    if (quoted) found.add(quoted.replace(/\\(.)/g, '$1'));
+    else if (token?.trim()) found.add(token.trim());
+  }
+  if (!/boundary/i.test(contentType)) return found;
+  const most = found.size + MAX_FOUND;
+  for (const [, line] of body.matchAll(DELIMITER)) {
+    if (found.size >= most) break;
+    found.add(line as string);
+  }
+  return found;
+}
+
+/**
+ * Cuts where a line starts with the delimiter and nowhere else: a value may
+ * hold the delimiter in the middle of a line, and is one value to the parser
+ * of the application. Lone line feeds count only when no line ends in CRLF.
+ */
+function cut(body: string, boundary: string): Part[] {
+  for (const eol of ['\r\n', '\n']) {
+    const pieces = `${eol}${body}`.split(`${eol}--${boundary}`).slice(1);
+    const parts = pieces.flatMap((piece) => {
+      const blank = piece.indexOf(eol + eol);
+      if (blank === -1) return [];
+      return { head: piece.slice(0, blank), content: piece.slice(blank + 2 * eol.length) };
+    });
+    if (parts.length) return parts;
+  }
+  return [];
+}
+
+/** The parts of a multipart body, for every boundary it may have. */
+export function partsOf(body: string, contentType: string): Part[] {
+  return [...boundariesOf(body, contentType)].flatMap((boundary) => cut(body, boundary));
+}

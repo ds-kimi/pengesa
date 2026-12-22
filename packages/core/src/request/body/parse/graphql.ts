@@ -1,33 +1,28 @@
 import { MAX_FIELDS, type UserValue, type ValueSource } from '../types.ts';
 
-/** Offset after the string that opens at `at`, where the document has a `"`. */
-function endOfString(document: string, at: number): number {
-  for (let i = at + 1; i < document.length; i++) {
-    const c = document[i];
-    if (c === '\\') i++;
-    else if (c === '"' || c === '\n') return i + 1;
-  }
-  return document.length;
-}
+/** Comments first: a quote in one opens nothing. */
+const TOKEN = /#[^\n\r]*|"""(?:\\"""|[\s\S])*?(?:"""|$)|"(?:\\.|[^"\\\n\r])*"?/g;
+const ESCAPE = /\\(?:u\{([\da-f]{1,8})\}|u([\da-f]{4})|(.))/gi;
+const NAMED: Readonly<Record<string, string>> = { b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
 
-/** The value of a quoted string: GraphQL escapes are the ones JSON has. */
+/** The value of a quoted string, with its escapes resolved. */
 function unquote(literal: string): string {
-  try {
-    return JSON.parse(literal) as string;
-  } catch {
-    return literal.slice(1, -1);
-  }
+  return literal
+    .replace(/^"|"$/g, '')
+    .replace(ESCAPE, (all, wide?: string, code?: string, one?: string) => {
+      if (one !== undefined) return NAMED[one] ?? one;
+      const point = Number.parseInt((wide ?? code) as string, 16);
+      return point <= 0x10ffff ? String.fromCodePoint(point) : all;
+    });
 }
 
-/** Reads the string at `at`; returns its value and the offset after it. */
-function readString(document: string, at: number): [string, number] {
-  if (document.startsWith('"""', at)) {
-    const close = document.indexOf('"""', at + 3);
-    const end = close === -1 ? document.length : close;
-    return [document.slice(at + 3, end).trim(), end + 3];
-  }
-  const end = endOfString(document, at);
-  return [unquote(document.slice(at, end)), end];
+/** The value of a block string: the indentation its lines share is not part of it. */
+function unblock(literal: string): string {
+  const text = literal.slice(3).replace(/"""$/, '').replace(/\\"""/g, '"""');
+  const [first = '', ...rest] = text.split(/\r\n|\n|\r/);
+  const indents = rest.filter((line) => /[^ \t]/.test(line)).map((line) => line.search(/[^ \t]/));
+  const common = indents.reduce((least, indent) => Math.min(least, indent), Infinity);
+  return [first, ...rest.map((line) => line.slice(common))].join('\n').trim();
 }
 
 /**
@@ -41,11 +36,11 @@ export function graphqlValues(
   limit: number = MAX_FIELDS,
 ): UserValue[] {
   const out: UserValue[] = [];
-  let at = document.indexOf('"');
-  while (at !== -1 && out.length < limit) {
-    const [value, end] = readString(document, at);
+  for (const [token] of document.matchAll(TOKEN)) {
+    if (out.length >= limit) break;
+    if (token[0] === '#') continue;
+    const value = token.startsWith('"""') ? unblock(token) : unquote(token);
     if (value) out.push({ source, key: 'query', value });
-    at = document.indexOf('"', end);
   }
   return out;
 }

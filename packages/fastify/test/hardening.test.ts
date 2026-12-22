@@ -69,6 +69,14 @@ describe.each(Object.entries(versions))('round 5: %s', (_name, make) => {
     expect(ran.filter((sql) => sql.includes(' OR '))).toEqual([]);
   });
 
+  it('a query after `#`, which Fastify reads and a browser never sends', async () => {
+    await raw(`GET /users#name=x'%20OR%20'1'='1 HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`);
+    await raw(`GET /users;name=x'%20OR%20'1'='1 HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`);
+    expect(ran.filter((sql) => sql.includes(' OR '))).toEqual([]);
+    await raw('GET /users#name=ann HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n');
+    expect(ran.at(-1)).toContain("'ann'");
+  });
+
   it('prod-x-095 a wildcard route that takes the rest of the path', async () => {
     await fetch(`${running.url}/files/${encodeURIComponent(ATTACK)}`);
     expect(ran).toEqual([]);
