@@ -57,7 +57,8 @@ function wrapConnect(original: AnyMethod): AnyMethod {
     // active for the calls that passed through it, checked or not.
     markSeen(HOOK);
     if (!options) return original.apply(this, args);
-    const host = typeof options.host === 'string' ? options.host : 'localhost';
+    // Node dials this machine for an empty name too.
+    const host = (typeof options.host === 'string' && options.host) || 'localhost';
     const port = Number(options.port) || undefined;
     const denied = checkAllowedHost(context, host, port) ?? detectOutbound(context, host, port);
     if (denied) return failLater(this, denied);
