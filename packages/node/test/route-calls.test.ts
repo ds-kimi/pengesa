@@ -41,6 +41,19 @@ beforeAll(async () => {
         db.prepare(`SELECT name AS "${v(req.url)}" FROM users`).all();
         res.end();
       },
+      '/sort': (req, res) => {
+        const column = /\w+/.exec(v(req.url))?.[0];
+        db.prepare(`SELECT name FROM users ORDER BY ${column} DESC`).all();
+        res.end();
+      },
+      '/escaped': (req, res) => {
+        db.prepare(`SELECT name AS "by ${v(req.url).replaceAll('"', '""')}" FROM users`).all();
+        res.end();
+      },
+      '/header': (req, res) => {
+        db.prepare(`SELECT name AS ${req.headers['x-label'] ?? 'label'} FROM users`).all();
+        res.end();
+      },
       '/startup': (_req, res) => {
         atStartup.all('sekrit');
         res.end();
@@ -66,7 +79,7 @@ beforeAll(async () => {
     { status: join(dir, 'status.json') },
   );
   db = new Database(':memory:');
-  db.exec("CREATE TABLE users (name TEXT); INSERT INTO users VALUES ('ada')");
+  db.exec("CREATE TABLE users (name TEXT, sekrit TEXT); INSERT INTO users (name) VALUES ('ada')");
   atStartup = db.prepare('SELECT name FROM users WHERE name = ?');
 });
 
@@ -115,6 +128,26 @@ describe('queries and hosts per route', () => {
     expect(route.shapes ?? []).toEqual([]);
     expect(route.moreShapes).toBe(true);
     expect(JSON.stringify(routeList())).not.toMatch(/sekrit/);
+  });
+
+  it.each([
+    ['/sort', ['-sekrit', 'sekrit:desc']],
+    ['/escaped', ['se"krit', 'zq']],
+  ])('knows the name in %s however it was sent', async (path, values) => {
+    const route = await seen(path, ...values);
+    expect([route.shapes ?? [], route.moreShapes]).toEqual([[], true]);
+  });
+
+  it('knows a name from a header of the application, not the words every browser sends', async () => {
+    const get = async (headers: Record<string, string>) => {
+      await (await fetch(`${app.server.url}/header`, { headers })).text();
+      return routeList().find((route) => route.path === '/header');
+    };
+    await get({ 'x-label': 'sekrit' });
+    await get({ 'x-kind': 'label2', 'sec-fetch-dest': 'label' });
+    await expect
+      .poll(() => routeList().find((route) => route.path === '/header')?.shapes)
+      .toEqual(['select name as label from users']);
   });
 
   it('sees a statement prepared before any request', async () => {

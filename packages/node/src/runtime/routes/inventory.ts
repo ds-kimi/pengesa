@@ -2,7 +2,7 @@ import { queryShape, type SqlCheckOptions } from '@pengesa/core';
 import type { RequestContext } from '../../context/context.ts';
 import { steeredBy } from '../../sinks/outbound/steered.ts';
 import { state } from '../runtime.ts';
-import { holdsValue, partSent, textsOf } from './names/sent.ts';
+import { holdsValue, namesIn, partSent, textsOf } from './names/sent.ts';
 import type { RouteRecord } from './record.ts';
 
 /** Bounds: shapes and hosts per route, and the length of one query and one shape. */
@@ -53,9 +53,10 @@ export function addCalls(route: RouteRecord, context: RequestContext): void {
   const { calls } = context;
   if (!calls) return;
   const sent = textsOf(context);
+  const names = namesIn(sent);
   let complete = !calls.full;
   for (const [sql, options] of calls.queries) {
-    if (options && !addShape(route, sql, options, sent)) complete = false;
+    if (options && !addShape(route, sql, options, names)) complete = false;
   }
   if (!complete) route.moreShapes = true;
   for (const [name, { host, port }] of calls.hosts) {
