@@ -2,6 +2,7 @@ import type { Detector, DetectorCase } from '@pengesa/core';
 import type { Loaded } from './load/load.ts';
 import type { BuiltIn } from './run/builtin.ts';
 import { attackProblems, distinct, normalProblems, refusedWithout } from './run/cases.ts';
+import { dialectHint } from './run/dialect.ts';
 import type { Recorded } from './run/moves/traffic.ts';
 import { play } from './run/play.ts';
 import type { Result, TrafficHit } from './types.ts';
@@ -40,6 +41,7 @@ function tryCases(one: Loaded): Tried {
   const attacks = distinct(cases.attacks);
   const normal = normalProblems(detector, distinct(cases.normal));
   const reasons = [...attackProblems(detector, attacks), ...normal.problems];
+  if (reasons.length) reasons.push(...dialectHint(detector.on, [...attacks, ...cases.normal]));
   const counted = { attacks: attacks.length, normal: normal.count, reasons };
   return { one, attacks, result: { ...result, ...counted } };
 }
