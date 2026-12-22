@@ -86,7 +86,6 @@ cite {
   color: var(--thread);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
-  transition: text-decoration-thickness var(--quick);
 }
 
 :where(a:hover) {
@@ -106,6 +105,13 @@ cite {
 ::selection {
   background: var(--thread);
   color: var(--on-thread);
+}
+
+/* The long selectors here and at the end have to win over the class of a part. */
+@media (scripting: none) {
+  :root [data-script] {
+    display: none;
+  }
 }
 
 .visually-hidden {
@@ -129,4 +135,23 @@ cite {
 
 .skip:not(:focus) {
   clip-path: inset(50%);
+}
+
+/* On paper there is nothing to press, and a line that is cut is lost. */
+@media print {
+  :root {
+    color-scheme: only light;
+  }
+
+  :root nav[aria-label],
+  :root div > button[popovertarget],
+  :root [data-script],
+  :root header > a:not([href="/"]),
+  :root header > button {
+    display: none;
+  }
+
+  pre {
+    white-space: pre-wrap;
+  }
 }

@@ -75,23 +75,7 @@
   display: grid;
   gap: var(--space-4);
   max-width: var(--measure);
-  padding: 0;
-  list-style: none;
-}
-
-.limits li {
-  position: relative;
-  padding-left: var(--space-8);
-}
-
-/* A thread that is cut: the line of the drawing, with nothing at its end. */
-.limits li::before {
-  content: "";
-  position: absolute;
-  top: 0.8em;
-  left: 0;
-  width: 1rem;
-  border-top: 2px solid var(--breach);
+  padding-left: var(--space-6);
 }
 
 @media (min-width: 60rem) {

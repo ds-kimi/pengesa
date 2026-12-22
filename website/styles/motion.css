@@ -1,0 +1,40 @@
+/* What opens or changes because somebody asked for it. The page behind stays where it is, and
+   without support or with reduced motion the new state is simply there. */
+@media (prefers-reduced-motion: no-preference) {
+  /* From a page to the next one: the header holds still, the rest crosses over. */
+  @view-transition {
+    navigation: auto;
+  }
+
+  body > header {
+    view-transition-name: header;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 140ms;
+  }
+
+  dialog[open],
+  [popover]:popover-open {
+    animation: open var(--quick);
+  }
+
+  dialog[open]::backdrop {
+    animation: dim var(--quick);
+  }
+}
+
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+@keyframes dim {
+  from {
+    opacity: 0;
+  }
+}
