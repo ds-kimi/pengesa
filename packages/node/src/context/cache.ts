@@ -65,6 +65,7 @@ function requestPart(context: RequestContext, hidden: number): RequestPart {
     values,
     candidates,
     incomplete,
+    unread,
   };
 }
 
