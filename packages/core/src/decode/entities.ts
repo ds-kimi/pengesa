@@ -37,13 +37,13 @@ const NAMED_ENTITIES: Readonly<Record<string, string>> = {
 
 /**
  * Decodes HTML character references: decimal, hexadecimal (with or without
- * the final `;`, as browsers accept) and a set of named ones that matter for
+ * the final `;`, and any number of leading zeros, as browsers accept) and a set of named ones that matter for
  * payloads.
  */
 export function htmlEntityDecode(input: string): string {
   if (!input.includes('&')) return input;
   return input.replace(
-    /&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-zA-Z]{2,8}));?/g,
+    /&(?:#0*(\d{1,7})|#[xX]0*([0-9a-fA-F]{1,6})|([a-zA-Z]{2,8}));?/g,
     (m, dec?: string, hex?: string, name?: string) => {
       if (dec !== undefined || hex !== undefined) {
         const cp =
