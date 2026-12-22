@@ -3,6 +3,7 @@ import { readOutbound } from '../outbound/hosts.ts';
 import { readTenant } from '../tenant/config.ts';
 import { readWaves } from '../waves/config.ts';
 import { applyEnvMode, type Env } from './env.ts';
+import { settingKeyWarnings } from './network/keys.ts';
 import { readAllow, readDeny, readTrustProxy } from './network/lists.ts';
 import { ipWarnings, readRestrict } from './network/restrict.ts';
 import { readRateLimits } from './ratelimits.ts';
@@ -92,6 +93,6 @@ export function resolveConfig(input: PengesaConfig = {}, env?: Env): ResolvedCon
       `Invalid pengesa config:\n  - ${problems.join('\n  - ')}`,
     );
   }
-  const warnings = ipWarnings(config);
+  const warnings = [...ipWarnings(config), ...settingKeyWarnings(raw)];
   return { ...applyEnvMode(mode, env, warnings), ...config, warnings };
 }

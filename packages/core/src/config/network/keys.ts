@@ -1,4 +1,5 @@
 import type { AllowEntry, ResolvedConfig } from '../types.ts';
+import { isObject } from '../values.ts';
 
 const EVERY_PATH = /^\/?\*\*$/;
 const ALLOW_KEYS = ['path', 'ip', 'rules'];
@@ -41,4 +42,40 @@ export function allowAllWarnings({
       `allow[${i}] skips ${lost.join(', ')} on every path, although rules sets it to 'block': it never blocks. Give the entry a path.`,
     ];
   });
+}
+
+const LIMIT_KEYS = ['id', 'path', 'methods', 'limit', 'window', 'key', 'count'];
+
+/** Warnings for keys of a rate limit or of `body` that mean nothing: `paths` limits every path. */
+export function settingKeyWarnings(raw: Record<string, unknown>): string[] {
+  const strange = (value: unknown, known: string[]) =>
+    isObject(value) ? Object.keys(value).filter((key) => !known.includes(key)) : [];
+  const limits = Array.isArray(raw.rateLimits) ? raw.rateLimits : [];
+  return [
+    ...limits.flatMap((entry: Record<string, unknown>, i) =>
+      strange(entry, LIMIT_KEYS).map(
+        (key) =>
+          `rateLimits[${i}] has an unknown key "${key}", which is ignored: it counts ${entry.path === undefined ? 'every path' : entry.path}.`,
+      ),
+    ),
+    ...strange(raw.body, ['maxBytes']).map(
+      (key) => `body has an unknown key "${key}", which is ignored. The size is maxBytes.`,
+    ),
+  ];
+}
+
+/** Signs of a route parameter, a query or a regular expression, which a pattern does not know. */
+const NOT_A_PATH = /^:|^\[.*\]$|^\{.*\}$|[?#()]/;
+
+/** Warnings for paths written as a router writes them: no request ever matches one. */
+export function patternWarnings(
+  config: Pick<ResolvedConfig, 'allow' | 'restrict' | 'rateLimits'>,
+): string[] {
+  return (['allow', 'restrict', 'rateLimits'] as const).flatMap((list) =>
+    config[list].flatMap(({ path }, i) => {
+      const odd = path?.split('/').find((segment) => NOT_A_PATH.test(segment));
+      if (odd === undefined) return [];
+      return `${list}[${i}].path "${path}" matches no request: "${odd}" is taken as written. "*" stands for one segment, "**" at the end for the rest.`;
+    }),
+  );
 }
