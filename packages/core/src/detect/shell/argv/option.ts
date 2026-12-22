@@ -1,15 +1,10 @@
 import type { Candidate } from '../../candidates.ts';
 import type { SinkMatch } from '../../match.ts';
+import { lineIn } from './line.ts';
+import { remoteLine } from './remote.ts';
 
 /** `-5` and `-0.5` are numbers to every common tool, not options. */
 const NEGATIVE_NUMBER = /^-\d+(?:\.\d+)?$/;
-
-/** Programs that run their argument as a command line when given `-c` or `/c`. */
-const SHELLS =
-  /(?:^|[\\/])(?:sh|bash|dash|zsh|ksh|ash|fish|busybox|cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh)$/i;
-const RUN_FLAG = /^(?:-[a-z]*c|\/[ckr]|-command)$/i;
-/** These run everything after the flag as one line, not only the next argument. */
-const JOINS_REST = /(?:^|[\\/])(?:cmd|powershell|pwsh)(?:\.exe)?$/i;
 
 /** A shell started through an argument list. */
 export interface ShellStart {
@@ -27,17 +22,18 @@ export interface ShellStart {
  * The command line inside an argument list that starts a shell by hand
  * (`spawn('sh', ['-c', line])`), which needs the shell check and not this
  * one. The shell may itself be an argument of the program that is started:
- * `env sh -c line`, `sudo`, `nice`, `docker exec ... sh -c line`. Undefined
+ * `env sh -c line`, `sudo`, `nice`, `docker exec ... sh -c line`. `ssh host
+ * line` is one too: the other machine gives the line to a shell. Undefined
  * when no shell is given a line.
  */
 export function shellStartOf(file: string, args: readonly string[]): ShellStart | undefined {
   const words = [file, ...args];
-  const shell = words.findIndex((word) => SHELLS.test(word));
-  if (shell < 0) return undefined;
-  const flag = words.findIndex((word, i) => i > shell && RUN_FLAG.test(word));
-  if (flag < 0 || flag + 1 >= words.length) return undefined;
-  const end = JOINS_REST.test(words[shell] as string) ? words.length : flag + 2;
-  return { line: words.slice(flag + 1, end).join(' '), before: words.slice(1, flag + 1) };
+  const remote = remoteLine(words);
+  // `ssh` joins all its words, so each is an argument as well.
+  if (remote !== undefined) return { line: remote, before: [...args] };
+  const found = lineIn(words);
+  if (!found) return undefined;
+  return { line: words.slice(found.at, found.end).join(' '), before: words.slice(1, found.at) };
 }
 
 /** The command line alone. */

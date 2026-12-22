@@ -1,5 +1,6 @@
 import type { Candidate } from '../candidates.ts';
 import { firstMatch, type SinkMatch } from '../match.ts';
+import { afterOperator, sendsOperator } from './operator/lone.ts';
 import { quotedRegions } from './quoted/regions.ts';
 import type { ShellToken } from './reader.ts';
 import { tokenizeShell } from './tokenize.ts';
@@ -51,7 +52,7 @@ export function detectShellInjection(
   candidates: readonly Candidate[],
 ): SinkMatch | undefined {
   let tokens: ShellToken[] | undefined;
-  return firstMatch(command, candidates, (text, offsets) => {
+  const match = firstMatch(command, candidates, (text, offsets) => {
     tokens ??= tokenizeShell(command);
     // Two places the application wrote cannot overlap, so what overlaps a
     // whole quoted value is part of it, or a chance match beside it.
@@ -66,4 +67,7 @@ export function detectShellInjection(
     }
     return undefined;
   });
+  if (match || !sendsOperator(candidates)) return match;
+  const candidate = afterOperator(command, tokens ?? tokenizeShell(command), candidates);
+  return candidate && { reason: 'value follows an operator that is a value too', candidate };
 }

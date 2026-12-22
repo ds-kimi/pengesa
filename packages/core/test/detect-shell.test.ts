@@ -152,3 +152,45 @@ describe('arguments of a program started without a shell', () => {
     expect(found(['--', '--evil=1'], '--evil=1')).toBeUndefined();
   });
 });
+
+describe('values that act together, and shells started another way', () => {
+  const many = (command: string, ...sent: string[]) =>
+    detectShellInjection(
+      command,
+      buildCandidates(sent.map((value) => ({ source: 'query', key: 'q', value }))),
+    );
+
+  it('finds a word after an operator that is a value too', () => {
+    for (const operator of [';', '&', '|', '\n'])
+      expect(many(`ping -c ${operator} reboot`, operator, 'reboot')).toBeDefined();
+    expect(many('convert "`reboot`"', '`', 'reboot')).toBeDefined();
+  });
+
+  it('leaves the operators of the application alone', () => {
+    expect(many('cd /tmp; convert in.csv', ';', 'in.csv')).toBeUndefined();
+    expect(many("cut -d ';' in.csv", ';', 'in.csv')).toBeUndefined();
+    expect(many('cd /tmp; report', 'report')).toBeUndefined();
+  });
+
+  it('ends a substitution at a backtick inside single quotes, as the shell does', () => {
+    expect(many("echo `echo 'x`id;`'`", 'x`id;`')).toBeDefined();
+    expect(many("echo `echo 'a b'` 'c;d'", 'a b', 'c;d')).toBeUndefined();
+  });
+
+  it('finds the line whatever stands with -c', () => {
+    const line = 'ls x; id';
+    expect(shellLineOf('bash', ['-ceu', line])).toBe(line);
+    expect(shellLineOf('bash', ['-ceuo', 'pipefail', line])).toBe(line);
+    expect(shellLineOf('bash', ['--rcfile', 'f', '-c', '--', line])).toBe(line);
+    expect(shellLineOf('C:\\Git\\bin\\bash.exe', ['-lc', line])).toBe(line);
+    expect(shellLineOf('busybox', ['sh', '-ce', line])).toBe(line);
+    expect(shellLineOf('su', ['app', '-c', line])).toBe(line);
+    expect(shellLineOf('bash', ['build.sh', '-force', 'a b'])).toBeUndefined();
+  });
+
+  it('reads what ssh sends to the other machine as a line', () => {
+    expect(shellLineOf('ssh', ['-p', '22', 'app@host', 'tail', 'x; id'])).toBe('tail x; id');
+    expect(shellLineOf('/usr/bin/ssh', ['-tp', '22', 'host', '-v', 'ls'])).toBe('ls');
+    expect(shellLineOf('ssh', ['-N', 'host'])).toBeUndefined();
+  });
+});
