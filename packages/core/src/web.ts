@@ -8,6 +8,7 @@ interface WebGlobals {
     label?: string,
     options?: { fatal?: boolean },
   ) => { decode(input?: Uint8Array): string };
+  TextEncoder: new () => { encode(input: string): Uint8Array };
   performance?: { now(): number };
   atob(data: string): string;
   /** WHATWG URL parsing, as `fs` and `fetch` apply it. */

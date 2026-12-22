@@ -1,5 +1,4 @@
 import {
-  binaryText,
   bodyValues,
   charsetForms,
   charsetOf,
@@ -7,7 +6,6 @@ import {
   graphqlValues,
   isGraphqlField,
   isTextual,
-  mediaType,
   nameParts,
   parseUrlEncoded,
   sniffText,
@@ -60,10 +58,8 @@ export function collectValues(req: Omit<NormalizedRequest, 'values'>): UserValue
   for (const [key, value] of Object.entries(req.params ?? {})) {
     if (value !== undefined) out.push({ source: 'param', key, value });
   }
-  const parts = mediaType(req.contentType).startsWith('multipart/');
-  const binary = parts && req.bodyBytes ? binaryText(req.bodyBytes) : undefined;
   for (const body of [req.body, ...req.bodyOthers])
-    if (body !== undefined) out.push(...bodyValues(body, req.contentType, binary));
+    if (body !== undefined) out.push(...bodyValues(body, req.contentType, req.bodyBytes));
   return out;
 }
 
