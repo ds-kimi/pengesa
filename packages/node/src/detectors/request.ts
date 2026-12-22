@@ -1,4 +1,4 @@
-import { createBudget, type Finding, runDetectors } from '@pengesa/core';
+import { type Finding, runDetectors } from '@pengesa/core';
 import type { RequestContext } from '../context/context.ts';
 import type { BlockCause } from '../dispatch/respond.ts';
 import type { Runtime } from '../runtime/runtime.ts';
@@ -19,17 +19,16 @@ export function detectRequest(
   context: RequestContext,
   late = false,
 ): Finding | undefined {
-  const { detectors, config } = runtime;
+  const { detectors } = runtime;
   if (!detectors?.has('request')) return undefined;
   const detected = detectedOf(context);
   if (detected.done || (detected.waiting && !late)) return detected.refused;
   detected.done = true;
   try {
-    const budget = createBudget(config.timeBudgetMs);
     const report = (hit: Parameters<typeof reportHit>[2]) =>
       reportHit(runtime, context, late ? { ...hit, unsure: true } : hit, '');
     const subject = subjectOf(runtime, context);
-    detected.refused = runDetectors(detectors, 'request', undefined, subject, report, budget);
+    detected.refused = runDetectors(detectors, 'request', undefined, subject, report);
   } catch (error) {
     runtime.onError(error);
   }

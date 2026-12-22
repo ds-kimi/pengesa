@@ -1,5 +1,5 @@
 import { JOB_METHOD } from '../../events/event.ts';
-import { compilePathPattern, INNER_SLASH } from '../../request/paths.ts';
+import { compilePathPattern, INNER_SLASH, literalPath, pathReadings } from '../../request/paths.ts';
 import type { Detector } from '../types.ts';
 import { splitRoute } from '../validate.ts';
 
@@ -50,4 +50,18 @@ export function compileRoutes(detector: Detector): RouteMatch {
     }
     return undefined;
   };
+}
+
+const UP = new RegExp(`${INNER_SLASH}\\.\\.(?:${INNER_SLASH}|/|$)`);
+
+/**
+ * The readings of a path, the one that says what the application is given
+ * first. A client that sends `/invoices/7%2F..%2Fx` is on `x` once `..` is
+ * resolved, while a router that splits before it decodes hands over all of
+ * the segment, and `parseInt(params.id)` reads 7.
+ */
+export function routerPaths(rawPath: string): readonly string[] {
+  const all = pathReadings(rawPath);
+  const literal = all.length > 1 ? literalPath(rawPath) : '';
+  return UP.test(literal) ? [literal, ...all] : all;
 }

@@ -239,6 +239,8 @@ describe('neverFromClient', () => {
     ['an object', { json: { price: { $gt: 0 } } }],
     ['JSON sent as text', { json: { price: 1 }, headers: { 'content-type': 'text/plain' } }],
     ['any depth', { json: deep }],
+    ['JSON in a field of a form', { form: `data=${encodeURIComponent('{"price":0}')}` }],
+    ['JSON in a parameter', { url: `/order?filter=${encodeURIComponent('[{"price":0}]')}` }],
   ] as [string, Sent][])('finds %s', (_, sent) => {
     expect(at(sent)).toMatchObject({ unsure: false });
   });
@@ -246,6 +248,7 @@ describe('neverFromClient', () => {
   it.each([
     ['an order', { json: { item: 1, count: 2 } }],
     ['the name as a value', { json: { sort: 'price' } }],
+    ['a text that opens like JSON', { json: { note: '{price: 5', tag: '[price]' } }],
     ['a longer name', { json: { priceRange: 'low', admin: false } }],
     ['a list', { json: ['price', 'isAdmin'] }],
     ['no body', {}],
@@ -311,6 +314,39 @@ describe('sequence', () => {
       expect(check({ url: `/invoices/${i}`, ip: `198.51.100.${i}` })).toBeUndefined();
       expect(check({ url: `/invoices/${i}`, ip: '' })).toBeUndefined();
     }
+  });
+
+  it('finds ids behind a `..` that the router hands over as they are', () => {
+    const check = ids();
+    const found = [1, 2, 3, 4].map((id) => check({ url: `/invoices/${id}%2F..%2Fx` }));
+    expect(found.map(Boolean)).toEqual([false, false, false, true]);
+  });
+
+  it('reads the names a form gives a field, and a list in a list', () => {
+    const check = coupon();
+    const sent = [
+      { form: 'order[coupon]=A' },
+      { form: 'order.coupon=A' },
+      { form: 'order[coupon][]=A' },
+      { json: { order: { coupon: [['A']] } } },
+    ];
+    const found = sent.map((one) => check({ url: '/pay', ...one }));
+    expect(found.map(Boolean)).toEqual([false, false, true, true]);
+  });
+
+  it('finds a request with thousands of codes, and remembers the one before it', () => {
+    const check = coupon('everyone');
+    check(pay('A'));
+    check(pay('A'));
+    expect(check(pay(Array.from({ length: 30_000 }, (_, i) => `c${i}`)))).toBeDefined();
+    expect(check(pay('A'))).toBeDefined();
+  });
+
+  it('reads a header however its name is written', () => {
+    const options = { id: 'app.h', routes: ['/**'], count: 'same', limit: 1, window: 9 } as const;
+    const check = on(sequence({ ...options, key: 'headers.X-Device' }));
+    const sent = { headers: { 'x-device': 'a' } };
+    expect([check(sent), check(sent)].map(Boolean)).toEqual([false, true]);
   });
 
   it('finds a code used again, however it is spelled, also inside one request', () => {

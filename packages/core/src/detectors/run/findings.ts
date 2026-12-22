@@ -7,30 +7,23 @@ import { runDetectors } from './run.ts';
 
 /**
  * Runs the application's `request` detectors into `findings`, until one
- * blocks, within the time budget the rules left.
+ * blocks.
  */
 export function detectorFindings(
   detectors: Detectors | undefined,
   request: NormalizedRequest,
   ip: string | undefined,
-  { config, skips, overBudget }: EvaluateOptions,
+  { config, skips }: EvaluateOptions,
   findings: Finding[],
 ): void {
   if (!detectors || findings.some((finding) => finding.action === 'block')) return;
   const subject = { request, ip, user: undefined, tenant: undefined };
-  runDetectors(
-    detectors,
-    'request',
-    undefined,
-    subject,
-    ({ rule, match, unsure }) => {
-      const found = isSkipped(skips, rule.id) ? undefined : toFinding(config, rule, match);
-      if (!found) return false;
-      findings.push(unsure ? { ...found, action: 'flag', wouldBlock: false } : found);
-      return !unsure && found.action === 'block';
-    },
-    overBudget,
-  );
+  runDetectors(detectors, 'request', undefined, subject, ({ rule, match, unsure }) => {
+    const found = isSkipped(skips, rule.id) ? undefined : toFinding(config, rule, match);
+    if (!found) return false;
+    findings.push(unsure ? { ...found, action: 'flag', wouldBlock: false } : found);
+    return !unsure && found.action === 'block';
+  });
 }
 
 /** Says at startup which detectors have nothing to run on without Node's hooks. */

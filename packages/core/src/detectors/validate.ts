@@ -1,4 +1,5 @@
 import { isObject, show } from '../config/values.ts';
+import { JOB_METHOD } from '../events/event.ts';
 import { checkPathPattern } from '../request/paths.ts';
 import type { DetectorKind } from './types.ts';
 
@@ -11,7 +12,9 @@ const KINDS: Readonly<Record<DetectorKind, true>> = {
   file: true,
   outbound: true,
 };
-const ROUTE = /^(?:([A-Z]+) )?(\/\S*)$/;
+const ROUTE = /^(?:([A-Z]+) )?(\/(?:.*\S)?)$/;
+// Signs of another router: `[id]`, `{id}`, `:id?`, `:id(\\d+)`. Taken as text, they match nothing.
+const FOREIGN = /[[\]{}()?]|\/:[^/]*[^\w/-]/;
 
 /** Splits `'GET /a/*'`; undefined when it is not a route. */
 export function splitRoute(route: unknown): { method?: string; path: string } | undefined {
@@ -24,7 +27,10 @@ function routeProblem(route: unknown): string | undefined {
   const split = splitRoute(route);
   if (!split) return `route ${show(route)} must look like "GET /path" or "/path"`;
   const problem = checkPathPattern(split.path);
-  return problem && `route ${show(route)}: ${problem}`;
+  if (problem) return `route ${show(route)}: ${problem}`;
+  if (split.path.includes('%')) return `route ${show(route)}: write the path decoded, without "%"`;
+  if (split.method === JOB_METHOD || !FOREIGN.test(split.path)) return undefined;
+  return `route ${show(route)}: a segment that changes is written ":id", and is always there`;
 }
 
 /** What is wrong with one detector, without its name. */
@@ -40,6 +46,12 @@ function problemsOf(raw: Record<string, unknown>): string[] {
   if (routes !== undefined && (!Array.isArray(routes) || !routes.length))
     problems.push('routes must be a list with at least one route, or left out');
   else for (const route of routes ?? []) problems.push(routeProblem(route) ?? '');
+  if (
+    jobs !== true &&
+    Array.isArray(routes) &&
+    routes.some((r) => splitRoute(r)?.method === JOB_METHOD)
+  )
+    problems.push('a "JOB" route needs jobs: true');
   if (typeof check !== 'function') problems.push('check must be a function');
   else if (Object.prototype.toString.call(check) === '[object AsyncFunction]')
     problems.push('check must be synchronous: the call it checks does not wait');

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createEntries, MAX_ALL_VALUES, MAX_ENTRIES } from '../src/detectors/memory/entries.ts';
+import {
+  createEntries,
+  MAX_ALL_VALUES,
+  MAX_ENTRIES,
+  MAX_OWN_ENTRIES,
+} from '../src/detectors/memory/entries.ts';
 import { createMemory } from '../src/detectors/memory/memory.ts';
 import { MAX_VALUES, scopeOf } from '../src/detectors/memory/scope.ts';
 
@@ -29,6 +34,28 @@ describe('the memory of a detector', () => {
     }
     expect(memory.of('old').hit('a', 1000)).toBe(1);
     expect(memory.of('busy').hit('a', 1000)).toBeGreaterThan(20);
+  });
+
+  it('keeps the counts of others, and its own, when one client starts too many', () => {
+    let time = 0;
+    const memory = createMemory(() => time);
+    const [ann, eve] = [memory.of('ann'), memory.of('eve')];
+    ann.hit('page', 1000);
+    eve.everyone.hit('used', 1000);
+    let last = 0;
+    for (let i = 0; i < 3 * MAX_ENTRIES; i++) last = eve.everyone.hit(`c${i}`, 1000);
+    expect([ann.hit('page', 1000), eve.everyone.hit('used', 1000)]).toEqual([2, 2]);
+    // What it starts past its share is counted together, so it is not free.
+    expect(last).toBeGreaterThan(MAX_ENTRIES);
+    expect(ann.everyone.hit('another', 1000)).toBe(1);
+    time = 1000;
+    for (let i = 0; i < MAX_OWN_ENTRIES; i++) expect(eve.hit(`n${i}`, 1000)).toBe(1);
+  });
+
+  it('tells long values apart by their end', () => {
+    const scope = createMemory(() => 0).of('a');
+    const zeros = '0'.repeat(300);
+    expect([1, 2, 3].map((id) => scope.seen('id', `${zeros}${id}`, 1000))).toEqual([1, 2, 3]);
   });
 
   it('counts different values exactly, up to its limit', () => {

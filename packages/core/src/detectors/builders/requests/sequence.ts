@@ -52,7 +52,10 @@ export function sequence(options: SequenceOptions): Detector<'request'> {
     check({ request, user, memory }) {
       const scope = across === 'everyone' ? memory.everyone : memory;
       if (scope === memory && request.ip === undefined && user === undefined) return undefined;
-      for (const value of valuesOf(request)) {
+      const values = valuesOf(request);
+      // Looked at before it is counted: it would push out what is remembered.
+      if (values.length > MAX_VALUES) return { reason: `${MAX_VALUES} values in one request` };
+      for (const value of values) {
         const n = same ? scope.hit(value, window) : scope.seen('', value, window);
         if (n > limit) return { reason: `more than ${limit} ${count} values in a window`, value };
       }
