@@ -1,7 +1,8 @@
 # `path.sink`: a value climbed out of a folder
 
 The app was about to open a file, and a value of the request led there: it went up with
-`..`, or it was itself a full path.
+`..`, it was itself a full path, or it was the name of a file that holds secrets, such as
+`.env`, `.npmrc` or `id_rsa`.
 
 Reported:
 
@@ -58,6 +59,8 @@ allow: [{ path: '/admin/files/**', rules: ['path.sink'] }],
 ## What it misses
 
 - One single `..`, once the app has applied it.
+- Another file of the same folder that nobody should read, such as `users.db`: only a few names
+  are known to hold secrets.
 - A value that the app rewrote: `....//` that becomes `../` after a filter.
 - `stat`, `access` and `exists`, which are not hooked. They tell whether a file exists.
 - Symbolic links, which the file system follows after the check.
