@@ -41,7 +41,8 @@ function detect(context: RequestContext, target: OutboundTarget): SinkMatch | un
   if (direct) return isSelfCall(context, target) ? undefined : direct;
   const { redirects, resolved } = outboundOf(context);
   const redirected = detectSsrf(target, redirects);
-  if (redirected) return { ...redirected, reason: `${redirected.reason} through a redirect` };
+  if (redirected)
+    return { ...redirected, reason: `${redirected.reason} through a redirect or a DNS record` };
   const dialled = detectSsrf(target, resolved);
   return dialled && { ...dialled, reason: `${dialled.reason}, resolved by the application` };
 }

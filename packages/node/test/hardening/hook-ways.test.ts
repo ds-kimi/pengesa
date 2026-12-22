@@ -27,6 +27,7 @@ const answer =
   };
 
 type Compile = new (...args: unknown[]) => () => unknown;
+type Legacy = { createScript(code: string): vm.Script };
 const constructorOf = (fn: object) => fn.constructor as Compile;
 const quoted = (v: string) => `return '${v}'`;
 
@@ -42,6 +43,17 @@ const routes: Record<string, Handler> = {
   '/async': answer((v) => new (constructorOf(async () => {}))(quoted(v))()),
   '/generator': answer((v) => new (constructorOf(function* () {}))(quoted(v))()),
   '/script': answer((v) => new vm.Script(Buffer.from(`'${v}'`) as never).runInThisContext()),
+  '/create-script': answer((v) =>
+    (vm as never as Legacy).createScript(`'${v}'`).runInThisContext(),
+  ),
+  '/mail': answer(async (v) => {
+    const [mx] = await dns.promises.resolveMx(v.slice(v.indexOf('@') + 1));
+    return connect(port, mx?.exchange as string);
+  }),
+  '/service': answer(async (v) => {
+    const [srv] = await dns.promises.resolveSrv(`_chat._tcp.${v}`);
+    return connect(port, srv?.name as string);
+  }),
   '/port': answer((v) => connect(`0x${port.toString(16)}`, v)),
   '/resolver': answer(async (v) => {
     const [address] = await new dns.promises.Resolver().resolve4(v);
@@ -52,6 +64,8 @@ const routes: Record<string, Handler> = {
 
 beforeAll(async () => {
   vi.spyOn(dns.promises.Resolver.prototype, 'resolve4').mockResolvedValue(['127.0.0.1'] as never);
+  vi.spyOn(dns.promises, 'resolveMx').mockResolvedValue([{ exchange: 'localhost', priority: 1 }]);
+  vi.spyOn(dns.promises, 'resolveSrv').mockResolvedValue([{ name: 'localhost' }] as never);
   for (const name of ['.env', '.env.local', '.env.example', 'notes.txt'])
     fs.writeFileSync(join(root, name), 'CONTENT');
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -80,6 +94,9 @@ it.each([
   ['/async', CODE, 'code.sink'],
   ['/generator', CODE, 'code.sink'],
   ['/script', CODE, 'code.sink'],
+  ['/create-script', CODE, 'code.sink'],
+  ['/mail', 'ann@files.example.com', 'ssrf.sink'],
+  ['/service', 'files.example.com', 'ssrf.sink'],
   ['/port', '127.0.0.1', 'ssrf.sink'],
   ['/resolver', 'files.example.com', 'ssrf.sink'],
   ['/file', '.env', 'path.sink'],
