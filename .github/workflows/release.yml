@@ -3,7 +3,8 @@ name: Release
 # Publishes `pengesa` to npm when a version tag is pushed (`v0.1.0`), with
 # a provenance statement that ties the tarball to this workflow run and
 # commit. The tag must match the version in packages/pengesa/package.json,
-# so a tag pushed by mistake publishes nothing.
+# so a tag pushed by mistake publishes nothing. Actions are pinned to a commit
+# here: a tag that is moved would run with the right to publish.
 
 on:
   push:
@@ -17,24 +18,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
-    name: Publish to npm
+  # Installs and runs the development dependencies, so it is given nothing
+  # that can publish: no secret, no OIDC token.
+  pack:
+    name: Check and pack
     runs-on: ubuntu-latest
-    environment: npm
-    permissions:
-      contents: read
-      # Signs the provenance statement through GitHub's OIDC token.
-      id-token: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26
-          cache: pnpm
-          registry-url: https://registry.npmjs.org
       - name: Tag matches the package version
         env:
           TAG: ${{ github.ref_name }}
@@ -49,14 +45,39 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
-      # pnpm packs (prepack copies the licence and the README in and builds
-      # again); npm publishes the tarball, because npm is what signs the
-      # provenance statement. With npm trusted publishing set up for this
-      # workflow no token is needed; NPM_TOKEN is the fallback.
+      # prepack copies the licence and the README in and builds again.
       - name: Pack
         working-directory: packages/pengesa
         run: pnpm pack --pack-destination "$RUNNER_TEMP/pack"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tarball
+          path: ${{ runner.temp }}/pack/pengesa-*.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish to npm
+    needs: pack
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      # Signs the provenance statement through GitHub's OIDC token.
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: tarball
+          path: pack
+      # npm publishes the tarball pnpm packed, because npm is what signs the
+      # provenance statement. With npm trusted publishing set up for this
+      # workflow no token is needed; NPM_TOKEN is the fallback.
       - name: Publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish "$RUNNER_TEMP"/pack/pengesa-*.tgz --provenance --access public
+        run: npm publish ./pack/pengesa-*.tgz --ignore-scripts --provenance --access public

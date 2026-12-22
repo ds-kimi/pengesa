@@ -30,6 +30,18 @@
   "bin": {
     "pengesa": "./dist/cli.js"
   },
+  "main": "./dist/index.cjs",
+  "types": "./dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "dist/*": [
+        "./dist/*"
+      ],
+      "*": [
+        "./dist/*.d.ts"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "edge-light": "./dist/index.js",
