@@ -33,7 +33,9 @@ export function pengesaErrors(
 ): ErrorHandler {
   return (error, c) => {
     if (!isBlockedError(error)) return fallback(error, c);
-    const ruleId = (error as { ruleId?: string }).ruleId;
+    // A driver or `fetch` may wrap the block in an error of its own.
+    const found = error as { ruleId?: string; cause?: { ruleId?: string } };
+    const ruleId = found.ruleId ?? found.cause?.ruleId;
     return blockedFetchResponse(c.req.raw, ruleId, options.blockResponse);
   };
 }

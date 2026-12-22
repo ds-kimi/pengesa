@@ -19,7 +19,7 @@ to have something to block.
 On `@nestjs/platform-fastify`, register the plugin from `pengesa/fastify`
 instead: `await app.register(pengesa())`. Nest's exception layer sits in
 front of Fastify's there too, so keep a filter like this one, written
-against `reply.raw`. That variant is not covered by a test.
+against `reply.raw`: the [Fastify guide](../../docs/guides/fastify.md#nestjs) has it.
 
 ## Run it
 

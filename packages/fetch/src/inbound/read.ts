@@ -35,7 +35,7 @@ async function readCapped(
  * and the engine decides from the bytes whether they are text.
  *
  * A body that cannot be read (the client cut it, the platform gives no
- * clone) is reported to `onError` and marked incomplete. The rest is still
+ * clone, the application read it first) is reported to `onError` and marked incomplete. The rest is still
  * inspected: any client can break its own body, and that must not switch
  * off the checks that need only the address and the path.
  */
@@ -51,7 +51,7 @@ export async function requestLikeOf(
     headers: request.headers,
     platformIp,
   };
-  if (!request.body || request.bodyUsed) return head;
+  if (!request.body) return head;
   try {
     const { bytes, truncated } = await readCapped(request.clone().body as ReadableStream, max);
     return { ...head, body: bytes, bodyTruncated: truncated };

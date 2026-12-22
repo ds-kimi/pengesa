@@ -82,5 +82,4 @@ global exception filter, because Nest catches handler errors before
 Express sees them. [`examples/nest`](../../examples/nest/README.md) has both
 files.
 
-Nest on Fastify: register the plugin from `pengesa/fastify` and keep a
-similar filter. That variant is not covered by a test.
+Nest on Fastify: see [Fastify](fastify.md#nestjs).

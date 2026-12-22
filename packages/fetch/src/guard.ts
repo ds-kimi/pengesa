@@ -78,7 +78,7 @@ export function pengesa(config: PengesaConfig = {}, options: FetchOptions = {}):
       );
     },
     fetch: (request, fetcher = platformFetch) =>
-      guardFetch(fetcher, () => normalized(request), report, outboundAllow),
+      guardFetch(fetcher, () => normalized(request), report, outboundAllow, onError),
     read,
   };
 }

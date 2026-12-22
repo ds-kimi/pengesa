@@ -366,7 +366,6 @@ The check is built so that a value the application escaped correctly is never re
 - **Fastify routes added before the plugin is registered**, and Fastify hooks of the app that reach a sink, still block with a 403 but Fastify logs the block at error level ("reply.sent = true was set").
 - **The configuration of the first install wins.** A preload file (`node --import ./pengesa.mjs`) installs first; `pengesa(config)` in the app then keeps that installation and does not read its own `config`.
 - **`install` from `pengesa/node`, which `init` writes in `pengesa.mjs`, runs no request rule.** Probes, known vulnerabilities and `.request` rules are then not reported, unless the application mounts an adapter as well, which adds its rules to that installation. The sink layer, deny lists, rate limits and detectors run. [Call the adapter in that file](guides/express.md#or-with-a-preload-file) to have the rules.
-- **NestJS on Fastify** is documented but not covered by a test.
 
 ## Koa adapter
 

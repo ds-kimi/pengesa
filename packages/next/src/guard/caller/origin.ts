@@ -10,6 +10,14 @@ function hostOf(origin: string): string | undefined {
 }
 
 /**
+ * `host` as `origin` would write it. Some proxies send `app.example:443`,
+ * and a browser leaves the default port of its scheme out.
+ */
+function asIn(origin: string, host: string): string {
+  return hostOf(`${origin.split(':', 1)[0]}://${host}`) ?? host;
+}
+
+/**
  * The hosts this request may come from: the one it was sent to, and the
  * ones the application lists. `x-forwarded-host` is what a proxy in front
  * of Next sets; Next's own server action check reads it the same way.
@@ -31,7 +39,9 @@ export function refusedOrigin(session: GuardSession, allowed: readonly string[] 
   const origin = session.headers.get('origin');
   if (!origin) return false;
   const host = origin === 'null' ? 'null' : hostOf(origin);
-  if (host !== undefined && expectedHosts(session, allowed).includes(host)) return false;
+  const expected = expectedHosts(session, allowed);
+  if (host !== undefined && expected.some((own) => own === host || asIn(origin, own) === host))
+    return false;
   return session.report(ENGINE_RULES.origin, {
     reason: `request from another site (Origin: ${origin})`,
     source: 'header',
