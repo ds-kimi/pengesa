@@ -422,6 +422,7 @@ And of the way a request is read, against busboy, undici, `qs`, `fast-querystrin
 |---|---|---|
 | `packages/fastify/test/hardening.test.ts` | `/users#name=...`: Fastify starts the query at `#`, and at `;` before version 5 | Fixed |
 | `packages/core/test/request-readings.test.ts` | multipart: the delimiter in the middle of a line, a `filename` inside the name or in another header, two `Content-Disposition` lines, an escape or a blank in the boundary | Fixed |
+| the same file | multipart: a value that starts with the delimiter, which busboy drops and formidable and multiparty keep; found by comparing 900,000 random bodies with busboy and undici | Fixed |
 | the same file | multipart: a part in UTF-16 or latin1, base64 with line breaks, `filename*`, folders before a file name | Fixed |
 | the same file | forms: `sort[payload]=1` and `a[b=c]=payload` as `qs` reads them, escapes in latin1, a broken escape in a name | Fixed |
 | the same file | a JSON cookie of cookie-parser, `j:["payload"]`, for every check but MongoDB's | Fixed |

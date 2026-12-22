@@ -31,6 +31,29 @@ function boundariesOf(body: string, contentType: string): Set<string> {
 }
 
 /**
+ * The parts between delimiters. The blank line before a value can also be
+ * read as the line break of a delimiter. The part then ends there for some,
+ * while to formidable the value goes on with the delimiter in it, and to
+ * busboy without it, or without what looks like the head of a part. So what
+ * follows a head like that counts as its value in all three ways.
+ */
+function partsBetween(pieces: string[], boundary: string, eol: string): Part[] {
+  const parts: Part[] = [];
+  let open: string | undefined;
+  for (const piece of pieces) {
+    const blank = piece.indexOf(eol + eol);
+    const own = blank === -1 ? [] : [piece.slice(blank + 2 * eol.length)];
+    if (open !== undefined)
+      for (const content of [`--${boundary}${piece}`, piece.replace(/^[\r\n]+/, ''), ...own])
+        parts.push({ head: open, content });
+    for (const content of own) parts.push({ head: piece.slice(0, blank), content });
+    if (own.length) open = undefined;
+    else if (piece.endsWith(eol)) open ??= piece;
+  }
+  return parts;
+}
+
+/**
  * Cuts where a line starts with the delimiter and nowhere else: a value may
  * hold the delimiter in the middle of a line, and is one value to the parser
  * of the application. Lone line feeds count only when no line ends in CRLF.
@@ -38,11 +61,7 @@ function boundariesOf(body: string, contentType: string): Set<string> {
 function cut(body: string, boundary: string): Part[] {
   for (const eol of ['\r\n', '\n']) {
     const pieces = `${eol}${body}`.split(`${eol}--${boundary}`).slice(1);
-    const parts = pieces.flatMap((piece) => {
-      const blank = piece.indexOf(eol + eol);
-      if (blank === -1) return [];
-      return { head: piece.slice(0, blank), content: piece.slice(blank + 2 * eol.length) };
-    });
+    const parts = partsBetween(pieces, boundary, eol);
     if (parts.length) return parts;
   }
   return [];

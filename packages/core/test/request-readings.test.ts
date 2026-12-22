@@ -29,6 +29,14 @@ describe('multipart, as busboy and undici read it', () => {
   const folded = btoa(PAY).replace(/(.{3})/g, '$1\r\n');
   it.each<[string, string, string, string?]>([
     ['the boundary inside a line', part(FIELD, `q--b${PAY}`), `q--b${PAY}`],
+    [
+      'the boundary at the start of the value, which formidable keeps',
+      part(FIELD, `--b${PAY}`),
+      `--b${PAY}`,
+    ],
+    ['the boundary on a line before the value', part(FIELD, `--b\r\n${PAY}`), PAY],
+    ['that line twice', part(FIELD, `--b\r\n--b\r\n-${PAY}`), `-${PAY}`],
+    ['a value that looks like a file', part(FIELD, `--b${FIELD}; filename="q"\r\n\r\n${PAY}`), PAY],
     ['the end of the body inside a line', part(FIELD, `q--b--${PAY}`), `q--b--${PAY}`],
     ['a file name inside the name', part(inName, PAY), PAY],
     ['a file name in another header', part(otherHeader, PAY), PAY],
