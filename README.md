@@ -131,7 +131,7 @@ A bad block is undone without a deploy: set `PENGESA_MODE=off` (or `monitor`) an
 
 Three layers, and each one blocks only what it can be sure of ([`docs/design.md`](docs/design.md), D1).
 
-- The request layer runs on every request, on Node and on Edge. On a Node server it reads the address and the headers, not the body, which the sink layer covers ([why](docs/limits.md#rules-for-known-vulnerabilities-protocol-abuse-and-probes)). It can block what is unambiguous: rate limits and deny lists in `mode: 'block'`, and exploit shapes of known CVEs, scanner probes and protocol abuse once you set each rule to `'block'` by name. A request that only *looks* like an injection is flagged, never blocked here: `O'Brien` and a SQL tutorial are not attacks.
+- The request layer runs on every request, on Node and on Edge. On a Node server it reads the address and the headers, not the body, which the sink layer covers ([why](docs/limits.md#rules-for-known-vulnerabilities-protocol-abuse-and-probes)). It can block what is unambiguous: rate limits and deny lists in `mode: 'block'`, and exploit shapes of known CVEs, scanner probes and protocol abuse once you set each rule to `'block'` by name. A request that only *looks* like an injection is flagged, and not blocked here unless you set that rule to `'block'` yourself, which we advise against: `O'Brien` and a SQL tutorial are not attacks.
 - The sink layer (Node only) hooks the calls an attack needs: database drivers, `child_process`, `fs`, outbound connections. Once its rule is set to `'block'`, it blocks when a value from the current request is in the call and changes its structure: it closes a quoted string, adds a shell operator, walks out of a folder with `../`, makes the server connect to a private address. A parameterised query, or a value the app escaped, passes whatever it contains.
 - The developer layer is `guardAction` and `guardRoute`, for Next.js server actions and route handlers. They add an origin check, a rate limit, an `auth` callback and input validation with any Standard Schema (zod, valibot, arktype). `guard(db)` protects a database client the automatic hooks cannot reach. `guardJob` and `untrusted` cover work with no request, such as queues and cron jobs, and values that come back from storage.
 
@@ -139,7 +139,7 @@ Beyond the three layers, all local and off until configured:
 
 - Rate limits answer 429 with `Retry-After` and `RateLimit` headers, are keyed by address, by user (`setUser`) or by your own function, and can count only failed responses (`count: 'failures'`) for login forms.
 - Lists you write: `deny.users` (`user.deny`), per-route address restriction `restrict` (`ip.restrict`), user-agent substrings and the named groups `group:ai-crawlers` and `group:seo-crawlers` (`ua.deny`), and an outbound host allow list `outbound.allow` (`outbound.deny`).
-- Code injection at `eval`, `Function` and `vm` (`code.sink`, `code.request`).
+- Code injection at `Function` and `vm`, and at `eval` when you opt in with `hooks: { eval: true }` (`code.sink`, `code.request`).
 - Tenant isolation: with `tenant` set and `setTenant(id)` called, a SQL query on a tenant table without `tenant_id = <id>` is reported as `tenant.sink` (`withoutTenant(fn)` for admin work).
 - Attack waves: many probes from one address become one `wave.scan` event, and `waves.block` refuses that address in this instance for a while.
 - A routes inventory (`pengesa routes`, dashboard panel): which routes reach which sink, with parameter names and never values.
