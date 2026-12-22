@@ -66,11 +66,14 @@ describe.each(Object.entries(versions))('%s, detectors', (_name, make) => {
     expect(app.ran).toEqual([]);
   });
 
-  it.each(['1', '1%2Fx', '1%5Cx'])('know their route when its id is sent as %s (prod-x-138)', async (id) => {
-    expect((await fetch(`${app.url}/users/${id}/names`)).status).toBe(403);
-    expect(ids()).toEqual(['app.names-of-one']);
-    expect(await (await fetch(`${app.url}/users/0%2Fx/names`)).json()).toEqual([{ name: 'ann' }]);
-  });
+  it.each(['1', '1%2Fx', '1%5Cx'])(
+    'know their route when its id is sent as %s (prod-x-138)',
+    async (id) => {
+      expect((await fetch(`${app.url}/users/${id}/names`)).status).toBe(403);
+      expect(ids()).toEqual(['app.names-of-one']);
+      expect(await (await fetch(`${app.url}/users/0%2Fx/names`)).json()).toEqual([{ name: 'ann' }]);
+    },
+  );
 
   it('let the rest through', async () => {
     expect(await (await ask(app, 'ann', 'body')).json()).toEqual([{ name: 'ann' }]);
