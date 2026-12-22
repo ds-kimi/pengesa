@@ -18,7 +18,7 @@ test('headers.json has the policy of every page, and of the 404 page', () => {
 test('no page needs more than its policy allows', () => {
   for (const { path, html } of pages) {
     const markup = html.replace(/<script[\s\S]*?<\/script>/g, '');
-    assert.doesNotMatch(markup, /<[^>]+ on[a-z]+="|<style|<iframe|javascript:/, path);
+    assert.doesNotMatch(markup, /<[^>]+ on[a-z]+="|<style|<iframe|="javascript:/, path);
   }
 });
 

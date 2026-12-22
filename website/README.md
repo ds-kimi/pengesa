@@ -30,6 +30,10 @@ pictures for sharing, `llms.txt` and the Markdown at `<address>.md` all come fro
 [`SEO.md`](SEO.md) says which question each page answers. The date of a page is the day its text last
 changed in the history, never the day of the build, so the build needs the whole history.
 
+Each build writes `headers.json`: the headers to send with every answer, and one content security
+policy for each page, with the hash of each script written in it. `pnpm start` sends them.
+[`AUDIT.md`](AUDIT.md) says what was checked before the first release, and what was found.
+
 Each build writes `changes.json`, a fingerprint of what each address says. This prints which pages
 differ between two builds, and tells the search engines that use IndexNow only with `--send` and a
 key in `INDEXNOW_KEY`:

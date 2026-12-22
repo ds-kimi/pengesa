@@ -26,7 +26,7 @@ for (const { path, data, html } of pages) {
       if (thing.dateModified) assert.equal(thing.dateModified, day, 'the date of the sitemap');
     }
     const kinds = things.map((thing) => thing['@type']);
-    assert.equal(kinds.includes('BreadcrumbList'), path !== '/' && path !== '/playground');
+    assert.equal(kinds.includes('BreadcrumbList'), path !== '/');
     if (/^\/(?:docs|cve)/.test(path)) {
       assert.ok(kinds.includes('TechArticle'));
       assert.match(html, new RegExp(`Updated (?:<!-- -->)?<time dateTime="${day}"`));
