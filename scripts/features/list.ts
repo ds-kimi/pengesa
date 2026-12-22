@@ -29,12 +29,17 @@ export interface Feature extends Partial<Record<Part, string[]>> {
   text: string;
   /** The version it came in, or `next` until it is released. */
   since: string;
+  /** What a released feature gets with the next version, by the names in its parts. */
+  next?: string[];
   /** From the root of the repository, with the heading when it is not the whole page. */
   guide: string;
   runs?: Run[];
 }
 
 export const features = (read: Read = readFile): Feature[] => JSON.parse(read(LIST));
+
+/** Everything a feature is made of, whatever its kind. */
+export const partsOf = (one: Feature): string[] => PARTS.flatMap((part) => one[part] ?? []);
 
 /** Something out of step, with what to do about it. */
 export type Problem = string;

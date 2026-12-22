@@ -1,11 +1,10 @@
 import { pageAt, whereIs } from '../docs/pages.ts';
 import { site } from '../site.ts';
-import { allFeatures } from './read.ts';
+import { releasedFeatures } from './read.ts';
 
 /** The released features as Markdown, with addresses that start with `origin`. */
 export function featureList(origin = ''): string {
-  return allFeatures
-    .filter(({ since }) => since !== 'next')
+  return releasedFeatures()
     .map(({ name, text, since, guide }) => {
       const [file = '', heading] = guide.split('#');
       const path = whereIs(file);

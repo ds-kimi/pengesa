@@ -2,7 +2,16 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { anchors } from '../../../tests/support/docs.ts';
 import { codeParts } from '../code/parts.ts';
-import { type Feature, features, LIST, PARTS, type Problem, type Read, root } from '../list.ts';
+import {
+  type Feature,
+  features,
+  LIST,
+  PARTS,
+  type Problem,
+  partsOf,
+  type Read,
+  root,
+} from '../list.ts';
 
 const NAV = 'website/content/docs-nav.json';
 
@@ -48,10 +57,18 @@ function guideProblems({ id, guide = '' }: Feature, read: Read, published: Set<s
 const newer = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true }) > 0;
 
 /** The version of a feature: `next`, or one that exists. */
-function sinceProblems({ id, since }: Feature, version: string, released: boolean): Problem[] {
-  if (since === 'next') {
+function sinceProblems(one: Feature, version: string, released: boolean): Problem[] {
+  const { id, since, next = [] } = one;
+  const strange = next.filter((name) => !partsOf(one).includes(name));
+  if (strange.length)
+    return [
+      `${LIST}: "next" of "${id}" names ${strange.join(', ')}, which is in none of its parts.`,
+    ];
+  if (since === 'next' || next.length) {
     return released
-      ? [`${LIST}: "${id}" is still marked next. Run pnpm docs:release, and commit what it writes.`]
+      ? [
+          `${LIST}: "${id}" is still marked next, or a part of it. Run pnpm docs:release, and commit what it writes.`,
+        ]
       : [];
   }
   if (/^\d+\.\d+\.\d+$/.test(since) && !newer(since, version)) return [];

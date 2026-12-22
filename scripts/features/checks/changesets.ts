@@ -4,7 +4,7 @@ import { LIST, type Problem, type Read, root } from '../list.ts';
 /** Written by who has nothing to add to the list of features. A comment stays out of the changelog. */
 const NOTHING = /nothing to tell: *\S.{9,}/i;
 
-const git = (...args: string[]) =>
+export const git = (...args: string[]) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 const lines = (text: string) => text.split('\n').filter(Boolean);
 

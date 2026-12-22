@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { addedProblems } from '../scripts/features/checks/added.ts';
 import { changesetProblems } from '../scripts/features/checks/changesets.ts';
 import { claimProblems } from '../scripts/features/checks/claims.ts';
 import { exampleProblems } from '../scripts/features/checks/examples/readme.ts';
 import { listProblems } from '../scripts/features/checks/parts.ts';
-import { type Read, readFile } from '../scripts/features/list.ts';
-import { markProblems } from '../scripts/features/marks/pages.ts';
+import { features, type Read, readFile } from '../scripts/features/list.ts';
+import { markProblems, synced } from '../scripts/features/marks/pages.ts';
 import { byHand, fill } from '../scripts/features/marks/syntax.ts';
 import { problems } from '../scripts/features/problems.ts';
 
@@ -92,6 +93,18 @@ describe('pnpm docs:check', () => {
       [],
     );
     expect(changesetProblems([file, LIST], () => '"pengesa": minor')).toEqual([]);
+  });
+
+  it('asks a part that is new in a released feature to say that it is not out', () => {
+    const before = features().map((one) => ({ ...one, exports: [] }));
+    const [first = ''] = addedProblems(before, readFile);
+    expect(first).toContain('guard is new in "injection"');
+    const read = having(LIST, '"exports": ["guard"]', '"exports": ["guard"], "next": ["guard"]');
+    expect(addedProblems(before, read)).not.toContain(first);
+    expect(synced('README.md', read)).toContain(' *(`guard` in the next release)*: SQL and NoSQL');
+    expect(listProblems(read, true)).toContainEqual(
+      expect.stringContaining('"injection" is still'),
+    );
   });
 
   it('writes between the marks and nowhere else', () => {

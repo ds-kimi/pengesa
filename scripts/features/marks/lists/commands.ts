@@ -1,5 +1,5 @@
 import { commands } from '../../code/parts.ts';
-import { features, type Read } from '../../list.ts';
+import { type Feature, features, type Read } from '../../list.ts';
 import { soon } from './names.ts';
 
 const REFERENCE = 'docs/reference/cli.md';
@@ -10,12 +10,15 @@ function headingOf(name: string, read: Read): string {
   return title.replaceAll(' ', '-');
 }
 
+const soonFor = (owner: Feature, name: string): string =>
+  owner.next?.includes(name) ? ' *(in the next release)*' : soon({ ...owner, next: [] });
+
 export function commandTable(read: Read): string {
   const known = commands(read).filter(([name]) => !['help', 'version'].includes(name));
   const rows = known.map(([name, text]) => {
     const owner = features(read).find((one) => one.commands?.includes(name));
     const link = `[\`${name}\`](${REFERENCE}#${headingOf(name, read)})`;
-    return `| ${link} | ${text}${owner ? soon(owner) : ''} |`;
+    return `| ${link} | ${text}${owner ? soonFor(owner, name) : ''} |`;
   });
   return ['| `npx pengesa` | |', '|---|---|', ...rows].join('\n');
 }

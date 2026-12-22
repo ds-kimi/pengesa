@@ -37,7 +37,7 @@ through. Run a failing file alone before you look for a bug.
 ## A feature is finished when
 
 - it has its code, its tests and its guide, and `docs/features.json` has it: a new entry
-  with `"since": "next"`, or the new export, option, rule... in the entry it belongs to;
+  with `"since": "next"`, or the new option, rule... in the entry it belongs to and in its `next`;
 - `pnpm docs:sync` wrote the README again, and `pnpm docs:check` passes (seconds; it says what to correct);
 - `pnpm changeset` tells it, and you looked at the page of the site that changed.
 

@@ -1,7 +1,11 @@
 import { type Feature, features, type Read } from '../../list.ts';
 
-export const soon = ({ since }: Feature): string =>
-  since === 'next' ? ' *(in the next release)*' : '';
+/** Behind what is not out yet: a feature, or the parts that a released one gets. */
+export function soon({ since, next = [] }: Feature): string {
+  if (since === 'next') return ' *(in the next release)*';
+  const parts = next.map((name) => `\`${name}\``).join(', ');
+  return parts && ` *(${parts} in the next release)*`;
+}
 
 /** The features with their guides. The frameworks are in a table of their own. */
 export function featureList(read: Read): string {

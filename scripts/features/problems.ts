@@ -1,8 +1,9 @@
+import { addedProblems, listOn } from './checks/added.ts';
 import { changedSince, changesetProblems } from './checks/changesets.ts';
 import { claimProblems } from './checks/claims.ts';
 import { exampleProblems } from './checks/examples/readme.ts';
 import { listProblems } from './checks/parts.ts';
-import { type Problem, type Read, readFile } from './list.ts';
+import { features, type Problem, type Read, readFile } from './list.ts';
 import { markProblems } from './marks/pages.ts';
 
 export interface Asked {
@@ -24,6 +25,7 @@ export async function problems(
     ...markProblems(read),
     ...claimProblems(read),
     ...changesetProblems(changed ?? [], read),
+    ...addedProblems(listOn(base ?? 'main') ?? features(read), read),
     ...(await exampleProblems(read)),
   ];
 }

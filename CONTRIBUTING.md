@@ -67,8 +67,9 @@ the code. The README, `llms.txt` and the features page of the site are written f
   `pnpm docs:sync`. Change its source, not the text. The rest of the page is yours.
 - A figure is read from the file that measures it: `scripts/features/marks/figures.ts`
   says where.
-- A feature is `next` until it is released: the README says so, and the features page of
-  the site leaves it out. `pnpm docs:release`, after `pnpm changeset version`, gives it
+- A feature is `next` until it is released, and so is a part added to a released one, which
+  goes in `"next": ["name"]`: the README says so. The features page of the site shows the
+  list of the last release. `pnpm docs:release`, after `pnpm changeset version`, gives it
   its version. A tag is not published while something is still `next`.
 - A changeset that is `minor` or `major` comes with a change in the list, or says why
   not in a comment: `<!-- Nothing to tell: the reason -->`. A fix is asked nothing.
