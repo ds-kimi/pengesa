@@ -45,8 +45,11 @@ export function shellLineOf(file: string, args: readonly string[]): string | und
   return shellStartOf(file, args)?.line;
 }
 
-/** A value is split into at most this many arguments before it is given up on. */
-const MAX_WORDS = 64;
+/**
+ * Words compared for one value. Only a value repeated almost whole, thousands
+ * of words long, needs more: it is then taken for the arguments it resembles.
+ */
+const MAX_COMPARED = 1_000_000;
 
 /**
  * True when `args` holds every word of `text` in a row, one of them among
@@ -55,16 +58,18 @@ const MAX_WORDS = 64;
  * words have to be there, so text that merely mentions an option the
  * developer also uses is not taken for it.
  */
-function isSplitInto(text: string, args: readonly string[], options: ReadonlySet<string>): boolean {
+function isSplitInto(text: string, sent: readonly string[], options: ReadonlySet<string>): boolean {
   if (!/\s/.test(text) || !text.includes('-')) return false;
-  const words = text.trim().split(/\s+/, MAX_WORDS + 1);
-  if (words.length > MAX_WORDS || !words.some((word) => options.has(word))) return false;
-  for (
-    let at = args.indexOf(words[0] as string);
-    at >= 0;
-    at = args.indexOf(words[0] as string, at + 1)
-  ) {
-    if (words.every((word, i) => args[at + i] === word)) return true;
+  const words = text.trim().split(/\s+/);
+  // Two spaces in a row leave an empty argument between the words.
+  const args = sent.filter(Boolean);
+  if (words.length > args.length || !words.some((word) => options.has(word))) return false;
+  let compared = 0;
+  for (let at = 0; at <= args.length - words.length; at++) {
+    let same = 0;
+    while (same < words.length && args[at + same] === words[same]) same++;
+    compared += same;
+    if (same === words.length || compared > MAX_COMPARED) return true;
   }
   return false;
 }

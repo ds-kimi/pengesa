@@ -468,6 +468,7 @@ And of the lists a request fills, looked for once the same cause had come back t
 | Case | What got through | Outcome |
 |---|---|---|
 | `packages/node/test/hardening/filled-lists.test.ts` | a redirect to an internal address after 32 others in the same request (three links of the attacker, each redirecting some ten times); an internal address after a name that has 64 | Fixed: up to 4,096 of each are remembered, once each, and public addresses not at all |
+| `packages/core/test/detect-shell.test.ts` | `spawn('find', value.split(' '))` with more than 64 words before `-delete`, or with two spaces in a row | Fixed |
 
 And of the life of a request:
 
