@@ -1,4 +1,5 @@
-import { basename } from 'node:path';
+import { existsSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Io } from '../../output.ts';
 import { writeInside } from '../../project/inside.ts';
@@ -55,6 +56,8 @@ export const MAP_FILE = '.pengesa/forge/map.json';
 /** The map of the app at `root`. Throws when there is none. */
 export function mapApp(root: string): ReturnType<typeof buildSigned> {
   const manifest = readManifest(root);
+  if (!manifest && existsSync(join(root, 'package.json')))
+    throw new Error(`package.json in ${root} is not valid JSON.`);
   if (!manifest) throw new Error(`no package.json in ${root}. Run this at the root of the app.`);
   return buildSigned(root, manifest.name ?? basename(root));
 }

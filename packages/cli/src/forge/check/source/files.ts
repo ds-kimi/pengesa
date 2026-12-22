@@ -29,16 +29,22 @@ function importProblem(folder: string, path: string, next: string | undefined): 
   return CASES.test(next) && !CASES.test(path) ? 'a detector may not read cases' : undefined;
 }
 
+export interface FilesRead {
+  problems: string[];
+  /** The files that were read, with links followed. */
+  read: ReadonlySet<string>;
+}
+
 /**
  * Why `file`, or a file it imports, may not be a detector: see
  * `wordsRefused`. It may import `pengesa` and files of `folder`, and those
  * are read in turn. Nothing is run.
  */
-export function sourceProblems(root: string, folder: string, file: string): string[] {
+export function readFiles(root: string, folder: string, file: string): FilesRead {
   const real = realpathSync(folder);
   const first = realpathSync(file);
   if (!first.startsWith(join(real, sep)))
-    return [`${relative(root, file)} is a link out of its folder`];
+    return { problems: [`${relative(root, file)} is a link out of its folder`], read: new Set() };
   const queue = new Set([first]);
   const problems: string[] = [];
   for (const path of queue) {
@@ -56,5 +62,5 @@ export function sourceProblems(root: string, folder: string, file: string): stri
       else if (next) queue.add(next);
     }
   }
-  return problems;
+  return { problems, read: queue };
 }

@@ -7,7 +7,7 @@ import {
   type DetectorCases,
   type DetectorKind,
 } from '@pengesa/core';
-import { sourceProblems } from '../source/files.ts';
+import { readFiles } from '../source/files.ts';
 import { DETECTORS, type Files, findDetectors } from './find.ts';
 import { withResolver } from './resolver.ts';
 
@@ -47,15 +47,15 @@ function casesProblems(detector: Detector, cases: Partial<DetectorCases> | undef
 }
 
 /** Loads one detector. Its files are read and accepted before any of them runs. */
-async function loadOne(root: string, files: Files): Promise<Loaded> {
+async function loadOne(root: string, files: Files, accepted: Set<string>): Promise<Loaded> {
   const found: Loaded = { ...files, id: files.file, problems: [] };
   if (files.refused) return { ...found, problems: [files.refused] };
   const folder = join(root, DETECTORS);
   const both = [files.file, ...(files.casesFile ? [files.casesFile] : [])];
-  found.problems = [
-    ...new Set(both.flatMap((file) => sourceProblems(root, folder, join(root, file)))),
-  ];
+  const sources = both.map((file) => readFiles(root, folder, join(root, file)));
+  found.problems = [...new Set(sources.flatMap(({ problems }) => problems))];
   if (found.problems.length) return found;
+  for (const { read } of sources) for (const path of read) accepted.add(path);
   try {
     const detector = (await defaultOf(root, files.file)) as Detector | undefined;
     if (!detector)
@@ -80,9 +80,10 @@ async function loadOne(root: string, files: Files): Promise<Loaded> {
 export async function loadDetectors(root: string): Promise<Loaded[]> {
   const files = findDetectors(root);
   needTypeScript(files);
-  const all = await withResolver(join(root, DETECTORS), async () => {
+  const accepted = new Set<string>();
+  const all = await withResolver(join(root, DETECTORS), accepted, async () => {
     const found: Loaded[] = [];
-    for (const one of files) found.push(await loadOne(root, one));
+    for (const one of files) found.push(await loadOne(root, one, accepted));
     return found;
   });
   return all.map((one) => {

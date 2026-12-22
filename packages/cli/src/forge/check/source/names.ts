@@ -29,4 +29,7 @@ export const REFUSED: ReadonlySet<string> = new Set(
 );
 
 /** Properties that lead from any value to `Function`, which runs text as code. */
-export const LEADS_OUT: ReadonlySet<string> = new Set(['constructor', '__proto__', 'prototype']);
+export const LEADS_OUT: ReadonlySet<string> = new Set([
+  ...['constructor', '__proto__', 'prototype', 'getPrototypeOf', 'setPrototypeOf'],
+  ...['getOwnPropertyDescriptor', 'getOwnPropertyDescriptors', 'getOwnPropertyNames'],
+]);
