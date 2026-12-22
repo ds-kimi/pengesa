@@ -4,5 +4,6 @@
     "types": ["node"],
     "isolatedDeclarations": false
   },
-  "include": [".", "../vitest.config.ts"]
+  "include": [".", "../vitest.config.ts"],
+  "exclude": ["forge/shop", "forge/clinic"]
 }
