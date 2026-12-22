@@ -3,6 +3,7 @@ import type { Candidate, Finding, NormalizedRequest, RequestLike, UserValue } fr
 import type { Detected } from '../detectors/state.ts';
 import type { Calls } from '../runtime/routes/calls.ts';
 import { contextStore } from '../runtime/runtime.ts';
+import type { Passed } from '../sinks/memory/passed.ts';
 
 /** The part of the request body captured so far. */
 export interface CapturedBody {
@@ -89,6 +90,8 @@ export interface RequestContext {
      * one connection is reported once, and a retry is refused again.
      */
     checked: Map<string, Error | undefined>;
+    /** Connections no value known so far had a say in. */
+    passed?: Passed;
     /** Hosts that a response from a host the request named redirected to. */
     redirects: Candidate[];
     /** Addresses that a name the request chose was resolved to by the application. */
@@ -110,10 +113,12 @@ export interface RequestContext {
   /** The queries and hosts of this request, for the same inventory. */
   calls?: Calls;
   /**
-   * File paths already checked, with the error when one was refused: one
+   * File paths the request decided, with the error when one was refused: one
    * open goes through several hooked functions, and a retry is refused again.
    */
   pathsChecked?: Map<string, Error | undefined>;
+  /** File paths no value known so far had a say in. */
+  pathsPassed?: Passed;
   /** What the application's detectors did for this request. */
   detected?: Detected;
 }
