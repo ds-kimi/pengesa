@@ -19,11 +19,17 @@ would have to be true for it to come in.
 
 From [research](research.md#is-the-gap-real):
 
-- **IDOR beyond tenant keys.** `tenant` checks that a query is scoped to the
-  current tenant; who may read which row inside a tenant still needs a model
-  only the app has.
+- **IDOR with no set-up.** `tenant` checks that a query is scoped to the
+  current tenant, and a [detector](guides/forge.md) of the app can check the
+  rest. Finding out alone who may read which row needs a model only the app has.
 - **Bot reputation and email checks** (Arcjet). Need a hosted service.
 - **Fix pull requests** (Patchborn). Out of a runtime library's job.
+
+## Tried, and dropped
+
+- **A language model that judges what the rules only report.** It held 5 of 100
+  ordinary visitors, against a limit of 1 set before it was written
+  ([measurements](benchmarks.md#would-a-language-model-catch-what-the-rules-only-report)).
 
 ## Candidates for later
 
