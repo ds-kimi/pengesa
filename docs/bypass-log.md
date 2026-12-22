@@ -460,3 +460,14 @@ And of the hooks on files, connections and compiled code:
 | the same file | a name resolved with `new dns.Resolver()`; `socket.connect('0x50', host)` | Fixed |
 | `path-x-028`, `path-x-029` | `/file?name=.env`: a plain name of a file that holds secrets | Fixed for the names in [`limits.md`](limits.md) |
 | `packages/node/test/hardening/undici-redirect.test.ts` | a redirect followed by undici's `redirect` interceptor on a connection another request opened | Fixed |
+
+And of the life of a request:
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/request-life.test.ts` | a `request` detector set to block, on a route that does not read a body: `Content-Length: 5` on the `GET` made it report only | Fixed: it runs when the handler begins to answer |
+| the same file | twenty requests that make a detector throw, which switched it off for everybody until the restart | Fixed: one that worked before stays on |
+| the same file | a client that leaves before it sent its body, so that a detector never ran | Fixed: reported |
+| `packages/node/test/hardening/other-protocols.test.ts` | a WebSocket handshake past `deny.ips`, `restrict`, rate limits and the rules of the request layer | Fixed: refused on its socket |
+| the same file | failed logins over HTTP/2, not counted by `count: 'failures'` | Fixed |
+| the same file | a value of a WebSocket message, a raw HTTP/2 stream or an outer job, used in a `guardJob()` started there | Fixed |
