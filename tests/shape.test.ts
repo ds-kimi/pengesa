@@ -7,10 +7,14 @@ import {
   pathSegments,
   queryShape,
   type SqlCheckOptions,
+  type SqlDialect,
   writtenForms,
 } from '../packages/core/src/index.ts';
 import { ATTEMPTS } from '../packages/core/test/differential/attempts.ts';
 import { CONTEXTS } from '../packages/core/test/differential/contexts.ts';
+import { DIALECT_ATTEMPTS } from '../packages/core/test/differential/dialect-attempts.ts';
+import { MYSQL_CONTEXTS } from '../packages/core/test/differential/mysql-contexts.ts';
+import { SQLITE_CONTEXTS } from '../packages/core/test/differential/sqlite-contexts.ts';
 import { loadCorpus } from './support/corpus.ts';
 
 // What a query shape is worth against injection: every query of the corpus
@@ -32,6 +36,29 @@ function shapesOf(entry: CorpusCase, call: SqlCall) {
   };
 }
 
+/** The attempts `sqli.sink` stops that leave the shape as it was, as `context: value`. */
+function unmoved(
+  dialect: SqlDialect,
+  contexts: typeof CONTEXTS,
+  attempts: readonly string[],
+): string[] {
+  const same = new Set<string>();
+  for (const context of contexts) {
+    const { backslashEscapes = dialect === 'mysql' } = context;
+    const options: SqlCheckOptions = { dialect, backslashEscapes };
+    const shape = (sql: string) => queryShape(sql, dialect, options);
+    const normal = new Set(context.baselines.map((value) => shape(context.template(value))));
+    for (const value of attempts) {
+      const sql = context.template(context.escape?.(value) ?? value);
+      const candidates = buildCandidates([{ source: 'query', key: 'q', value }]);
+      if (!detectSqlInjection(sql, candidates, options)) continue;
+      const read = shape(sql);
+      if (read !== undefined && normal.has(read)) same.add(`${context.id}: ${value}`);
+    }
+  }
+  return [...same];
+}
+
 describe('query shapes against injection', () => {
   it('change with every attack of the corpus that the sink rule stops', () => {
     let seen = 0;
@@ -48,21 +75,9 @@ describe('query shapes against injection', () => {
   // The values that change the query and leave its shape alone. They write
   // the rest of the query again as it was, add to a list, or add a comment.
   it('stay the same for these bypass attempts only', () => {
-    const same = new Set<string>();
-    for (const context of CONTEXTS) {
-      const { backslashEscapes = false } = context;
-      const options: SqlCheckOptions = { dialect: 'postgres', backslashEscapes };
-      const shape = (sql: string) => queryShape(sql, 'postgres', options);
-      const normal = new Set(context.baselines.map((value) => shape(context.template(value))));
-      for (const value of ATTEMPTS.values) {
-        const sql = context.template(context.escape?.(value) ?? value);
-        const candidates = buildCandidates([{ source: 'query', key: 'q', value }]);
-        if (!detectSqlInjection(sql, candidates, options)) continue;
-        if (normal.has(shape(sql))) same.add(`${context.id}: ${value}`);
-      }
-    }
+    const same = unmoved('postgres', CONTEXTS, ATTEMPTS.values);
     const rewritten = "x' AND email = 'a' --";
-    expect([...same].sort()).toEqual(
+    expect(same.sort()).toEqual(
       [
         `string: ${rewritten}`,
         `like: ${rewritten}`,
@@ -76,5 +91,20 @@ describe('query shapes against injection', () => {
         'line-comment: --',
       ].sort(),
     );
+  });
+
+  // The same three kinds, and a placeholder nobody binds, which is no value.
+  it.each([
+    ['mysql', MYSQL_CONTEXTS],
+    ['sqlite', SQLITE_CONTEXTS],
+  ] as const)('%s: stay the same for no other kind of attempt', (dialect, contexts) => {
+    const attempts = [...ATTEMPTS.values, ...DIALECT_ATTEMPTS.values];
+    const comment = dialect === 'mysql' ? /^1(?:\/\*\*\/|#\n)$/ : /^1\/\*.*\*\/$/;
+    const known = [/^x' AND email = 'a' --$/, /^1,2$/, /^(?:[?:@$]\w+|\$\w+\$)$/, comment];
+    const others = unmoved(dialect, contexts, attempts).filter((entry) => {
+      const value = entry.slice(entry.indexOf(': ') + 2);
+      return !/^\S*comment\S*: /.test(entry) && !known.some((kind) => kind.test(value));
+    });
+    expect(others).toEqual([]);
   });
 });

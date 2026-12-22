@@ -29,6 +29,12 @@ const ATTEMPTS: Attempt[] = [
     caught: true,
   },
   { name: 'unicode escape', sent: ['\\u0027 OR 1=1 --'], used: PAYLOAD, caught: true },
+  {
+    name: 'in a JSON value, behind hundreds of other fields',
+    sent: [JSON.stringify({ ...Array.from({ length: 300 }, (_, i) => i), name: PAYLOAD })],
+    used: PAYLOAD,
+    caught: true,
+  },
   { name: 'HTML entity', sent: ['&#39; OR 1=1 --'], used: PAYLOAD, caught: true },
   { name: 'HTML hex entity', sent: ['&#x27; OR 1=1 --'], used: PAYLOAD, caught: true },
   { name: 'base64', sent: [b64(PAYLOAD)], used: PAYLOAD, caught: true },

@@ -50,8 +50,52 @@ describe('tenant check: SELECT, UPDATE, DELETE', () => {
     expect(check(`${join} WHERE tenant_id = 't1'`)?.sure).toBe(false);
   });
 
+  it('counts the ON of an outer join for the side it filters only', () => {
+    const query = (join: string, on: string) =>
+      `SELECT * FROM invoices i ${join} JOIN lines l ON l.invoice_id = i.id AND ${on}`;
+    const only = { tables: ['invoices'] };
+    expect(sure(query('LEFT', "i.tenant_id = 't1'"), only)).toBe(true);
+    expect(sure(query('FULL OUTER', "i.tenant_id = 't1'"), only)).toBe(true);
+    expect(check(query('RIGHT', "i.tenant_id = 't1'"), only)).toBeUndefined();
+    expect(check(query('INNER', "i.tenant_id = 't1'"), only)).toBeUndefined();
+    const lines = { tables: ['lines'] };
+    expect(check(query('LEFT OUTER', "l.tenant_id = 't1'"), lines)).toBeUndefined();
+    expect(sure(query('RIGHT', "l.tenant_id = 't1'"), lines)).toBe(true);
+  });
+
+  it('finds every table of a list, a self join and a DELETE ... USING', () => {
+    const only = { tables: ['invoices'] };
+    expect(
+      sure("SELECT 1 FROM a JOIN b ON b.id = a.id, invoices WHERE a.tenant_id = 't1'", only),
+    ).toBe(true);
+    expect(sure("UPDATE a, invoices i SET i.x = 1 WHERE a.tenant_id = 't1'", only)).toBe(true);
+    expect(sure("DELETE FROM a USING invoices i WHERE a.tenant_id = 't1'", only)).toBe(true);
+    expect(
+      sure(
+        "SELECT 1 FROM invoices JOIN invoices p ON p.id = invoices.up WHERE invoices.tenant_id = 't1'",
+      ),
+    ).toBe(true);
+    expect(sure('MERGE INTO invoices i USING x ON x.id = i.id WHEN MATCHED THEN DELETE')).toBe(
+      false,
+    );
+  });
+
+  it('passes a filter written the way each engine allows', () => {
+    const where = 'SELECT 1 FROM invoices WHERE';
+    const mysql = { dialect: 'mysql', values: ['t1'] } as const;
+    const sqlite = { dialect: 'sqlite' } as const;
+    expect(check(`${where} paid = 1 && tenant_id = ?`, mysql)).toBeUndefined();
+    expect(check(`${where} LEFT(name, 1) = 'a' AND tenant_id <=> ?`, mysql)).toBeUndefined();
+    expect(sure(`${where} tenant_id = ? || paid = 1`, mysql)).toBe(false);
+    expect(check(`${where} tenant_id == ?`, sqlite)).toBeUndefined();
+    expect(check(`${where} tenant_id=@t`, { ...sqlite, values: { t: 't1' } })).toBeUndefined();
+    expect(sure(`${where} tenant_id=@t`, { ...sqlite, values: { t: 't2' } })).toBe(true);
+    expect(check(`${where} a IS DISTINCT FROM b AND tenant_id = 't1'::varchar(9)`)).toBeUndefined();
+  });
+
   it('is unsure, never sure, about OR, subqueries, CTEs and unions', () => {
     expect(sure("SELECT 1 FROM invoices WHERE tenant_id = 't1' OR id = 2")).toBe(false);
+    expect(sure("SELECT 1 FROM invoices WHERE tenant_id = 't1' AND a = 1 OR id = 2")).toBe(false);
     expect(sure('SELECT 1 FROM invoices WHERE id IN (SELECT id FROM lines)')).toBe(false);
     expect(sure('WITH x AS (SELECT 1) SELECT * FROM invoices')).toBe(false);
     expect(sure('SELECT * FROM (SELECT * FROM invoices) s')).toBe(false);
@@ -70,6 +114,12 @@ describe('tenant check: SELECT, UPDATE, DELETE', () => {
 });
 
 describe('tenant check: INSERT', () => {
+  it('is not confused by the commas of an array', () => {
+    const sql = 'INSERT INTO invoices (tags, tenant_id) VALUES (ARRAY[1, 2, 3], $1)';
+    expect(check(sql, { values: ['t1'] })).toBeUndefined();
+    expect(sure(sql, { values: ['t2'] })).toBe(true);
+  });
+
   it('needs the column set to the tenant in every row', () => {
     expect(
       check("INSERT INTO invoices (id, tenant_id) VALUES (1, 't1'), (2, 't1')"),

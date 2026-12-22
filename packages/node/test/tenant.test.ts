@@ -29,6 +29,16 @@ let app: TestApp;
 let db: Database.Database;
 let builtin: DatabaseSync;
 let mongo: FakeCollection;
+let pool: FakePool;
+const tries: unknown[][] = [];
+
+/** The shape `guard()` takes for a `pg` pool. */
+class FakePool {
+  connect() {}
+  query(_text: string, _values: unknown[]) {
+    return Promise.resolve('ran');
+  }
+}
 
 const as =
   (run: () => unknown): Handler =>
@@ -60,6 +70,23 @@ const routes: Record<string, Handler> = {
   '/mongo-and': as(() => mongo.find({ $and: [{ tenant_id: { $eq: 't1' } }] }).toArray()),
   '/mongo-leak': as(() => mongo.findOne({ _id: 1 })),
   '/mongo-all': as(() => mongo.find().toArray()),
+  '/again': as(() => {
+    const outcomes = [1, 2, 3].map(() => {
+      try {
+        return db.prepare('SELECT * FROM invoices').all().length;
+      } catch {
+        return 'refused';
+      }
+    });
+    tries.push(outcomes);
+  }),
+  '/refilled': as(async () => {
+    const [text, values] = ['SELECT * FROM invoices WHERE tenant_id = $1', ['t1']];
+    const ask = () => pool.query(text, values).catch(() => 'refused');
+    tries.push([await ask(), await ask()]);
+    values[0] = 't2';
+    tries.push([await ask(), await ask()]);
+  }),
   '/untenanted': async (_req, res) => {
     res.end(JSON.stringify(db.prepare('SELECT * FROM invoices').all()));
   },
@@ -73,6 +100,7 @@ beforeAll(async () => {
   builtin = guard(new DatabaseSync(':memory:'));
   builtin.exec(SEED);
   mongo = guard(new FakeCollection());
+  pool = guard(new FakePool());
 });
 
 afterAll(async () => {
@@ -83,6 +111,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   app.events.length = 0;
+  tries.length = 0;
 });
 
 describe('tenant isolation at the SQL and MongoDB sinks', () => {
@@ -103,6 +132,20 @@ describe('tenant isolation at the SQL and MongoDB sinks', () => {
       expect(app.events).toEqual([]);
     },
   );
+
+  it('refuses a query again when it is tried again, and reports it once', async () => {
+    await app.get('/again');
+    expect(tries).toEqual([['refused', 'refused', 'refused']]);
+    expect(app.events).toHaveLength(1);
+  });
+
+  it('reads the values again when the same list holds others', async () => {
+    await app.get('/refilled');
+    expect(tries).toEqual([
+      ['ran', 'ran'],
+      ['refused', 'refused'],
+    ]);
+  });
 
   it('reports a query it cannot read, and never blocks it', async () => {
     const res = await app.get('/subquery');

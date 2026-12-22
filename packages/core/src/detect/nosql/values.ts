@@ -1,10 +1,10 @@
 import { percentDecodeDeep } from '../../decode/percent.ts';
 import { flattenJson } from '../../request/body/parse/json.ts';
-import type { UserValue } from '../../request/body/types.ts';
+import { MAX_FIELDS, type UserValue } from '../../request/body/types.ts';
 import { base64Text } from '../transforms.ts';
 
-/** Fields read from one request value that is itself JSON. */
-const MAX_PARSED_FIELDS = 64;
+/** Fields read from all the values of a request that are themselves JSON. */
+const MAX_PARSED_FIELDS = 8 * MAX_FIELDS;
 
 /**
  * The JSON a value holds, in the forms an application unpacks without
@@ -25,14 +25,15 @@ function jsonIn(value: string): string | undefined {
  */
 export function withParsedJson(values: readonly UserValue[]): UserValue[] {
   const out = [...values];
+  const limit = values.length + MAX_PARSED_FIELDS;
   for (const entry of values) {
     if (entry.key.includes('%')) out.push({ ...entry, key: percentDecodeDeep(entry.key) });
-    const json = jsonIn(entry.value);
+    const json = out.length < limit ? jsonIn(entry.value) : undefined;
     if (json === undefined) continue;
     try {
       const parsed: UserValue[] = [];
-      flattenJson(JSON.parse(json), parsed, MAX_PARSED_FIELDS);
-      out.push(...parsed.map((field) => ({ ...field, source: entry.source })));
+      flattenJson(JSON.parse(json), parsed, limit - out.length);
+      for (const field of parsed) out.push({ ...field, source: entry.source });
     } catch {
       // Not JSON after all.
     }

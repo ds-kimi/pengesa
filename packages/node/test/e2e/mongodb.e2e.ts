@@ -67,6 +67,8 @@ describe.skipIf(!dockerAvailable())('mongodb against a real MongoDB', () => {
     ['/delete', { name: { $nin: [] } }],
     ['/aggregate', { name: NE }],
     ['/where', { name: "x' || '1'=='1" }],
+    ['/count', { password: { $_internalExprGte: '' } }],
+    ['/count', { password: { $not: { $bitsAllClear: 0 } } }],
   ];
 
   it.each(ATTACKS)('blocks an operator from the request in %s', async (path, body) => {
@@ -82,6 +84,8 @@ describe.skipIf(!dockerAvailable())('mongodb against a real MongoDB', () => {
 
   it('really was an injection: outside a request the login succeeds', async () => {
     expect(await users.findOne({ name: 'ada', password: NE })).toMatchObject({ name: 'ada' });
+    expect(await users.countDocuments({ password: { $_internalExprGte: '' } })).toBe(2);
+    expect(await users.countDocuments({ age: { $bitsAllClear: 0 } })).toBe(2);
   });
 
   it('lets ordinary values through, operators written by the developer included', async () => {

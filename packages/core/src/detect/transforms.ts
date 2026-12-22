@@ -10,8 +10,12 @@ import { web } from '../web.ts';
 
 const BASE64 = /^[A-Za-z0-9+/_-]{8,}={0,2}$/;
 const utf8 = new web.TextDecoder('utf-8', { fatal: true });
-/** Leaves read from one JSON value. */
-const MAX_JSON_LEAVES = 64;
+/**
+ * Leaves of one JSON value that are also looked for transformed. The others
+ * are looked for as they are: fields put in front of a payload must not hide
+ * it, and `MAX_TRANSFORM_LENGTH` already bounds how many a value can hold.
+ */
+const TRANSFORMED_LEAVES = 64;
 /** Longer values are matched as they are, without transforms. */
 export const MAX_TRANSFORM_LENGTH = 8_192;
 
@@ -42,7 +46,7 @@ export function jsonLeaves(value: string): string[] {
   if (first !== '{' && first !== '[' && first !== '"') return [];
   try {
     const out: UserValue[] = [];
-    flattenJson(JSON.parse(value), out, MAX_JSON_LEAVES);
+    flattenJson(JSON.parse(value), out, MAX_TRANSFORM_LENGTH);
     return out.map((leaf) => leaf.value);
   } catch {
     return [];
@@ -58,10 +62,13 @@ export function jsonLeaves(value: string): string[] {
 export function transforms(value: string): string[] {
   if (value.length > MAX_TRANSFORM_LENGTH) return [value];
   const forms = new Set<string>(variants(value));
+  const late: string[] = [];
   for (const form of [...forms]) {
     const decoded = base64Text(form);
     if (decoded !== undefined) forms.add(decoded);
-    for (const leaf of jsonLeaves(form)) forms.add(leaf);
+    const leaves = jsonLeaves(form);
+    for (const leaf of leaves.splice(0, TRANSFORMED_LEAVES)) forms.add(leaf);
+    late.push(...leaves);
   }
   for (const form of [...forms]) {
     // NFKC turns a fullwidth quote (U+FF07) into a real one; an application
@@ -75,6 +82,7 @@ export function transforms(value: string): string[] {
     forms.add(form.toLowerCase());
     forms.add(form.toUpperCase());
   }
+  for (const leaf of late) forms.add(leaf);
   forms.delete('');
   return [...forms];
 }

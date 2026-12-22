@@ -74,7 +74,7 @@ A client picks the headers, so they are not trusted to say what the body is. A b
 
 ## Input that is not tracked
 
-To bound the work per request, pengesa keeps at most 1,000 values per source, 4,000 forms in total, and the first `maxBodyBytes` of the body (1 MB by default). Values longer than 8 kB are looked for as sent, without the transformed forms.
+To bound the work per request, pengesa keeps at most 1,000 values per source, 4,000 forms in total, and the first `maxBodyBytes` of the body (1 MB by default). Values longer than 8 kB are looked for as sent, without the transformed forms. Of a value that is itself JSON, every field is looked for as it is and the first 64 also transformed.
 
 Every value is kept as it was sent before any transformed form is, so padding a request with thousands of fields cannot push an untouched payload out. What can be lost is a transformed form (a double-encoded payload after 4,000 other forms) and anything past the body cap.
 
@@ -131,6 +131,9 @@ Two tokens are enough to be reported: `1 OR`, `id--`, `1)`.
 
 The tokenizers for both are tested against the engines the same way as the Postgres one (see [`benchmarks.md`](benchmarks.md)). The `mysql2` and `better-sqlite3` hooks call them; `sqli.sink` is one rule for all three dialects and stays `preview`.
 
+- **Values that occur very often in one query.** The first 32 places of each value are always looked at, and 50,000 more for all values together. A value that fills that many harmless places first is not checked in the ones after.
+- **Text after a value in a line comment.** A value that ends in a line break, in `-- by ${name} AND owner = 1`, puts the rest of the line back into the query; a value of one token on a new line does the same with itself. Neither is reported.
+- **A Postgres `E'...'` string continued on the next line.** In `E'a'⏎'${value}'` the second part also reads backslashes; the check takes it for a plain string.
 - **MySQL SQL modes.** Two modes change how a query reads. With `NO_BACKSLASH_ESCAPES` a backslash in a string is an ordinary character; with `ANSI_QUOTES`, `"..."` is a name and not a string. The check takes both from its caller. When it is not told, it assumes the server defaults (backslash escapes, `"` is a string). It does not read the query both ways as it does for Postgres: MySQL drivers escape an apostrophe as `\'`, and the other reading would report every one of them. An application that runs with `NO_BACKSLASH_ESCAPES` and escapes with backslashes is open, and is only seen as such when the mode is passed.
 - **Conditional comments.** `/*!50000 ... */` and MariaDB's `/*M! ... */` are read as code whatever the version number says, because the check does not know the server version. A value that turns a comment the developer wrote into one of these is reported even where the server would skip it.
 - **Multi-byte encodings.** As for Postgres: a connection character set in which a byte of a multi-byte character can be `'` or `\` (`gbk`, `big5`, `sjis`) is not modelled. `mysql2` uses `utf8mb4` unless told otherwise.
@@ -181,7 +184,7 @@ A filter is reported when it holds an operator (`$ne`, `$gt`, `$where`...) that 
 
 - **Operators the application adds itself** around a request value (`{ name: { $regex: value } }`) are the developer's. A request value that is a dangerous regular expression is not found.
 - **Values the application changes** before the query (a number rounded, a string trimmed) no longer match the request, and the operator is then taken as the developer's.
-- **Values the application converts** to something a request cannot hold (`new Date(value)`, `new ObjectId(value)`) make the operand the application's, even under an operator the request named: `{ createdAt: { $gt: new Date(req.body.from.$gt) } }` is not reported. Without this, every filter that compares with a date (a session store does on each request) matched any request that named the same operator.
+- **Values a schema casts** are compared by what they became: `1.0` sent and `1` in the filter, a date in text and a `Date`, 24 hex digits and an `ObjectId`, `yes` and `true`. A value converted to anything else (a date in a format `Date.parse` does not read the same way, a class of the application) makes the operand the application's, even under an operator the request named. A `Date` no request value stands for stays the application's: a session store compares with one on each request.
 - **An operator with no constant under it** (`{ $ne: null }`, `{ $in: [] }`) is reported whenever the request names that operator, whoever wrote it. A route whose own filter has `deletedAt: { $ne: null }` and whose client sends a field named `...[$ne]` is blocked: the request is an injection attempt by its shape, though not a working one.
 - **Other document databases** (CouchDB, DynamoDB, Firestore) have their own operators; only MongoDB's are known.
 
@@ -282,8 +285,8 @@ behind a proxy needs `trustProxy`, as for every address rule.
 ## Tenant isolation
 
 - **Checked only where `setTenant` was called**, through a hooked driver, and only for the tables `tenant` names. A query from an ORM's own connection that pengesa does not hook is not seen.
-- **What is read:** the `AND` chain at the top of `WHERE` and of each `ON`, through parentheses that wrap a whole term. A test is `column = value` in either order, with an optional `::type` cast; `IN`, `LIKE`, `<>` or a function around the column do not count. An unqualified column counts only when the statement names one table; with a join, qualify it (`i.tenant_id`). Names are compared without case, quoted or not.
-- **Unsure is never refused.** Subqueries, CTEs, `UNION`/`INTERSECT`/`EXCEPT`, a top-level `OR`, an `INSERT` with no column list, `INSERT ... SELECT`, a cell computed by an expression, and a parameter with no bound value are reported with `unsure` and run.
+- **What is read:** the `AND` chain at the top of `WHERE` and of each `ON`, through parentheses that wrap a whole term. The `ON` of an outer join counts for the table it removes rows of: `a LEFT JOIN b ON a.tenant_id = $1` returns every row of `a`. A test is `column = value` in either order, with an optional `::type` cast, written with `=`, `==` or `<=>`; `IN`, `LIKE`, `<>` or a function around the column do not count. An unqualified column counts only when the statement names one table; with a join, qualify it (`i.tenant_id`). Names are compared without case, quoted or not.
+- **Unsure is never refused.** Subqueries, CTEs, `UNION`/`INTERSECT`/`EXCEPT`, a top-level `OR` (`tenant_id = $1 AND a OR b` has one: `AND` binds tighter), a `MERGE`, an `INSERT` with no column list, `INSERT ... SELECT`, a cell computed by an expression, and a parameter with no bound value are reported with `unsure` and run.
 - **Values written are not checked.** `UPDATE invoices SET tenant_id = 'other' WHERE tenant_id = 'mine'` moves rows to another tenant and passes; so does `ON CONFLICT DO UPDATE SET` on the column. MySQL's `INSERT ... SET` is unsure.
 - **Prepared statements in SQLite.** `better-sqlite3` and `node:sqlite` are checked when a statement is compiled, before its values are bound, so a parameter on the tenant column is accepted without comparing its value; a literal is compared. `mysql2`'s `prepare` is the same; `query` and `execute` are compared.
 - **postgres.js fragments.** A query built with fragments or helpers (`sql(object)`, `sql.unsafe` inside a template) has its parameters renumbered by the driver; its values are then not compared, as for a prepared statement.

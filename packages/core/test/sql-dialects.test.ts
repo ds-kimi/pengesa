@@ -5,6 +5,7 @@ import {
   type SqlCheckOptions,
   type Token,
   tokenizeMysql,
+  tokenizePostgres,
   tokenizeSqlite,
 } from '../src/index.ts';
 
@@ -103,5 +104,15 @@ describe('SQL injection check per dialect', () => {
   it('finds a value that closes a bracketed or backticked name', () => {
     expect(check('SELECT a AS [x] FROM u --] FROM t', 'x] FROM u --', sqlite)).toBeDefined();
     expect(check('SELECT a AS `x` FROM u #` FROM t', 'x` FROM u #', mysql)).toBeDefined();
+  });
+});
+
+describe('a carriage return in a line comment', () => {
+  it('ends it for Postgres only', () => {
+    const sql = "SELECT 1 -- it's\r + 1\n";
+    const last = (tokenize: (sql: string) => { kind: string }[]) => tokenize(sql).at(-2)?.kind;
+    expect(last(tokenizePostgres)).toBe('number');
+    expect(last(tokenizeMysql)).toBe('comment');
+    expect(last(tokenizeSqlite)).toBe('comment');
   });
 });

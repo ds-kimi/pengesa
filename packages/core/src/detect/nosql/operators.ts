@@ -6,14 +6,17 @@ import type { UserValue } from '../../request/body/types.ts';
 // https://www.mongodb.com/docs/manual/reference/operator/query/
 const OPERATORS = new Set(
   `eq ne gt gte lt lte in nin exists type regex options where expr function accumulator
-   or and not nor all elemMatch size mod text search jsonSchema comment
+   or and not nor all elemMatch size mod bitsAllClear bitsAllSet bitsAnyClear bitsAnySet sampleRate alwaysTrue text search jsonSchema comment
    set unset inc mul rename push pull pullAll addToSet pop min max currentDate setOnInsert
    lookup merge out unionWith graphLookup`.split(/\s+/),
 );
 
-/** True for `$ne`, `$where` and the other operators; false for `$schema`. */
+/**
+ * True for `$ne`, `$where` and the other operators; false for `$schema`. The
+ * server also takes its own `$_internalExprGt` and the like from a client.
+ */
 export function isOperator(key: string): boolean {
-  return key[0] === '$' && OPERATORS.has(key.slice(1));
+  return key[0] === '$' && (OPERATORS.has(key.slice(1)) || key.startsWith('$_internal'));
 }
 
 /**

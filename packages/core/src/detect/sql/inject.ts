@@ -4,7 +4,7 @@ import { tokenizeMysql } from './mysql/tokenize.ts';
 import { tokenizePostgres } from './postgres/tokenize.ts';
 import { tokenizeSqlite } from './sqlite/tokenize.ts';
 import type { Token, TokenizeOptions } from './token.ts';
-import { checkValue } from './value.ts';
+import { checkValue, newBudget } from './value.ts';
 
 export type SqlDialect = 'postgres' | 'mysql' | 'sqlite';
 
@@ -109,8 +109,9 @@ export function detectSqlInjection(
   }
   if (!present.length) return undefined;
   for (const tokens of readings(sql, options)) {
+    const budget = newBudget();
     for (const { candidate, forms } of present) {
-      const reason = checkValue(sql, tokens, forms);
+      const reason = checkValue(sql, tokens, forms, budget);
       if (reason) return { reason, candidate };
     }
   }

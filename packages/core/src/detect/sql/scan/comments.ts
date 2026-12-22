@@ -1,9 +1,18 @@
 import type { Scan } from './quoted.ts';
 
-/** Scans a line comment up to, and not including, the end of the line. */
-export function scanLineComment(sql: string, from: number, opener: number): Scan {
+/**
+ * Scans a line comment up to, and not including, the line feed that ends it.
+ * Postgres also ends one at a carriage return (`returnEnds`); MySQL and
+ * SQLite read on.
+ */
+export function scanLineComment(
+  sql: string,
+  from: number,
+  opener: number,
+  returnEnds = false,
+): Scan {
   let i = from + opener;
-  while (i < sql.length && sql[i] !== '\n' && sql[i] !== '\r') i++;
+  while (i < sql.length && sql[i] !== '\n' && !(returnEnds && sql[i] === '\r')) i++;
   return { end: i, closed: true };
 }
 
