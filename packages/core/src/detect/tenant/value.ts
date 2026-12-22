@@ -1,3 +1,4 @@
+import { groupEnd } from './lex/groups.ts';
 import type { Lexeme } from './lex/lexemes.ts';
 import { isPunct } from './lex/scope.ts';
 
@@ -49,9 +50,12 @@ export function isCast(rest: readonly Lexeme[]): boolean {
   );
 }
 
-/** The one literal or parameter `side` holds, cast or not (`$1::uuid`). */
+/** The one literal or parameter `side` holds, cast or not: `$1::uuid`, `($1)::uuid`. */
 export function soleValue(side: readonly Lexeme[]): Lexeme | undefined {
-  const value = side[0];
+  const end = isPunct(side[0], '(') ? groupEnd(side, 0) : 0;
+  if (end < 0) return undefined;
+  const value = end ? soleValue(side.slice(1, end)) : side[0];
   if (value?.kind !== 'value' && value?.kind !== 'param') return undefined;
-  return side.length === 1 || isCast(side.slice(1)) ? value : undefined;
+  const rest = side.slice(end + 1);
+  return !rest.length || isCast(rest) ? value : undefined;
 }
