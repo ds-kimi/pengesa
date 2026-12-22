@@ -137,6 +137,24 @@ describe('withPengesa on the Edge runtime', () => {
     expect(events.map((event) => event.findings[0]?.ruleId)).toEqual(['cve.2025-29927']);
   });
 
+  it('still inspects a request whose body breaks, or whose `clientIp` throws', async () => {
+    const errors: unknown[] = [];
+    const onError = (error: unknown) => {
+      errors.push(error);
+      throw error;
+    };
+    const cut = new ReadableStream({ start: (c) => c.error(new Error('cut')) });
+    const init = { method: 'POST', body: cut, duplex: 'half' } as RequestInit;
+    const plain = withPengesa(undefined, BLOCK, { sinks: [], onError });
+    expect(((await plain(new Request(`${ORIGIN}/.env`, init))) as Response).status).toBe(403);
+    const clientIp = () => {
+      throw new Error('no address');
+    };
+    const broken = withPengesa(undefined, BLOCK, { sinks: [], onError, clientIp });
+    expect(((await broken(new Request(`${ORIGIN}/.env`))) as Response).status).toBe(403);
+    expect(errors).toEqual([new Error('cut'), new Error('no address')]);
+  });
+
   it('throws a configuration error when it is built, not on a request', () => {
     expect(() => withPengesa(undefined, { mode: 'nope' as never })).toThrow(/mode/);
   });

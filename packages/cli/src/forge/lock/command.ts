@@ -1,7 +1,6 @@
 import type { Io } from '../../output.ts';
 import type { Signed } from '../map/build.ts';
 import { plural } from '../map/output/words.ts';
-import { changesSince } from './compare/compare.ts';
 import { signaturesOf } from './compare/signatures.ts';
 import { LOCK_FILE, type Lock, readLock, writeLock } from './lock.ts';
 import { changedJson, changedText } from './print.ts';
@@ -21,15 +20,16 @@ function withReasons(ways: Lock['ways'], lock: Lock | undefined, changed: Readon
 }
 
 /** `forge map --lock`. Says what it takes as answered, since nobody did. */
-export function takeAsBase(root: string, signed: readonly Signed[], io: Io): number {
+export async function takeAsBase(root: string, signed: readonly Signed[], io: Io): Promise<number> {
   const lock = readLock(root);
-  const changes = lock ? changesSince(lock, signed) : [];
+  const changes = lock ? (await changedWays(root, signed)).changes : [];
   const ways = signaturesOf(signed);
   writeLock(root, withReasons(ways, lock, new Set(changes.map(({ id }) => id))));
   io.out(`  ${plural(Object.keys(ways).length, 'way')} in written to ${LOCK_FILE}. Commit it.\n`);
-  if (changes.length)
+  const open = changes.filter(({ detectors }) => !detectors.length);
+  if (open.length)
     io.out(
-      `  Taken as they are, without an answer:\n${changes.map(({ id }) => `    ${id}\n`).join('')}`,
+      `  Taken as they are, without an answer:\n${open.map(({ id }) => `    ${id}\n`).join('')}`,
     );
   return 0;
 }

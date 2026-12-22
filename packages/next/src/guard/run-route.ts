@@ -1,3 +1,4 @@
+import { PengesaError } from '@pengesa/core';
 import type { GuardSession } from '../scope/types.ts';
 import { checkCaller } from './caller/checks.ts';
 import type { GuardLimiter } from './caller/limit.ts';
@@ -14,9 +15,16 @@ const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** What the schema reads: the body from a clone, so the handler can still read it. */
 async function inputOf(request: Request): Promise<unknown> {
-  const type = request.headers.get('content-type') ?? '';
-  if (type.includes('json')) return request.clone().json();
-  if (type.includes('form')) return request.clone().formData();
+  // A type is written in any case, and `request.json()` reads it all the same.
+  const type = (request.headers.get('content-type') ?? '').toLowerCase();
+  try {
+    if (type.includes('json')) return await request.clone().json();
+    if (type.includes('form')) return await request.clone().formData();
+  } catch {
+    // Any client can send a broken body: a refusal, not a crash of the app.
+    const issues = [{ message: `the body cannot be read as ${type}` }];
+    throw new PengesaError('PENGESA_INVALID_INPUT', 'Unreadable body', undefined, issues);
+  }
   return Object.fromEntries(new URL(request.url).searchParams);
 }
 

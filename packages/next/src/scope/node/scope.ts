@@ -14,11 +14,8 @@ export const nodeScope: Scope = {
     const existing = currentContext();
     if (!runtime || existing || runtime.config.mode === 'off')
       return fn(sessionOf(runtime, existing, request.headers));
-    const like = await requestLikeOf(request, runtime.config.maxBodyBytes).catch(() => ({
-      method: request.method,
-      url: request.url,
-      headers: request.headers,
-    }));
+    const { maxBodyBytes } = runtime.config;
+    const like = await requestLikeOf(request, maxBodyBytes, undefined, runtime.onError);
     const entered = await enter(runtime, like);
     if (!('head' in entered))
       return blockedFetchResponse(request, entered.ruleId, runtime.blockResponse, entered.retry);

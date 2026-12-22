@@ -4,7 +4,7 @@ import { resolveClientIp } from '../ip/client.ts';
 import { parseIp } from '../ip/parse.ts';
 import { countFailures } from '../ratelimit/limiter.ts';
 import { normalizeRequest } from '../request/normalize.ts';
-import { pathReadings } from '../request/paths.ts';
+import { pathReadings } from '../request/readings/readings.ts';
 import type { NormalizedRequest, RequestLike } from '../request/types.ts';
 import type { Skips } from '../rules/allow.ts';
 import { type Decision, decide, type Finding } from '../rules/decision.ts';

@@ -7,6 +7,7 @@ import {
   type PengesaConfig,
   type RequestLike,
   type ResolvedConfig,
+  safely,
   stdoutSink,
 } from '@pengesa/core';
 import { serverRules } from '@pengesa/rules';
@@ -52,7 +53,9 @@ const platformFetch: Fetch = (input, init) => globalThis.fetch(input, init);
  */
 export function pengesa(config: PengesaConfig = {}, options: FetchOptions = {}): Guard {
   const sinks = options.sinks ?? [stdoutSink()];
-  const onError = options.onError ?? ((error: unknown) => console.error('[pengesa]', error));
+  const onError = safely(
+    options.onError ?? ((error: unknown) => console.error('[pengesa]', error)),
+  );
   const rules = options.rules ?? serverRules;
   const engine = createEngine(config, { ...options, sinks, onError, rules });
   const report = createReporter(engine.config, sinks, onError);

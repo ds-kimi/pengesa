@@ -33,11 +33,17 @@ async function readCapped(
  * so the handler that runs next still gets the whole of it. Reading stops
  * at `max` whatever the content type says: the type is the client's claim,
  * and the engine decides from the bytes whether they are text.
+ *
+ * A body that cannot be read (the client cut it, the platform gives no
+ * clone) is reported to `onError` and marked incomplete. The rest is still
+ * inspected: any client can break its own body, and that must not switch
+ * off the checks that need only the address and the path.
  */
 export async function requestLikeOf(
   request: Request,
   max: number,
   platformIp?: string,
+  onError: (error: unknown) => void = () => {},
 ): Promise<RequestLike> {
   const head: RequestLike = {
     method: request.method,
@@ -46,6 +52,11 @@ export async function requestLikeOf(
     platformIp,
   };
   if (!request.body || request.bodyUsed) return head;
-  const { bytes, truncated } = await readCapped(request.clone().body as ReadableStream, max);
-  return { ...head, body: bytes, bodyTruncated: truncated };
+  try {
+    const { bytes, truncated } = await readCapped(request.clone().body as ReadableStream, max);
+    return { ...head, body: bytes, bodyTruncated: truncated };
+  } catch (error) {
+    onError(error);
+    return { ...head, bodyTruncated: true };
+  }
 }

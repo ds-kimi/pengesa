@@ -127,9 +127,11 @@ export interface RequestContext {
 
 /** The context of a request a Node HTTP server received; no `res` when it asks for an `upgrade`. */
 export function createContext(req: IncomingMessage, res?: ServerResponse): RequestContext {
+  // Express and `koa-mount` cut the prefix off `url` for what is mounted under a path.
+  const { originalUrl } = req as { originalUrl?: unknown };
   const head: RequestLike = {
     method: req.method ?? 'GET',
-    url: req.url ?? '/',
+    url: typeof originalUrl === 'string' ? originalUrl : (req.url ?? '/'),
     headers: req.headers,
     socketIp: req.socket?.remoteAddress,
   };

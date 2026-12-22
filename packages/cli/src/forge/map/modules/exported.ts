@@ -27,7 +27,7 @@ function assigned({ toks }: Source, i: number): { name: string; init: number } |
  * <value>`, `module.exports` and `exports.name`.
  */
 export function addExportedValues(source: Source, decls: Map<string, Decl[]>, links: Links): void {
-  const { toks, parent } = source;
+  const { toks } = source;
   const add = (name: string, key: string, init: number) => {
     decls.set(key, [valueAt(source, key, init)]);
     links.exports.set(name, { local: key });
@@ -43,25 +43,22 @@ export function addExportedValues(source: Source, decls: Map<string, Decl[]>, li
     if (v === 'module' || v === 'exports') {
       const found = assigned(source, i);
       if (found) add(found.name, `exports.${found.name}`, found.init);
-    } else if (
-      v === 'export' &&
-      parent[i] === -1 &&
-      /^(const|let|var)$/.test(toks[i + 1]?.v ?? '')
-    ) {
-      for (const [name, list] of decls) {
-        const own = list.some((d) => !d.scope && declaredBy(source, d, i));
-        if (own) links.exports.set(name, { local: name });
-      }
     }
   });
+  for (const [name, list] of decls)
+    if (list.some((decl) => isExported(source, decl))) links.exports.set(name, { local: name });
 }
 
-/** True when the statement at `i` is the one that declares `decl`. */
-function declaredBy({ toks }: Source, decl: Decl, i: number): boolean {
-  if (decl.kind !== 'value' || decl.from < i) return false;
-  for (let j = decl.from - 1; j > i; j--) {
-    if (toks[j]?.first && /^(export|const|let|var|function|class)$/.test(toks[j]?.v ?? ''))
-      return false;
+/** True for `decl` of an `export const a = 1, b = 2`: the statement is read backwards to its start. */
+function isExported({ toks, match, parent }: Source, { name, kind, scope, from }: Decl): boolean {
+  if (kind !== 'value' || scope || /[. ]/.test(name)) return false;
+  for (let i = from - 1; i >= 0; i--) {
+    const v = toks[i]?.v ?? '';
+    if (/^(const|let|var)$/.test(v) && toks[i - 1]?.v === 'export') return parent[i] === -1;
+    if (v === ';' && toks[i]?.k === 'p') return false;
+    if (toks[i]?.first && /^(const|let|var|function|class)$/.test(v)) return false;
+    const partner = match[i] as number;
+    if (partner >= 0 && partner < i) i = partner;
   }
-  return true;
+  return false;
 }

@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
 import { readSource } from '../../read/lex/tokens.ts';
-import { readText } from './walk.ts';
+import { readText } from './walk/walk.ts';
 
 /** One entry of `paths` in a tsconfig: files under `dir` may import `prefix…`. */
 export interface Alias {

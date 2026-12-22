@@ -273,8 +273,10 @@ proof either: the map does not know whether the check is enough.
 
 It reads Next.js (App Router, server actions, `pages/api`), Express, Fastify,
 Hono and Koa. It does not follow code inside packages, functions chosen at
-run time, dependency injection, or callbacks given to a library at start-up,
-and it ends with what it did not see in your app. How it compares with a real
+run time, dependency injection, or callbacks given to a library at start-up.
+Middleware given to `use()` is not a way in of its own, even when it answers a
+request; the map names the ones that may reach a dangerous call. Links to folders
+are not followed. It ends with what it did not see in your app. How it compares with a real
 parser on five applications is in
 [the measurements](../benchmarks.md#does-pengesa-forge-map-see-what-is-in-the-code).
 

@@ -67,5 +67,5 @@ export function dangerousCall(
   const { path: file } = module.source;
   const built = (kind === 'sql' || kind === 'shell') && isBuilt(module, step);
   const made = { kind, call: call.join('.'), file, line: step.line, ...(built && { built }) };
-  return { made, print: `${kind} ${made.call} ${printOf(module, step)}` };
+  return { made, print: `${kind} ${made.call} ${printOf(app, module, step)}` };
 }

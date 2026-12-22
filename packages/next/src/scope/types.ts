@@ -15,6 +15,8 @@ export interface GuardSession {
    * rule settings, mode and kill switch. True when the call must stop.
    */
   report(rule: { id: string; level: Level }, match: RuleMatch): boolean;
+  /** Where a failure of pengesa goes: the call runs all the same. */
+  onError?(error: unknown): void;
   /** Names the user of the call (Node only); throws when `deny.users` blocks it. */
   setUser?(id: string | number): Promise<void>;
 }
