@@ -6,6 +6,8 @@ This file covers what exists today: the request context on a Node server, the SQ
 
 ## Out of scope
 
+The plain attacks, one by one, with what is blocked, reported and silent: [`first-attacks.md`](first-attacks.md).
+
 - Broken access control and IDOR. A query that is well formed and asks for someone else's row looks like any other query.
 - Business logic abuse.
 - Volumetric DDoS. The rate limiter runs inside the process it is meant to protect.
@@ -82,6 +84,11 @@ Every value is kept as it was sent before any transformed form is, so padding a 
 
 A request that went over one of these limits and then runs a query is reported under the rule `input.untracked`. It is `preview`, so it only logs unless the configuration sets it to `block`. Setting it to `block` closes the gap at the price of refusing large legitimate uploads on routes that query the database.
 
+## Redirects and wildcards
+
+- **An open redirect** (`?to=https://evil.test` passed to `res.redirect`) is not looked at: no hook reads the answer of the application.
+- **`%` and `_` in a `LIKE`** stay inside the string, so `?q=%` lists every row and is not reported. The structure of the query is the one the developer wrote.
+
 ## One token is allowed
 
 A value that the database reads as a single token is never reported, wherever it lands:
@@ -112,13 +119,13 @@ Two tokens are enough to be reported: `1 OR`, `id--`, `1)`.
 | `sqlite3` | `Database` | the database | `prepare`, `run`, `get`, `all`, `each`, `map`, `exec` |
 | `@libsql/client` | the client and transaction classes of every transport (file, HTTP, WebSocket), both builds | a client (and the transactions it opens) | `execute`, `batch`, `executeMultiple`, `migrate` |
 | `@neondatabase/serverless` | `Pool`, `Client`, the query promise of `neon()`, both builds | a `Pool` or `Client` (as `pg`), or the `sql` of `neon()` | `query`; `neon()` queries when awaited; `transaction([...])` with `guard()` only |
-| `node:sqlite` | `DatabaseSync`, on Node 26 and later | the `DatabaseSync` | `prepare`, `exec` |
+| `node:sqlite` | `DatabaseSync` | the `DatabaseSync` | `prepare`, `exec` |
 | `mongodb` | `Collection`, `Db`, `MongoClient` | a `MongoClient`, a `Db` or a `Collection` | the filter, pipeline, update and `arrayFilters` of the read, update and delete methods, what `filter()` and `match()` add to a cursor, bulk operations, `db.command()` |
 
 - **Only the text is read.** A value passed as a parameter (`$1`, `?`, a tagged template value, a bound value) is never looked at, whatever it holds. For `mysql2`, `query(sql, values)` fills the `?` on the client; the check reads the text before that. Version 3.27 writes an object value as a string. Older versions expanded it to `key = value` pairs, which let a JSON body rewrite a comparison: that expansion is not seen by the check.
 - **ORMs are covered through their driver.** Run against real engines: Drizzle on `better-sqlite3` and on postgres.js (builder queries pass, `sql.raw()` with a request value is blocked), and Prisma 7 with its `pg` adapter (`$queryRawUnsafe` and `$executeRawUnsafe` blocked; `$queryRaw`, model queries and positional parameters pass). `guard(drizzleDb)` guards the client Drizzle holds. Prisma's other adapters, Kysely, Knex, TypeORM, Sequelize and Mongoose were not run; they reach the same driver methods, and the hook report says whether a call was seen.
 - **`guard()` patches the class, not the object** (except for `pg`, where it patches the pool or client it is given and each client the pool hands out). One call covers every connection of that copy of the driver, which is what a bundled copy needs.
-- **`node:sqlite` before Node 26** is not hooked automatically. Loading the module there prints an experimental warning, and pengesa would print it in every application, most of which never use it. `guard()` works on every version.
+- **`node:sqlite` where Node hides it behind a flag** (22.0 to 22.12, without `--experimental-sqlite`) is not there to be hooked. On the versions of Node 22 that print an experimental warning when it is loaded, pengesa loads it and holds the warning back until the application makes its first query.
 - **Two copies of `pg` on disk** (an ORM with its own nested copy): every copy found one level below the app's `node_modules` is patched, and the report says `active (2 copies on disk, 1 seen)` until each has been called (`prod-x-130`, `prod-x-131`). A copy loaded through a path pengesa never resolved is out of reach, and the other drivers are not scanned for copies.
 - **A driver bundled into the server build** is not hooked automatically: the copy on disk is patched and never called. The startup line then shows it as `installed, not yet seen`, and the fix is `guard()`. Drivers that are not on disk share one entry in that line.
 - **SQLite statements are checked when they are compiled.** A statement prepared at startup and run during a request is not checked again; its text cannot change and bound values never become SQL. `db.function()`, `loadExtension()` and `backup()` are not hooked.
@@ -221,7 +228,7 @@ No hook writes responses through this check yet; it is what a `guard` helper and
 ## Templates, prototype pollution, JNDI
 
 - **Templates.** A template source is reported when a request value brings one of the common delimiters into it (`{{`, `{%`, `<%`, `${`, `#{`...), a Velocity or FreeMarker directive (`#set(`, `<#assign`) or Razor's `@(`. Smarty's `{php}` and other engines with single-brace or word delimiters are not known, and neither is Pug's line syntax, where a line break followed by `-` is code. A value passed to a template as data is never reported, whatever it holds: only a value that becomes part of the source is.
-- **Prototype pollution.** The request layer reads field names; `__proto__` in the content of a field is text. A path handed to a deep set from the content of a field (`?path=__proto__.x`, a JSON pointer, a base64 or twice-encoded path) is found at the sink only.
+- **Prototype pollution.** The request layer reads field names; `__proto__` in the content of a field is text. A path handed to a deep set from the content of a field (`?path=__proto__.x`, a JSON pointer, a base64 or twice-encoded path) is found at the sink only. On a Node server a name in the body is not looked at (see [below](#rules-for-known-vulnerabilities-protocol-abuse-and-probes)), so `{"__proto__": ...}` in JSON is reported by nothing.
 - **JNDI.** Lookups hidden in `${lower:}`, `${upper:}`, `${base64:}` and default values (`${env:X:-j}`) are unwrapped, eight levels deep. Letters produced another way (`${date:'j'}`) are not.
 
 ## Rules for known vulnerabilities, protocol abuse and probes
@@ -387,6 +394,8 @@ Where each build has been run:
 ## Command line
 
 - **`doctor` knows only what the running app wrote.** With no status file it checks versions only. The file is written by default in development; in production it needs `PENGESA_STATUS_FILE`, and on a host with a read-only or per-instance disk (Vercel, Workers) there is none to read. Several instances each write their own. The default file is named after the app's root folder, so the server, cron processes, cluster workers and worker threads of one app overwrite each other, and `doctor` shows the last writer; give each a `PENGESA_STATUS_FILE` of its own.
+- **`doctor` shows one process.** The workers of a cluster and the copies of a server write the same status file, and the last one to write is the one shown. One that was started without pengesa writes nothing, so nothing says it is there.
+- **A `matcher` that leaves a path out of `proxy.ts` or `middleware.ts`** leaves it without the request layer on Edge and on function hosts. pengesa is not called there, so it cannot report it.
 - **Not tested:** Next.js `'use cache'`, ISR and background revalidation (the cached function may run outside the triggering request's context, or in the context of the request that triggered revalidation), and Socket.IO's long-polling transport (an engine.io packet such as `42["evt",{…}]` is not JSON, so its inner values are not candidates; the WebSocket transport is read per message).
 - **Advisories without a rule are not checked by `doctor`.** It warns only for the ones the rule pack covers (CVE-2025-29927, CVE-2025-55182, CVE-2026-29057). `npm audit` covers the rest. The React server runtime vendored inside `next` has no version of its own and is not checked.
 - **`init` guesses the host from files.** An app deployed to Vercel or Cloudflare without `vercel.json`, `.vercel/` or a wrangler config gets no proxy file unless `--edge` is passed.

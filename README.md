@@ -131,7 +131,7 @@ A bad block is undone without a deploy: set `PENGESA_MODE=off` (or `monitor`) an
 
 Three layers, and each one blocks only what it can be sure of ([`docs/design.md`](docs/design.md), D1).
 
-- The request layer runs on every request, on Node and on Edge. It can block what is unambiguous: rate limits and deny lists in `mode: 'block'`, and exploit shapes of known CVEs, scanner probes and protocol abuse once you set each rule to `'block'` by name. A request that only *looks* like an injection is flagged, never blocked here: `O'Brien` and a SQL tutorial are not attacks.
+- The request layer runs on every request, on Node and on Edge. On a Node server it reads the address and the headers, not the body, which the sink layer covers ([why](docs/limits.md#rules-for-known-vulnerabilities-protocol-abuse-and-probes)). It can block what is unambiguous: rate limits and deny lists in `mode: 'block'`, and exploit shapes of known CVEs, scanner probes and protocol abuse once you set each rule to `'block'` by name. A request that only *looks* like an injection is flagged, never blocked here: `O'Brien` and a SQL tutorial are not attacks.
 - The sink layer (Node only) hooks the calls an attack needs: database drivers, `child_process`, `fs`, outbound connections. Once its rule is set to `'block'`, it blocks when a value from the current request is in the call and changes its structure: it closes a quoted string, adds a shell operator, walks out of a folder with `../`, makes the server connect to a private address. A parameterised query, or a value the app escaped, passes whatever it contains.
 - The developer layer is `guardAction` and `guardRoute`, for Next.js server actions and route handlers. They add an origin check, a rate limit, an `auth` callback and input validation with any Standard Schema (zod, valibot, arktype). `guard(db)` protects a database client the automatic hooks cannot reach. `guardJob` and `untrusted` cover work with no request, such as queues and cron jobs, and values that come back from storage.
 
@@ -180,6 +180,8 @@ From [`docs/limits.md`](docs/limits.md), which lists every limit with an example
 - Some paths stay partial: a climb followed by three or more names the app added (`join(base, value, a, b, c)`), WebSocket messages compressed with `permessage-deflate` (reported, not read), and bytes on non-WebSocket upgrades and `connect` tunnels.
 - Code already running in the process can unhook everything. pengesa is not a sandbox.
 
+Want to try it yourself? [The first ten minutes](docs/first-attacks.md) lists what people send first, from `/.env` to `?id=1 OR 1=1`, with what is blocked, what is only reported and what gets through in silence.
+
 Every bypass attempt made so far, including the ones that worked and how each was fixed or why it is a documented limit, is in [`docs/bypass-log.md`](docs/bypass-log.md).
 
 ## Evidence
@@ -218,7 +220,7 @@ Rule ids never change, the config is validated at start-up, and every event carr
 - [Guides](docs/guides/README.md): each framework, configuration, monitor to block, forge, recipes, skills, events and dashboard, [troubleshooting](docs/guides/troubleshooting.md)
 - Reference: [commands](docs/reference/cli.md) · [API](docs/reference/api.md) · [rules](docs/reference/rules.md)
 - [Architecture](ARCHITECTURE.md): the path of one request through the code, and where to start a change
-- [Limits](docs/limits.md) · [Threat model](docs/threat-model.md) · [Design](docs/design.md) · [Benchmarks](docs/benchmarks.md) · [Bypass log](docs/bypass-log.md) · [Roadmap](docs/roadmap.md)
+- [The first ten minutes](docs/first-attacks.md) · [Limits](docs/limits.md) · [Threat model](docs/threat-model.md) · [Design](docs/design.md) · [Benchmarks](docs/benchmarks.md) · [Bypass log](docs/bypass-log.md) · [Roadmap](docs/roadmap.md)
 - [Demo shop](examples/demo/README.md): a vulnerable Next.js app to attack on your machine, `pnpm demo`
 - [Press kit](docs/press.md) and [brand](brand/README.md)
 

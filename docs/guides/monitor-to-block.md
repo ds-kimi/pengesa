@@ -99,6 +99,10 @@ traffic, the attacks in `corpus/`) and ask what block mode would do:
 npx pengesa replay recorded.jsonl --mode block
 ```
 
+A recorded request holds what the client sent, not the query your app builds from it. Add
+that call to a case as its `sink` ([format](../../corpus/README.md)), or the rules that
+block injections are not tried; `replay` says how many cases lack it.
+
 It uses the running app's config by default and exits with 1 if a case
 labelled `benign` would be blocked, so it can gate a deploy in CI.
 

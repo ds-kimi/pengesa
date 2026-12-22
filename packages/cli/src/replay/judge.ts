@@ -57,6 +57,11 @@ function judgeSink(engine: Engine, entry: ReplayCase, ip: string | undefined): P
   return { sink: action === 'off' ? 'allow' : action, sinkRule: rule.id, reason };
 }
 
+/** What the startup line would warn of: a setting with no effect changes no verdict either. */
+export function warningsOf(config: PengesaConfig, rules: readonly Rule[]): readonly string[] {
+  return createEngine({ ...config, rateLimits: [] }, { rules, sinks: [], env: {} }).config.warnings;
+}
+
 /**
  * Runs each case through the request layer and its sink call through the
  * sink check, as a running app with `config` would. Rate limits are left

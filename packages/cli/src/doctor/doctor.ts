@@ -4,6 +4,8 @@ import { detectProject, type Project } from '../project/detect.ts';
 import { commandsOf } from '../project/manager.ts';
 import { detectorLines, hookLines, outboundLines } from './hooks.ts';
 import { settingLines } from './settings/settings.ts';
+import { notLoadedLines } from './setup/loaded.ts';
+import { allowLines, requestRuleLines, unwiredLines } from './setup/rules.ts';
 import { readStatus, type Status } from './status.ts';
 import { versionLines } from './versions.ts';
 
@@ -38,18 +40,28 @@ type Section = [title: string, lines: Line[]];
 function runtimeSections(status: Status, project: Project): Section[] {
   const { snapshot } = status;
   if (!snapshot)
-    return [['Running app', noStatus(status, commandsOf(project.packageManager).exec)]];
+    return [
+      [
+        'Running app',
+        [...notLoadedLines(project), ...noStatus(status, commandsOf(project.packageManager).exec)],
+      ],
+    ];
   const age = status.alive
     ? `pid ${snapshot.pid}, updated ${snapshot.updatedAt}`
     : `pid ${snapshot.pid} has stopped; last update ${snapshot.updatedAt}`;
   const sections: Section[] = [
     [
       `Running app (pengesa ${snapshot.version}, ${age})`,
-      [...(status.alive ? [] : [STOPPED]), ...settingLines(snapshot)],
+      [
+        ...(status.alive ? [] : [STOPPED]),
+        ...settingLines(snapshot),
+        ...allowLines(snapshot),
+        ...requestRuleLines(snapshot, project),
+      ],
     ],
     ['Hooks', hookLines(snapshot, project)],
     ['Outbound hosts', outboundLines(snapshot)],
-    ['Detectors', detectorLines(snapshot)],
+    ['Detectors', [...detectorLines(snapshot), ...unwiredLines(snapshot, project)]],
   ];
   return sections.filter(([, lines]) => lines.length > 0);
 }

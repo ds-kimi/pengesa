@@ -51,7 +51,7 @@ function preloadStep(project: Project): string | undefined {
 }
 
 /** The steps after `init`, numbered, in the project's package manager. */
-export function nextSteps(project: Project): string {
+export function nextSteps(project: Project, outcomes: readonly Outcome[]): string {
   const commands = commandsOf(project.packageManager);
   const dev = project.manifest.scripts?.dev ? commands.run('dev') : commands.run('start');
   const preload = project.framework === 'next' ? undefined : preloadStep(project);
@@ -63,5 +63,10 @@ export function nextSteps(project: Project): string {
     `${commands.exec} replay <recorded requests>, then turn blocking on: set mode: 'block' and name each detection rule in rules. The mode alone blocks no injection; doctor prints the lines to paste.`,
   ];
   const list = steps.map((step, i) => `  ${i + 1}. ${step}`).join('\n');
-  return `\nMode is monitor: attacks are reported, nothing is blocked.\n\nNext steps:\n${list}\n`;
+  // A file that was there may block already: init has not read what it asks for.
+  const kept = outcomes.some(({ kind }) => kind === 'set-up');
+  const mode = kept
+    ? `The mode stays what your file says; ${commands.exec} doctor shows it once the app has run.`
+    : 'Mode is monitor: attacks are reported, nothing is blocked.';
+  return `\n${mode}\n\nNext steps:\n${list}\n`;
 }

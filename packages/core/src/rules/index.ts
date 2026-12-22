@@ -14,6 +14,7 @@ export {
 } from './answer/limited.ts';
 export { type Action, ALLOW, actionFor, type Decision, decide, type Finding } from './decision.ts';
 export { createRuleContext, type EvaluateOptions, evaluateRules, toFinding } from './evaluate.ts';
+export { missingDetectors, RULE_IDS, unknownIds } from './ids/index.ts';
 export {
   checkRule,
   ENGINE_RULES,

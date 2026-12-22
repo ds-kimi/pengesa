@@ -11,6 +11,12 @@ The config is validated at start-up. An unknown key or a wrong type stops
 the app with a message that names the key: a typo in a security setting
 should not pass silently.
 
+What is valid and still protects nothing is a warning, in the start-up line and in
+`npx pengesa doctor`: a rule id that no rule has, a detector named in `rules` and never
+passed, an `allow` entry that matches every request, an unknown name in the options, a
+rule set to `'block'` whose hook is turned off. It does not stop the app, so that an
+upgrade never does.
+
 ## The config
 
 ```ts

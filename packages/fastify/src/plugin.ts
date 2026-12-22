@@ -18,7 +18,7 @@ import type { PengesaPlugin } from './shapes.ts';
  * answers 403 itself; routes added after the plugin end such a request
  * without passing it to Fastify's error handler. When pengesa was
  * already installed, by a preload file for example, that installation is
- * kept and `config` is not read. Throws only for an invalid configuration.
+ * kept: it gets the request rules if it had none, and `config` is not read. Throws only for an invalid configuration.
  */
 export function pengesa(config: PengesaConfig = {}, options: InstallOptions = {}): PengesaPlugin {
   install(config, { ...options, rules: options.rules ?? serverRules });

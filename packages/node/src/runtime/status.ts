@@ -43,13 +43,23 @@ export interface StatusSnapshot {
   outboundHosts?: string[];
   /** Routes seen, with the sinks they reached and their parameter names (see `pengesa routes`). */
   routes?: RouteRecord[];
+  /** Request rules in use: none after `install()` alone. */
+  requestRules?: number;
+  /** What the startup line warned of. */
+  warnings?: readonly string[];
   /** The application's detectors, and whether one was switched off. */
   detectors?: DetectorState[];
 }
 
 type Live = Pick<
   StatusSnapshot,
-  'hooks' | 'callsWithoutContext' | 'requests' | 'outboundHosts' | 'routes' | 'detectors'
+  | 'hooks'
+  | 'callsWithoutContext'
+  | 'requests'
+  | 'outboundHosts'
+  | 'routes'
+  | 'detectors'
+  | 'requestRules'
 >;
 type Fixed = Omit<StatusSnapshot, 'updatedAt' | keyof Live>;
 
@@ -65,6 +75,7 @@ function live(): Live {
     outboundHosts: [...seenHosts()],
     routes: routeList(),
     detectors: detectorStates(getRuntime()?.detectors),
+    requestRules: getRuntime()?.requestRules ?? 0,
   };
 }
 
@@ -100,11 +111,18 @@ export function keepStatus(runtime: Runtime, config: PengesaConfig, options: Ins
     if (!file) return;
     // With `mode: 'off'` no query is checked, so none can be told from an attack.
     if (runtime.config.mode !== 'off') recordCalls();
-    const { mode, forcedByEnv, trustProxy, rateLimits } = runtime.config;
+    const { mode, forcedByEnv, trustProxy, rateLimits, warnings } = runtime.config;
     const store = options.store ? options.store.constructor.name : 'memory';
     const base = { schema: 1 as const, pid: process.pid, root, version: VERSION };
     const started = { startedAt: new Date().toISOString(), config: structuredJson(config) };
-    const settings = { mode, forcedByEnv, trustProxy, rateLimits: rateLimits.length, store };
+    const settings = {
+      mode,
+      forcedByEnv,
+      trustProxy,
+      rateLimits: rateLimits.length,
+      store,
+      warnings,
+    };
     startStatus(runtime, { ...base, ...started, ...settings }, file);
   } catch (error) {
     runtime.onError(error);

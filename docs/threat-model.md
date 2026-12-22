@@ -22,7 +22,7 @@ From CISA KEV, entries that concern this ecosystem:
 
 | CVE | Added to KEV | What | Pengesa |
 |---|---|---|---|
-| CVE-2025-55182 | 2025-12-05 | React Server Components RCE ("React2Shell"), known ransomware use | request rule `cve.2025-55182` |
+| CVE-2025-55182 | 2025-12-05 | React Server Components RCE ("React2Shell"), known ransomware use | request rule `cve.2025-55182`, on Edge only: a Node server does not run it |
 | CVE-2025-29927 | 2026-12-16 | Next.js middleware authorization bypass | request rule `cve.2025-29927`, at dispatch |
 | CVE-2025-31125, CVE-2026-140097 | 2026-01-22, 2026-12-11 | Vite dev server file disclosure and code injection | not covered: a dev server exposed to the network |
 | CVE-2025-11953 | 2026-02-05 | React Native CLI dev server command injection | not covered: dev tooling |
