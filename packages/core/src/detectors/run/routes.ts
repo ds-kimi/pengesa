@@ -31,6 +31,12 @@ function compileRoute(route: string): RouteMatch {
   };
 }
 
+/** True for a request one of `routes` names. */
+export function matchRoutes(routes: readonly string[]): (method: string, path: string) => boolean {
+  const compiled = routes.map(compileRoute);
+  return (method, path) => compiled.some((match) => match(method, path) !== undefined);
+}
+
 /**
  * Where a detector runs. Its routes are for requests; a job runs it when
  * `jobs` is set, unless some `JOB` routes name other jobs.

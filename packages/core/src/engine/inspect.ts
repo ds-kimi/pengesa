@@ -5,6 +5,8 @@ import { parseIp } from '../ip/parse.ts';
 import { countFailures } from '../ratelimit/limiter.ts';
 import { normalizeRequest } from '../request/normalize.ts';
 import type { NormalizedRequest, RequestLike } from '../request/types.ts';
+import { holdFinding } from '../review/finding.ts';
+import type { HoldTracker } from '../review/holds.ts';
 import type { Skips } from '../rules/allow.ts';
 import { type Decision, decide, type Finding } from '../rules/decision.ts';
 import { createRuleContext, type EvaluateOptions, evaluateRules } from '../rules/evaluate.ts';
@@ -18,6 +20,7 @@ export interface Inspector extends EngineChecks {
   rules: readonly Rule[];
   detectors: Detectors | undefined;
   waves: WaveTracker;
+  holds: HoldTracker;
   allow(path: string, ip: ParsedIpOrNull): Skips;
 }
 
@@ -74,11 +77,11 @@ export async function inspectRequest(
   const ip = clientIp(request, inspector.config.trustProxy);
   const parsed = ip === undefined ? null : parseIp(ip);
   const skips = inspector.allow(request.path, parsed);
-  const findings: Finding[] = [];
   const denied =
     addressFinding(inspector, request.path, parsed, ip, skips) ??
-    waveBlockFinding(inspector, ip, skips);
-  if (denied) findings.push(denied);
+    waveBlockFinding(inspector, ip, skips) ??
+    holdFinding(inspector, ip, skips);
+  const findings: Finding[] = denied ? [denied] : [];
   const limited = phases.includes('request')
     ? await rateLimitFinding(inspector, request, { ip }, skips)
     : undefined;

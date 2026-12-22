@@ -44,7 +44,14 @@ export interface Rule {
 /** Rule ids that belong to the engine itself. */
 export const ENGINE_RULES: Readonly<
   Record<
-    'ipDeny' | 'ipRestrict' | 'rateLimit' | 'origin' | 'userDeny' | 'wave' | 'outboundDeny',
+    | 'ipDeny'
+    | 'ipRestrict'
+    | 'rateLimit'
+    | 'origin'
+    | 'userDeny'
+    | 'wave'
+    | 'hold'
+    | 'outboundDeny',
     { id: string; level: Level }
   >
 > = {
@@ -59,6 +66,8 @@ export const ENGINE_RULES: Readonly<
   userDeny: { id: 'user.deny', level: 'stable' },
   // Many probe paths from one address in a short time (an attack wave).
   wave: { id: 'wave.scan', level: 'preview' },
+  // A client held after a reviewer read its reported requests.
+  hold: { id: 'judge.hold', level: 'preview' },
   // A connection to a host missing from `outbound.allow`.
   outboundDeny: { id: 'outbound.deny', level: 'stable' },
 };
