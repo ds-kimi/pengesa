@@ -14,8 +14,14 @@ should not pass silently.
 What is valid and still protects nothing is a warning, in the start-up line and in
 `npx pengesa doctor`: a rule id that no rule has, a detector named in `rules` and never
 passed, an `allow` entry that matches every request, an unknown name in the options, a
-rule set to `'block'` whose hook is turned off. It does not stop the app, so that an
+rule set to `'block'` whose hook is turned off, `waves.block` without `wave.scan` (or the
+other way round), `tenant.sink` without `tenant`. On Edge and in front of a Fetch server,
+the settings that only Node applies are named too. It does not stop the app, so that an
 upgrade never does.
+
+`doctor` adds, as notes, what only a running app shows: `tenant`, `deny.users` or a limit
+by user when no request called `setTenant` or `setUser`, and a rule set to `'block'` that
+no hook of this app asks.
 
 ## The config
 

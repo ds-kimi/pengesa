@@ -1,3 +1,4 @@
+import { tellNoAddress } from '../config/network/idle.ts';
 import type { ResolvedConfig } from '../config/types.ts';
 import type { IpList } from '../ip/cidr.ts';
 import type { ParsedIp } from '../ip/parse.ts';
@@ -65,6 +66,7 @@ export function addressFinding(
   ipText: string | undefined,
   skips: Skips,
 ): Finding | undefined {
+  if (ipText === undefined) tellNoAddress(checks.config);
   return (
     denyFinding(checks, ip, ipText, skips) ?? restrictFinding(checks, paths, ip, ipText, skips)
   );

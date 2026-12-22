@@ -1,7 +1,7 @@
-import { blockedError } from '@pengesa/core';
+import { blockedError, count } from '@pengesa/core';
 import { currentContext, type RequestContext } from '../context/context.ts';
 import { respondBlocked } from '../dispatch/respond.ts';
-import { getRuntime, type Runtime } from '../runtime/runtime.ts';
+import { getRuntime, type Runtime, state } from '../runtime/runtime.ts';
 import { deniedUser } from './deny.ts';
 import { idText, keepIdentity, sayUnusable } from './identity.ts';
 
@@ -41,6 +41,7 @@ export function setUser(user: PengesaUser): Promise<void> {
     return Promise.resolve();
   }
   keepIdentity(context, { user: { id } });
+  count(state(), 'user.named');
   const denied = deniedUser(runtime, context);
   if (denied?.action === 'block') throw blockedError(denied.ruleId, denied.reason);
   return denied ? Promise.resolve() : countUser(runtime, context, id);

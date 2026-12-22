@@ -27,6 +27,22 @@ function requestRulesIdle(config: ResolvedConfig, rules: readonly Rule[]): strin
   return "mode block, but no request rule blocks: they only report until each is set to 'block' by name in rules, such as 'probe.dotenv'. The mode alone turns on rate limits, deny lists and cross-site checks. Queries, commands and files are not checked here";
 }
 
+/** The warning for settings that only the hooks of Node apply, or undefined. */
+function nodeOnly({ rules, tenant, denyUsers, rateLimits }: ResolvedConfig): string | undefined {
+  // `ssrf.sink` works here too, in the `fetch` this entry gives.
+  const sinks = Object.keys(rules).filter(
+    (id) => id.endsWith('.sink') && id !== 'ssrf.sink' && rules[id] === 'block',
+  );
+  const idle = [
+    ...sinks,
+    ...(tenant ? ['tenant'] : []),
+    ...(denyUsers.length ? ['deny.users'] : []),
+    ...(rateLimits.some(({ key }) => key === 'user') ? ["rateLimits with key 'user'"] : []),
+  ];
+  if (!idle.length) return undefined;
+  return `${idle.join(', ')}: not applied here. This entry looks at requests only; these need pengesa loaded in a Node server`;
+}
+
 /**
  * Prints the warnings of a guard that has no startup line and no `doctor`: on
  * Edge, and in front of a Fetch server. Where `install()` ran in this process
@@ -35,8 +51,9 @@ function requestRulesIdle(config: ResolvedConfig, rules: readonly Rule[]): strin
 export function tellWarnings(config: ResolvedConfig, rules: readonly Rule[]): void {
   try {
     const installed = sharedState(VERSION).hooks.size > 0;
-    const idle = installed ? undefined : requestRulesIdle(config, rules);
-    for (const text of notTold([...config.warnings, ...(idle ? [idle] : [])]))
+    const idle = installed ? [] : [requestRulesIdle(config, rules), nodeOnly(config)];
+    const said = idle.filter((text) => text !== undefined);
+    for (const text of notTold([...config.warnings, ...said]))
       web.console.error(`[pengesa] ${text}`);
   } catch {
     // Nothing to protect here: the guard works the same without the message.
