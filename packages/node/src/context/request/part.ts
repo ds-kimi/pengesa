@@ -4,6 +4,8 @@ import {
   type Candidate,
   MAX_CANDIDATES,
   MAX_FIELDS,
+  MAX_HEAD_FIELDS,
+  type NormalizedRequest,
   normalizeRequest,
   pathSegments,
   sniffText,
@@ -48,6 +50,17 @@ function besides(context: RequestContext, rawPath: string): UserValue[] {
   return [...segments, ...(context.inherited ?? []), ...messages];
 }
 
+/**
+ * True when a part of the request has as many values as are kept of it, so
+ * that some may be lost. It is a sign, not a count: the cost of being wrong
+ * is one report.
+ */
+function isFull({ query, cookies, values }: NormalizedRequest): boolean {
+  if (Math.max(query.length, cookies.length) >= MAX_HEAD_FIELDS) return true;
+  if (values.length < MAX_FIELDS) return false;
+  return values.filter(({ source }) => source === 'body').length >= MAX_FIELDS;
+}
+
 /** The request alone: its head, the body captured so far, hidden header lines. */
 export function requestPart(context: RequestContext, hidden: number): RequestPart {
   const { body, incoming } = context;
@@ -55,10 +68,7 @@ export function requestPart(context: RequestContext, hidden: number): RequestPar
   const { request, plain, unread } = readBoth(context, max);
   const more = incoming && hidden > 0 ? hiddenValues(incoming) : [];
   const values = [...request.values, ...plain, ...more, ...besides(context, request.rawPath)];
-  // Each source stops at MAX_FIELDS values, so a request with that many may
-  // have lost some. It is a sign, not a count: the cost of being wrong is
-  // one report.
-  const lost = unread || request.bodyTruncated || request.values.length >= MAX_FIELDS;
+  const lost = unread || request.bodyTruncated || isFull(request);
   // Most of the cost of a request, and one that reaches no sink needs none:
   // a detector or a report asks for the request alone.
   let built: readonly Candidate[] | undefined;

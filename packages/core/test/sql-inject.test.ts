@@ -128,8 +128,10 @@ describe('detectSqlInjection: benign input', () => {
 
 describe('buildCandidates', () => {
   it('keeps the first source of a text and caps the total', () => {
-    const many = Array.from({ length: 6_000 }, (_, i) => `value-${i}`);
-    expect(buildCandidates(values(...many)).length).toBeLessThanOrEqual(4_000);
+    const many = (length: number) => Array.from({ length }, (_, i) => `Value-${i}`);
+    // As sent, all that a request can hold; transformed, only up to the first cap.
+    expect(buildCandidates(values(...many(20_000)))).toHaveLength(8_000);
+    expect(buildCandidates(values(...many(3_000)))).toHaveLength(4_000);
     const [first] = buildCandidates([
       { source: 'query', key: 'a', value: 'same' },
       { source: 'body', key: 'b', value: 'same' },

@@ -429,7 +429,8 @@ And of the way a request is read, against busboy, undici, `qs`, `fast-querystrin
 | the same file | bodies read by hand: a form with blanks under `text/plain`, one JSON document a line, XML under a form type, JSON over 8 kB in a form field, a text that starts with `$` in the arguments of a server action | Fixed |
 | the same file | GraphQL: a document sent alone, in a form or as `operations`; quotes in a comment, `\u{27}`, a tab next to an escape | Fixed |
 | the same file | XML: text cut by a comment or character data, `>` in an attribute, entities the document declares | Fixed |
-| the same file | 1,000 fields in the query, the cookies and the body: the last field was no longer looked for | Fixed |
+| `packages/node/test/hardening/padded-head.test.ts` | 1,000 fields in the query, or 1,000 cookies, before the payload: no longer looked for, only `input.untracked` said so. Found on the demo shop with a URL of 4 kB | Fixed: as many are kept as Node takes in a request head. The same in a body stays open, in [`limits.md`](limits.md) |
+| `packages/core/test/request-readings.test.ts` | 1,000 fields in the query, the cookies and the body: the last field was no longer looked for | Fixed |
 
 And of the engine, its lists and its limits:
 

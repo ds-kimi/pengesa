@@ -222,15 +222,15 @@ describe('bypass attempts: hiding the value from the capture', () => {
     expect(events).toHaveLength(3);
   });
 
-  // The two below cannot be matched: the value is past what is tracked. The
-  // request is reported as `input.untracked`, which this file sets to block.
-  it('stops a query when the value was sent after a thousand other parameters', async () => {
-    const padding = Array.from({ length: 1_500 }, (_, i) => `p${i}=v${i}`).join('&');
+  it('finds a value sent after a thousand other parameters', async () => {
+    const padding = Array.from({ length: 1_100 }, (_, i) => `p${i}=v${i}`).join('&');
     await fetch(`${server.url}/timeout?${padding}&name=${q}`);
     expect(sent()).toEqual([]);
-    expect(events[0]?.findings[0]?.ruleId).toBe('input.untracked');
+    expect(events[0]?.findings[0]?.ruleId).toBe('sqli.sink');
   });
 
+  // This one cannot be matched: the value is past what is tracked. The request
+  // is reported as `input.untracked`, which this file sets to block.
   it('stops a query when the value is behind a megabyte of padding in the body', async () => {
     await post('/body', json(ATTACK, 'A'.repeat(1024 * 1024 + 10)), type);
     expect(sent()).toEqual([]);

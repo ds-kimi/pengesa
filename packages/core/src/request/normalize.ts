@@ -10,7 +10,7 @@ import {
   parseUrlEncoded,
   sniffText,
 } from './body/index.ts';
-import type { UserValue } from './body/types.ts';
+import { MAX_HEAD_FIELDS, type UserValue } from './body/types.ts';
 import { collectHeaders, parseCookies, splitTarget } from './headers.ts';
 import { canonicalPath } from './paths.ts';
 import type { NormalizedRequest, RequestLike } from './types.ts';
@@ -49,7 +49,7 @@ export function collectValues(req: Omit<NormalizedRequest, 'values'>): UserValue
     for (const name of nameParts(key)) out.push({ source: 'query', key, value: name, isKey: true });
     out.push({ source: 'query', key, value });
     // GraphQL over GET carries the document in `?query=`.
-    if (isGraphqlField(key, value)) out.push(...graphqlValues(value, 'query'));
+    if (isGraphqlField(key, value)) out.push(...graphqlValues(value, 'query', MAX_HEAD_FIELDS));
   }
   for (const [key, value] of req.headers) {
     if (!SKIP_HEADERS.has(key)) out.push({ source: 'header', key, value });
@@ -74,7 +74,7 @@ export function normalizeRequest(req: RequestLike): NormalizedRequest {
     rawPath,
     path: canonicalPath(rawPath),
     rawQuery,
-    query: [...parseUrlEncoded(rawQuery), ...parseUrlEncoded(looseQuery ?? '')],
+    query: [rawQuery, looseQuery ?? ''].flatMap((text) => parseUrlEncoded(text, MAX_HEAD_FIELDS)),
     headers,
     cookies: parseCookies(headers.get('cookie')),
     contentType,
