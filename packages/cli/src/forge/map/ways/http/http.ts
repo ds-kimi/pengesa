@@ -6,7 +6,8 @@ import { type Guard, handedOver, type Mount, placedBy } from './mounts.ts';
 import { type OwnRoute, routesIn } from './routes/routes.ts';
 
 interface Placed extends OwnRoute {
-  module: Module;
+  /** The file that adds it, which may not hold its code. */
+  from: Module;
   router: string;
   at: number;
 }
@@ -23,7 +24,8 @@ interface Tree {
 const FRAMEWORKS =
   /^(express|express-promise-router|fastify|hono|@hono\/.+|koa|koa-router|@koa\/router|restify|polka|elysia|itty-router)$/;
 const MAX_DEPTH = 8;
-const MAX_PLACES = 10;
+/** Routers that take each other in turn have paths without end. */
+const MAX_PLACES = 100;
 
 /** Everything the app puts on its routers, file by file. */
 function readTree(app: App): Tree {
@@ -40,10 +42,10 @@ function readTree(app: App): Tree {
       tree.guards.push(...guards);
       tree.middleware.push(...middleware.map((span) => nodeAt(module, 'middleware', span)));
       readBase(app, module, chain, tree);
-      const own = routesIn(module, chain);
+      const own = routesIn(app, module, chain);
       const router = own.length ? keyIn(app, module, chain) : undefined;
       if (router)
-        for (const route of own) tree.routes.push({ ...route, module, router, at: chain.at });
+        for (const route of own) tree.routes.push({ ...route, from: module, router, at: chain.at });
     }
   }
   return tree;
@@ -69,33 +71,41 @@ function checksOn({ guards }: Tree, router: string, { file, at, path }: Spot): s
 }
 
 /** The full paths of a route, one for each place its router is mounted, with the checks on the way. */
-function placesOf(
+function* placesOf(
   tree: Tree,
   router: string,
   spot: Spot,
   depth = 0,
-): Array<{ path: string; before: string[] }> {
+): Generator<{ path: string; before: string[] }> {
   const own = checksOn(tree, router, spot);
   const path = joinPath(tree.bases.get(router) ?? '', spot.path);
   const parents = depth > MAX_DEPTH ? [] : tree.mounts.filter(({ child }) => child === router);
-  if (!parents.length) return [{ path, before: own }];
-  return parents
-    .flatMap(({ parent, prefix, file, at }) =>
-      // One further: a check given in the same call as the router runs before it.
-      placesOf(tree, parent, { file, at: at + 1, path: joinPath(prefix, path) }, depth + 1),
-    )
-    .map((place) => ({ path: place.path, before: [...place.before, ...own] }))
-    .slice(0, MAX_PLACES);
+  if (!parents.length) yield { path, before: own };
+  for (const { parent, prefix, file, at } of parents) {
+    // One further: a check given in the same call as the router runs before it.
+    const above = { file, at: at + 1, path: joinPath(prefix, path) };
+    for (const place of placesOf(tree, parent, above, depth + 1))
+      yield { path: place.path, before: [...place.before, ...own] };
+  }
+}
+
+export interface HttpWays {
+  ways: Way[];
+  middleware: Node[];
+  /** Routes with more paths than are listed. */
+  cut: Way[];
 }
 
 /** The routes of Express, Fastify, Hono and Koa routers, with the prefixes they are mounted under. */
-export function httpWays(app: App): { ways: Way[]; middleware: Node[] } {
+export function httpWays(app: App): HttpWays {
   const tree = readTree(app);
   const found: Way[] = [];
-  for (const { module, router, at, methods, paths, line, code, checks } of tree.routes) {
-    const { path: file } = module.source;
+  const cut: Way[] = [];
+  for (const { module, from, router, at, methods, paths, line, code, checks } of tree.routes) {
+    const { path: file } = from.source;
     const starts = [nodeAt(module, 'handler', code)];
     for (const own of paths) {
+      let left = MAX_PLACES;
       for (const { path, before: above } of placesOf(tree, router, {
         file,
         at,
@@ -103,6 +113,10 @@ export function httpWays(app: App): { ways: Way[]; middleware: Node[] } {
       })) {
         const before = [...above, ...checks];
         const base = { kind: 'route' as const, path, file, line, starts, before };
+        if (left-- === 0) {
+          cut.push(base);
+          break;
+        }
         for (const method of methods.length ? methods : ['ANY'])
           found.push({ ...base, method: method.toUpperCase() });
       }
@@ -111,5 +125,5 @@ export function httpWays(app: App): { ways: Way[]; middleware: Node[] } {
   // `use('/x', r.routes(), r.allowedMethods())` places one router twice.
   const idOf = ({ method, path, file, line }: Way) => `${method} ${path} ${file}:${line}`;
   const ways = [...new Map(found.map((way) => [idOf(way), way])).values()];
-  return { ways, middleware: tree.middleware };
+  return { ways, middleware: tree.middleware, cut };
 }

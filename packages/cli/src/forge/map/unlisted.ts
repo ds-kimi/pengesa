@@ -4,16 +4,37 @@ import { plural } from './output/words.ts';
 import { reachOf } from './reach/reach.ts';
 import type { Known, Node } from './reach/signature.ts';
 import type { MapWay } from './types.ts';
+import type { HttpWays } from './ways/http/http.ts';
+import { serversIn } from './ways/servers.ts';
 import { lineAt } from './ways/way.ts';
 
+/** `line` with the places it is about; nothing when there are none. */
+function spotAt(line: string, places: readonly string[]): Spot[] {
+  if (!places.length) return [];
+  return [{ line: `${line}: ${namesOf([...new Set(places)])}.`, unnamed: `${line}.` }];
+}
+
 /** Middleware that does more than pass a request on. It may answer one, on a path the map cannot name. */
-export function unlisted(app: App, middleware: readonly Node[], known: Known): Spot[] {
+function middlewareOf(app: App, middleware: readonly Node[], known: Known): Spot[] {
   const found = middleware
     .filter((node) => reachOf(app, [node], known).calls.length)
     .map((node) => `${node.module.source.path}:${lineAt(node.module, node.from)}`);
-  if (!found.length) return [];
-  const line = 'Middleware is not listed as a way in, and some of it may reach a dangerous call';
-  return [{ line: `${line}: ${namesOf([...new Set(found)])}.`, unnamed: `${line}.` }];
+  return spotAt(
+    'Middleware is not listed as a way in, and some of it may reach a dangerous call',
+    found,
+  );
+}
+
+/** What answers requests and is not among the ways in. */
+export function unlisted(app: App, { middleware, cut }: HttpWays, known: Known): Spot[] {
+  return [
+    ...spotAt(
+      'Routers mounted in very many places, or in each other: not every path is listed',
+      cut.map(({ file, line }) => `${file}:${line}`),
+    ),
+    ...middlewareOf(app, middleware, known),
+    ...spotAt('What a server without a framework answers is not read', serversIn(app)),
+  ];
 }
 
 /** The routes a package answers. */

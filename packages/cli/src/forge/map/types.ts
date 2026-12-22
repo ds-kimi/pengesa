@@ -10,7 +10,7 @@ export interface MapWay {
   kind: 'route' | 'action' | 'page' | 'job';
   method?: string;
   path: string;
-  /** What `routes` of a detector takes for it. Routes and pages only. */
+  /** What `routes` of a detector takes for it. Routes and pages only, when it can be said. */
   pattern?: string;
   file: string;
   line: number;

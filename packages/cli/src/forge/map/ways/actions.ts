@@ -1,4 +1,5 @@
-import type { Module } from '../modules/load.ts';
+import type { App, Module } from '../modules/load.ts';
+import { exported } from '../reach/resolve.ts';
 import type { Decl } from '../read/declare.ts';
 import type { Span } from '../read/expression.ts';
 import { lineAt, nodeAt, type Way } from './way.ts';
@@ -34,13 +35,18 @@ function functionAround(module: Module, at: number): { name: string; span: Span 
  * Server actions: a client can call each with any argument, like a route,
  * whatever the page that shows its form checked.
  */
-export function actionWays(module: Module): Way[] {
+export function actionWays(app: App, module: Module): Way[] {
   const { toks, parent } = module.source;
   if (module.directive === 'use server') {
     const found: Way[] = [];
     for (const [name, link] of module.exports) {
-      const decl = 'local' in link ? module.decls.get(link.local)?.[0] : undefined;
-      if (decl) found.push(action(module, name === 'default' ? decl.name : name, decl));
+      const own = 'local' in link ? module.decls.get(link.local)?.[0] : undefined;
+      const target = own ? { module, decl: own } : exported(app, module, name);
+      if (!target || 'package' in target || !target.decl) continue;
+      // Handed on from a file that is one of actions too: listed there.
+      if (target.module !== module && target.module.directive === 'use server') continue;
+      const { decl } = target;
+      found.push(action(target.module, name === 'default' ? decl.name : name, decl));
     }
     return found;
   }

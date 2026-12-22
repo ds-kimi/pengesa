@@ -15,7 +15,8 @@ const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 /** `/users/:id` as a request would have it, and `schedule mail` as the job `/mail`. */
 function pathOf({ kind, path }: MapWay): string {
   if (kind === 'job') return `/${encodeURIComponent(path.slice(path.indexOf(' ') + 1))}`;
-  return path.replace(/:[^/]+|\*/g, 'x');
+  // Two segments for the rest of a path: a detector on `/files/*` does not watch all of `/files/a/b`.
+  return path.replace(/\/\*[^/]*$/, '/x/x').replace(/:[^/]+|\*/g, 'x');
 }
 
 /**

@@ -3,10 +3,10 @@ import { type App, chainsIn, type Module } from '../../modules/load.ts';
 import { placeOf } from '../../reach/follow.ts';
 import type { Chain, Step } from '../../read/chains.ts';
 import { argumentsOf, type Span } from '../../read/expression.ts';
-import { membersOf } from '../../read/members.ts';
+import { joinPath } from '../way.ts';
 import { childAt, isInline } from './child.ts';
+import { mountedBy, prefixesOf } from './prefix.ts';
 import { parameterKey, routerKey } from './router/router.ts';
-import { textsOf } from './routes/texts.ts';
 
 /** One router placed under another, or handed to a function that fills it. */
 export interface Mount {
@@ -28,12 +28,8 @@ export interface Guard {
   prefix: string;
 }
 
-/** The prefix in the options of Fastify's `register(plugin, { prefix: '/x' })`. */
-export function prefixIn(module: Module, options: Span | undefined): string {
-  if (!options || module.source.toks[options.from]?.v !== '{') return '';
-  const span = membersOf(module.source, options.from).get('prefix');
-  return (span && textsOf(module, { from: span.from + 2, to: span.to })[0]) ?? '';
-}
+// Take code that may answer a request on a path the map cannot name.
+const ANSWERS = /^(use|addHook|setNotFoundHandler|setErrorHandler|notFound|onError)$/;
 
 function fromStep(app: App, module: Module, router: string, step: Step, at: number): Placed {
   const args = argumentsOf(module.source, step.call as number);
@@ -46,20 +42,24 @@ function fromStep(app: App, module: Module, router: string, step: Step, at: numb
   // written in place checks is for its own routes.
   const checks =
     /^(use|addHook)$/.test(step.name) || (isRegister && args[0] && !isInline(module, args[0]));
-  const [first] = args;
-  // The first text of `addHook` names a moment, not a path.
-  const text = first && step.name !== 'addHook' ? textsOf(module, first, false)[0] : undefined;
-  const prefix = isRegister ? prefixIn(module, args[1]) : (text ?? '').replace(/\/?\*$/, '');
+  const prefixes = prefixesOf(module, step, args);
   for (const arg of isRegister ? args.slice(0, 1) : args) {
-    const child = childAt(app, module, arg);
-    if (child && child !== router) mounts.push({ parent: router, child, prefix, file, at });
-    if (/^(use|addHook)$/.test(step.name)) middleware.push(arg);
+    const inner = isRegister ? undefined : mountedBy(app, module, arg);
+    const child = childAt(app, module, inner?.router ?? arg);
+    for (const own of prefixes) {
+      const prefix = joinPath(own, inner?.prefix ?? '').replace(/^\/$/, '');
+      if (child && child !== router) mounts.push({ parent: router, child, prefix, file, at });
+    }
+    if (ANSWERS.test(step.name)) middleware.push(arg);
     for (const chain of checks ? chainsIn(module, arg) : []) {
       const name = accessCheck(module.source, chain, true);
       if (name) names.push(name);
     }
   }
-  return { mounts, middleware, guards: names.length ? [{ router, file, at, names, prefix }] : [] };
+  const guards = names.length
+    ? prefixes.map((prefix) => ({ router, file, at, names, prefix }))
+    : [];
+  return { mounts, middleware, guards };
 }
 
 export interface Placed {
@@ -73,7 +73,8 @@ export interface Placed {
 export function placedBy(app: App, module: Module, chain: Chain): Placed {
   const found: Placed = { mounts: [], guards: [], middleware: [] };
   const takes = chain.steps.filter(
-    ({ name, call }) => call !== undefined && /^(use|register|route|addHook|mount)$/.test(name),
+    ({ name, call }) =>
+      call !== undefined && (ANSWERS.test(name) || /^(register|route|mount)$/.test(name)),
   );
   const router = takes.length ? routerKey(app, module, chain) : undefined;
   for (const step of router ? takes : []) {
@@ -87,16 +88,26 @@ export function placedBy(app: App, module: Module, chain: Chain): Placed {
 
 /** `addRoutes(app)`: a router handed to a function of the app, which adds to it. */
 export function handedOver(app: App, module: Module, chain: Chain): Mount[] {
+  const { toks } = module.source;
   const last = chain.steps.at(-1) ?? chain.root;
-  if (last.call === undefined || chain.made || module.source.toks[last.call]?.v !== '(') return [];
-  const args = argumentsOf(module.source, last.call);
-  const plain = args.filter(({ from, to }) => from === to && module.source.toks[from]?.k === 'w');
-  if (!plain.length) return [];
-  const place = placeOf(app, module, chain);
-  if (!place || 'package' in place) return [];
-  return plain.flatMap((arg) => {
+  // `require('./routes')(app)`: the call that hands it over is the second one.
+  const isLoaded = last === chain.root && last.name === 'require' && toks[chain.to + 1]?.v === '(';
+  const call = isLoaded ? chain.to + 1 : last.call;
+  if (call === undefined || chain.made || toks[call]?.v !== '(') return [];
+  const args = argumentsOf(module.source, call);
+  // `app` or `this.router`, not a value made on the spot.
+  const given = args.flatMap((arg) => {
     const [named] = chainsIn(module, arg);
-    const parent = named && routerKey(app, module, named);
+    const isName =
+      named?.at === arg.from &&
+      named.to >= arg.to &&
+      [named.root, ...named.steps].every((step) => step.call === undefined);
+    return isName ? [{ arg, named }] : [];
+  });
+  const place = given.length ? placeOf(app, module, chain) : undefined;
+  if (!place || 'package' in place) return [];
+  return given.flatMap(({ arg, named }) => {
+    const parent = routerKey(app, module, named);
     const child = parent && parameterKey(place.module, place.span, args.indexOf(arg));
     return child && child !== parent
       ? [{ parent, child, prefix: '', file: module.source.path, at: chain.at }]

@@ -1,8 +1,9 @@
-import type { Module } from '../../../modules/load.ts';
+import type { App, Module } from '../../../modules/load.ts';
 import type { Chain, Step } from '../../../read/chains.ts';
 import { argumentsOf, type Span } from '../../../read/expression.ts';
 import { membersOf } from '../../../read/members.ts';
 import { checksIn } from './checks.ts';
+import { asObject } from './object.ts';
 import { textsOf } from './texts.ts';
 
 const VERBS: Readonly<Record<string, string>> = {
@@ -28,6 +29,8 @@ export interface OwnRoute {
   code: Span;
   /** Checks of the caller given with it: `get('/x', requireUser, show)`. */
   checks: string[];
+  /** The file `code` is in. */
+  module: Module;
 }
 
 /** True for code to run: a function, a name that may be one, or `{ handler }`. Not options, not a text. */
@@ -36,20 +39,6 @@ function runs({ source }: Module, { from, to }: Span): boolean {
   if (toks[from]?.v === '{') return membersOf(source, from).has('handler');
   if (toks[from]?.k !== 'w') return toks[from]?.v === '(' || toks[from]?.v === '[';
   return !/^(true|false|null|undefined)$/.test(toks[from]?.v ?? '') || to > from;
-}
-
-/** Fastify's `route({ method, url, handler })`. */
-function asObject(module: Module, step: Step, [first]: Span[]): OwnRoute | undefined {
-  if (!first || module.source.toks[first.from]?.v !== '{') return undefined;
-  const members = membersOf(module.source, first.from);
-  const value = (name: string) => {
-    const span = members.get(name);
-    return span ? textsOf(module, { from: span.from + 2, to: span.to }) : [];
-  };
-  const paths = [...value('url'), ...value('path')];
-  if (!paths.length || !members.has('handler')) return undefined;
-  const checks = checksIn(module, [first]);
-  return { methods: value('method'), paths, line: step.line, code: first, checks };
 }
 
 /** `get('/x', a, b)`, `get(b)` after `route('/x')` or another path, `on('GET', '/x', b)`. */
@@ -76,11 +65,12 @@ function asCall(
   // The last one is the handler, or an object that also holds what runs before it.
   const isObject = module.source.toks[last.from]?.v === '{';
   const checks = checksIn(module, isObject ? code : code.slice(0, -1));
-  return { methods, paths, line: step.line, code: { from: code[0].from, to: last.to }, checks };
+  const span = { from: code[0].from, to: last.to };
+  return { methods, paths, line: step.line, code: span, checks, module };
 }
 
 /** The routes one chain adds: `app.get('/x', h)`, `app.route('/x').get(h).post(h)`, `app.on('GET', '/x', h)`. */
-export function routesIn(module: Module, chain: Chain): OwnRoute[] {
+export function routesIn(app: App, module: Module, chain: Chain): OwnRoute[] {
   const found: OwnRoute[] = [];
   let base: string[] = [];
   // After `route('/x')` every argument is code, `get(requireUser, show)` too.
@@ -95,7 +85,7 @@ export function routesIn(module: Module, chain: Chain): OwnRoute[] {
       isFixed = base.length > 0;
     }
     const route = isRoute
-      ? asObject(module, step, args)
+      ? asObject(app, module, step, args)
       : asCall(module, step, args, base, isFixed);
     if (!route) continue;
     found.push(route);
