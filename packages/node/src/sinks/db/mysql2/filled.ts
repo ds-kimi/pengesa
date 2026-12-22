@@ -14,9 +14,16 @@ export function holdsRaw(values: unknown, depth = 0): boolean {
   return list.some((value) => holdsRaw(value, depth + 1));
 }
 
+/** True for a connection whose `queryFormat` option fills the values in with the application's own code. */
+function formatsItself(target: unknown): boolean {
+  const { config } = target as { config?: { queryFormat?: unknown } };
+  return typeof config?.queryFormat === 'function';
+}
+
 /**
  * The text of `sql` once the driver filled in its values, when one of them
- * is raw SQL; else undefined, since an escaped value cannot change the query.
+ * is raw SQL or the application fills them in; else undefined, since a value
+ * the driver escaped cannot change the query.
  */
 export function filledText(
   target: unknown,
@@ -25,9 +32,16 @@ export function filledText(
   named?: unknown,
 ): string | undefined {
   const { format } = target as { format?: AnyMethod };
-  if (typeof format !== 'function' || !holdsRaw(values)) return undefined;
-  const text = format.call(target, sql, values, named);
-  return typeof text === 'string' ? text : undefined;
+  if (typeof format !== 'function') return undefined;
+  if (!holdsRaw(values) && !formatsItself(target)) return undefined;
+  try {
+    // A copy: the driver formats again, and a formatter may empty the list it is given.
+    const text = format.call(target, sql, Array.isArray(values) ? [...values] : values, named);
+    return typeof text === 'string' ? text : undefined;
+  } catch {
+    // It fails the same way in the driver, which reports it as the caller expects.
+    return undefined;
+  }
 }
 
 /** The callback of `prepare` receives a statement, whose `execute` calls back too. */

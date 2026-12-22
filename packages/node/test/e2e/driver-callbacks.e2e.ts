@@ -60,6 +60,27 @@ const ways: Record<string, Way> = {
         });
       });
     }),
+  '/mysql2-change-user': (v, done) =>
+    two.getConnection((_error, connection) => {
+      connection.changeUser({}, () => {
+        connection.release();
+        twoLast(v, done);
+      });
+    }),
+  '/mysql-change-user': (v, done) =>
+    one.getConnection((_error, connection) => {
+      connection.changeUser({}, () => {
+        connection.release();
+        oneLast(v, done);
+      });
+    }),
+  '/mysql-ping': (v, done) =>
+    one.getConnection((_error, connection) => {
+      connection.ping(() => {
+        connection.release();
+        oneLast(v, done);
+      });
+    }),
   '/mysql': (v, done) => one.query('SELECT 1', () => oneLast(v, done)),
   '/mysql-events': (v, done) => one.query('SELECT 1').on('end', () => oneLast(v, done)),
   '/postgres-rows': (v, done) => sql`SELECT 1`.forEach(() => void pgLast(v, done)),

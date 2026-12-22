@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite';
 import { MongoClient } from 'mongodb';
 import mysql from 'mysql';
 import mysql2 from 'mysql2';
@@ -29,12 +30,21 @@ const filled = (on: { query: mysql.QueryFunction }, raw: unknown) =>
   });
 const classic = () => mysql.createConnection(`mysql://u:pw@${DEAD}/app`);
 const quoted = (v: string) => `'${v}'`;
+/** An application that fills values in itself, and forgets to escape them. */
+const queryFormat = (text: string, values: string[]) =>
+  text.replace('?', () => `'${values.shift()}'`);
+const ownFormat = (v: string) =>
+  filled(mysql.createConnection({ host: '127.0.0.1', port: 1, queryFormat } as never), v);
+const tags = guard(new DatabaseSync(':memory:'));
+tags.exec('CREATE TABLE users (name TEXT)');
 
 const SQL: Record<string, (v: string) => PromiseLike<unknown>> = {
   '/batch': (v) => sql.batch([sql`SELECT 1`, sql.unsafe(unsafe(v))]),
   '/list': (v) => sql`SELECT 1 WHERE ${[sql`true`, sql.unsafe(`AND name = '${v}'`)]}`,
   '/list-v3': (v) => old`SELECT 1 WHERE ${[old`true`, old.unsafe(`AND name = '${v}'`)]}`,
   '/raw-mysql2': (v) => filled(pool as never, mysql2.raw(quoted(v))),
+  '/own-format': ownFormat,
+  '/tag-store': async (v) => tags.createTagStore().all([unsafe(v)] as never),
   '/raw-mysql': (v) => filled(classic(), mysql.raw(quoted(v))),
 };
 
@@ -46,6 +56,19 @@ const MONGO: Record<string, (v: unknown) => unknown> = {
   '/bulk-find': (v) => {
     const bulk = users.initializeOrderedBulkOp();
     bulk.find({ name: v }).delete();
+    return bulk.execute();
+  },
+  '/bulk-raw': (v) => {
+    const bulk = users.initializeOrderedBulkOp();
+    bulk.raw({ deleteOne: { filter: { name: v } } } as never);
+    return bulk.execute();
+  },
+  '/bulk-raw-again': async (v) => {
+    const one = { deleteOne: { filter: { name: 'ada' as unknown } } };
+    await users.bulkWrite([one] as never).catch(() => {});
+    one.deleteOne.filter.name = v;
+    const bulk = users.initializeOrderedBulkOp();
+    bulk.raw(one as never);
     return bulk.execute();
   },
   '/db-command': (v) => client.db().command({ find: 'users', filter: { name: v } }),

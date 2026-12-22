@@ -1,5 +1,6 @@
 import { markHook } from '../../../runtime/hooks.ts';
 import type { AnyMethod } from '../../patched.ts';
+import { CONNECTION_CALLS, wrapCallbacks } from '../callbacks.ts';
 import { addHook, ownerOf, type Proto, patchMethod } from '../classes.ts';
 import { wrapGetConnection } from '../mysql2/connection.ts';
 import { loadDriver } from '../resolve.ts';
@@ -16,6 +17,7 @@ function patchConnection(proto: Proto | undefined, hook: string): void {
   const createQuery = (owner?.constructor as Class | undefined)?.createQuery;
   if (!proto || typeof createQuery !== 'function') return;
   patchMethod(proto, 'query', (m) => wrapQuery(m, createQuery as never));
+  for (const method of CONNECTION_CALLS) patchMethod(proto, method, wrapCallbacks);
   addHook(proto, hook);
 }
 
