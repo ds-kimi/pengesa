@@ -57,6 +57,48 @@ const ATTEMPTS: Attempt[] = [
     caught: true,
   },
   {
+    name: 'base64 of JSON, as a cursor is',
+    sent: [b64(JSON.stringify({ id: PAYLOAD, page: 2 }))],
+    used: PAYLOAD,
+    caught: true,
+  },
+  {
+    name: 'base64 of percent-encoded text, as btoa(encodeURIComponent()) gives',
+    sent: [b64(encodeURIComponent(PAYLOAD))],
+    used: PAYLOAD,
+    caught: true,
+  },
+  {
+    name: 'base64 in a field of a JSON parameter',
+    sent: [JSON.stringify({ q: b64(PAYLOAD) })],
+    used: PAYLOAD,
+    caught: true,
+  },
+  {
+    name: 'base64 with a character that Buffer.from skips',
+    sent: [`${b64(PAYLOAD).slice(0, 5)}!${b64(PAYLOAD).slice(5)}`],
+    used: PAYLOAD,
+    caught: true,
+  },
+  {
+    name: 'base64 with a control character after the payload',
+    sent: [b64(`${PAYLOAD}\x01`)],
+    used: `${PAYLOAD}\x01`,
+    caught: true,
+  },
+  {
+    name: 'JSON in a parameter, behind 9 kB in another field',
+    sent: [JSON.stringify({ pad: 'A'.repeat(9_000), name: PAYLOAD })],
+    used: PAYLOAD,
+    caught: true,
+  },
+  {
+    name: 'base64 of three bytes',
+    sent: [b64("'='")],
+    used: "'='",
+    caught: false,
+  },
+  {
     name: 'JSON array in a parameter',
     sent: [JSON.stringify(['a', PAYLOAD])],
     used: PAYLOAD,

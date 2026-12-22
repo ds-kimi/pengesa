@@ -1,7 +1,7 @@
 import { percentDecodeDeep } from '../../decode/percent.ts';
 import { flattenJson } from '../../request/body/parse/json.ts';
 import { MAX_FIELDS, type UserValue } from '../../request/body/types.ts';
-import { base64Text } from '../base64/text.ts';
+import { base64Texts } from '../base64/text.ts';
 
 /** Fields read from all the values of a request that are themselves JSON. */
 const MAX_PARSED_FIELDS = 8 * MAX_FIELDS;
@@ -12,8 +12,9 @@ const MAX_PARSED_FIELDS = 8 * MAX_FIELDS;
  * strips from a JSON cookie, or as base64.
  */
 function jsonIn(value: string): string | undefined {
-  const forms = [value, value.startsWith('j:') ? value.slice(2) : undefined, base64Text(value)];
-  return forms.find((form) => form !== undefined && (form[0] === '{' || form[0] === '['));
+  const cookie = value.startsWith('j:') ? [value.slice(2)] : [];
+  const forms = [value, ...cookie, ...base64Texts(value).texts];
+  return forms.find((form) => form[0] === '{' || form[0] === '[');
 }
 
 /**
