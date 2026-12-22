@@ -13,7 +13,7 @@ export interface MemoryScope {
  * What a detector remembers, about the client being served: its user, else
  * its address (the /64 of an IPv6 one). Kept in this process only, and bounded: under a flood of
  * clients the ones not seen for longest are forgotten. One client starts at
- * most 5,000 counts in a window; what it starts after that is one count. Jobs
+ * most 5,000 counts for each length of window; what it starts after that is one count. Jobs
  * and requests whose address is not known are not one client: no such limit.
  */
 export interface DetectorMemory extends MemoryScope {

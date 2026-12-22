@@ -52,6 +52,21 @@ describe('the memory of a detector', () => {
     for (let i = 0; i < MAX_OWN_ENTRIES; i++) expect(eve.hit(`n${i}`, 1000)).toBe(1);
   });
 
+  it('counts a key once for each window it is given', () => {
+    const { hit, seen } = createMemory(() => 0).of('ann');
+    expect([hit('a', 1000), hit('a', 60_000), hit('a', 1000)]).toEqual([1, 1, 2]);
+    expect([seen('a', 'x', 1000), seen('a', 'y', 60_000)]).toEqual([1, 1]);
+  });
+
+  it('gives a client its share back, whatever longer count it made first', () => {
+    let time = 0;
+    const { hit } = createMemory(() => time).of('ann');
+    hit('long', 60_000);
+    for (let i = 0; i < MAX_OWN_ENTRIES; i++) hit(`k${i}`, 10);
+    time = 100;
+    expect(['a', 'b', 'c', 'd'].map((key) => hit(key, 10))).toEqual([1, 1, 1, 1]);
+  });
+
   it('keeps apart what jobs and clients without an address start', () => {
     const memory = createMemory(() => 0);
     // Not one client: it would share its counts with everybody else who has no name.
