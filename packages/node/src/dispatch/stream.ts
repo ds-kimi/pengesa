@@ -8,6 +8,7 @@ import { watchFileAnswers } from '../sinks/fs/http2/answer.ts';
 import { watchFailures } from '../user/failures.ts';
 import { keepContext, latestContext, respondOn } from './layer/compat.ts';
 import { captureBody, inspectThenEmit } from './layer/inspect.ts';
+import { tellLeft } from './layer/leave.ts';
 import type { BlockCause } from './respond.ts';
 
 function streamContext(stream: ServerHttp2Stream, headers: IncomingHttpHeaders): RequestContext {
@@ -55,5 +56,6 @@ export function handleStream(
     context = undefined;
   }
   if (!runtime || !context) return emit();
-  return inspectThenEmit(runtime, context, emit, respond);
+  const handOver = runtime.inspectsRequests ? tellLeft([stream], emit) : emit;
+  return inspectThenEmit(runtime, context, handOver, respond);
 }
