@@ -57,7 +57,9 @@ export function play(list: readonly Detector[], moves: readonly Move[]): Played 
       played.hits.push({ id: rule.id, reason: match.reason, unsure, at });
       return undefined;
     };
-    if (!job) runDetectors(detectors, 'request', undefined, subject, note);
+    // As in the application: the request is looked at before `setUser` and `setTenant`.
+    const early = { ...subject, user: undefined, tenant: undefined };
+    if (!job) runDetectors(detectors, 'request', undefined, early, note);
     if (made && made.kind !== 'request')
       runDetectors(detectors, made.kind, made.call, subject, note);
   });
