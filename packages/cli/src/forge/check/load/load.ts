@@ -49,6 +49,7 @@ function casesProblems(detector: Detector, cases: Partial<DetectorCases> | undef
 /** Loads one detector. Its files are read and accepted before any of them runs. */
 async function loadOne(root: string, files: Files): Promise<Loaded> {
   const found: Loaded = { ...files, id: files.file, problems: [] };
+  if (files.refused) return { ...found, problems: [files.refused] };
   const folder = join(root, DETECTORS);
   const both = [files.file, ...(files.casesFile ? [files.casesFile] : [])];
   found.problems = [
@@ -79,7 +80,7 @@ async function loadOne(root: string, files: Files): Promise<Loaded> {
 export async function loadDetectors(root: string): Promise<Loaded[]> {
   const files = findDetectors(root);
   needTypeScript(files);
-  const all = await withResolver(pathToFileURL(join(root, DETECTORS, '/')).href, async () => {
+  const all = await withResolver(join(root, DETECTORS), async () => {
     const found: Loaded[] = [];
     for (const one of files) found.push(await loadOne(root, one));
     return found;
