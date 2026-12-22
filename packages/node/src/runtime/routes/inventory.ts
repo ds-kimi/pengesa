@@ -53,7 +53,7 @@ export function addCalls(route: RouteRecord, context: RequestContext): void {
   const { calls } = context;
   if (!calls) return;
   const sent = textsOf(context);
-  const names = namesIn(sent);
+  const names = calls.queries.size ? namesIn(sent) : sent;
   let complete = !calls.full;
   for (const [sql, options] of calls.queries) {
     if (options && !addShape(route, sql, options, names)) complete = false;
