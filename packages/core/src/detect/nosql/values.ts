@@ -1,7 +1,7 @@
 import { percentDecodeDeep } from '../../decode/percent.ts';
 import { flattenJson } from '../../request/body/parse/json.ts';
 import { MAX_FIELDS, type UserValue } from '../../request/body/types.ts';
-import { base64Text } from '../transforms.ts';
+import { base64Text } from '../base64/text.ts';
 
 /** Fields read from all the values of a request that are themselves JSON. */
 const MAX_PARSED_FIELDS = 8 * MAX_FIELDS;

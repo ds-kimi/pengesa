@@ -4,6 +4,8 @@ const loose = new web.TextDecoder('utf-8', { fatal: false });
 const strict = new web.TextDecoder('utf-8', { fatal: true });
 const RUN = /(?:%[0-9a-fA-F]{2})+/g;
 const STRAY = /%(?![0-9a-fA-F]{2})/;
+/** An escape that is not one ASCII character, the only kind decoders can disagree on. */
+const DOUBTFUL = /%(?![0-7][0-9a-fA-F])/;
 
 /** A run of escapes as text, or undefined when its bytes are not UTF-8. */
 function decodeRun(run: string): string | undefined {
@@ -36,7 +38,7 @@ function asBytes(sent: string): string {
  * value every decoder agrees on. With `plus`, `+` is a space.
  */
 export function lenientForms(input: string, plus = false): string[] {
-  if (!input.includes('%')) return [];
+  if (!DOUBTFUL.test(input)) return [];
   const sent = plus ? input.replace(/\+/g, ' ') : input;
   let broken = STRAY.test(sent);
   const partly = sent.replace(RUN, (run) => {

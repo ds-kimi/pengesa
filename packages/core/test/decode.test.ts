@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  base64Text,
   htmlEntityDecode,
+  lenientForms,
   percentDecode,
   percentDecodeDeep,
   stripNul,
@@ -61,5 +63,22 @@ describe('variants', () => {
   it('does only one cheap pass on huge values', () => {
     const huge = `${'a'.repeat(20_000)}%3C`;
     expect(variants(huge)).toEqual([huge, `${'a'.repeat(20_000)}<`]);
+  });
+});
+
+describe('readings that take a short way', () => {
+  it('keeps base64 text that holds a replacement character, and drops broken UTF-8', () => {
+    // The texts as they read, then the bytes 27 ff 27 41 42 43 and ef bf bd ff 27 41.
+    expect(base64Text('JyBPUiAxPTEg77+9IC0t')).toBe("' OR 1=1 \ufffd --");
+    expect(base64Text('JyBPUiAnw6knPSfDqQ==')).toBe("' OR 'é'='é");
+    expect(base64Text('J/8nQUJD')).toBeUndefined();
+    expect(base64Text('77+9/ydB')).toBeUndefined();
+  });
+
+  it('gives no second form for escapes every decoder reads alike', () => {
+    expect(lenientForms('%27%20or+%5b1%5D', true)).toEqual([]);
+    expect(lenientForms('%c3%a9')).toEqual([]);
+    expect(lenientForms('%27a%ff')).toEqual(['%27a%ff', "'a%ff"]);
+    expect(lenientForms('%27%')).toEqual(['%27%', "'%"]);
   });
 });
