@@ -1,7 +1,6 @@
-import { JOB_METHOD, type UserValue } from '@pengesa/core';
-import { valuesOf } from '../context/candidates.ts';
-import { currentContext, type RequestContext, runWithContext } from '../context/context.ts';
+import { runWithContext } from '../context/context.ts';
 import { getRuntime, state } from '../runtime/runtime.ts';
+import { jobContext, whenDone } from './run/context.ts';
 
 const NOT_INSTALLED =
   '[pengesa] guardJob/untrusted called but pengesa is not installed in this process: ' +
@@ -20,28 +19,6 @@ export function warnNotInstalled(): void {
 }
 
 /**
- * The values of the request this job was started from, while that request
- * is still being answered. Past its response, a timer or a queue loop it
- * started is no longer about that client.
- */
-function liveRequestValues(): readonly UserValue[] {
-  const parent = currentContext();
-  if (!parent?.res || parent.job !== undefined || parent.res.writableEnded) return [];
-  return valuesOf(parent);
-}
-
-/** A context for a job: no HTTP request, no response to answer on, a name. */
-function jobContext(name: string): RequestContext {
-  return {
-    head: { method: JOB_METHOD, url: `/${encodeURIComponent(name)}` },
-    res: undefined,
-    body: { chunks: [], bytes: 0, truncated: false },
-    job: name,
-    inherited: liveRequestValues(),
-  };
-}
-
-/**
  * Runs work that has no request (a queue consumer, a cron job, a worker's
  * message handler) in a context of its own, so that the sink checks run in
  * it. Values handed to `untrusted()` inside the job, such as the job's
@@ -57,8 +34,8 @@ function jobContext(name: string): RequestContext {
  *
  * Every run gets a fresh context. A finding is reported with method `JOB`
  * and the job's name as its path; the allow list does not apply to jobs.
- * Started while a request is still being answered, the job also checks
- * that request's values. Without `install()` the handler runs unchecked and
+ * Started while a request or another job goes on, the job also checks
+ * the values of that one. Without `install()` the handler runs unchecked and
  * one line says so on stderr. Returns a function with the handler's own
  * signature.
  */
@@ -71,6 +48,11 @@ export function guardJob<A extends unknown[], R>(
     const run = () => handler.apply(this, args);
     if (!runtime) warnNotInstalled();
     if (!runtime || runtime.config.mode === 'off') return run();
-    return runWithContext(jobContext(name), run);
+    let ended = false;
+    const end = () => {
+      ended = true;
+    };
+    const context = jobContext(name, () => ended);
+    return runWithContext(context, () => whenDone(run, end));
   };
 }

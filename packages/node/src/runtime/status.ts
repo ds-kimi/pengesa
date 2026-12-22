@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-import { join } from 'node:path';
 import {
   type DetectorState,
   detectorStates,
@@ -12,14 +10,7 @@ import { seenHosts } from '../sinks/outbound/allowed.ts';
 import { recordCalls } from './routes/calls.ts';
 import { type RouteRecord, routeList } from './routes/record.ts';
 import { getRuntime, type Runtime, state } from './runtime.ts';
-import { statusTarget } from './status-file.ts';
-
-// Taken when this module loads, before `install()` hooks `fs`: the snapshot
-// must not pass through the `fs` hook, or the hook would count pengesa's own
-// write as a real call and report itself active. `writeFileSync` is not
-// used because Node implements it with a lookup of `fs.openSync`, which by
-// then is the hooked one.
-const { closeSync, mkdirSync, openSync, renameSync, writeSync } = fs;
+import { replaceFile, statusTarget } from './status-file.ts';
 
 /** How often the snapshot is refreshed. It is only rewritten when it changed. */
 const INTERVAL_MS = 2000;
@@ -92,14 +83,7 @@ function startStatus(runtime: Runtime, fixed: Fixed, file: string): void {
       if (current === last) return;
       last = current;
       const body = JSON.stringify({ ...fixed, updatedAt: new Date().toISOString(), ...live() });
-      mkdirSync(join(file, '..'), { recursive: true });
-      const fd = openSync(`${file}.tmp`, 'w', 0o600);
-      try {
-        writeSync(fd, body);
-      } finally {
-        closeSync(fd);
-      }
-      renameSync(`${file}.tmp`, file);
+      replaceFile(file, body);
     } catch (error) {
       clearInterval(timer);
       runtime.onError(new Error(`status file ${file}: ${String(error)}`));

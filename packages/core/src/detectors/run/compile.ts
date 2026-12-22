@@ -54,7 +54,7 @@ export function compileDetectors(
 export interface DetectorState {
   id: string;
   on: DetectorKind;
-  /** True when it failed too often and no longer runs. */
+  /** True while it is switched off: it failed every time so far. */
   off: boolean;
 }
 

@@ -206,9 +206,22 @@ describe('a detector that fails', () => {
     for (let i = 0; i < 20; i++) await engine.inspect(get);
     expect(calls).toBe(20);
     expect(errors[2]).toBe(
-      'detector app.a failed 20 times in a row and is off until restart: boom',
+      'detector app.a failed 20 times and never worked: it is off, and tried again once a minute: boom',
     );
     expect(errors).toHaveLength(3);
+    now = 120_000;
+    for (let i = 0; i < 5; i++) await engine.inspect(get);
+    expect(calls).toBe(21);
+  });
+
+  it('stays on when it worked before, however often a client makes it fail', async () => {
+    const check = ({ request }: { request: { query: Record<string, unknown> } }) =>
+      (request.query.a as string).trim() === 'x' ? { reason: 'x' } : undefined;
+    const { engine } = start([{ ...base, check }], { 'app.a': 'block' });
+    const bad = { ...get, url: '/?a=x' };
+    expect((await engine.inspect(bad)).action).toBe('block');
+    for (let i = 0; i < 60; i++) await engine.inspect({ ...get, url: '/' });
+    expect((await engine.inspect(bad)).action).toBe('block');
   });
 
   it('counts only failures in a row', async () => {

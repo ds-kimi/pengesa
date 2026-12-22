@@ -200,16 +200,18 @@ enough. See [prove a detector](forge.md#prove-a-detector).
 ## When one fails
 
 A detector that throws, or returns something else than an answer, lets the call
-through. The error is reported once a minute. After twenty failures in a row
-the detector is switched off until the next start, and `pengesa doctor` says so.
+through. The error is reported once a minute. A detector that
+fails its first twenty times is switched off and tried again once a minute, and
+`pengesa doctor` says so. One that worked before stays on, so that a client who makes
+it fail does not switch it off for the others.
 
 ## Where they run
 
 `request` detectors run everywhere, Edge included. The others need the hooks
 that `install()` and the Node adapters set up; on Edge they are named in one log
 line at start-up. A `request` detector sees the parsed body, so it runs once
-the body has arrived. When the handler never reads the body, it runs after
-the answer and can only report.
+the body has arrived. When the handler never reads the body, it runs as
+the handler begins to answer, and can still refuse.
 
 In Next.js a file is loaded by the first request that needs it, so what
 `lib/db.ts` does while it loads (creating tables, filling them, a first query)

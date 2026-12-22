@@ -1,11 +1,11 @@
-/** Errors in a row after which a detector is switched off until restart. */
+/** Errors in a row after which a detector that never worked is switched off. */
 export const MAX_FAULTS = 20;
-/** One detector is reported at most this often. */
-const REPORT_EVERY_MS = 60_000;
+/** One detector is reported at most this often, and tried again this often once it is off. */
+const EVERY_MS = 60_000;
 
 /** The errors of one detector. */
 export interface Faults {
-  /** True once it is switched off. */
+  /** True while it is switched off. */
   readonly off: boolean;
   failed(error: unknown): void;
   passed(): void;
@@ -14,7 +14,10 @@ export interface Faults {
 /**
  * Counts the errors of one detector. A broken check must cost neither the
  * request nor a log line per call: it is reported once a minute, and one
- * that never works is switched off, with a line that says so.
+ * that never worked is switched off, with a line that says so. One that
+ * worked before stays on: then it is a request that makes it fail, and a
+ * client could switch it off for everybody. For the same reason the other
+ * is tried again once a minute.
  */
 export function createFaults(
   id: string,
@@ -22,27 +25,27 @@ export function createFaults(
   onError: (error: unknown) => void,
 ): Faults {
   let row = 0;
+  let worked = false;
+  let offUntil = Number.NEGATIVE_INFINITY;
   let reportedAt = Number.NEGATIVE_INFINITY;
   return {
     get off() {
-      return row >= MAX_FAULTS;
+      return !worked && now() < offUntil;
     },
     passed() {
-      row = 0;
+      worked = true;
     },
     failed(error) {
-      row++;
+      const broken = !worked && ++row >= MAX_FAULTS;
+      if (broken) offUntil = now() + EVERY_MS;
+      // The line that says it is off is not held back by the ones before it.
+      if (row !== MAX_FAULTS && now() - reportedAt < EVERY_MS) return;
+      reportedAt = now();
       const text = error instanceof Error ? error.message : String(error);
-      if (row >= MAX_FAULTS) {
-        onError(
-          new Error(
-            `detector ${id} failed ${MAX_FAULTS} times in a row and is off until restart: ${text}`,
-          ),
-        );
-      } else if (now() - reportedAt >= REPORT_EVERY_MS) {
-        reportedAt = now();
-        onError(new Error(`detector ${id} failed, the call was let through: ${text}`));
-      }
+      const what = broken
+        ? `failed ${row} times and never worked: it is off, and tried again once a minute`
+        : 'failed, the call was let through';
+      onError(new Error(`detector ${id} ${what}: ${text}`));
     },
   };
 }
