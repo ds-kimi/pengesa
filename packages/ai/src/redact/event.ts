@@ -56,8 +56,14 @@ function finding(f: SecurityEvent['findings'][number], clean: Scrub): AiEvent['f
 export function redactForAi(events: readonly SecurityEvent[]): AiEvent[] {
   const clientOf = pseudonyms('client');
   const emailOf = pseudonyms('email');
-  const clean: Scrub = (text) => scrub(text, (email) => `[${emailOf(email.toLowerCase())}]`);
+  const scrubText: Scrub = (text) => scrub(text, (email) => `[${emailOf(email.toLowerCase())}]`);
   return events.map((event, i) => {
+    const { ip } = event.request;
+    const client = clientOf(ip ?? 'unknown');
+    // A reason, a header or a parameter can repeat the address. A loopback one is
+    // nobody's, and is what an attack on the server itself aims at.
+    const isOwn = ip && !ip.startsWith('127.') && ip !== '::1';
+    const clean: Scrub = (text) => scrubText(isOwn ? text.replaceAll(ip, client) : text);
     const out: AiEvent = {
       n: i + 1,
       time: event.time,
@@ -65,7 +71,7 @@ export function redactForAi(events: readonly SecurityEvent[]): AiEvent[] {
       mode: event.mode,
       method: event.request.method,
       path: clean(event.request.path),
-      client: clientOf(event.request.ip ?? 'unknown'),
+      client,
       findings: event.findings.map((f) => finding(f, clean)),
     };
     if (event.request.userAgent) out.userAgent = clean(event.request.userAgent);
