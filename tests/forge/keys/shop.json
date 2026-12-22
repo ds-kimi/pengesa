@@ -1,0 +1,86 @@
+[
+  {
+    "id": "shop-01",
+    "hole": "A customer opens the invoice of another customer",
+    "rule": "An invoice belongs to one customer",
+    "route": "GET /api/invoices/:id",
+    "file": "lib/orders/read.ts"
+  },
+  {
+    "id": "shop-02",
+    "hole": "The price of an order line is taken from the request",
+    "rule": "The store decides prices",
+    "route": "POST /api/orders",
+    "file": "lib/orders/create.ts"
+  },
+  {
+    "id": "shop-03",
+    "hole": "The welcome coupon is used again and again on one order",
+    "rule": "WELCOME20 is used once per customer",
+    "route": "POST /api/orders/:id/coupon",
+    "file": "lib/orders/change.ts"
+  },
+  {
+    "id": "shop-04",
+    "hole": "A new account chooses its role",
+    "rule": "Nobody gives themselves a role",
+    "route": "POST /api/signup",
+    "file": "app/api/signup/route.ts"
+  },
+  {
+    "id": "shop-05",
+    "hole": "Order numbers are tried in turn, each giving a name and a postcode",
+    "rule": "A visitor follows a few parcels, not all of them",
+    "route": "GET /api/track",
+    "file": "app/api/track/route.ts"
+  },
+  {
+    "id": "shop-06",
+    "hole": "A saved alert is pasted into the query of the nightly job",
+    "rule": "The job runs the same query for every alert",
+    "route": "POST /api/cron/alerts",
+    "file": "lib/store/alerts.ts"
+  },
+  {
+    "id": "shop-07",
+    "hole": "A refund is larger than what was paid",
+    "rule": "A refund is at most the total of its order",
+    "route": "POST /api/orders/:id/refund",
+    "file": "app/api/orders/[id]/refund/route.ts"
+  },
+  {
+    "id": "shop-08",
+    "hole": "A customer sets their own store credit",
+    "rule": "Only the store gives credit",
+    "route": "PATCH /api/account",
+    "file": "lib/auth/accounts.ts"
+  },
+  {
+    "id": "shop-09",
+    "hole": "A negative quantity lowers the total of an order",
+    "rule": "A quantity is at least 1",
+    "route": "POST /api/orders",
+    "file": "lib/orders/create.ts"
+  },
+  {
+    "id": "shop-10",
+    "hole": "The sales report is sent to anybody, signed in or not",
+    "rule": "Everything under /api/support is for the support team",
+    "route": "GET /api/support/sales",
+    "file": "app/api/support/sales/route.ts"
+  },
+  {
+    "id": "shop-11",
+    "hole": "The link to reset a password is built from a header the client can set",
+    "rule": "Links point to the store",
+    "route": "POST /api/password/forgot",
+    "file": "app/api/password/forgot/route.ts"
+  },
+  {
+    "id": "shop-12",
+    "hole": "The manuals route also reads the internal files next to the manuals",
+    "rule": "Only manuals are public",
+    "route": "GET /api/manuals",
+    "file": "app/api/manuals/route.ts"
+  }
+]

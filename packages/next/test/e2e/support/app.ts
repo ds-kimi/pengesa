@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const repo = join(import.meta.dirname, '..', '..', '..', '..', '..');
 const shell = process.platform === 'win32';
@@ -45,7 +45,7 @@ const notBuilt = (source: string) => !/[\\/](?:node_modules|\.next)(?:[\\/]|$)/.
 
 /** Copies the fixture, and the overlay over it, to `dir`. */
 function copyFixture(fixture: string, dir: string, options: BuildOptions): void {
-  cpSync(join(fixtures, fixture), dir, { recursive: true, filter: notBuilt });
+  cpSync(resolve(fixtures, fixture), dir, { recursive: true, filter: notBuilt });
   for (const file of options.without ?? []) rmSync(join(dir, file), { force: true });
   if (options.overlay)
     cpSync(join(fixtures, options.overlay), dir, { recursive: true, filter: notBuilt });
@@ -55,7 +55,8 @@ function copyFixture(fixture: string, dir: string, options: BuildOptions): void 
  * Builds a fixture the way a user would get it: the published package is
  * packed into a tarball, the fixture is copied outside the repo, the tarball
  * is installed there with npm next to the real framework, and the app is
- * built for production.
+ * built for production. `fixture` is a folder of `test/fixtures`, or an
+ * absolute path.
  */
 export function buildApp(fixture: string, options: BuildOptions = {}): BuiltApp {
   const work = mkdtempSync(join(tmpdir(), 'pengesa-e2e-'));
