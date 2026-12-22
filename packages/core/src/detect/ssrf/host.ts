@@ -1,4 +1,5 @@
 import { type ParsedIp, parseIp } from '../../ip/parse.ts';
+import { web } from '../../web.ts';
 
 // The address a host name stands for when it is an address in disguise.
 // `inet_aton`, which browsers, curl and Node's resolver follow, reads one
@@ -54,4 +55,21 @@ export function addressOf(host: string): ParsedIp | null {
   if (loose) return loose;
   const ip = text.includes(':') ? parseIp(text.startsWith('[') ? text : `[${text}]`) : null;
   return ip && embeddedV4(ip);
+}
+
+/**
+ * A host name as it is dialled: lowercase, and without the characters that
+ * URL parsing (UTS #46) maps to others or drops. `127\u30020.0.1` is
+ * 127.0.0.1, `local\u00adhost` is localhost, and a name in another script
+ * becomes its `xn--` form.
+ */
+export function asciiHost(host: string): string {
+  const name = host.toLowerCase();
+  // A space is refused by the parser, and is what tells prose from a host.
+  if (!/[^\0-\x7f]/.test(name) || name.includes(' ')) return name;
+  try {
+    return new web.URL(`http://${name}/`).hostname;
+  } catch {
+    return name;
+  }
 }

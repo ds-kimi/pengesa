@@ -50,9 +50,13 @@ function codeAt(reader: Reader, code: string, i: number): number {
   if (c === '/' && reader.regexOk) return delimitedAt(reader, code, i, regexEnd(code, i));
   const word = stickyLength(WORD, code, i);
   if (word) {
-    reader.regexOk = BEFORE_EXPRESSION.has(code.slice(i, i + word));
+    // After a dot `return` is the name of a property.
+    const property = code[i - 1] === '.' && code[i - 2] !== '.';
+    reader.regexOk = !property && BEFORE_EXPRESSION.has(code.slice(i, i + word));
     return push(reader, 'word', i, i + word);
   }
+  // `a++ / 2` divides and `++/x/.y` does not: what came before still decides.
+  if ((c === '+' || c === '-') && code[i + 1] === c) return push(reader, 'syntax', i, i + 2);
   const number = stickyLength(NUMBER, code, i);
   reader.regexOk = !number && c !== ')' && c !== ']';
   if (number) return push(reader, 'number', i, i + number);

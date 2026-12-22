@@ -1,8 +1,8 @@
 /**
  * What a piece of a POSIX shell command is, as far as the injection check
  * needs to know. A request value is harmless only while it stays inside one
- * `word`, one `single` or one `double` token: those are the three places
- * where the shell reads text as text.
+ * `word`, one `single`, one `double` or one `comment` token: those are the
+ * places where the shell reads text as text.
  */
 export type ShellTokenKind =
   /** Unquoted run without any character the shell gives a meaning to. */
@@ -11,6 +11,8 @@ export type ShellTokenKind =
   | 'single'
   /** A run inside double quotes without `$`, a backtick or a backslash. */
   | 'double'
+  /** The text of a comment, up to the end of its line. */
+  | 'comment'
   | 'space'
   /** Quotes, operators, globs, escapes, expansions: everything with a meaning. */
   | 'syntax';

@@ -1,4 +1,4 @@
-import { normalizeRequest, type SinkCall, shellLineOf } from '@pengesa/core';
+import { normalizeRequest, type SinkCall, shellStartOf } from '@pengesa/core';
 import type { Move } from './moves/moves.ts';
 
 const CLIMB = /^(?:\.\.?[\\/])+/;
@@ -28,9 +28,12 @@ export function sinksOf(move: Move): SinkCall[] {
         .map((argument) => ({ kind: 'nosql', argument }));
     case 'shell': {
       const { command, args, shell } = made.call;
-      const line = shell ? command : shellLineOf(command, args);
+      if (shell) return [{ kind: 'shell', argument: command }];
+      const started = shellStartOf(command, args);
+      if (!started) return [{ kind: 'argv', argument: args }];
       return [
-        line === undefined ? { kind: 'argv', argument: args } : { kind: 'shell', argument: line },
+        { kind: 'shell', argument: started.line },
+        { kind: 'argv', argument: started.before },
       ];
     }
     case 'file':

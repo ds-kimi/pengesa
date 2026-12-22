@@ -54,13 +54,24 @@ export function jsonLeaves(value: string): string[] {
 }
 
 /**
+ * Forms of a value over the length limit. Blanks are free to add and
+ * applications trim them, so a value made long by them alone is looked for
+ * like the short one it becomes.
+ */
+function longForms(value: string): string[] {
+  const short = value.replace(/\s+/g, ' ').trim();
+  const forms = [value, value.trim()];
+  return short.length > MAX_TRANSFORM_LENGTH ? forms : [...forms, ...transforms(short)];
+}
+
+/**
  * Every form of `value` a sink should look for: the value, its decoded
  * variants, what it holds when it is base64 or JSON, each of those in
  * Unicode normal form and with whitespace runs collapsed, and all of them
  * trimmed, lowercased and uppercased. The value itself comes first.
  */
 export function transforms(value: string): string[] {
-  if (value.length > MAX_TRANSFORM_LENGTH) return [value];
+  if (value.length > MAX_TRANSFORM_LENGTH) return longForms(value);
   const forms = new Set<string>(variants(value));
   const late: string[] = [];
   for (const form of [...forms]) {

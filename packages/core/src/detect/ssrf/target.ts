@@ -1,3 +1,6 @@
+import { stripped } from '../stripped.ts';
+import { asciiHost } from './host.ts';
+
 /** The parts of a URL the SSRF check needs. */
 export interface Target {
   /** Lowercase, without `:`; empty for a scheme-relative URL (`//host`). */
@@ -14,26 +17,15 @@ export interface Target {
 const DEFAULT_PORTS: Readonly<Record<string, number>> = { http: 80, ws: 80, https: 443, wss: 443 };
 
 function portOf(scheme: string, written: string | undefined): number | undefined {
-  return written && /^\d{1,5}$/.test(written) ? Number(written) : DEFAULT_PORTS[scheme];
+  return written && /^\d+$/.test(written) ? Number(written) : DEFAULT_PORTS[scheme];
 }
 
 /**
- * Characters that URL parsing turns into a dot in a host name (UTS #46),
- * so `127\u30020\u30020\u30021` is dialled as 127.0.0.1.
+ * Where the host starts. After the schemes of the web any number of slashes
+ * will do, none included: `http:10.0.0.5` and `http:///10.0.0.5` both lead
+ * to 10.0.0.5. https://url.spec.whatwg.org/#special-authority-slashes-state
  */
-const DOT_LIKE = /[\u3002\uFF0E\uFF61]/g;
-
-const URL_START = /^(?:([A-Za-z][A-Za-z0-9+.-]*):)?[\\/]{2}/;
-
-/**
- * What URL parsing removes before it reads anything: tabs and line breaks
- * anywhere, control characters and spaces at either end. `127.0.\t0.1` is
- * dialled as 127.0.0.1. https://url.spec.whatwg.org/#concept-basic-url-parser
- */
-function stripped(url: string): string {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters are the point.
-  return url.replace(/[\t\n\r]/g, '').replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '');
-}
+const URL_START = /^(?:(https?|wss?|ftp):[\\/]*|([a-z][a-z0-9+.-]*):[\\/]{2}|[\\/]{2,})/i;
 
 /**
  * Reads the scheme and host of a URL the way a browser does, so that what
@@ -50,11 +42,11 @@ export function targetOf(input: string): Target | undefined {
   const bracket = hostPort.startsWith('[') ? hostPort.indexOf(']') : -1;
   const host = bracket > 0 ? hostPort.slice(1, bracket) : (hostPort.split(':', 1)[0] as string);
   if (!host) return undefined;
-  const scheme = (start[1] ?? '').toLowerCase();
+  const scheme = (start[1] ?? start[2] ?? '').toLowerCase();
   const rest = bracket > 0 ? hostPort.slice(bracket + 1) : hostPort.slice(host.length);
   return {
     scheme,
-    host: host.replace(DOT_LIKE, '.').toLowerCase(),
+    host: asciiHost(host),
     port: portOf(scheme, rest.startsWith(':') ? rest.slice(1) : undefined),
   };
 }

@@ -1,10 +1,13 @@
-import { shellLineOf } from '@pengesa/core';
+import { shellStartOf } from '@pengesa/core';
 
 /**
  * What a `child_process` call will run: a line for a shell, or a program's
- * arguments. `file` is the program named in the call, when it is not `exec`.
+ * arguments. `before` holds the arguments in front of the line of a shell
+ * started by hand. `file` is the program named in the call, when it is not `exec`.
  */
-export type Started = ({ line: string } | { args: string[] }) & { file?: string };
+export type Started = ({ line: string; before?: string[] } | { args: string[] }) & {
+  file?: string;
+};
 
 /** `exec(command)` and `execSync(command)`: always a shell. */
 export function readExec(args: unknown[]): Started | undefined {
@@ -27,6 +30,5 @@ export function readSpawn(args: unknown[]): Started | undefined {
   const options = second as { shell?: unknown } | undefined;
   const shell = typeof options === 'object' && options !== null && Boolean(options.shell);
   if (shell) return { line: [file, ...list].join(' ') };
-  const line = shellLineOf(file, list);
-  return line === undefined ? { args: list, file } : { line };
+  return shellStartOf(file, list) ?? { args: list, file };
 }

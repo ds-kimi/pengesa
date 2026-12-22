@@ -1,10 +1,11 @@
 import type { Candidate } from '../candidates.ts';
+import { newBudget } from '../match.ts';
 import { untouchedRun, writtenForms } from './forms.ts';
 import { tokenizeMysql } from './mysql/tokenize.ts';
 import { tokenizePostgres } from './postgres/tokenize.ts';
 import { tokenizeSqlite } from './sqlite/tokenize.ts';
 import type { Token, TokenizeOptions } from './token.ts';
-import { checkValue, newBudget } from './value.ts';
+import { checkValue } from './value.ts';
 
 export type SqlDialect = 'postgres' | 'mysql' | 'sqlite';
 

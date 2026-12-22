@@ -2,7 +2,7 @@
 // https://tc39.es/ecma262/#sec-ecmascript-language-lexical-grammar
 
 export const SPACE: RegExp = /[\s\ufeff]+/y;
-export const WORD: RegExp = /[A-Za-z_$\u0080-\uffff][\w$\u0080-\uffff]*/y;
+export const WORD: RegExp = /(?:[A-Za-z_$]|(?!\s)[\u0080-\uffff])(?:[\w$]|(?!\s)[\u0080-\uffff])*/y;
 export const NUMBER: RegExp =
   /(?:0[xXoObB][\da-fA-F_]+|(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?\d+)?)n?/y;
 

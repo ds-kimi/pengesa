@@ -2,7 +2,7 @@ import { web } from '../../web.ts';
 import type { Candidate } from '../candidates.ts';
 import type { SinkMatch } from '../match.ts';
 import { climbs } from './climb.ts';
-import { isAbsolute } from './segments.ts';
+import { isAbsolute, isFileUrl, normalForm } from './segments.ts';
 
 /**
  * An absolute value that the path starts with and that reaches its last
@@ -11,11 +11,14 @@ import { isAbsolute } from './segments.ts';
  * request for the URL `/usr` does not make every read under it suspect.
  */
 function replacesRoot(path: string, value: string): string | undefined {
-  // Windows takes `\` and `/` alike: `C:\x` from the request names `C:/x`.
-  const [target, root] = [path, value].map((p) => p.replaceAll('\\', '/')) as [string, string];
-  if (!isAbsolute(value) || !target.startsWith(root)) return undefined;
-  const rest = target.slice(root.length);
-  return rest.includes('/') ? undefined : 'value is an absolute path that names the file';
+  if (!isAbsolute(value)) return undefined;
+  const target = normalForm(path);
+  const root = normalForm(value);
+  if (root === '/') return undefined;
+  // `resolve` drops the slash at the end of `/etc/`.
+  const names =
+    `${target}/` === root || (target.startsWith(root) && !target.slice(root.length).includes('/'));
+  return names ? 'value is an absolute path that names the file' : undefined;
 }
 
 /**
@@ -26,7 +29,7 @@ function replacesRoot(path: string, value: string): string | undefined {
  * `file://C:\x\y`, `file:///C:/x/y` and `C:/x/y` are one file.
  */
 function withoutFileScheme(value: string): string {
-  if (!/^file:/i.test(value)) return value;
+  if (!isFileUrl(value)) return value;
   let pathname: string;
   try {
     pathname = new web.URL(value).pathname;

@@ -35,6 +35,12 @@ const ATTEMPTS: Attempt[] = [
     used: PAYLOAD,
     caught: true,
   },
+  {
+    name: 'made long with blanks the application trims',
+    sent: [PAYLOAD + ' '.repeat(9_000)],
+    used: PAYLOAD,
+    caught: true,
+  },
   { name: 'HTML entity', sent: ['&#39; OR 1=1 --'], used: PAYLOAD, caught: true },
   { name: 'HTML hex entity', sent: ['&#x27; OR 1=1 --'], used: PAYLOAD, caught: true },
   { name: 'base64', sent: [b64(PAYLOAD)], used: PAYLOAD, caught: true },

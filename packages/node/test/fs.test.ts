@@ -46,6 +46,10 @@ const routes: Record<string, Handler> = {
       await handle.close();
     }
   }),
+  '/param/': (req, res) => {
+    const name = decodeURIComponent((req.url ?? '').slice('/param/'.length));
+    res.end(fs.readFileSync(name));
+  },
   '/absolute': text((f) => fs.readFileSync(f)),
   '/url': text((f) => fs.readFileSync(new URL(f))),
   '/write': text((f) => fs.writeFileSync(join(pub, f), 'written')),
@@ -118,6 +122,12 @@ describe('fs: path traversal', () => {
   it('blocks an absolute path and a file: URL taken from the request', async () => {
     expect((await get('/absolute', secret)).status).toBe(403);
     expect((await get('/url', `file://${secret}`)).status).toBe(403);
+  });
+
+  it('blocks an absolute path in a route parameter, where the slashes were encoded', async () => {
+    const res = await app.get(`/param/${encodeURIComponent(secret)}`);
+    expect(res.status).toBe(403);
+    expect(await res.text()).not.toContain('SECRET');
   });
 
   it('blocks a write and a copy that would land outside', async () => {
