@@ -24,7 +24,7 @@ const config: NextConfig = {
   turbopack: {
     root: repository,
     // The packages import each other by name, and are not installed here.
-    resolveAlias: { '@pengesa/core': './packages/core/src/index.ts' },
+    resolveAlias: { '@pengesa/core': '../packages/core/src/index.ts' },
   },
   outputFileTracingRoot: repository,
   images: { unoptimized: true },
