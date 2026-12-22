@@ -34,15 +34,19 @@ describe('path traversal', () => {
       detectPathTraversal('/up/../../etc/passwd', candidates('../../etc/passwd')),
     ).toBeDefined();
     expect(detectPathTraversal('/etc/passwd', candidates('../../etc/passwd'))).toBeDefined();
-    expect(
-      detectPathTraversal('/up/etc/passwd.bak', candidates('../../etc/passwd')),
-    ).toBeUndefined();
+    expect(detectPathTraversal('/up/etc/passwdx', candidates('../../etc/passwd'))).toBeUndefined();
   });
 
   it('finds the climb under up to two names the application added', () => {
     expect(detectPathTraversal('/srv/app/vendor/x.mjs', candidates('../../vendor'))).toBeDefined();
     expect(detectPathTraversal('/srv/www/42/a.png', candidates('../../www'))).toBeDefined();
     expect(detectPathTraversal('/srv/docs/p/1/b.md', candidates('../docs'))).toBeUndefined();
+  });
+
+  it('finds the climb when the application added an ending to the name', () => {
+    expect(detectPathTraversal('/srv/db.json', candidates('../../db'))).toBeDefined();
+    expect(detectPathTraversal('/srv/db-small.png', candidates('../../db'))).toBeDefined();
+    expect(detectPathTraversal('/srv/dbase/x', candidates('../../db'))).toBeUndefined();
   });
 
   it('takes a value of ".." alone only when it climbs twice into a normalised path', () => {
@@ -56,6 +60,12 @@ describe('path traversal', () => {
     expect(detectPathTraversal('/etc/passwd', candidates('/etc/passwd'))).toBeDefined();
     expect(detectPathTraversal('/etc/passwd.json', candidates('/etc/passwd'))).toBeDefined();
     expect(detectPathTraversal('/usr/lib/x.js', candidates('/usr'))).toBeUndefined();
+    expect(detectPathTraversal('/srv', candidates('//'))).toBeUndefined();
+  });
+
+  it('knows a file: URL in any spelling', () => {
+    for (const value of ['FILE:///srv/Key', 'fi\tle:///srv/Key', ' file:/srv/Key'])
+      expect(detectPathTraversal(new URL(value).href, candidates(value)), value).toBeDefined();
   });
 
   // `fs` gets `new URL(value)`; the hook sees its `href`.
