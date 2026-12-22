@@ -304,15 +304,16 @@ and no query is made: the detector is shown the calls the cases describe. It is
 It is **redundant** when only the third is missing: delete it. Otherwise it is
 **rejected**, with the reason. The exit code is 1 when a detector in use is not
 proved, so the command can run in CI. With a `pengesa/detectors/index.ts`, "in
-use" means that this file imports it; without one, every detector is. Give each
+use" means that this file imports it and does something with it; without one, every detector is. Give each
 detector a file of its own: one written inside the index has no cases next to it,
 and is rejected.
 
 What a proof does not say: the cases are yours. A detector is as good as the
 calls written in them, so copy the queries from the code or from
 `pengesa routes --shapes`, not from memory. The fourth check reads the words of
-the file before anything runs. It is not a sandbox: review a detector like any
-other code.
+the file before anything runs. It is not a sandbox: a file that means to get past
+it can, and a check that never ends stops the command. Review a detector like any
+other code, before you run this on a repository you do not trust.
 
 ### Read one in review
 

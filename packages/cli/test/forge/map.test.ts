@@ -174,6 +174,8 @@ describe('pengesa forge map', () => {
     const outside = await cli(root, 'forge', 'map');
     expect(outside.code).toBe(1);
     expect(outside.stderr).toContain('no package.json');
+    const broken = await cli(project({ 'package.json': '{' }), 'forge', 'map');
+    expect(broken.stderr).toContain('is not valid JSON');
   });
 
   it('says what it does not read', async () => {
