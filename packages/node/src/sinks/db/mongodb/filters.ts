@@ -21,5 +21,32 @@ export const FILTER_ARGUMENTS: Readonly<Record<string, readonly number[]>> = {
   bulkWrite: [0],
 };
 
+/** The same for the methods of a `Db`. */
+export const DB_ARGUMENTS: Readonly<Record<string, readonly number[]>> = {
+  aggregate: [0],
+  watch: [0],
+  command: [0],
+  runCursorCommand: [0],
+};
+
+/** The same for the methods of a `MongoClient`. */
+export const CLIENT_ARGUMENTS: Readonly<Record<string, readonly number[]>> = {
+  bulkWrite: [0],
+  watch: [0],
+};
+
 /** Methods that return a cursor at once; the others return a promise. */
-export const CURSOR_METHODS: ReadonlySet<string> = new Set(['find', 'aggregate', 'watch']);
+export const CURSOR_METHODS: ReadonlySet<string> = new Set([
+  'find',
+  'aggregate',
+  'watch',
+  'runCursorCommand',
+]);
+
+/** Everything in `args` that can hold an operator, `arrayFilters` of the options included. */
+export function filtersIn(args: readonly unknown[], positions: readonly number[]): unknown[] {
+  const options = args[positions.length] as { arrayFilters?: unknown } | null | undefined;
+  return [...positions.map((at) => args[at]), options?.arrayFilters].filter(
+    (arg) => arg && typeof arg === 'object',
+  );
+}

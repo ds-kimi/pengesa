@@ -1,35 +1,46 @@
 import { markHook } from '../../../runtime/hooks.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
-import { addHook, type Proto, patchMethod } from '../classes.ts';
+import { addHook, hooksOf, type Proto, patchMethod } from '../classes.ts';
 import { loadDriver } from '../resolve.ts';
 import { checkFilters, detectMongo } from './check.ts';
-import { CURSOR_METHODS, FILTER_ARGUMENTS } from './filters.ts';
+import { watchCursor, wrapBulk } from './cursors.ts';
+import {
+  CLIENT_ARGUMENTS,
+  CURSOR_METHODS,
+  DB_ARGUMENTS,
+  FILTER_ARGUMENTS,
+  filtersIn,
+} from './filters.ts';
 import { checkTenantOn } from './tenant.ts';
 
 const HOOK = 'mongodb';
 const GUARD = 'guard:mongodb';
 
 /**
- * Wraps one `Collection` method so its filters are checked first. A block
+ * Wraps one method of a `Collection`, `Db` or `MongoClient` so its filters are checked first. A block
  * is a rejected promise, or thrown by the methods that return a cursor.
  */
 function wrapMethod(original: AnyMethod, method: string, positions: readonly number[]) {
   return standIn(function call(this: unknown, ...args: unknown[]) {
-    const filters = positions.map((at) => args[at]).filter((arg) => arg && typeof arg === 'object');
+    const filters = filtersIn(args, positions);
+    const hooks = hooksOf(this);
     const blocked =
-      (filters.length ? checkFilters(this, method, filters) : undefined) ??
+      (filters.length ? checkFilters(hooks, method, filters) : undefined) ??
       checkTenantOn(this, method, args[positions[0] ?? 0]) ??
       detectMongo(this, method, args[positions[0] ?? 0], args[positions[1] ?? -1]);
-    if (!blocked) return original.apply(this, args);
+    if (!blocked) return watchCursor(original.apply(this, args), hooks[0] ?? HOOK);
     if (CURSOR_METHODS.has(method)) throw blocked;
     return Promise.reject(blocked);
   }, original);
 }
 
-function patchClass(proto: Proto | undefined, hook: string): void {
+function patchClass(proto: Proto | undefined, hook: string, methods = FILTER_ARGUMENTS): void {
   if (!proto) return;
-  for (const [method, positions] of Object.entries(FILTER_ARGUMENTS)) {
+  for (const [method, positions] of Object.entries(methods)) {
     patchMethod(proto, method, (m) => wrapMethod(m, method, positions));
+  }
+  for (const method of ['initializeOrderedBulkOp', 'initializeUnorderedBulkOp']) {
+    patchMethod(proto, method, (m) => wrapBulk(m, hook));
   }
   addHook(proto, hook);
 }
@@ -40,12 +51,18 @@ function patchClass(proto: Proto | undefined, hook: string): void {
  * and the package manager does not hoist.
  */
 export function hookMongodb(root: string): void {
-  type Driver = { Collection?: { prototype: Proto } };
+  type Class = { prototype: Proto };
+  type Driver = { Collection?: Class; Db?: Class; MongoClient?: Class };
   const driver =
     loadDriver<Driver>(root, 'mongodb') ??
     loadDriver<Driver>(root, 'mongoose/node_modules/mongodb');
-  if (driver?.Collection) patchClass(driver.Collection.prototype, HOOK);
-  else markHook(HOOK, 'not-on-disk');
+  if (!driver?.Collection) {
+    markHook(HOOK, 'not-on-disk');
+    return;
+  }
+  patchClass(driver.Collection.prototype, HOOK);
+  patchClass(driver.Db?.prototype, HOOK, DB_ARGUMENTS);
+  patchClass(driver.MongoClient?.prototype, HOOK, CLIENT_ARGUMENTS);
 }
 
 interface Mongo {
@@ -74,4 +91,10 @@ export function guardMongodb(db: object): void {
   const database = typeof mongo.collection === 'function' ? mongo : mongo.db?.();
   const collection = typeof mongo.collectionName === 'string' ? mongo : database?.collection?.('_');
   patchClass(Object.getPrototypeOf(collection) as Proto, GUARD);
+  if (database && 'databaseName' in database) {
+    patchClass(Object.getPrototypeOf(database) as Proto, GUARD, DB_ARGUMENTS);
+  }
+  if (typeof mongo.db === 'function') {
+    patchClass(Object.getPrototypeOf(mongo) as Proto, GUARD, CLIENT_ARGUMENTS);
+  }
 }
