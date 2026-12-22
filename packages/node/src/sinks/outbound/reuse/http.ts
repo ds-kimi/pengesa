@@ -5,6 +5,7 @@ import { currentContext, type RequestContext } from '../../../context/context.ts
 import { detectOutbound } from '../../../detectors/calls/outbound.ts';
 import { checkOutbound } from '../check.ts';
 import { noteRedirect } from '../redirect.ts';
+import { originOf, portOf, throughProxy } from './dialled.ts';
 
 const contexts = new WeakMap<ClientRequest, RequestContext>();
 
@@ -16,7 +17,8 @@ function check(request: ClientRequest, socket: Socket | null): void {
   const context = contexts.get(request);
   const target = { host: request.host, address: socket.remoteAddress, port: socket.remotePort };
   const blocked =
-    detectOutbound(context, target.host, target.port) ?? checkOutbound(context, target);
+    detectOutbound(context, target.host, target.port) ??
+    checkOutbound(context, throughProxy(socket, target, portOf(request)));
   if (blocked) request.destroy(blocked);
 }
 
@@ -44,7 +46,7 @@ function onResponse(message: { request: ClientRequest; response: IncomingMessage
     port: request.socket?.remotePort,
     status: response.statusCode,
     location: response.headers.location,
-    base: `${request.protocol}//${request.getHeader('host') ?? request.host}`,
+    base: originOf(request),
   });
 }
 

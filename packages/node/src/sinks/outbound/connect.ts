@@ -6,6 +6,7 @@ import { type AnyMethod, isPatched, standIn } from '../patched.ts';
 import { checkAllowedHost } from './allowed.ts';
 import { checkOutbound } from './check.ts';
 import { checkedLookup, type Lookup } from './dns/lookup.ts';
+import { noteDialled } from './reuse/dialled.ts';
 import { steeredBy } from './steered.ts';
 
 const HOOK = 'net.connect';
@@ -60,6 +61,7 @@ function wrapConnect(original: AnyMethod): AnyMethod {
     // Node dials this machine for an empty name too.
     const host = (typeof options.host === 'string' && options.host) || 'localhost';
     const port = Number(options.port) || undefined;
+    noteDialled(this, host, port);
     const denied = checkAllowedHost(context, host, port) ?? detectOutbound(context, host, port);
     if (denied) return failLater(this, denied);
     if (!context) return original.apply(this, args);

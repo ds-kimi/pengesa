@@ -4,6 +4,7 @@ import { namedIn } from '@pengesa/core';
 import { detectOutbound } from '../../../detectors/calls/outbound.ts';
 import { checkOutbound } from '../check.ts';
 import { noteRedirect } from '../redirect.ts';
+import { throughProxy } from './dialled.ts';
 import { ownerOf, watchOwners } from './owner.ts';
 
 /** The request object undici publishes; `origin` is `scheme://host:port`. */
@@ -23,7 +24,10 @@ function onSendHeaders({ request, socket }: { request: UndiciRequest; socket: So
   if (!context || !target || !socket.remoteAddress) return;
   const blocked =
     detectOutbound(context, target.host, target.port) ??
-    checkOutbound(context, { ...target, address: socket.remoteAddress });
+    checkOutbound(
+      context,
+      throughProxy(socket, { ...target, address: socket.remoteAddress }, target.port),
+    );
   if (blocked) socket.destroy(blocked);
 }
 
