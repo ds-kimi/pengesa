@@ -1,21 +1,7 @@
 import { allowIpWarnings, restrictIpWarnings } from '@pengesa/core';
 import type { StatusSnapshot } from '@pengesa/node/internal';
-import type { Line } from '../output.ts';
-
-function modeLine(snapshot: StatusSnapshot): Line {
-  if (snapshot.forcedByEnv)
-    return {
-      level: 'warn',
-      text: `mode ${snapshot.mode}, forced by PENGESA_MODE: nothing blocks.`,
-    };
-  if (snapshot.mode === 'off') return { level: 'warn', text: 'mode off: pengesa does nothing.' };
-  if (snapshot.mode === 'monitor')
-    return {
-      level: 'note',
-      text: "mode monitor: attacks are reported, none blocked. Switch to 'block' after a replay.",
-    };
-  return { level: 'ok', text: 'mode block' };
-}
+import type { Line } from '../../output.ts';
+import { modeLines } from './mode.ts';
 
 /**
  * `trustProxy` against the traffic the app has seen (D6). Off behind a
@@ -59,7 +45,7 @@ export function settingLines(snapshot: StatusSnapshot): Line[] {
     ...allowIpWarnings(config.allow ?? [], trustProxy),
     ...restrictIpWarnings(config.restrict ?? [], trustProxy),
   ].map((text): Line => ({ level: 'warn', text }));
-  return [modeLine(snapshot), trustLine(snapshot), ...allow, storeLine(snapshot)].filter(
+  return [...modeLines(snapshot), trustLine(snapshot), ...allow, storeLine(snapshot)].filter(
     (line): line is Line => line !== undefined,
   );
 }

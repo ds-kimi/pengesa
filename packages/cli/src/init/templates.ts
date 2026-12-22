@@ -3,8 +3,9 @@
 
 export const NEXT_INSTRUMENTATION = `import { register as pengesa } from 'pengesa/next';
 
-// Monitor mode reports attacks on stdout and blocks nothing. Switch to
-// 'block' once \`pengesa replay\` and a few days of reports look right.
+// Monitor mode reports attacks on stdout and blocks nothing. Once
+// \`pengesa replay\` and a few days of reports look right, set mode 'block'
+// and name each detection rule: \`pengesa doctor\` prints the lines.
 export function register() {
   pengesa({ mode: 'monitor' });
 }
@@ -33,7 +34,8 @@ export const NODE_PRELOAD = `import { install } from 'pengesa/node';
 
 // Loaded with \`node --import ./pengesa.mjs\`, before the app, so the HTTP
 // server and the database drivers are hooked before the app loads them.
-// Monitor mode reports attacks on stdout and blocks nothing.
+// Monitor mode reports attacks on stdout and blocks nothing. To block, set
+// mode 'block' and name each detection rule: \`pengesa doctor\` prints the lines.
 install({ mode: 'monitor' });
 `;
 

@@ -114,7 +114,9 @@ pengesa({
 `mode: 'block'` alone blocks the stable rules only: deny lists, rate
 limits, cross-site server actions. Detection rules are `preview` and must
 each be named. That is deliberate: you switch on what you have watched,
-and a new rule in a later release starts as a report.
+and a new rule in a later release starts as a report. `npx pengesa doctor`
+prints this list for the hooks your app has, and warns when the mode is
+`block` and no detection rule blocks.
 
 Start with the sink rules for the calls your app makes. They block only
 when a request value changes the structure of the call, which is why the

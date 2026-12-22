@@ -4,6 +4,7 @@ import type { StoredEvent } from '../server/store.ts';
 import { applyFilter, type Filter, linkTo } from './filter.ts';
 import { type Html, html, raw } from './html.ts';
 import { activity, cards, topList } from './panels.ts';
+import { blockingNotice } from './running/blocking.ts';
 import { type AppStatus, detectorsPanel } from './running/detectors.ts';
 import { routesPanel } from './running/routes.ts';
 import { SCRIPT } from './script.ts';
@@ -25,7 +26,7 @@ export function renderMain(all: readonly StoredEvent[], filter: Filter, app?: Ap
   const events = applyFilter(all, filter);
   const plain = events.map((stored) => stored.event);
   const stats = summarize(plain);
-  return html`${chips(filter)}${cards(stats, filter)}
+  return html`${blockingNotice(app)}${chips(filter)}${cards(stats, filter)}
     <div class="grid">${activity(plain)}${topList('Top rules', stats.rules, 'rule', filter)}${topList('Top sources', stats.sources, 'ip', filter)}</div>
     ${detectorsPanel(app, all)}${routesPanel(app?.routes ?? [])}${timeline(events, Object.values(filter).some(Boolean))}`;
 }

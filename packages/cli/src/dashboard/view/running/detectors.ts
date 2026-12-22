@@ -6,7 +6,11 @@ import { type Html, html } from '../html.ts';
 export type AppStatus = Pick<
   StatusSnapshot,
   'detectors' | 'routes' | 'config' | 'mode' | 'forcedByEnv'
->;
+> & {
+  hooks?: StatusSnapshot['hooks'];
+  /** False when the process that wrote the status has ended. */
+  alive?: boolean;
+};
 
 interface Seen {
   count: number;
@@ -53,6 +57,6 @@ export function detectorsPanel(
     <td class="num">${count}</td><td>${last ? last.slice(5, 19).replace('T', ' ') : html`<span class="muted">never</span>`}</td></tr>`,
     );
   return html`<section class="top routes"><h2>Detectors of this app</h2><table>
-    <thead><tr><th>Detector</th><th>Looks at</th><th>Now</th><th class="num">Events</th><th>Last</th></tr></thead>
+    <thead><tr><th>Detector</th><th>Looks at</th><th>${app.alive === false ? 'Before it stopped' : 'Now'}</th><th class="num">Events</th><th>Last</th></tr></thead>
     <tbody>${rows}</tbody></table></section>`;
 }
