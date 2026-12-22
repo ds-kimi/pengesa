@@ -1,3 +1,5 @@
+import type { Detectors } from '../detectors/run/compile.ts';
+import { detectorFindings } from '../detectors/run/findings.ts';
 import { resolveClientIp } from '../ip/client.ts';
 import { parseIp } from '../ip/parse.ts';
 import { countFailures } from '../ratelimit/limiter.ts';
@@ -14,6 +16,7 @@ import { addressFinding, type EngineChecks, rateLimitFinding, userDenyFinding } 
 
 export interface Inspector extends EngineChecks {
   rules: readonly Rule[];
+  detectors: Detectors | undefined;
   waves: WaveTracker;
   allow(path: string, ip: ParsedIpOrNull): Skips;
 }
@@ -80,7 +83,10 @@ export async function inspectRequest(
     ? await rateLimitFinding(inspector, request, { ip }, skips)
     : undefined;
   if (limited) findings.push(limited);
-  const rules = runPhases(inspector, phases, request, { skips, overBudget }, findings);
+  const limits = { config: inspector.config, skips, overBudget };
+  const rules = runPhases(inspector, phases, request, limits, findings);
+  // They read the body, so they wait for the phase in which it is there.
+  if (phases.includes('body')) detectorFindings(inspector.detectors, request, ip, limits, findings);
   const wave = waveFinding(inspector, ip, request.path, findings, skips);
   if (wave) findings.push(wave);
   return decide(findings, {

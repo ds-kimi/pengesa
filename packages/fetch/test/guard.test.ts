@@ -1,3 +1,4 @@
+import { defineDetector } from '@pengesa/core';
 import { describe, expect, it } from 'vitest';
 import { pengesa } from '../src/index.ts';
 import { capture, ORIGIN } from './support.ts';
@@ -102,4 +103,22 @@ describe('pengesa/fetch guard', () => {
     expect((await hit('198.51.100.1')).ip).toBe('198.51.100.1');
     expect((await hit('198.51.100.2')).action).toBe('allow');
   });
+});
+
+it('runs the detectors of the application on the request', async () => {
+  const { events, sinks } = capture();
+  const trap = defineDetector({
+    id: 'app.trap',
+    on: 'request',
+    routes: ['/old-admin'],
+    why: 'nobody links there',
+    check: () => ({ reason: 'the trap' }),
+  });
+  const guard = pengesa(
+    { rules: { 'app.trap': 'block' }, mode: 'block' },
+    { sinks, detectors: [trap] },
+  );
+  expect((await guard.check(new Request(`${ORIGIN}/old-admin`)))?.status).toBe(403);
+  expect(await guard.check(new Request(`${ORIGIN}/admin`))).toBeUndefined();
+  expect(events).toHaveLength(1);
 });
