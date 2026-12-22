@@ -11,6 +11,8 @@ export interface Queue {
   timer: unknown;
   dropped: number;
   reported: number;
+  /** When drops were last reported, in ms. */
+  reportedAt: number;
 }
 
 // One send at a time: a slow endpoint then sees one request in flight, not
@@ -26,8 +28,15 @@ async function drain(queue: Queue, send: Send, max: number, onError: OnError): P
   }
 }
 
+/** Shortest time between two reports of dropped events while a queue stays full. */
+const REPORT_MS = 10_000;
+
+// Past a full queue every event is one more drop. A client that attacks while
+// the endpoint is down would write one error with its stack for each request.
 function reportDrops(name: string, queue: Queue, onError: OnError): void {
   if (queue.dropped === queue.reported) return;
+  if (queue.events.length && Date.now() - queue.reportedAt < REPORT_MS) return;
+  queue.reportedAt = Date.now();
   const count = queue.dropped - queue.reported;
   queue.reported = queue.dropped;
   onError(new PengesaError('PENGESA_SINK', `sink ${name}: queue full, ${count} events dropped`));
@@ -58,6 +67,7 @@ export function createQueue(
     timer: undefined,
     dropped: 0,
     reported: 0,
+    reportedAt: 0,
   };
   const run = (): Promise<void> => {
     web.clearTimeout(queue.timer);
@@ -65,6 +75,7 @@ export function createQueue(
     reportDrops(name, queue, onError);
     queue.sending ??= drain(queue, send, max, onError).finally(() => {
       queue.sending = undefined;
+      reportDrops(name, queue, onError);
     });
     return queue.sending;
   };
