@@ -41,8 +41,8 @@ server. Give the same path to `doctor --status`.
 - Its `routes` do not match. They name the path the client asks for, not the one after
   a rewrite.
 - It is `on: 'sql'` and the driver is not hooked: see above.
-- It failed twenty times in a row and was switched off. `doctor` says so, and the
-  reason was logged.
+- It failed twenty times without ever working and was switched off. `doctor` says so,
+  and the reason was logged.
 
 ## `setUser` is missing
 
