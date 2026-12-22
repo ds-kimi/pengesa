@@ -22,7 +22,10 @@ function block({ id, file, wired, verdict, reasons, attacks, onlyHere, normal, t
     );
   if (!wired) lines.push('not in use: pengesa/detectors/index.ts does not import it');
   const name = id === file ? '' : `  ${file}`;
-  return [`  ${verdict.padEnd(9)}  ${id}${name}`, ...lines.map((line) => PAD + line)].join('\n');
+  return [
+    `  ${verdict.padEnd(9)}  ${id}${name}`,
+    ...lines.map((line) => PAD + line.replaceAll('\n', ' ')),
+  ].join('\n');
 }
 
 /** The results for a terminal, the ones to work on first. */

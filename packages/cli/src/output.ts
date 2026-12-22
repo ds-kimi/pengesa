@@ -6,6 +6,14 @@ export interface Io {
   ask?(question: string): Promise<boolean>;
 }
 
+// Model output, and the names and texts of a repository, reach a terminal.
+// Escape sequences in them could rewrite the screen or the title bar, so every
+// control character but newline and tab is removed.
+export function terminalSafe(text: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: matching them is the point
+  return text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '');
+}
+
 export type Level = 'ok' | 'note' | 'warn';
 
 /** One finding of `doctor`, or one line of a summary. */
