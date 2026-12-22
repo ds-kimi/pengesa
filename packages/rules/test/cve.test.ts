@@ -42,6 +42,18 @@ describe('exposure', () => {
   });
 });
 
+describe('installed versions', () => {
+  const cves = (next: string) => knownVulnerabilities({ next }).map((v) => v.cve);
+
+  it('knows the canary lines that were fixed on their own', () => {
+    expect(cves('15.6.0-canary.57')).toContain('CVE-2025-55182');
+    expect(cves('15.6.0-canary.58')).not.toContain('CVE-2025-55182');
+    expect(cves('16.1.0-canary.11')).toContain('CVE-2025-55182');
+    expect(cves('16.1.0-canary.12')).not.toContain('CVE-2025-55182');
+    expect(cves('15.6.0-canary.60')).toContain('CVE-2026-29057');
+  });
+});
+
 describe('cve.2025-29927', () => {
   const header = (value: string): RequestLike => ({
     method: 'GET',
