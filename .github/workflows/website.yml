@@ -13,6 +13,8 @@ on:
       - packages/next/src/guard/**
       - packages/rules/src/**
       - corpus/**
+      # The figures of the home page and the list of features.
+      - scripts/features/**
       - .github/workflows/website.yml
   pull_request:
     paths: *paths

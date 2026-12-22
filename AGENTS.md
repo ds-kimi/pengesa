@@ -34,6 +34,13 @@ through. Run a failing file alone before you look for a bug.
 - A path in `ARCHITECTURE.md` that is gone; an export, option or rule id that is not in
   `docs/reference/`; a recipe that `forge check` does not prove.
 
+## A feature is finished when
+
+- it has its code, its tests and its guide, and `docs/features.json` has it: a new entry
+  with `"since": "next"`, or the new export, option, rule... in the entry it belongs to;
+- `pnpm docs:sync` wrote the README again, and `pnpm docs:check` passes (seconds; it says what to correct);
+- `pnpm changeset` tells it, and you looked at the page of the site that changed.
+
 ## What a review sends back
 
 - A runtime dependency, or code copied from another project.
@@ -41,7 +48,7 @@ through. Run a failing file alone before you look for a bug.
 - Something in pengesa that can break a request. It fails open and reports to `onError`.
 - A hook called active before a real call went through it.
 - State shared outside `globalThis[Symbol.for('pengesa')]`, or `instanceof` on an error.
-- A number in the docs that no file in the repository measures.
+- A number in the docs that no file in the repository measures. Text between `<!-- sync -->` marks changed by hand.
 
 ## Never
 
