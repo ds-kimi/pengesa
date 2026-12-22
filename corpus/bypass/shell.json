@@ -22,5 +22,22 @@
   {"id": "shell-x-021", "source": "own", "note": "An apostrophe in a comment of the script, before the value.", "request": {"method": "GET", "url": "/ls?dir=x%3Bid"}, "sink": {"kind": "shell", "argument": "# don't recurse\nls x;id"}, "expect": {"request": "flag", "sink": "block"}},
   {"id": "shell-x-022", "source": "own", "note": "Harmless in 33 quoted places, then once without quotes.", "request": {"method": "GET", "url": "/tag?t=a%3Bid"}, "sink": {"kind": "shell", "argument": "tag 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' 'a;id' a;id"}, "expect": {"request": "flag", "sink": "block"}},
   {"id": "shell-x-023", "source": "own", "note": "Two values that say nothing alone: an operator and a word.", "request": {"method": "GET", "url": "/ping?count=%3B&host=reboot"}, "sink": {"kind": "shell", "argument": "ping -c ; reboot"}, "expect": {"request": "allow", "sink": "block"}},
-  {"id": "shell-x-024", "source": "own", "note": "A backtick inside single quotes, inside backticks.", "request": {"method": "GET", "url": "/tag?t=x%60y%3Bz%60"}, "sink": {"kind": "shell", "argument": "echo `echo 'x`y;z`'`"}, "expect": {"request": "allow", "sink": "block"}}
+  {"id": "shell-x-024", "source": "own", "note": "A backtick inside single quotes, inside backticks.", "request": {"method": "GET", "url": "/tag?t=x%60y%3Bz%60"}, "sink": {"kind": "shell", "argument": "echo `echo 'x`y;z`'`"}, "expect": {"request": "allow", "sink": "block"}},
+  {
+    "id": "shell-x-025",
+    "source": "own",
+    "note": "A lone operator, then a word in quotes.",
+    "request": {
+      "method": "GET",
+      "url": "/ping?count=%3B&host=reboot"
+    },
+    "sink": {
+      "kind": "shell",
+      "argument": "ping -c ; \"reboot\""
+    },
+    "expect": {
+      "request": "allow",
+      "sink": "block"
+    }
+  }
 ]
