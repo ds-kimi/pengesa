@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { insideProject } from '../places.ts';
 
 /** One file of a skill and what copying it would do. */
 export interface Copy {
@@ -11,10 +12,10 @@ export interface Copy {
   change: 'new' | 'updated' | 'none';
 }
 
-/** What copying `files` into `folder` would do. Writes nothing. */
-export function planCopy(folder: string, files: ReadonlyMap<string, string>): Copy[] {
+/** What copying `files` into `folder` would do. Writes nothing. Throws at a link that leads out of `root`. */
+export function planCopy(root: string, folder: string, files: ReadonlyMap<string, string>): Copy[] {
   return [...files].map(([name, content]) => {
-    const path = join(folder, name);
+    const path = insideProject(root, join(folder, name));
     const skill = name.split('/')[0] as string;
     if (!existsSync(path)) return { path, skill, content, change: 'new' };
     const same = readFileSync(path, 'utf8') === content;

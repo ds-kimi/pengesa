@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
 /** What Claude Code reads, and what the other agents read. Neither reads both. */
 export const CLAUDE = '.claude/skills';
@@ -18,9 +18,10 @@ export function skillFolders(root: string): string[] {
 
 /** The nearest folder above `path` that exists, with links followed. */
 function realParent(path: string): string {
-  // `lstat`, so that a link to nothing is followed, and fails, instead of being written through.
-  const isThere = lstatSync(path, { throwIfNoEntry: false }) !== undefined;
-  return isThere ? realpathSync(path) : realParent(dirname(path));
+  if (existsSync(path)) return realpathSync(path);
+  // `lstat`: a link to nothing is there too, and would be written through. It is inside no folder.
+  if (lstatSync(path, { throwIfNoEntry: false })) return '';
+  return realParent(dirname(path));
 }
 
 /**
@@ -29,7 +30,12 @@ function realParent(path: string): string {
  */
 export function insideProject(root: string, path: string): string {
   const full = resolve(root, path);
-  const real = realpathSync(root);
-  if (`${realParent(full)}${sep}`.startsWith(`${real}${sep}`)) return full;
-  throw new Error(`${path} is a link that leads out of this project. Name the folder with --dir.`);
+  if (`${realParent(full)}${sep}`.startsWith(`${realParent(root)}${sep}`)) return full;
+  const name = relative(root, full);
+  throw new Error(`${name} is a link that leads out of this project. Name the folder with --dir.`);
+}
+
+/** What the links in `folder` must stay inside: the project, or a folder named with `--dir` outside it. */
+export function boundsOf(root: string, folder: string): string {
+  return folder.startsWith(join(root, sep)) ? root : folder;
 }

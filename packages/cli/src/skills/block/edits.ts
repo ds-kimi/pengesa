@@ -42,7 +42,7 @@ export function addEdits(root: string): Edit[] {
   if (!claude || imports || agents !== undefined) add(AGENTS, agents);
   if (claude && !imports) add(claude, text);
   if (!claude && existsSync(join(root, '.claude')))
-    edits.push({ file: 'CLAUDE.md', before: undefined, after: POINTER });
+    edits.push({ file: 'CLAUDE.md', before: read(root, 'CLAUDE.md'), after: POINTER });
   return edits.filter(({ before, after }) => before !== after);
 }
 

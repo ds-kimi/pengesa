@@ -5,7 +5,7 @@ import { addEdits, applyEdits, removeEdits } from './block/edits.ts';
 import { editsText } from './block/print.ts';
 import { applyCopy, copyText, planCopy } from './copy/copy.ts';
 import { presentIn, removeFrom } from './copy/remove.ts';
-import { CLAUDE, insideProject, SHARED } from './places.ts';
+import { boundsOf, CLAUDE, insideProject, SHARED } from './places.ts';
 import { SKILLS, shippedFiles } from './shipped.ts';
 
 const nameOf = (root: string, path: string) => relative(root, path) || '.';
@@ -23,7 +23,10 @@ export async function copySkills(
   consent: Consent,
 ): Promise<number> {
   const files = shippedFiles();
-  const plans = folders.map((folder) => ({ folder, copies: planCopy(folder, files) }));
+  const plans = folders.map((folder) => ({
+    folder,
+    copies: planCopy(boundsOf(root, folder), folder, files),
+  }));
   for (const { folder, copies } of plans) io.out(`  ${nameOf(root, folder)}/\n${copyText(copies)}`);
   const all = plans.flatMap(({ copies }) => copies);
   if (all.every(({ change }) => change === 'none')) {
@@ -71,7 +74,7 @@ export async function removeAll(
   if (edits.length) io.out(editsText(edits, false));
   const answer = await agree('Remove these?', io, consent);
   if (answer !== 'yes') return answer === 'no' ? 0 : 1;
-  const left = folders.flatMap((folder) => removeFrom(folder, files));
+  const left = folders.flatMap((folder) => removeFrom(boundsOf(root, folder), folder, files));
   applyEdits(root, edits);
   io.out('\n  Removed. pengesa/ stays: the rules and the detectors are yours.\n');
   for (const path of left) io.out(`    left, not from pengesa: ${nameOf(root, path)}\n`);
