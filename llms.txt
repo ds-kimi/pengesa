@@ -12,6 +12,8 @@ It watches the calls an attack needs (SQL and NoSQL queries, shell commands, fil
 - [Detectors](docs/guides/detectors.md) and [recipes](docs/guides/recipes.md): the ready-made ones, how to write one, and ten complete ones with their cases
 - [Skills](docs/guides/skills.md): the five skills for coding agents, what each writes and costs
 - [Command line](docs/reference/cli.md), [API](docs/reference/api.md), [rules](docs/reference/rules.md): every command, export and rule id
+- [Rules, one by one](docs/rules/): what each rule saw, attack or false alarm, what to do, how to block or allow
+- [Known vulnerabilities](docs/cve/README.md): CVE-2025-29927, CVE-2025-55182 and CVE-2026-29057, with open and fixed versions
 - [Forge results](docs/forge-results.md): what forged detectors stopped and missed on three apps
 - [Design](docs/design.md): the decisions and the reason for each
 - [Threat model](docs/threat-model.md): what is defended, against whom

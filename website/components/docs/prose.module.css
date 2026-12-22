@@ -51,8 +51,15 @@
 }
 
 /* A name in a table is looked up as a whole: it is not cut in the middle. */
-.prose td > code {
+.prose td > code,
+.prose td > a > code {
   overflow-wrap: normal;
+}
+
+@media (min-width: 48rem) {
+  .prose td:first-child > a {
+    white-space: nowrap;
+  }
 }
 
 .prose blockquote {
@@ -99,7 +106,13 @@
     font-size: 1rem;
   }
 
-  .prose td > code {
+  .prose td > code,
+  .prose td > a > code {
     font-size: 0.875rem;
+  }
+
+  /* Only the name that is looked up stays whole: a cut word is better than a hidden one. */
+  .prose td:not(:first-child) :is(code, a) {
+    overflow-wrap: anywhere;
   }
 }

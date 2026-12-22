@@ -63,6 +63,12 @@ in `packages/rules/src/<group>/`, a permanent id, `level: 'preview'`,
 tests, and attack and benign cases in the corpus. The benign cases count
 as much as the attacks: requests that look like the attack and are not.
 
+Each rule is explained in `docs/rules/`, on a page of its own or under a
+heading of its family: what it saw, attack or false alarm, what to do, and
+how to block or allow. A rule for a vulnerability also has a page in
+`docs/cve/`. The tests of the site fail when one is missing, and replay
+every example.
+
 A rule id is never renamed or reused. A rule ships as `preview` and is
 promoted to `stable` in a later release, after it has run against the
 corpus and real traffic.

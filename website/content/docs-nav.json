@@ -138,6 +138,12 @@
         "description": "Every rule id that pengesa can report, what it looks at, and its level."
       },
       {
+        "file": "docs/cve/README.md",
+        "path": "/cve",
+        "label": "Known vulnerabilities",
+        "description": "The vulnerabilities of Next.js and React that pengesa has a rule for: open versions, the fix, and what to do until then."
+      },
+      {
         "file": "docs/reference/cli.md",
         "path": "/docs/reference/cli",
         "label": "Command line",
@@ -189,6 +195,138 @@
         "path": "/docs/roadmap",
         "label": "Roadmap",
         "description": "What the first version leaves out on purpose, and why."
+      }
+    ]
+  },
+  {
+    "title": "Rules, one by one",
+    "under": "/docs/rules",
+    "pages": [
+      {
+        "file": "docs/rules/sqli.sink.md",
+        "path": "/docs/rules/sqli.sink",
+        "label": "sqli.sink",
+        "description": "A value of a request changed a SQL query: how to tell an attack from a mistake, how to fix the query, and how to block it."
+      },
+      {
+        "file": "docs/rules/nosqli.sink.md",
+        "path": "/docs/rules/nosqli.sink",
+        "label": "nosqli.sink",
+        "description": "A request added an operator such as $ne to a MongoDB filter: what it means, how to fix the route, and how to block it."
+      },
+      {
+        "file": "docs/rules/shell.sink.md",
+        "path": "/docs/rules/shell.sink",
+        "label": "shell.sink",
+        "description": "A value of a request changed a shell command: how to tell if it is an attack, what to check, and how to fix the call."
+      },
+      {
+        "file": "docs/rules/path.sink.md",
+        "path": "/docs/rules/path.sink",
+        "label": "path.sink",
+        "description": "A value of a request led out of a folder: how to tell if it is path traversal, and how to open files safely in Node."
+      },
+      {
+        "file": "docs/rules/ssrf.sink.md",
+        "path": "/docs/rules/ssrf.sink",
+        "label": "ssrf.sink",
+        "description": "A value of a request chose a connection inside your network (SSRF): what to check now, and how to fix the call."
+      },
+      {
+        "file": "docs/rules/code.sink.md",
+        "path": "/docs/rules/code.sink",
+        "label": "code.sink",
+        "description": "A value of a request became JavaScript code in Function or vm: what to check now, and how to do without it."
+      },
+      {
+        "file": "docs/rules/tenant.sink.md",
+        "path": "/docs/rules/tenant.sink",
+        "label": "tenant.sink",
+        "description": "A query ran without the account of the request: how to tell a real leak from a query that spans accounts."
+      },
+      {
+        "file": "docs/rules/outbound.deny.md",
+        "path": "/docs/rules/outbound.deny",
+        "label": "outbound.deny",
+        "description": "The app connected to a host that is not on your list: how to find the code that did it, and what to do."
+      },
+      {
+        "file": "docs/rules/input.untracked.md",
+        "path": "/docs/rules/input.untracked",
+        "label": "input.untracked",
+        "description": "A request was too large to be compared in full: when that matters, and how to read more of it."
+      },
+      {
+        "file": "docs/rules/ratelimit.md",
+        "path": "/docs/rules/ratelimit",
+        "label": "ratelimit",
+        "description": "A client went over a limit that you set: brute force, or many people behind one address, and how to tell."
+      },
+      {
+        "file": "docs/rules/csrf.origin.md",
+        "path": "/docs/rules/csrf.origin",
+        "label": "csrf.origin",
+        "description": "Another site called your app with the cookies of a visitor (CSRF): how to tell, and how to allow your own sites."
+      },
+      {
+        "file": "docs/rules/wave.scan.md",
+        "path": "/docs/rules/wave.scan",
+        "label": "wave.scan",
+        "description": "One address asked for many files that you do not have: what a scan means, what to check, and how to refuse it."
+      },
+      {
+        "file": "docs/rules/lists.md",
+        "path": "/docs/rules/lists",
+        "label": "Lists you set",
+        "description": "ip.deny, ip.restrict, user.deny and ua.deny: why a request was refused by one of your lists, and how to correct it."
+      },
+      {
+        "file": "docs/rules/request-values.md",
+        "path": "/docs/rules/request-values",
+        "label": ".request rules",
+        "description": "sqli.request, xss.request, jndi.request and the others: a value looked like an attack, and what that does and does not mean."
+      },
+      {
+        "file": "docs/rules/protocol.md",
+        "path": "/docs/rules/protocol",
+        "label": "protocol rules",
+        "description": "Internal Next.js headers, method overrides, NUL characters and oversized headers: attack, or a proxy of your own."
+      },
+      {
+        "file": "docs/rules/probes.md",
+        "path": "/docs/rules/probes",
+        "label": "probe rules",
+        "description": "Requests for .env, .git, wp-login.php and the like: what a scanner looks for, and what to do if a file was served."
+      },
+      {
+        "file": "docs/rules/known-vulnerabilities.md",
+        "path": "/docs/rules/known-vulnerabilities",
+        "label": "cve rules",
+        "description": "What the cve rules of pengesa report, why the update comes first, and what each rule does not see."
+      }
+    ]
+  },
+  {
+    "title": "Vulnerabilities",
+    "under": "/cve",
+    "pages": [
+      {
+        "file": "docs/cve/cve-2026-29057.md",
+        "path": "/cve/cve-2026-29057",
+        "label": "CVE-2026-29057",
+        "description": "Next.js rewrites let a request hide another (request smuggling). Open and fixed versions, and what to do until you update."
+      },
+      {
+        "file": "docs/cve/cve-2025-55182.md",
+        "path": "/cve/cve-2025-55182",
+        "label": "CVE-2025-55182",
+        "description": "React2Shell: anybody runs code on a server with React Server Components or Next.js. Open and fixed versions, and the fix."
+      },
+      {
+        "file": "docs/cve/cve-2025-29927.md",
+        "path": "/cve/cve-2025-29927",
+        "label": "CVE-2025-29927",
+        "description": "Next.js middleware can be skipped with a header, and the sign-in check in it. Open and fixed versions, and the fix."
       }
     ]
   }

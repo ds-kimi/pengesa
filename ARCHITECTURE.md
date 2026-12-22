@@ -105,6 +105,7 @@ app writes: `packages/node/src/runtime/status.ts`.
 | the corpus | `corpus/README.md` | `corpus/attacks/sqli.json`, `corpus/benign/sqli.json` | `tests/corpus.test.ts` |
 | what something costs | `packages/node/bench/`, `packages/core/bench/`, `scripts/budgets/` | | `pnpm bench`, `pnpm budgets` |
 | a page of the docs | `docs/guides/`, `docs/reference/` | `docs/guides/recipes.md` | `tests/docs.test.ts` |
+| the page of a rule or a vulnerability | `docs/rules/`, `docs/cve/` | `docs/rules/sqli.sink.md` | `website/test/reference/` |
 
 An AI reviewer at run time was built, measured, and left out because it held too many
 ordinary visitors: [the numbers](docs/benchmarks.md), and D11 in the design. There is

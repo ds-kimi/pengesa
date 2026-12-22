@@ -5,6 +5,8 @@ export interface Node {
   url?: string;
   alt?: string | null;
   lang?: string | null;
+  /** What follows the language of a code block. */
+  meta?: string | null;
   depth?: number;
   children?: Node[];
   position?: { start: { offset?: number }; end: { offset?: number } };
