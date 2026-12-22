@@ -17,3 +17,8 @@ examples/*/.nuxt/
 examples/*/.svelte-kit/
 examples/*/.react-router/
 examples/*/.astro/
+# the site: static export, generated types, the empty app its budget is measured on
+website/out/
+website/next-env.d.ts
+website/*.tsbuildinfo
+website/.baseline/
