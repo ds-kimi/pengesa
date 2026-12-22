@@ -31,8 +31,19 @@ function* pieces(node: Element, outer?: Piece['role']): Generator<Piece> {
   for (const child of node.children ?? []) yield* pieces(child, inner);
 }
 
+/** Neighbours of one role are one piece: the browser has fewer elements to go through. */
+function join(all: Iterable<Piece>): Piece[] {
+  const joined: Piece[] = [];
+  for (const piece of all) {
+    const last = joined.at(-1);
+    if (last && last.role === piece.role) last.text += piece.text;
+    else joined.push(piece);
+  }
+  return joined;
+}
+
 /** `text` cut into pieces. In a language that is not known, there is one. */
 export function highlight(text: string, lang?: string): Piece[] {
   if (!lang || !lowlight.registered(lang)) return [{ text }];
-  return [...pieces(lowlight.highlight(lang, text) as Element)];
+  return join(pieces(lowlight.highlight(lang, text) as Element));
 }

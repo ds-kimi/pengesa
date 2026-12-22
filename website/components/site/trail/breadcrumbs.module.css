@@ -1,6 +1,7 @@
 .trail {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   padding: 0;
   list-style: none;
   color: var(--muted);

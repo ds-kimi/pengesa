@@ -6,7 +6,11 @@ const EMPTY = new Set(
 );
 
 // What people ask, and the word of the documentation for it.
-const SAME: Record<string, string> = { slow: 'cost', speed: 'cost', performance: 'cost' };
+const SAME: Record<string, string> = {
+  slow: 'cost ms',
+  speed: 'cost ms',
+  performance: 'cost ms',
+};
 
 /** Enough to match "blocked" with "block" and "queries" with "query". Not a real stemmer. */
 export function stem(word: string): string {

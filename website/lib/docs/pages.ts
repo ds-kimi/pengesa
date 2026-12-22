@@ -1,4 +1,5 @@
 import groups from '../../content/docs-nav.json' with { type: 'json' };
+import { fileOnGitHub } from '../site.ts';
 
 export interface DocPage {
   /** From the root of the repository. */
@@ -23,6 +24,11 @@ export const docPages: DocPage[] = docGroups.flatMap((group) => group.pages);
 
 export function pageAt(path: string): DocPage | undefined {
   return docPages.find((page) => page.path === path);
+}
+
+/** Where a document of the repository is read: here when it is published, else on GitHub. */
+export function whereIs(file: string): string {
+  return docPages.find((page) => page.file === file && !page.section)?.path ?? fileOnGitHub(file);
 }
 
 /** The documentation pages above this one, from the top. */

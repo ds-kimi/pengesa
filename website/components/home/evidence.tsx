@@ -1,5 +1,5 @@
 import { limits, measures } from '../../content/home.ts';
-import { fileOnGitHub } from '../../lib/site.ts';
+import { whereIs } from '../../lib/docs/pages.ts';
 import styles from './home.module.css';
 
 export function Measured() {
@@ -11,7 +11,7 @@ export function Measured() {
           <div key={question}>
             <dt>{question}</dt>
             <dd>
-              {answer} <a href={fileOnGitHub(source)}>{source}</a>
+              {answer} <a href={whereIs(source)}>{source}</a>
             </dd>
           </div>
         ))}
@@ -27,8 +27,8 @@ export function Limits() {
         <h2>What it does not do</h2>
         <p>
           A security tool that hides its gaps makes you less safe.{' '}
-          <a href={fileOnGitHub('docs/limits.md')}>Every known limit</a> is written down, one case
-          at a time.
+          <a href={whereIs('docs/limits.md')}>Every known limit</a> is written down, one case at a
+          time.
         </p>
       </div>
       <ul>

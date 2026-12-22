@@ -73,7 +73,7 @@
 
 @media (max-width: 44rem) {
   .header {
-    gap: var(--space-3);
+    gap: var(--space-2);
   }
 
   .home svg {
@@ -115,5 +115,17 @@
 
   .header > a:not(.home) {
     padding-inline: var(--space-3);
+  }
+}
+
+/* No room for the name: the mark is enough. */
+@media (max-width: 24rem) {
+  .home {
+    width: 2rem;
+    overflow: hidden;
+  }
+
+  .home svg {
+    height: 2rem;
   }
 }

@@ -6,6 +6,10 @@
   max-width: var(--measure);
 }
 
+.prose > figure {
+  max-width: 50rem;
+}
+
 .prose > * + h2 {
   margin-top: var(--space-16);
 }
@@ -64,7 +68,7 @@
 }
 
 :is(h2, h3):hover > .anchor,
-.anchor:focus-visible {
+:is(h2, h3) > .anchor:focus-visible {
   opacity: 1;
 }
 
@@ -85,4 +89,17 @@
 .described summary {
   padding-block: var(--space-2);
   cursor: pointer;
+}
+
+/* On a phone, a table of ids and sentences has to show the sentences. */
+@media (max-width: 44rem) {
+  .prose :is(th, td) {
+    min-width: 4.5rem;
+    padding-right: var(--space-3);
+    font-size: 1rem;
+  }
+
+  .prose td > code {
+    font-size: 0.875rem;
+  }
 }

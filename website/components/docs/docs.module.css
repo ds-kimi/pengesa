@@ -152,7 +152,8 @@
     top: 0;
     inset-inline: auto;
     display: block;
-    max-height: 100dvh;
+    /* Less than the window: at the top of the page, the header takes its part. */
+    max-height: calc(100dvh - 8rem);
     padding: var(--space-2) var(--space-2) var(--space-8) 0;
     border: 0;
     background: none;
@@ -187,7 +188,8 @@
     top: 0;
     inset-inline: auto;
     display: block;
-    max-height: 100dvh;
+    /* Less than the window: at the top of the page, the header takes its part. */
+    max-height: calc(100dvh - 8rem);
     padding: var(--space-2) 0 var(--space-8);
     border: 0;
     background: none;

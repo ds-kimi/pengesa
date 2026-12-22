@@ -1,5 +1,5 @@
 import { detector, proof } from '../../content/home.ts';
-import { fileOnGitHub } from '../../lib/site.ts';
+import { whereIs } from '../../lib/docs/pages.ts';
 import { CodeBlock } from '../ui/code/code-block.tsx';
 import styles from './home.module.css';
 
@@ -19,8 +19,8 @@ export function Forge() {
         </p>
         <p>
           The fix is still in your code: add the owner to the query. The rule then watches that it
-          stays there. <a href={fileOnGitHub('docs/guides/forge.md')}>Follow it once</a>, in about
-          ten minutes.
+          stays there. <a href={whereIs('docs/guides/forge.md')}>Follow it once</a>, in about ten
+          minutes.
         </p>
       </div>
       <div className={styles.codes}>

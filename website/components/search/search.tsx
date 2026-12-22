@@ -41,7 +41,11 @@ export function Search() {
         onPointerEnter={load}
         onClick={() => setOpen(true)}
       >
-        Search
+        <svg className={styles.lens} viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M6 2h6v2h2v2h2v6h-2v2h-2v2H6v-2H4v-2H2V6h2V4h2zM14 14h2v2h2v3h-2v-2h-2z" />
+          <path className={styles.hole} d="M7 5h4v2h2v4h-2v2H7v-2H5V7h2z" />
+        </svg>
+        <span>Search</span>
       </button>
       {open ? (
         <Suspense>

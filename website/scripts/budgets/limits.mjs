@@ -2,7 +2,7 @@
 // discussed and its reason written down; it is not raised to get to green.
 export const RUNS = 3;
 
-export const PAGES = ['/', '/playground'];
+export const PAGES = ['/', '/playground', '/docs/guides/forge'];
 
 export const SCORES = { performance: 98, accessibility: 100, 'best-practices': 100, seo: 100 };
 

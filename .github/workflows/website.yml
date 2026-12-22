@@ -6,6 +6,7 @@ on:
     paths: &paths
       - website/**
       - docs/**
+      - README.md
       - brand/**
       - packages/core/src/detect/**
       - .github/workflows/website.yml

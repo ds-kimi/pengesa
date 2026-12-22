@@ -8,6 +8,12 @@ export function Panel(props: { name: string; className: string | undefined; chil
   const id = useId();
   const panel = useRef<HTMLElement>(null);
 
+  // The list has its own scroll: without this, a page of its end is not seen in it.
+  useEffect(() => {
+    const here = panel.current?.querySelector<HTMLElement>('[aria-current]');
+    if (here) panel.current?.scrollTo({ top: here.offsetTop - innerHeight / 2 });
+  }, []);
+
   // A link to a place of the same page would leave the popover open, over what was asked for.
   useEffect(() => {
     const close = () => {
