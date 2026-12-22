@@ -143,16 +143,6 @@
         "default": "./dist/ai.cjs"
       }
     },
-    "./judge": {
-      "import": {
-        "types": "./dist/judge.d.ts",
-        "default": "./dist/judge.js"
-      },
-      "require": {
-        "types": "./dist/judge.d.cts",
-        "default": "./dist/judge.cjs"
-      }
-    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -204,7 +194,6 @@
     "@pengesa/hono": "workspace:*",
     "@pengesa/koa": "workspace:*",
     "@pengesa/ai": "workspace:*",
-    "@pengesa/judge": "workspace:*",
     "@pengesa/cli": "workspace:*",
     "tsdown": "0.23.11"
   }

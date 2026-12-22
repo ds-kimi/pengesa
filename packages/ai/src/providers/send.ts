@@ -18,18 +18,13 @@ export function describeRequest(request: HttpRequest): string {
 }
 
 /** Sends the prompt and returns the model's text. Errors name the provider and status. */
-export async function send(
-  provider: Provider,
-  prompt: Prompt,
-  fetch: AiFetch,
-  timeoutMs: number = TIMEOUT_MS,
-): Promise<string> {
+export async function send(provider: Provider, prompt: Prompt, fetch: AiFetch): Promise<string> {
   const request = provider.build(prompt);
   const res = await fetch(request.url, {
     method: 'POST',
     headers: request.headers,
     body: JSON.stringify(request.body),
-    ...({ signal: AbortSignal.timeout(timeoutMs) } as object),
+    ...({ signal: AbortSignal.timeout(TIMEOUT_MS) } as object),
   });
   if (!res.ok) {
     const detail = (await res.text().catch(() => '')).slice(0, 300);

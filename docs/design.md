@@ -141,6 +141,8 @@ Entry `pengesa/ai`, used only through the CLI: `pengesa ai explain <event>`, `ai
 - Attack payloads are untrusted input to the model. They are passed as data, and the model's output is only ever shown or written as a proposed diff.
 - Model IDs come from the provider docs at build time.
 
+Amended 2026-12-22: a model near the running application was tried, and does not ship. An optional reviewer read what the rules had reported and let through, one client at a time and in the background, and could have a client refused for ten minutes. The bar was set before it was written: at most 1% of ordinary visits held. On sessions kept aside it held 32 of 36 attackers, and 5 of 100 ordinary visitors. The numbers and the way to repeat them are in [`benchmarks.md`](benchmarks.md#would-a-language-model-catch-what-the-rules-only-report). The rule above stands: no model call can allow or block traffic.
+
 ## D12. One published package, many internal ones
 
 Users install **one package**, `pengesa`, and import from subpaths: `pengesa/next`, `pengesa/express`, `pengesa/fastify`, `pengesa/hono`, `pengesa/fetch`, `pengesa/node`, `pengesa/ai`. The same package carries the CLI (`npx pengesa init`).

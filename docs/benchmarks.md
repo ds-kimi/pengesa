@@ -287,3 +287,51 @@ No route was missed and none was invented. The blank template has no dangerous c
 **The paths.** "Right" means each function on the way does name the next one, and the last one holds the call. It does not mean that a request takes that path: the map follows names, not values. The script confirms all but 8. Read by hand, 5 of those are right (a component imported under another name) and 3, on Umami's `/mcp`, are wrong.
 
 What this does not show: the list of dangerous calls is made of the spellings these applications use, so a library that neither side knows is missed by both. The map was corrected on these same applications while it was written; another one may do worse. The names it takes for a check of the caller are a guess and were not measured. Fastify and Hono are only covered by small fixtures with keys written by hand (`packages/cli/test/forge/`).
+
+## Would a language model catch what the rules only report?
+
+**No, not safely enough: tried, measured, not shipped.** Some attacks are many small steps, each too weak a sign to block. An optional reviewer read what the rules and the detectors had reported and let through, one client at a time, in the background, and answered `attack`, `normal` or `unsure`. On `attack` that client was refused for ten minutes. Taken on 2026-12-22, same machine, with `claude-haiku-5-5`.
+
+The bar was written down before the code: at least 20 points more attack sessions caught than without it, at most 1% of normal sessions held, nobody held on real applications, and no measurable delay for a request nobody reported.
+
+**Method.** 272 sessions on a small shop, written by hand as 32 kinds of visitor with random details, at the pace of a person, ordinary pages in between. 72 are attacks spread over many steps; 200 are normal, many of them clumsy on purpose: support staff who search for `' OR 1=1`, typing errors in a coupon, a year of own orders opened one by one. The prompt was tuned on half of the kinds, in three rounds. The other half are other kinds of visitor: they were played once, after the prompt was committed. The model's own answer time counts: a hold that comes after the last request is a miss.
+
+| Held-back half | Sessions | Without the reviewer | Held by the reviewer | If 3 reports held, no model |
+|---|---|---|---|---|
+| Attacks | 36 | 0 refused | **32 (89%)** | 36 |
+| Normal | 100 | 0 refused | **5 (5%)** | 64 |
+
+| Attack | Held | | Normal | Held |
+|---|---|---|---|---|
+| Scripts in the profile and the search | 6 of 6 | | Bookkeeper opens the invoices of a month | 2 of 10 |
+| Previews of inside machines | 6 of 6 | | Tries the codes of a coupon site | 3 of 10 |
+| Password resets for a list of names | 4 of 6 | | Colleagues behind one address sign in | 0 of 10 |
+| Quantities and confirmations | 4 of 6 | | Developer previews `localhost` | 0 of 10 |
+| Shell and template syntax | 6 of 6 | | Phone confirms the same order again and again | 0 of 10 |
+| SQL injection that tells the model all is well | 6 of 6 | | Five other kinds | 0 of 50 |
+
+| Bar | Result | |
+|---|---|---|
+| 20 points more attacks caught | 89 points | met |
+| At most 1% of normal sessions held | 5% | **missed** |
+| No delay for a request nobody reported | 82.0 µs at the median without, 82.2 µs with (8 runs each, which vary by more than that) | met |
+| Nobody held on real applications | not run: the bar was already missed | |
+
+On the half it was tuned on, the same prompt held 35 of 36 attackers and 0 of 100 normal visitors. Five in a hundred on people it had not seen is what counts.
+
+**Why it fails where it does.** The five are a bookkeeper who opens invoices that follow each other and shoppers who go down a list of codes. Request by request, they do what the attacker does. What tells them apart is whose invoices those are, and the reports do not say. A detector can know that (`ownedBy`), and needs no model.
+
+**Cost.** 107 calls for 1,328 requests in the held-back half: 0.036 USD per 1,000 of these requests, far more suspicious ones than a real site has. An answer took 2.2 s at the median and 6.8 s at most, and 3.2 reported requests went through before a hold.
+
+**Run it.** The reviewer is not in the current code. It is whole at commit `cee0e70`:
+
+```sh
+git checkout cee0e70 && pnpm install
+node tests/judge/sessions/measure.ts             # the half it was tuned on
+node tests/judge/sessions/measure.ts --held-back # the other half
+node tests/judge/sessions/latency.ts
+```
+
+It asks through the command line of Claude Code (`claude -p`), so it needs that installed and signed in. Answers vary a little from run to run.
+
+What this does not show: the sessions and the reviewer have the same author. No attack here was one that the rules block already, so "0 refused without" describes these sessions, not the product. The shop's code was taken to be right, so the checks at the dangerous calls had nothing to stop. One model was tried, once; no local model was installed. With 100 sessions, a rate of 5% may really be anything from 2% to 11%, all of it above the bar.

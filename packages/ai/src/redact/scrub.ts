@@ -10,8 +10,8 @@ const QUERY_SECRET =
 const OPAQUE = /\b[A-Za-z0-9_-]{40,}\b/g;
 
 /** `text` with secrets, emails and token-like strings replaced. */
-export function scrub(text: string): string {
-  return maskEmails(maskSecrets(text))
+export function scrub(text: string, nameOf?: (email: string) => string): string {
+  return maskEmails(maskSecrets(text), nameOf)
     .replace(QUERY_SECRET, `$1${MASK}`)
     .replace(OPAQUE, '[token]');
 }

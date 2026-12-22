@@ -2,7 +2,6 @@ import type { Writable } from 'node:stream';
 import { hasBody, tapBody } from '../../context/capture/body.ts';
 import { type RequestContext, runWithContext } from '../../context/context.ts';
 import { awaitBody, detectRequest, isRefused } from '../../detectors/request.ts';
-import { verdictFor } from '../../review/wait.ts';
 import type { Runtime } from '../../runtime/runtime.ts';
 import { watchFailures } from '../../user/failures.ts';
 import type { BlockCause } from '../respond.ts';
@@ -18,16 +17,8 @@ export function emitUnlessRefused(
   respond: Respond,
   onBlocked?: () => void,
 ): boolean {
-  if (isRefused(runtime, context, respond)) {
-    onBlocked?.();
-    return true;
-  }
-  const verdict = verdictFor(runtime, context);
-  if (!verdict) return runWithContext(context, emit);
-  void verdict.then((held) => {
-    if (held && respond(held)) onBlocked?.();
-    else runWithContext(context, emit);
-  });
+  if (!isRefused(runtime, context, respond)) return runWithContext(context, emit);
+  onBlocked?.();
   return true;
 }
 
@@ -49,7 +40,6 @@ export function inspectThenEmit(
     emitUnlessRefused(runtime, context, emit, respond, onBlocked);
   };
   runtime.engine.inspect(context.head, ['request']).then((decision) => {
-    if (decision.action === 'flag') context.reported = true;
     if (decision.action !== 'block' || !respond(decision.blockedBy)) return proceed();
     onBlocked?.();
   }, proceed);

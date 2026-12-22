@@ -5,8 +5,7 @@
   "description": "Optional offline AI tooling, used through the CLI only.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./internal": "./src/internal.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."

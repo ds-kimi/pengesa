@@ -25,34 +25,38 @@ export interface AiEvent {
   error?: string;
 }
 
-// Client addresses are personal data, and what a model needs from them is
-// only "same client or not"; a pseudonym keeps that and nothing else.
-function pseudonym(names: Map<string, string>, ip: string | undefined): string {
-  const key = ip ?? 'unknown';
-  let name = names.get(key);
-  if (!name) {
-    name = `client-${names.size + 1}`;
-    names.set(key, name);
-  }
-  return name;
+// Addresses, of a client or of a mailbox, are personal data. What a model
+// needs from them is only "the same one or not": a pseudonym keeps that and
+// nothing else.
+function pseudonyms(kind: string): (address: string) => string {
+  const names = new Map<string, string>();
+  return (address) => {
+    const name = names.get(address) ?? `${kind}-${names.size + 1}`;
+    names.set(address, name);
+    return name;
+  };
 }
 
-function finding(f: SecurityEvent['findings'][number]): AiEvent['findings'][number] {
+type Scrub = (text: string) => string;
+
+function finding(f: SecurityEvent['findings'][number], clean: Scrub): AiEvent['findings'][number] {
   const out: AiEvent['findings'][number] = {
     ruleId: f.ruleId,
     level: f.level,
     wouldBlock: f.wouldBlock,
-    reason: scrub(f.reason),
+    reason: clean(f.reason),
   };
   if (f.source) out.source = f.source;
-  if (f.key) out.key = scrub(f.key);
-  if (f.value) out.value = scrub(f.value);
+  if (f.key) out.key = clean(f.key);
+  if (f.value) out.value = clean(f.value);
   return out;
 }
 
 /** The events as they leave the machine. Numbered from 1 in the order given. */
 export function redactForAi(events: readonly SecurityEvent[]): AiEvent[] {
-  const names = new Map<string, string>();
+  const clientOf = pseudonyms('client');
+  const emailOf = pseudonyms('email');
+  const clean: Scrub = (text) => scrub(text, (email) => `[${emailOf(email.toLowerCase())}]`);
   return events.map((event, i) => {
     const out: AiEvent = {
       n: i + 1,
@@ -60,12 +64,12 @@ export function redactForAi(events: readonly SecurityEvent[]): AiEvent[] {
       type: event.type,
       mode: event.mode,
       method: event.request.method,
-      path: scrub(event.request.path),
-      client: pseudonym(names, event.request.ip),
-      findings: event.findings.map(finding),
+      path: clean(event.request.path),
+      client: clientOf(event.request.ip ?? 'unknown'),
+      findings: event.findings.map((f) => finding(f, clean)),
     };
-    if (event.request.userAgent) out.userAgent = scrub(event.request.userAgent);
-    if (event.error) out.error = scrub(event.error);
+    if (event.request.userAgent) out.userAgent = clean(event.request.userAgent);
+    if (event.error) out.error = clean(event.error);
     return out;
   });
 }
