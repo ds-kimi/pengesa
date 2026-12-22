@@ -210,7 +210,7 @@ Target: pengesa as a user runs it, not its parts. A real `node:http` server with
 | 15 | Shell | `spawn('env', ['sh', '-c', line])` | A shell is looked for among the arguments too. |
 | 16 | Shell | `spawn('convert', value.split(' '))` with an option in the value | The words of a value are matched as a run of arguments. |
 | 17 | Files | `fs.openAsBlob`, `chmod` on a climbing path, a path given as bytes | Hooked; a `Buffer` or typed array is read as its text. |
-| 18 | SQL | `node:sqlite` used without `guard()` | Hooked automatically on Node 26 and later, where loading it prints no warning. |
+| 18 | SQL | `node:sqlite` used without `guard()` | Hooked automatically on Node 26 and later, where loading it prints no warning. Now on every version: see the end of this page. |
 | 19 | Outbound | a tab inside the host, a control character before the scheme: URL parsing drops both | The host is read after the same clean-up. |
 | 20 | Outbound | the application resolves the name with `dns.lookup` and dials the address | What a name from the request resolved to counts as chosen by the request. |
 | 21 | Rate limit | `/LOGIN` on a router that ignores case | Path patterns ignore case. |
@@ -504,3 +504,10 @@ And of the adapters:
 | the same file | `Content-Type: Application/JSON`: the schema of `guardRoute` read the query | Fixed |
 | `packages/next/test/proxy.test.ts`, `packages/fetch/test/guard.test.ts` | a body the client breaks off: the request was not inspected | Fixed: only its body is unknown |
 | `packages/express/test/no-dispatch.test.ts` | without dispatch, a middleware mounted under `/shop` saw `/staff/x` for `/shop/staff/x` | Fixed |
+
+And of the first ten minutes ([`first-attacks.md`](first-attacks.md)):
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/sinks.test.ts`, on Node 22 and 24 | `?id=1 OR 1=1` through `node:sqlite`, which was hooked on Node 26 only; the start-up line and `doctor` did not name it | Fixed: hooked on every version |
+| `packages/express/test/preload.test.ts` | `/.env` and every other probe, with the file `init` writes and the adapter mounted as well: not reported | Fixed: the adapter adds its request rules |

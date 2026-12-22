@@ -45,7 +45,9 @@ They do nothing until they are [configured](../guides/configuration.md#the-confi
 
 They look at what the client sent, before the app runs. A `.request` rule says what a
 value looks like, not that it did anything: leave these in monitor. They are not loaded
-by [`install` alone](../guides/express.md#or-with-a-preload-file).
+by [`install` alone](../guides/express.md#or-with-a-preload-file). On a Node server they
+read the address and the headers; values in a body are read on Edge and in front of a
+Fetch server only ([limits](../limits.md#rules-for-known-vulnerabilities-protocol-abuse-and-probes)).
 
 | Id | Level | What it sees |
 |---|---|---|
@@ -59,7 +61,7 @@ by [`install` alone](../guides/express.md#or-with-a-preload-file).
 | `ssti.request` | preview | a template expression |
 | `jndi.request` | preview | a JNDI lookup (Log4Shell probe) |
 | `proto.pollution` | preview | a field name that reaches `Object.prototype` |
-| `cve.2025-55182` | preview | a React Server Function reply built to run code. Next.js only |
+| `cve.2025-55182` | preview | a React Server Function reply built to run code. Next.js only, in `withPengesa` on Edge: it reads the body. Upgrade |
 | `cve.2025-29927` | preview | a request that tells Next.js to skip its middleware. Next.js only |
 | `cve.2026-29057` | preview | a chunked `DELETE` or `OPTIONS`, the shape of rewrite smuggling. Next.js only |
 | `protocol.internal-header` | preview | a header internal to Next.js, from the network. Next.js only |
