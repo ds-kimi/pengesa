@@ -32,6 +32,14 @@ export function nameTables(tree: Node): void {
   }
 }
 
+/** A video has a text to open below it, and neither may be inside a paragraph. */
+export function liftImages(tree: Node): void {
+  tree.children = (tree.children ?? []).map((node) => {
+    const [only, ...others] = node.type === 'paragraph' ? (node.children ?? []) : [];
+    return only?.type === 'image' && others.length === 0 ? only : node;
+  });
+}
+
 /** Changes the tree of a document into the tree of its page, without the title. */
 export function prepare(tree: Node, page: DocPage): Prepared {
   const [title, ...headings] = nameHeadings(tree);
@@ -39,6 +47,7 @@ export function prepare(tree: Node, page: DocPage): Prepared {
   pointLinks(tree, page);
   nameCodeBlocks(tree);
   nameTables(tree);
+  liftImages(tree);
   tree.children = (tree.children ?? []).filter(
     (node) => node.type !== 'heading' || node.depth !== 1,
   );

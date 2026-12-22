@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "node --import ./scripts/sources.mjs scripts/post/post.ts check --local && next build && node scripts/seo/changes.mjs",
+    "build": "node --import ./scripts/sources.mjs scripts/post/post.ts check --local && next build && node scripts/seo/changes.mjs && node scripts/headers/headers.mjs",
     "start": "node scripts/serve.mjs",
     "typecheck": "next typegen && tsc",
     "lint": "pnpm --dir .. lint",

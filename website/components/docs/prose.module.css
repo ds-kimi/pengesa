@@ -6,7 +6,8 @@
   max-width: var(--measure);
 }
 
-.prose > figure {
+/* A wide table keeps the whole column. */
+.prose > figure:not(:has(> table)) {
   max-width: 50rem;
 }
 

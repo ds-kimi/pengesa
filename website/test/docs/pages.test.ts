@@ -3,6 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { neighboursOf, parentsOf } from '../../lib/docs/around.ts';
+import { mediaShown } from '../../lib/docs/links/media.ts';
 import { pageMarkdown } from '../../lib/docs/markdown.ts';
 import { docPages, pageAt } from '../../lib/docs/pages.ts';
 import { prepare } from '../../lib/docs/prepare.ts';
@@ -66,4 +67,17 @@ test('a page knows its parents and its neighbours', () => {
   const last = pageAt('/docs/rules/known-vulnerabilities');
   assert.ok(last);
   assert.equal(neighboursOf(last).next, undefined, 'the rules are read on their own');
+});
+
+test('a recording has a picture to show before it plays, and stands in no paragraph', () => {
+  for (const name of mediaShown) {
+    const poster = join(import.meta.dirname, '../../public/posters', name.replace('.mp4', '.webp'));
+    assert.ok(existsSync(poster), poster);
+  }
+  for (const page of docPages) {
+    const tree = parseMarkdown(readSource(page));
+    prepare(tree, page);
+    const inside = [...walk(tree)].filter(({ type }) => type === 'paragraph');
+    assert.ok(!inside.some(({ children }) => children?.some(({ type }) => type === 'image')));
+  }
 });

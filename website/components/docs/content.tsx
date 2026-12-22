@@ -5,10 +5,11 @@ import type { DocPage } from '../../lib/docs/pages.ts';
 import { type Prepared, prepare } from '../../lib/docs/prepare.ts';
 import { readSource } from '../../lib/docs/source.ts';
 import type { Node } from '../../lib/markdown/tree.ts';
+import { HeadCell } from '../ui/table/table.tsx';
 import { DocTable, H2, H3, Pre } from './parts.tsx';
 import { Picture } from './picture.tsx';
 
-const components = { pre: Pre, table: DocTable, h2: H2, h3: H3, img: Picture };
+const components = { pre: Pre, table: DocTable, th: HeadCell, h2: H2, h3: H3, img: Picture };
 
 /** Reads the document of a page, and gives its title, its headings and its body. */
 export async function renderDoc(page: DocPage) {

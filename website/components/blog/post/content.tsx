@@ -11,6 +11,7 @@ import { nameCodeBlocks } from '../../../lib/markdown/code.ts';
 import { type Heading, nameHeadings } from '../../../lib/markdown/headings.ts';
 import type { Node } from '../../../lib/markdown/tree.ts';
 import { DocTable, H2, H3, Pre } from '../../docs/parts.tsx';
+import { HeadCell } from '../../ui/table/table.tsx';
 import { blocksOf } from '../blocks/all.tsx';
 import styles from '../blog.module.css';
 import { Scene } from './scene.tsx';
@@ -47,6 +48,6 @@ export async function renderPost({ slug, body }: Post) {
     remarkPlugins: [remarkGfm, plugin],
   });
   const own = ownComponents(slug, imported);
-  const markdown = { pre: Pre, table: DocTable, h2: H2, h3: H3, img: Picture };
+  const markdown = { pre: Pre, table: DocTable, th: HeadCell, h2: H2, h3: H3, img: Picture };
   return { headings, body: <Body components={{ ...markdown, ...blocksOf(slug), ...own }} /> };
 }

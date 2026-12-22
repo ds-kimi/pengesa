@@ -1,10 +1,11 @@
-// Serves the built site the way the real host does: clean addresses, gzip, 404 page.
+// Serves the built site the way the real host does: clean addresses, gzip, 404 page, headers.
 // `next start` refuses a static export, and the budgets need compressed answers.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { readHeaders } from './headers/read.mjs';
 
 const OUT = join(import.meta.dirname, '..', 'out');
 const TYPES = {
@@ -17,6 +18,8 @@ const TYPES = {
   '.xml': 'application/xml; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
 };
@@ -42,12 +45,15 @@ async function find(out, pathname, accept) {
   return { status: 404, file: '404.html', body };
 }
 
-async function answer(out, request, response) {
+async function answer({ out, headers }, request, response) {
   const { pathname } = new URL(request.url, 'http://localhost');
   const { status, file, body } = await find(out, pathname, request.headers.accept);
   const type = TYPES[extname(file)] ?? 'application/octet-stream';
   const zip = COMPRESSED.test(type) && /\bgzip\b/.test(request.headers['accept-encoding'] ?? '');
+  const policy = headers.policies[file.replace(/^\//, '')];
   response.writeHead(status, {
+    ...headers.always,
+    ...(policy && { 'content-security-policy': policy }),
     'content-type': type,
     'cache-control': pathname.startsWith('/_next/static/')
       ? 'public, max-age=31536000, immutable'
@@ -59,9 +65,10 @@ async function answer(out, request, response) {
 }
 
 /** Starts on `port` (0 for a free one) and resolves once it listens. */
-export function serve({ out = OUT, port = 0 } = {}) {
+export async function serve({ out = OUT, port = 0 } = {}) {
+  const headers = await readHeaders(out);
   const server = createServer((request, response) => {
-    answer(out, request, response).catch(() => response.writeHead(400).end());
+    answer({ out, headers }, request, response).catch(() => response.writeHead(400).end());
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
