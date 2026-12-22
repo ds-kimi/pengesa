@@ -2,6 +2,11 @@ import type { CSSProperties } from 'react';
 import { type Part, placeParts } from './parts.ts';
 import styles from './query.module.css';
 
+/** Text the application wrote and the database no longer reads. */
+function Lost({ text }: { text: string }) {
+  return <span className={styles.lost}>{text}</span>;
+}
+
 function Piece({ part, level }: { part: Part; level: number }) {
   const place = { '--level': level } as CSSProperties;
   return (
@@ -22,9 +27,11 @@ export function Query({ lines }: { lines: Part[][] }) {
           key={line.start}
           style={{ '--labels': line.labels } as CSSProperties}
         >
-          {line.parts.map(({ start, level, part }) =>
-            part.as ? <Piece key={start} part={part} level={level} /> : part.text,
-          )}
+          {line.parts.map(({ start, level, part }) => {
+            if (!part.as) return part.text;
+            if (part.as === 'lost') return <Lost key={start} text={part.text} />;
+            return <Piece key={start} part={part} level={level} />;
+          })}
         </span>
       ))}
     </p>

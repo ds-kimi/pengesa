@@ -1,0 +1,108 @@
+.value {
+  padding: 0 var(--margin) var(--space-6);
+}
+
+/* Room for a query of four lines, so that the page seldom moves while one types. */
+.chart {
+  min-height: 27ch;
+  min-width: 0;
+}
+
+.below {
+  display: grid;
+  gap: var(--space-8) var(--space-12);
+  padding: var(--space-8) var(--margin);
+}
+
+.verdict {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 11rem;
+  padding: var(--space-8) var(--margin) 0;
+}
+
+.verdict > p,
+.said {
+  max-width: var(--measure);
+}
+
+.said {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.passes,
+.reported {
+  color: var(--thread);
+  font-size: var(--text-xl);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.reported {
+  color: var(--breach-text);
+}
+
+.reason {
+  color: var(--muted);
+}
+
+.groups {
+  display: contents;
+}
+
+.examples {
+  display: flex;
+  align-content: start;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.examples legend {
+  padding: 0 0 var(--space-2);
+  font-weight: 650;
+}
+
+.examples button[aria-pressed="true"] {
+  --fill: var(--thread);
+  color: var(--on-thread);
+}
+
+.settings {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 60rem) {
+  .below {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .settings {
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr 1fr;
+    max-width: 58rem;
+  }
+}
+
+/* The answer beside the query: both are on the first screen of a desk. */
+@media (min-width: 75rem) {
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) calc(21rem + var(--margin));
+    border-block: 1px solid var(--rule);
+  }
+
+  .chart {
+    font-size: 2.125rem;
+  }
+
+  .verdict {
+    padding: var(--space-8) var(--margin) var(--space-8) var(--space-8);
+  }
+}
