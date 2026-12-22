@@ -11,6 +11,7 @@ import {
   escapedTail,
   formatIp,
   looksLikeJndiLookup,
+  looksLikeSsrf,
   looksLikeTemplateInjection,
   targetOf,
   tokenizeHtml,
@@ -141,6 +142,12 @@ describe('SSRF targets', () => {
     expect(targetOf('not a url')).toBeUndefined();
   });
 
+  it('reads a value padded with a million blanks at once', () => {
+    const started = performance.now();
+    expect(looksLikeSsrf(`a${' '.repeat(1_000_000)}b`)).toBeUndefined();
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it('needs the request to name the host', () => {
     const local = { host: '127.0.0.1' };
     expect(detectSsrf(local, candidates('http://2130706433/x'))).toBeDefined();
@@ -206,9 +213,18 @@ describe('reflected XSS', () => {
     expect(detectReflectedXss('<i onclick="f(\'a b\')">', candidates('a b'))).toBeDefined();
   });
 
+  it('ends a comment where the browser does', () => {
+    const img = '<img src=x onerror=alert(1)>';
+    for (const value of [`<!-->${img}`, `<!--->${img}`, `<!--x--!>${img}`, '<!-- x'])
+      expect(detectReflectedXss(`<p>${value}</p>`, candidates(value)), value).toBeDefined();
+    expect(detectReflectedXss('<!-- a - b -->', candidates('a - b'))).toBeUndefined();
+  });
+
   it('finds a script URL only at the start of a URL attribute', () => {
     const js = 'javascript:alert(1)';
     expect(detectReflectedXss(`<a href="${js}">`, candidates(js))).toBeDefined();
+    const zeros = '&#000000000106;avascript:alert(1)';
+    expect(detectReflectedXss(`<a href="${zeros}">`, candidates(zeros))).toBeDefined();
     expect(detectReflectedXss(`<a href="/go?to=${js}">`, candidates(js))).toBeUndefined();
     expect(detectReflectedXss(`<a title="${js}">`, candidates(js))).toBeUndefined();
   });

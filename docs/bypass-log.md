@@ -392,7 +392,7 @@ The same review of the shell, path, outbound and code checks:
 |---|---|---|
 | `ssrf-x-023`, `ssrf-x-024` | `http:127.0.0.1` and `http:///127.0.0.1`: `fetch` takes any number of slashes, the check wanted two | Fixed |
 | `ssrf-x-025`, `ssrf-x-026` | a soft hyphen or a zero-width space in the host, which URL parsing drops; an internal name in another script, dialled as `xn--` | Fixed |
-| `packages/core/test/detect-parsers.test.ts` | a port with leading zeros, `:0008080`, read as the port of the scheme | Fixed |
+| `tests/parsers.test.ts` | a port with leading zeros, `:0008080`, read as the port of the scheme | Fixed |
 | `ssrf-x-027` | the Azure platform address, and four reserved ranges, taken for public | Fixed |
 | `path-x-025` | `join(base, value + '.json')`: the climb was looked for without the extension | Fixed |
 | `path-x-026`, `path-x-027` | `/etc//passwd`, `/etc/./passwd`, `/x/../etc/passwd` given to `path.resolve` | Fixed |
@@ -405,3 +405,13 @@ The same review of the shell, path, outbound and code checks:
 | `packages/core/test/bypass/transformed.test.ts` | a payload with 9,000 spaces after it, which the application trims; every check | Fixed |
 
 The shell check also refused values that had been quoted correctly: `$5` written as `\$5`, `'tis` written as `''\''tis'`.
+
+And of the request rules and the HTML check:
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/core/test/detect-web.test.ts` | not a bypass but a way to stop the server: a field with 100,000 blanks between two letters kept `ssrf.request` busy for 11 seconds, in monitor mode too | Fixed, and `tests/redos.test.ts` now tries every expression with text before the run |
+| the same test, on a megabyte | half a second each in `xss.request` (`<svg` and blanks) and `code.request` (`${` repeated) | Fixed |
+| `xss-x-021`, `xss-x-022` | `<!-->` and `--!>`, which end a comment for a browser | Fixed |
+| `packages/core/test/detect-web.test.ts` | `&#000000000106;`, a character reference with many zeros | Fixed |
+| `packages/rules/test/cve.test.ts` | Next.js 15.6 canaries before 58 and 16.1 canaries before 12 were taken for fixed, so the rule for CVE-2025-55182 was left out | Fixed |
