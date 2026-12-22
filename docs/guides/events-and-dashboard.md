@@ -101,7 +101,7 @@ exposed to the internet.
 ## Routes
 
 ```sh
-npx pengesa routes            # or --json
+npx pengesa routes            # or --shapes, --json
 ```
 
 While the app runs outside production and tests (or with
@@ -120,7 +120,28 @@ POST /users/:id  2 hits (2xx 1, 4xx 1)
 ```
 
 Routes that reach a sink come first: they are the ones to watch before you
-turn block mode on. `pengesa dashboard`, run in the app's folder, shows the
+turn block mode on.
+
+`npx pengesa routes --shapes` adds what each route ran and connected to:
+
+```text
+GET /api/search  12 hits (2xx 12)
+  sinks:  pg, net.connect
+  query:  q
+  runs:   select id , name from products where name like ? limit ?
+  hosts:  localhost:5432, search.internal:9200
+```
+
+A shape is the query with its data taken out ([`queryShape`](detectors.md)):
+it is what `onlyQueries` takes, and the hosts are what `onlyHosts` takes. A
+query that a rule reported is left out, and a host that a request value
+names is shown as `(chosen by the request)`. A pooled connection counts for
+the route that opened it. Only the traffic the app has served is there: use
+every feature of a route before you copy its list. In production nothing of
+this is kept unless `PENGESA_STATUS_FILE` is set. At most 50 shapes and 50
+hosts per route are kept, and the list says when a query is missing.
+
+`pengesa dashboard`, run in the app's folder, shows the
 same list in a Routes panel. At most 500 routes and 50 names per route are
 kept.
 

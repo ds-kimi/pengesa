@@ -9,6 +9,7 @@ import {
 } from '@pengesa/core';
 import type { InstallOptions } from '../install.ts';
 import { seenHosts } from '../sinks/outbound/allowed.ts';
+import { recordCalls } from './routes/calls.ts';
 import { type RouteRecord, routeList } from './routes/record.ts';
 import { getRuntime, type Runtime, state } from './runtime.ts';
 import { statusTarget } from './status-file.ts';
@@ -113,6 +114,8 @@ export function keepStatus(runtime: Runtime, config: PengesaConfig, options: Ins
     const root = options.root ?? process.cwd();
     const file = statusTarget(options.status, root);
     if (!file) return;
+    // With `mode: 'off'` no query is checked, so none can be told from an attack.
+    if (runtime.config.mode !== 'off') recordCalls();
     const { mode, forcedByEnv, trustProxy, rateLimits } = runtime.config;
     const store = options.store ? options.store.constructor.name : 'memory';
     const base = { schema: 1 as const, pid: process.pid, root, version: VERSION };

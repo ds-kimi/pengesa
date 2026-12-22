@@ -45,6 +45,21 @@ describe('pengesa routes', () => {
     expect(stdout).toContain('body:   name: string');
   });
 
+  it('prints query shapes and hosts with --shapes only', async () => {
+    const seen = {
+      shapes: ['select * from users where id = ?', 'select ?'],
+      hosts: ['api.stripe.com:443', '(chosen by the request)'],
+      moreShapes: true,
+    };
+    const { root, file } = withStatus([{ ...(ROUTES[1] as RouteRecord), ...seen }]);
+    const plain = await cli(root, 'routes', '--status', file);
+    expect(plain.stdout).not.toContain('select');
+    const { stdout } = await cli(root, 'routes', '--status', file, '--shapes');
+    expect(stdout).toContain('  runs:   select * from users where id = ?\n          select ?\n');
+    expect(stdout).toContain('queries not listed');
+    expect(stdout).toContain('hosts:  api.stripe.com:443, (chosen by the request)');
+  });
+
   it('prints JSON with --json', async () => {
     const { root, file } = withStatus(ROUTES);
     const { stdout } = await cli(root, 'routes', '--status', file, '--json');

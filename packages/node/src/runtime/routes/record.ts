@@ -1,6 +1,7 @@
-import { normalizeRequest } from '@pengesa/core';
-import { currentContext, type RequestContext } from '../../context/context.ts';
+import { type NormalizedRequest, normalizeRequest } from '@pengesa/core';
+import type { RequestContext } from '../../context/context.ts';
 import { state } from '../runtime.ts';
+import { addCalls } from './inventory.ts';
 import { jsonKeys, routePath } from './shape.ts';
 
 /** Bounds: routes kept, and names or key paths kept per route. */
@@ -20,6 +21,12 @@ export interface RouteRecord {
   params: string[];
   /** JSON body key paths with their JSON type. */
   body: Record<string, string>;
+  /** Shapes of the SQL queries the route ran (see `queryShape`). Absent when none was seen. */
+  shapes?: string[];
+  /** True when a query of this route is not in `shapes`: too many, too long, or unreadable. */
+  moreShapes?: boolean;
+  /** Hosts the route connected to, as `host:port`. */
+  hosts?: string[];
 }
 
 const ROUTES = 'node.routes';
@@ -34,14 +41,6 @@ function routes(): Map<string, RouteRecord> {
   return map;
 }
 
-/** Notes that the request being served reached the hook `name`. */
-export function noteReached(name: string): void {
-  const context = currentContext();
-  if (!context || context.job !== undefined) return;
-  if (!context.reached) context.reached = new Set();
-  context.reached.add(name);
-}
-
 function addAll(list: string[], names: Iterable<string>): void {
   for (const name of names) {
     if (list.length >= MAX_KEYS) return;
@@ -50,27 +49,42 @@ function addAll(list: string[], names: Iterable<string>): void {
 }
 
 /**
- * Adds a finished request to its route. A route not seen before is dropped
- * once `MAX_ROUTES` are kept: the inventory is for the app's own routes,
- * and a scanner must not grow it without end.
+ * The record of the route `request` belongs to. A route not seen before is
+ * dropped once `MAX_ROUTES` are kept: the inventory is for the app's own
+ * routes, and a scanner must not grow it without end.
  */
+function routeOf(request: NormalizedRequest): RouteRecord | undefined {
+  const path = routePath(request.path);
+  const key = `${request.method} ${path}`;
+  const map = routes();
+  let route = map.get(key);
+  if (!route && map.size < MAX_ROUTES) {
+    route = {
+      method: request.method,
+      path,
+      hits: 0,
+      statuses: {},
+      sinks: [],
+      params: [],
+      body: {},
+    };
+    map.set(key, route);
+  }
+  return route;
+}
+
+/** Adds a finished request to its route. */
 export function recordRoute(context: RequestContext, status: number): void {
   const { body, head } = context;
   const text = body.bytes && !body.truncated ? Buffer.concat(body.chunks).toString('utf8') : '';
   const request = normalizeRequest({ ...head, body: undefined });
-  const key = `${request.method} ${routePath(request.path)}`;
-  const map = routes();
-  let route = map.get(key);
-  if (!route) {
-    if (map.size >= MAX_ROUTES) return;
-    const fresh = { hits: 0, statuses: {}, sinks: [], params: [], body: {} };
-    route = { method: request.method, path: routePath(request.path), ...fresh };
-    map.set(key, route);
-  }
+  const route = routeOf(request);
+  if (!route) return;
   route.hits++;
   const group = `${Math.floor(status / 100)}xx`;
   route.statuses[group] = (route.statuses[group] ?? 0) + 1;
   addAll(route.sinks, context.reached ?? []);
+  addCalls(route, context);
   addAll(
     route.params,
     request.query.map(([name]) => name),

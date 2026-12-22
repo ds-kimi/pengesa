@@ -1,5 +1,5 @@
 import { count, type HookRecord, type HookStatus } from '@pengesa/core';
-import { noteReached } from './routes/record.ts';
+import { noteReached } from './routes/reached.ts';
 import { state } from './runtime.ts';
 
 /** Records that a hook was put in place, or that its target was not found. */
