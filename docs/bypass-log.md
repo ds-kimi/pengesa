@@ -559,3 +559,4 @@ And of the first ten minutes ([`first-attacks.md`](first-attacks.md)):
 | `packages/node/test/hardening/undici-redirect.test.ts` | a request made with undici in a `nextTick`, while the response of another request ended: it was compared with that other one | Fixed |
 | `packages/fetch/test/outbound.test.ts` | `pengesa/fetch` and `safeFetch` on Edge: a `Host` header that is no host name (`app:99999`, `[`) ended the outbound check, and the call to the metadata address went out | Fixed |
 | the same file | a call given a `Request` of another class than the global one was not read | Fixed |
+| `packages/cli/test/e2e/webpack.e2e.ts` | any SQL injection in a server bundled with webpack 5, pengesa included: `import { createRequire }` was replaced with `undefined` by webpack, and no driver was hooked | Fixed |

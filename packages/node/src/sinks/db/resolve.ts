@@ -1,14 +1,16 @@
 import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import nodeModule from 'node:module';
 import { join } from 'node:path';
 
 /**
  * A `require` that starts from the application at `root`. A driver is
  * loaded from the application, never from this package, and never with a
- * bare `require` or `import` that a bundler would try to follow.
+ * bare `require` or `import` that a bundler would try to follow. Not
+ * `import { createRequire }` either: webpack replaces a call to it, when it
+ * cannot read the path, with `undefined`, and no driver would be hooked.
  */
 function requireFrom(root: string): NodeJS.Require {
-  return createRequire(join(root, 'package.json'));
+  return nodeModule.createRequire(join(root, 'package.json'));
 }
 
 /**

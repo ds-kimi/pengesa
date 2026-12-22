@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import nodeModule from 'node:module';
 import { join } from 'node:path';
 import type { Versions } from '@pengesa/rules';
 
@@ -7,11 +7,12 @@ import type { Versions } from '@pengesa/rules';
  * Version of `next` installed in the application at `root`, read from its
  * `package.json` on disk. Resolved with `createRequire` because a literal
  * `require('next/package.json')` would be bundled by Next itself and could
- * point at a copy that is not the one serving requests.
+ * point at a copy that is not the one serving requests. Not imported by
+ * name: webpack replaces such a call with `undefined`.
  */
 function installedNext(root: string): string | undefined {
   try {
-    const require = createRequire(join(root, 'package.json'));
+    const require = nodeModule.createRequire(join(root, 'package.json'));
     const manifest = JSON.parse(readFileSync(require.resolve('next/package.json'), 'utf8')) as {
       version?: unknown;
     };
