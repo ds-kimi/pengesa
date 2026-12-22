@@ -1,4 +1,13 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EVENT_SCHEMA, type SecurityEvent } from '@pengesa/core';
@@ -60,5 +69,39 @@ describe('fileSink', () => {
     await sink.flush();
     expect(statSync(path).size).toBe(line);
     expect(existsSync(`${path}.1`)).toBe(false);
+  });
+
+  it('loses no event when the workers of a cluster rotate one file', async () => {
+    const dir = folder();
+    const path = join(dir, 'events.jsonl');
+    // Each worker has a sink of its own; nothing orders their writes.
+    const workers = Array.from({ length: 4 }, () =>
+      fileSink({ path, maxBytes: 1_000, keep: 500, maxBatch: 1 }),
+    );
+    for (let i = 0; i < 400; i++)
+      workers[i % 4]?.write({ ...event, request: { method: 'GET', path: `/${i}` } });
+    await Promise.all(workers.map((worker) => worker.flush()));
+    const files = readdirSync(dir);
+    const lines = files.flatMap((file) => readFileSync(join(dir, file), 'utf8').trim().split('\n'));
+    expect(new Set(lines).size).toBe(400);
+    expect(files.length).toBeGreaterThan(1);
+    expect(files.some((file) => file.endsWith('.lock'))).toBe(false);
+  });
+
+  it('rotates again after a worker died in the middle of it', async () => {
+    const path = join(folder(), 'events.jsonl');
+    writeFileSync(`${path}.lock`, '');
+    const sink = fileSink({ path, maxBytes: 1, keep: 2, maxBatch: 1 });
+    const send = async () => {
+      sink.write(event);
+      await sink.flush();
+    };
+    await send();
+    await send();
+    expect(existsSync(`${path}.1`)).toBe(false);
+    utimesSync(`${path}.lock`, 1, 1);
+    await send();
+    await send();
+    expect(existsSync(`${path}.1`)).toBe(true);
   });
 });
