@@ -205,6 +205,18 @@ describe('installed twice', () => {
     expect(app.errors.map(String)).toEqual([expect.stringMatching(/first .*stays: mode of/)]);
   });
 
+  it('says that the detectors of the second one do not run', async () => {
+    const detector = (id: string) =>
+      ({ id, on: 'request', why: 'x', check: () => undefined }) as const;
+    app = await startApp({}, {}, { detectors: [detector('app.a')] });
+    install({}, { log: false, detectors: [detector('app.a')] });
+    expect(app.errors).toEqual([]);
+    install({}, { log: false, detectors: [detector('app.a'), detector('app.b')] });
+    expect(app.errors.map(String)).toEqual([
+      expect.stringContaining('detectors of the second one'),
+    ]);
+  });
+
   it('does not write the status through a link left at a name known in advance', async () => {
     const folder = fs.mkdtempSync(join(tmpdir(), 'pengesa-life-'));
     const status = join(folder, 's.json');
