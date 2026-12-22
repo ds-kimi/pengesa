@@ -1,4 +1,5 @@
 import type { SecurityEvent } from '@pengesa/core';
+import { pseudonyms, standing } from './address.ts';
 import { scrub } from './scrub.ts';
 
 /** An event as a model sees it: scrubbed, with the client address replaced. */
@@ -23,18 +24,6 @@ export interface AiEvent {
     value?: string;
   }[];
   error?: string;
-}
-
-// Addresses, of a client or of a mailbox, are personal data. What a model
-// needs from them is only "the same one or not": a pseudonym keeps that and
-// nothing else.
-function pseudonyms(kind: string): (address: string) => string {
-  const names = new Map<string, string>();
-  return (address) => {
-    const name = names.get(address) ?? `${kind}-${names.size + 1}`;
-    names.set(address, name);
-    return name;
-  };
 }
 
 type Scrub = (text: string) => string;
@@ -62,8 +51,8 @@ export function redactForAi(events: readonly SecurityEvent[]): AiEvent[] {
     const client = clientOf(ip ?? 'unknown');
     // A reason, a header or a parameter can repeat the address. A loopback one is
     // nobody's, and is what an attack on the server itself aims at.
-    const isOwn = ip && !ip.startsWith('127.') && ip !== '::1';
-    const clean: Scrub = (text) => scrubText(isOwn ? text.replaceAll(ip, client) : text);
+    const own = ip && !ip.startsWith('127.') && ip !== '::1' ? standing(ip) : undefined;
+    const clean: Scrub = (text) => scrubText(own ? text.replace(own, client) : text);
     const out: AiEvent = {
       n: i + 1,
       time: event.time,
