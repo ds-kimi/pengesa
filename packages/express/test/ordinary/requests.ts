@@ -137,6 +137,18 @@ const queries: Ordinary[] = [
     '../src',
     'O’Brien',
     'where to sleep in rome',
+    'order by phone',
+    'C:\\Users\\ann',
+    'size=10; colour=red',
+    '$100 -- $200',
+    'if (x) then',
+    '@media print { }',
+    '*.pdf',
+    '~/notes',
+    'I/O && errors > 5',
+    'null',
+    '=SUM(A1:A9)',
+    '{{ name }}',
   ].map((q) => get(`a search for ${q}`, `/search?q=${encodeURIComponent(q)}`)),
 ];
 
@@ -177,6 +189,31 @@ const texts: Ordinary[] = [
       price: i / 100,
     })),
   ),
+];
+
+const more: Ordinary[] = [
+  form('Twilio, a message', '/hooks/twilio', {
+    From: '+15005550006',
+    Body: "I can't -- call me; (or text) & bring $5",
+  }),
+  json('Discord, a slash command', '/hooks/discord', {
+    data: { name: 'roll', options: [{ value: '2d6 + 1' }] },
+    member: { user: { username: 'ann;drop' } },
+  }),
+  json('GraphQL, introspection', '/graphql', {
+    query: 'query { __schema { types { name fields { name args { name } } } } }',
+  }),
+  form('SAML, a sign-in', '/saml/acs', {
+    SAMLResponse: btoa('<samlp:Response ID="_1"><saml:Issuer>https://idp.test</saml:Issuer>'),
+    RelayState: '/home?tab=1',
+  }),
+  json('a note in Markdown', '/notes', {
+    text: "# To do\n- [x] `git pull && make`\n- don't forget\n\n```sql\nDELETE FROM a;\n```\n> 1 < 2",
+  }),
+  json('a password with every sign', '/sign-up', { password: `a'"\\;$(b)|&<>{}[]\`--#%00/*` }),
+  json('a letter of several lines', '/letters', {
+    text: "Dear O'Neil,\r\n\r\nIt's done.\r\n--\r\nAnn",
+  }),
 ];
 
 const travel: Ordinary[] = [
@@ -227,4 +264,4 @@ const travel: Ordinary[] = [
   },
 ];
 
-export const ORDINARY: readonly Ordinary[] = [...hooks, ...queries, ...texts, ...travel];
+export const ORDINARY: readonly Ordinary[] = [...hooks, ...queries, ...texts, ...more, ...travel];

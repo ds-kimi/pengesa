@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { type PengesaConfig, resolveConfig } from '../src/index.ts';
+
+const warningsOf = (config: PengesaConfig) => resolveConfig(config, {}).warnings;
+
+describe('settings that need another one', () => {
+  it('says that tenant.sink has no column to look for', () => {
+    const rules = { 'tenant.sink': 'block' } as const;
+    expect(warningsOf({ rules })).toEqual([expect.stringContaining('but tenant is not set')]);
+    expect(warningsOf({ rules, tenant: { column: 'org' } })).toEqual([]);
+  });
+
+  it('says that a wave is not refused with one of its two settings', () => {
+    const rules = { 'wave.scan': 'block' } as const;
+    expect(warningsOf({ waves: { block: '1m' } })[0]).toContain('its address is not refused');
+    expect(warningsOf({ rules })[0]).toContain('waves.block is not set');
+    expect(warningsOf({ rules, waves: { block: '1m' } })).toEqual([]);
+  });
+});
+
+it('names the mistake when a framework calls pengesa itself', () => {
+  class Context {
+    req = {};
+  }
+  expect(() => resolveConfig(new Context() as never)).toThrow(/app\.use\(pengesa\(/);
+  expect(() => resolveConfig({ req: {} } as never)).toThrow(/unknown option "req"/);
+});

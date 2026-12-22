@@ -1,9 +1,9 @@
 // Run in a child process, once per way to set pengesa up: a small app with a
 // hole behind every route, for the attacks of `docs/first-attacks.md`. Listens
 // on loopback, and connects to nothing but itself.
-import { exec } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { exec, execFile } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -31,6 +31,7 @@ const mongo = new MongoClient('mongodb://127.0.0.1:1', { serverSelectionTimeoutM
 const folder = mkdtempSync(join(tmpdir(), 'pengesa-first-'));
 writeFileSync(join(folder, 'a.txt'), 'hello from a file');
 writeFileSync(join(folder, '.env'), 'SECRET=in-dotenv');
+mkdirSync(join(folder, 'in'));
 writeFileSync(`${folder}.txt`, 'outside the folder');
 
 const inner = createServer((_req, res) => res.end('inner-service')).listen(0, '127.0.0.1');
@@ -59,6 +60,7 @@ function merge(into: Record<string, unknown>, from: Record<string, unknown>): vo
   }
 }
 
+const list = (sql: string) => db.prepare(sql).all();
 const app = express();
 app.set('query parser', 'extended');
 app.use(guard, express.json(), express.urlencoded({ extended: true }));
@@ -103,6 +105,39 @@ route('/profile', ({ body }) => {
   const admin = ({} as { admin?: unknown }).admin;
   delete (Object.prototype as { admin?: unknown }).admin;
   return admin ? 'everybody is admin' : 'saved';
+});
+route('/users/:id', ({ params }) => list(`SELECT id, name FROM users WHERE id = ${params.id}`));
+route('/me', ({ headers }) =>
+  list(`SELECT id, name FROM users WHERE id = ${one(headers.cookie).replace('id=', '')}`),
+);
+route('/agent', ({ headers }) =>
+  list(`SELECT name FROM users WHERE name = '${headers['user-agent']}'`),
+);
+route('/sorted', ({ query }) => list(`SELECT name FROM users ORDER BY ${query.by}`));
+route('/people', async ({ body }) => {
+  try {
+    await mongo.db('shop').collection('users').findOne(body);
+  } catch (error) {
+    if ((error as { code?: string }).code === 'PENGESA_BLOCKED') throw error;
+  }
+  return `asked for ${JSON.stringify(body)}`;
+});
+route('/open', ({ query }) => readFile(one(query.path), 'utf8'));
+route('/save', async ({ body }) => {
+  await writeFile(join(folder, 'in', one(body?.name)), one(body?.text));
+  return 'saved';
+});
+route(
+  '/list',
+  ({ query }) =>
+    new Promise((done) => execFile('tar', [one(query.file)], (_e, out) => done(out || 'nothing'))),
+);
+route('/status', ({ query }) => download(`http://${query.host}/`));
+// biome-ignore lint/security/noGlobalEval: the hole of this route
+route('/eval', ({ query }) => String(eval(one(query.sum))));
+route('/account', ({ body }) => {
+  const account = { role: 'user', ...body };
+  return `is ${account.role}`;
 });
 app.use(pengesaErrors());
 app.use((_error: unknown, _req: Request, res: Response, _next: unknown) => {

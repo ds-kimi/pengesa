@@ -39,6 +39,8 @@ export interface StatusSnapshot {
   callsWithoutContext: number;
   /** Requests seen at dispatch, and how many carried `X-Forwarded-For`. */
   requests: { seen: number; forwarded: number };
+  /** Calls of `setUser` and `setTenant` that named somebody in a request. */
+  named?: { users: number; tenants: number };
   /** Hosts the app connected to, as `host:port`, bounded (see `outbound.allow`). */
   outboundHosts?: string[];
   /** Routes seen, with the sinks they reached and their parameter names (see `pengesa routes`). */
@@ -56,6 +58,7 @@ type Live = Pick<
   | 'hooks'
   | 'callsWithoutContext'
   | 'requests'
+  | 'named'
   | 'outboundHosts'
   | 'routes'
   | 'detectors'
@@ -71,6 +74,10 @@ function live(): Live {
     requests: {
       seen: counters.get('request.seen') ?? 0,
       forwarded: counters.get('request.forwarded') ?? 0,
+    },
+    named: {
+      users: counters.get('user.named') ?? 0,
+      tenants: counters.get('tenant.named') ?? 0,
     },
     outboundHosts: [...seenHosts()],
     routes: routeList(),

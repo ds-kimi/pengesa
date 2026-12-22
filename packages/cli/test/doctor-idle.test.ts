@@ -1,0 +1,65 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { StatusSnapshot } from '@pengesa/node/internal';
+import { describe, expect, it } from 'vitest';
+import { cli, json, project } from './support/project.ts';
+
+const app = (dependencies: Record<string, string>) =>
+  project({ 'package.json': json({ dependencies }) });
+
+async function doctor(over: Partial<StatusSnapshot>, dependencies = {}) {
+  const root = app({ express: '5.0.0', ...dependencies });
+  const hooks = [{ name: 'node:sqlite', status: 'active', calls: 1 }];
+  const status = {
+    ...{ schema: 1, pid: process.pid, root, version: '0.0.0', startedAt: '', updatedAt: '' },
+    ...{ config: {}, mode: 'block', forcedByEnv: false, trustProxy: false, rateLimits: 0 },
+    ...{ store: 'memory', hooks, callsWithoutContext: 0, named: { users: 0, tenants: 0 } },
+    ...{ requests: { seen: 2, forwarded: 0 }, requestRules: 30, ...over },
+  };
+  writeFileSync(join(root, 's.json'), JSON.stringify(status));
+  return cli(root, 'doctor', '--status', 's.json');
+}
+
+describe('doctor on settings that nothing applies', () => {
+  it('names the rules set to block that nothing asks', async () => {
+    const ids = ['sqli.sink', 'nosqli.sink', 'code.sink', 'cve.2025-29927'];
+    const rules = Object.fromEntries(ids.map((id) => [id, 'block' as const]));
+    const { stdout } = await doctor({ config: { rules } });
+    expect(stdout).toContain("nosqli.sink is set to 'block', but no MongoDB driver was found");
+    expect(stdout).not.toContain('no SQL driver');
+    expect(stdout).toContain('cve.2025-29927: for Next.js only');
+    expect(stdout).toContain('code.sink does not see eval()');
+    expect((await doctor({ config: {} })).stdout).not.toMatch(
+      /nothing asks|Next\.js only|eval\(\)/,
+    );
+  });
+
+  it('warns when a request rule set to block is not loaded', async () => {
+    const config = { rules: { 'sqli.sink': 'block', 'probe.dotenv': 'block' } } as const;
+    const { code, stdout } = await doctor({ config, requestRules: 0 });
+    expect(code).toBe(1);
+    expect(stdout).toContain("probe.dotenv set to 'block' does nothing");
+  });
+
+  it('says that setTenant or setUser was never called, until it is', async () => {
+    const config: StatusSnapshot['config'] = {
+      ...{ tenant: { column: 'org' }, deny: { users: ['7'] } },
+      rateLimits: [{ id: 'a', limit: 1, window: '1m', key: 'user' }],
+    };
+    const { stdout } = await doctor({ config });
+    expect(stdout).toContain('setTenant() was called in none of the 2 requests seen');
+    expect(stdout).toContain("deny.users and rate limits with key 'user' did nothing so far");
+    const named = await doctor({ config, named: { users: 1, tenants: 1 } });
+    expect(named.stdout).not.toContain('in none of');
+  });
+
+  it('names a database client that has no hook', async () => {
+    const said = async (dependencies: Record<string, string>) =>
+      (await doctor({}, dependencies)).stdout;
+    expect(await said({ mssql: '1' })).toContain('no hook for mssql');
+    expect(await said({ '@prisma/client': '6' })).toContain('without a driver adapter');
+    expect(await said({ '@prisma/client': '7', '@prisma/adapter-pg': '7' })).not.toContain(
+      'no hook',
+    );
+  });
+});

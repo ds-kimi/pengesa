@@ -3,14 +3,20 @@ import { findDetectors } from '../../forge/check/load/find.ts';
 import type { Line } from '../../output.ts';
 import type { Project } from '../../project/detect.ts';
 
+const REQUEST_RULE = /^(probe|protocol|proto|cve)\.|\.request$/;
+
 /** `install()` alone knows no framework, so it loads no rule that looks at requests. */
 export function requestRuleLines(snapshot: StatusSnapshot, project: Project): Line[] {
   if (snapshot.mode === 'off' || snapshot.requestRules !== 0) return [];
   const adapter = project.framework === 'node' ? 'express, fastify, hono, koa' : project.framework;
+  const lost = Object.entries(snapshot.config.rules ?? {})
+    .filter(([id, to]) => to === 'block' && REQUEST_RULE.test(id))
+    .map(([id]) => id);
+  const named = lost.length ? ` ${lost.join(', ')} set to 'block' does nothing.` : '';
   return [
     {
-      level: 'note',
-      text: `no request rules: a scan for /.env or the exploit of a known CVE is not reported. Queries, commands, files and connections are checked all the same. To add them, call pengesa() from pengesa/${adapter} instead of install().`,
+      level: lost.length ? 'warn' : 'note',
+      text: `no request rules: a scan for /.env or the exploit of a known CVE is not reported.${named} Queries, commands, files and connections are checked all the same. To add them, call pengesa() from pengesa/${adapter} instead of install().`,
     },
   ];
 }

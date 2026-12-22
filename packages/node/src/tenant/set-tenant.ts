@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { count } from '@pengesa/core';
 import { currentContext, type RequestContext } from '../context/context.ts';
 import { getRuntime, state } from '../runtime/runtime.ts';
 import { idText, keepIdentity, sayUnusable } from '../user/identity.ts';
@@ -28,8 +29,12 @@ export function setTenant(id: string | number | bigint): void {
   const runtime = getRuntime();
   if (!context || !runtime || runtime.config.mode === 'off') return;
   const tenant = idText(id);
-  if (tenant === undefined) sayUnusable(runtime, 'setTenant', id);
-  else keepIdentity(context, { tenant });
+  if (tenant === undefined) {
+    sayUnusable(runtime, 'setTenant', id);
+    return;
+  }
+  keepIdentity(context, { tenant });
+  count(state(), 'tenant.named');
 }
 
 /**

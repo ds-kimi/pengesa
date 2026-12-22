@@ -27,6 +27,11 @@ configure; each detection rule is [named](guides/monitor-to-block.md#5-turn-bloc
 | `?id=2`, `/invoices/2` | the query is well formed; that the row belongs to somebody else is a rule of your app | add the owner to the query, and a detector that [watches for it](guides/forge.md) |
 | `?id=id` | [one token](limits.md#one-token-is-allowed) where the app put no quotes | bind the value |
 | `?q=%` | the value stays inside its string, and `%` is `LIKE`'s own syntax | escape `%` and `_`, or accept that it lists all |
+| `?by=password` in an `ORDER BY` | a column name is [one token](limits.md#one-token-is-allowed); the order gives the hidden column away | take the column from a list of your own |
+| `?sum=7*7` in an `eval()` | a direct `eval` [cannot be hooked](limits.md#javascript-code) without changing what it sees; `doctor` says so when `code.sink` blocks | do not call it on what a client sent, or set [`hooks: { eval: true }`](guides/configuration.md#install-options) |
+| `?path=package.json`, opened as it is | the value names a file and leaves no folder: the app opens what it was told | join it to a folder that holds nothing else, or look it up in a list |
+| `{}` as a whole MongoDB filter | it holds no operator, and matches everything | build the filter yourself, field by field |
+| `{"role":"admin"}` spread into a record | it is a well-formed value in a field the client should not write | pick the fields you accept; a [schema](guides/next.md#server-actions-and-route-handlers) does it |
 | `__proto__` in a JSON body | on a Node server the request rules read the line and the headers, [not the body](limits.md#rules-for-known-vulnerabilities-protocol-abuse-and-probes), and no hook sees a merge | drop those keys, or merge into `Object.create(null)`; `node --disable-proto=delete` closes the first form |
 | `<script>` in a page | reported by its look, never refused: only the page knows if it was escaped | let your templates escape it |
 | `?to=https://evil.test` | a redirect is an answer, and no hook looks at answers | compare the target with a list |
@@ -126,8 +131,8 @@ configure; each detection rule is [named](guides/monitor-to-block.md#5-turn-bloc
 
 | Tried | Harms the app | Reported | With the rules named |
 |---|---|---|---|
-| `?sum=7*7` where the app evaluates it | yes | `code.sink` | blocked, `code.sink` |
-| `?sum=process.version` where the app evaluates it | yes | `code.sink` | blocked, `code.sink` |
+| `?sum=7*7` in a `new Function()` of the app | yes | `code.sink` | blocked, `code.sink` |
+| `?sum=process.version` in a `new Function()` of the app | yes | `code.sink` | blocked, `code.sink` |
 | `{"__proto__":{"admin":true}}` | yes | **silent** | **works** |
 | `{"constructor":{"prototype":…}}` | yes | **silent** | **works** |
 | `?__proto__[admin]=1` | no | `proto.pollution` | |
@@ -178,3 +183,23 @@ configure; each detection rule is [named](guides/monitor-to-block.md#5-turn-bloc
 | `PROPFIND /` | no | | |
 | JSON that does not parse | no | | |
 | a list where an object is expected | no | | |
+
+### The same holes through other doors
+
+| Tried | Harms the app | Reported | With the rules named |
+|---|---|---|---|
+| `/users/1 OR 1=1`, in the path | yes | `sqli.request`, `sqli.sink` | blocked, `sqli.sink` |
+| `1 OR 1=1` in a cookie | yes | `sqli.request`, `sqli.sink` | blocked, `sqli.sink` |
+| `' OR '1'='1` as user agent | yes | `sqli.request`, `sqli.sink` | blocked, `sqli.sink` |
+| `?by=password`, a column to sort by | yes | **silent** | **works** |
+| `?by=(CASE WHEN …)`, a sum to sort by | yes | `sqli.request`, `sqli.sink` | blocked, `sqli.sink` |
+| `{"$where":"…"}` as the whole filter | yes | `nosqli.sink` | blocked, `nosqli.sink` |
+| `{}` as the whole filter | yes | **silent** | **works** |
+| `?path=/etc/passwd`, opened as it is | yes | `path.request`, `path.sink` | blocked, `path.sink` |
+| `?path=package.json`, opened as it is | yes | **silent** | **works** |
+| an upload named `../x.txt` | yes | `path.sink` | blocked, `path.sink` |
+| `?file=--version`, an option for a program | yes | `shell.sink` | blocked, `shell.sink` |
+| `?host=localhost:…`, the host alone | yes | `ssrf.sink` | blocked, `ssrf.sink` |
+| `?url=http://a@127.0.0.1:…/`, which `fetch` refuses | no | `ssrf.request` | |
+| `?sum=7*7` where the app calls `eval()` | yes | **silent** | **works** |
+| `{"role":"admin"}` in a form of your name | yes | **silent** | **works** |

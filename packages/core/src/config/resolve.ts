@@ -3,14 +3,15 @@ import { readOutbound } from '../outbound/hosts.ts';
 import { readTenant } from '../tenant/config.ts';
 import { readWaves } from '../waves/config.ts';
 import { applyEnvMode, type Env } from './env.ts';
+import { halfSetWarnings } from './network/idle.ts';
 import { settingKeyWarnings } from './network/keys.ts';
 import { readAllow, readDeny, readTrustProxy } from './network/lists.ts';
 import { ipWarnings, readRestrict } from './network/restrict.ts';
+import { unknownKeys } from './network/unknown.ts';
 import { readRateLimits } from './ratelimits.ts';
 import {
   DEFAULT_MAX_BODY_BYTES,
   DEFAULT_TIME_BUDGET_MS,
-  KNOWN_KEYS,
   MODES,
   type Mode,
   type PengesaConfig,
@@ -69,8 +70,7 @@ function readTimeBudget(raw: unknown, problems: string[]): number {
 export function resolveConfig(input: PengesaConfig = {}, env?: Env): ResolvedConfig {
   const raw: unknown = input;
   if (!isObject(raw)) throw new PengesaError('PENGESA_CONFIG', 'pengesa config must be an object');
-  const unknown = Object.keys(raw).filter((key) => !KNOWN_KEYS.has(key));
-  const problems = unknown.map((key) => `unknown option "${key}"`);
+  const problems = unknownKeys(raw);
   const mode = readMode(raw.mode, problems);
   const config = {
     rules: readRules(raw.rules, problems),
@@ -93,6 +93,6 @@ export function resolveConfig(input: PengesaConfig = {}, env?: Env): ResolvedCon
       `Invalid pengesa config:\n  - ${problems.join('\n  - ')}`,
     );
   }
-  const warnings = [...ipWarnings(config), ...settingKeyWarnings(raw)];
+  const warnings = [...ipWarnings(config), ...settingKeyWarnings(raw), ...halfSetWarnings(config)];
   return { ...applyEnvMode(mode, env, warnings), ...config, warnings };
 }

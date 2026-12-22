@@ -4,6 +4,7 @@ import { commandsOf } from '../project/commands.ts';
 import { detectProject, type Project } from '../project/detect.ts';
 import { detectorLines, hookLines, outboundLines } from './hooks.ts';
 import { settingLines } from './settings/settings.ts';
+import { clientLines, unaskedLines, unnamedLines } from './setup/idle.ts';
 import { notLoadedLines } from './setup/loaded.ts';
 import { allowLines, requestRuleLines, unwiredLines } from './setup/rules.ts';
 import { readStatus, type Status } from './status.ts';
@@ -57,9 +58,11 @@ function runtimeSections(status: Status, project: Project): Section[] {
         ...settingLines(snapshot),
         ...allowLines(snapshot),
         ...requestRuleLines(snapshot, project),
+        ...unaskedLines(snapshot, project),
+        ...unnamedLines(snapshot),
       ],
     ],
-    ['Hooks', hookLines(snapshot, project)],
+    ['Hooks', [...hookLines(snapshot, project), ...clientLines(project)]],
     ['Outbound hosts', outboundLines(snapshot)],
     ['Detectors', [...detectorLines(snapshot), ...unwiredLines(snapshot, project)]],
   ];

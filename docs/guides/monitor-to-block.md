@@ -86,7 +86,8 @@ attack or your own traffic.
   parameterised query passes whatever the value holds. If the behaviour
   is intended, copy the allow entry the dashboard offers.
 - **A `.request` event** is a flag by design. Request rules for injection
-  shapes never block; they are there so you see who is probing.
+  shapes are there so you see who is probing. They block only if you set one to
+  `'block'` by name: don't, since a post that quotes an attack looks like one.
 - `npx pengesa ai triage` can sort a batch for you, if you want a model to
   read the events. It only suggests ([AI tooling](ai.md)).
 

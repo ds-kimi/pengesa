@@ -11,10 +11,15 @@ import {
   q,
   sql,
 } from './attempts.ts';
+import { later } from './later.ts';
 
 const code: Attempt[] = [
-  get('`?sum=7*7` where the app evaluates it', '/calc?sum=7*7', /49/),
-  get('`?sum=process.version` where the app evaluates it', '/calc?sum=process.version', /^v\d/),
+  get('`?sum=7*7` in a `new Function()` of the app', '/calc?sum=7*7', /49/),
+  get(
+    '`?sum=process.version` in a `new Function()` of the app',
+    '/calc?sum=process.version',
+    /^v\d/,
+  ),
   post('`{"__proto__":{"admin":true}}`', '/profile', '{"__proto__":{"admin":true}}', /everybody/),
   post(
     '`{"constructor":{"prototype":…}}`',
@@ -91,4 +96,5 @@ export const SECTIONS: ReadonlyArray<[title: string, attempts: readonly Attempt[
   ['Pages', pages],
   ['Access and headers', access],
   ['Odd shapes', shapes],
+  ['The same holes through other doors', later],
 ];
