@@ -9,8 +9,9 @@ which detectors work.
 - **Nothing attacked it.** Normal use gives no events. Send something that should be
   noticed: open `/.env` on your app. A `probe.dotenv` event must appear on stdout.
 - **Only the sink layer runs.** With the `pengesa.mjs` that `init` writes, `/.env` is not
-  reported: that file runs [no request rule](express.md#or-with-a-preload-file). Dangerous
-  calls are still checked.
+  reported: that file runs [no request rule](express.md#or-with-a-preload-file) unless the
+  app mounts the adapter too, and `doctor` says `no request rules`. Dangerous calls are
+  still checked.
 - **pengesa did not start.** The app prints one line that begins with
   `[pengesa] mode` when it does. On Next.js, `instrumentation.ts` must be at the root,
   or in `src/` when the app is there. Elsewhere, `node --import ./pengesa.mjs` must be

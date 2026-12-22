@@ -39,9 +39,11 @@ export function init(argv: readonly string[], io: Io, cwd: string): number {
   }
   const edge = project.framework === 'next' ? edgeReason(cwd, values.edge) : undefined;
   io.out(`${headline(project, edge)}\n`);
-  for (const entry of entryFiles(project, edge !== undefined)) {
-    io.out(`${describeOutcome(applyEntry(cwd, entry, values['dry-run'] === true), entry)}\n`);
-  }
-  io.out(nextSteps(project));
+  const done = entryFiles(project, edge !== undefined).map((entry) => {
+    const outcome = applyEntry(cwd, entry, values['dry-run'] === true);
+    io.out(`${describeOutcome(outcome, entry)}\n`);
+    return outcome;
+  });
+  io.out(nextSteps(project, done));
   return 0;
 }

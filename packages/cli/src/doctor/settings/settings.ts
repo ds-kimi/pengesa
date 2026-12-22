@@ -41,11 +41,13 @@ function storeLine(snapshot: StatusSnapshot): Line | undefined {
 /** Mode, client address, allow and restrict entries and rate-limit store, as the running app has them. */
 export function settingLines(snapshot: StatusSnapshot): Line[] {
   const { config, trustProxy } = snapshot;
-  const allow = [
+  // An app on an older release keeps no warnings in its status.
+  const said = snapshot.warnings ?? [
     ...allowIpWarnings(config.allow ?? [], trustProxy),
     ...restrictIpWarnings(config.restrict ?? [], trustProxy),
-  ].map((text): Line => ({ level: 'warn', text }));
-  return [...modeLines(snapshot), trustLine(snapshot), ...allow, storeLine(snapshot)].filter(
+  ];
+  const warnings = said.map((text): Line => ({ level: 'warn', text }));
+  return [...modeLines(snapshot), trustLine(snapshot), ...warnings, storeLine(snapshot)].filter(
     (line): line is Line => line !== undefined,
   );
 }
