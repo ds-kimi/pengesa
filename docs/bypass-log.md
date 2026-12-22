@@ -532,3 +532,9 @@ And of the first ten minutes ([`first-attacks.md`](first-attacks.md)):
 | the same file, `nosqli-x-024` | an update sent as a pipeline: `[{"$addFields": {"role": "admin"}}]`, `$replaceWith`, `$project` | Fixed |
 | `packages/core/test/tenant.test.ts`, `tenant-x-024` | another tenant in the rows of MySQL's `VALUES ?`; `INSERT invoices` without `INTO`, `UPDATE OR IGNORE invoices`, `tenant_id = ? AND a XOR b` | Fixed |
 | `packages/node/test/e2e/mysql2.e2e.ts` | `\' OR 1=1 --` through a `mysql2` pool whose connections run with `NO_BACKSLASH_ESCAPES`: the pool let it pass on the default, and the connection, which knew better, did not look again | Fixed |
+| `packages/core/test/bypass/transformed.test.ts`, `sqli-x-025` | any payload in a cursor that is base64 of JSON, in `btoa(encodeURIComponent(text))`, or in a JSON parameter over 8 kB: every sink | Fixed: values are unpacked three layers deep, and up to 64 kB |
+| the same file, `sqli-x-026` | a payload in base64 with one character that `Buffer.from` skips, or a control character or a broken byte after it: every sink | Fixed |
+| `packages/core/test/detect-shell.test.ts`, `shell-x-023` | `;` and `reboot` as two values of `ping ${count} ${host}`: one is a single character, the other a plain word | Fixed |
+| the same file, `shell-x-024` | a value in single quotes inside backticks: its backtick ends the substitution, quotes or not | Fixed |
+| the same file | `bash -ceu line`, `bash -ceuo pipefail line`, `sh -c -- line`, `bash.exe -c line`, `su app -c line`, `ssh host line`: the line was read as one argument | Fixed |
+| `packages/core/test/detect-web.test.ts`, `ssrf-x-028` | `.evil.test` after `http://example.com`; `http://10.0.0.5/` in an application that turns it into `https:` | Fixed |

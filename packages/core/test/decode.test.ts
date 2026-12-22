@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  base64Text,
+  base64Texts,
   htmlEntityDecode,
   lenientForms,
   percentDecode,
@@ -67,12 +67,21 @@ describe('variants', () => {
 });
 
 describe('readings that take a short way', () => {
-  it('keeps base64 text that holds a replacement character, and drops broken UTF-8', () => {
+  it('reads base64 as leniently as Buffer.from', () => {
     // The texts as they read, then the bytes 27 ff 27 41 42 43 and ef bf bd ff 27 41.
-    expect(base64Text('JyBPUiAxPTEg77+9IC0t')).toBe("' OR 1=1 \ufffd --");
-    expect(base64Text('JyBPUiAnw6knPSfDqQ==')).toBe("' OR 'é'='é");
-    expect(base64Text('J/8nQUJD')).toBeUndefined();
-    expect(base64Text('77+9/ydB')).toBeUndefined();
+    const all = (value: string) => Object.values(base64Texts(value)).flat();
+    expect(all('JyBPUiAxPTEg77+9IC0t')).toContain("' OR 1=1 \ufffd --");
+    expect(all('JyBPUiAnw6knPSfDqQ==')).toContain("' OR 'é'='é");
+    expect(all('J/8nQUJD')).toContain("'\ufffd'ABC");
+    // The payload with 01 after it, then with what Node skips or drops.
+    for (const value of ['JyBPUiAxPTEgLS0B', 'JyBPU!iAxPTEgLS0B', 'JyBPUiAxPTEgLS0BA'])
+      expect(all(value)).toContain("' OR 1=1 --\x01");
+    expect(all('JyBPUiAxPTEgLS0=JyBP')).toContain("' OR 1=1 --");
+  });
+
+  it('keeps nothing of a word or of prose, which decode to noise', () => {
+    for (const value of ['name', 'password', 'administrator', 'The quick brown fox, again.'])
+      expect(base64Texts(value)).toEqual({ texts: [], asIs: [] });
   });
 
   it('gives no second form for escapes every decoder reads alike', () => {

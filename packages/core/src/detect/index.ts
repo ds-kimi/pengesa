@@ -1,4 +1,5 @@
-export { base64Text } from './base64/text.ts';
+export { base64Texts } from './base64/text.ts';
+export { jsonLeaves } from './base64/unpack.ts';
 export { buildCandidates, type Candidate, MAX_CANDIDATES, pathSegments } from './candidates.ts';
 export * from './code/index.ts';
 export * from './jndi/index.ts';
@@ -12,5 +13,5 @@ export * from './sql/index.ts';
 export * from './ssrf/index.ts';
 export * from './template/index.ts';
 export * from './tenant/index.ts';
-export { jsonLeaves, MAX_TRANSFORM_LENGTH, transforms } from './transforms.ts';
+export { MAX_TRANSFORM_LENGTH, transforms } from './transforms.ts';
 export * from './xss/index.ts';

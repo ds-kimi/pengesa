@@ -168,10 +168,25 @@ describe('SSRF targets', () => {
       detectSsrf({ host: '127.0.0.1', port: 443 }, candidates('https://127.0.0.1/')),
     ).toBeDefined();
     expect(
-      detectSsrf({ host: '127.0.0.1', port: 80 }, candidates('https://127.0.0.1/')),
+      detectSsrf({ host: '127.0.0.1', port: 5432 }, candidates('https://127.0.0.1/')),
     ).toBeUndefined();
     expect(detectSsrf({ host: '::1', port: 9000 }, candidates('[::1]:9000'))).toBeDefined();
     expect(detectSsrf({ host: '10.0.0.5', port: 5432 }, candidates('10.0.0.5'))).toBeDefined();
+  });
+
+  it('takes the two ports of the web for one, except in a header', () => {
+    const https = { host: '10.0.0.5', port: 443 };
+    const [value] = candidates('http://10.0.0.5/');
+    expect(detectSsrf(https, [value as never])).toBeDefined();
+    const origin = { ...value, source: 'header', key: 'origin' };
+    expect(detectSsrf(https, [origin as never])).toBeUndefined();
+  });
+
+  it('finds a value that ends the host the application began', () => {
+    const inside = { host: 'example.com.evil.test', address: '10.0.0.1', port: 80 };
+    expect(detectSsrf(inside, candidates('.evil.test/x'))).toBeDefined();
+    expect(detectSsrf(inside, candidates('ada@evil.test'))).toBeUndefined();
+    expect(detectSsrf({ host: '10.0.0.5' }, candidates('.5'))).toBeUndefined();
   });
 
   it('does not take a header that describes the client for a target', () => {

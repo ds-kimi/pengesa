@@ -16,11 +16,19 @@ function sharedAt(reader: Reader, command: string, i: number): number {
   return push(reader, 'syntax', i, i + 1);
 }
 
-/** Reads `'...'`: nothing escapes inside, and the quotes are syntax. */
+/**
+ * Reads `'...'`: nothing escapes inside, and the quotes are syntax. Only a
+ * backtick that closes a substitution ends it early: the shell looks for that
+ * one before it reads the quotes.
+ */
 function singleAt(reader: Reader, command: string, i: number): number {
   const found = command.indexOf("'", i + 1);
   const close = found < 0 ? command.length : found;
   push(reader, 'syntax', i, i + 1);
+  if (reader.levels.includes('backtick')) {
+    const tick = command.slice(i + 1, close).indexOf('`');
+    if (tick >= 0) return tick ? push(reader, 'single', i + 1, i + 1 + tick) : i + 1;
+  }
   if (close > i + 1) push(reader, 'single', i + 1, close);
   return close < command.length ? push(reader, 'syntax', close, close + 1) : close;
 }
