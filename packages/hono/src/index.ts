@@ -41,7 +41,9 @@ export type HonoNodeOptions = HonoOptions & Omit<InstallOptions, keyof HonoOptio
 export function pengesa(config: PengesaConfig = {}, options: HonoNodeOptions = {}): Middleware {
   const rules = options.rules ?? serverRules;
   install(config, { ...options, rules });
-  const guard = createGuard(config, { ...options, rules });
+  // On Node the detectors run with the hooks `install` put in place.
+  const { detectors: _, ...rest } = options;
+  const guard = createGuard(config, { ...rest, rules });
   return createMiddleware(guard, options, {
     inspected: () => currentContext() !== undefined,
     run: continueInContext(guard),

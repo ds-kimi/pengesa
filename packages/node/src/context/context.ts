@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Candidate, Finding, NormalizedRequest, RequestLike, UserValue } from '@pengesa/core';
+import type { Detected } from '../detectors/state.ts';
 import { contextStore } from '../runtime/runtime.ts';
 
 /** The part of the request body captured so far. */
@@ -96,6 +97,8 @@ export interface RequestContext {
    * open goes through several hooked functions, and a retry is refused again.
    */
   pathsChecked?: Map<string, Error | undefined>;
+  /** What the application's detectors did for this request. */
+  detected?: Detected;
 }
 
 /**

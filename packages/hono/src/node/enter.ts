@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { blockedError } from '@pengesa/core';
 import type { Guard } from '@pengesa/fetch';
 import { currentContext, runWithContext } from '@pengesa/node';
-import { createContext } from '@pengesa/node/internal';
+import { createContext, detectRequest, getRuntime } from '@pengesa/node/internal';
 import type { Continue } from '../middleware.ts';
 
 interface NodeEnv {
@@ -28,6 +29,9 @@ export function continueInContext(guard: Guard): Continue {
       context.body.bytes = bytes.length;
       context.body.truncated = read.bodyTruncated ?? false;
     }
+    const runtime = getRuntime();
+    const refused = runtime && detectRequest(runtime, context);
+    if (refused) throw blockedError(refused.ruleId, refused.reason);
     return runWithContext(context, next);
   };
 }

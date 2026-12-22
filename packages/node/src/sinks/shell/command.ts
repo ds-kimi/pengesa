@@ -1,10 +1,13 @@
 import { shellLineOf } from '@pengesa/core';
 
-/** What a `child_process` call will run: a line for a shell, or a program's arguments. */
-export type Started = { line: string } | { args: string[] } | undefined;
+/**
+ * What a `child_process` call will run: a line for a shell, or a program's
+ * arguments. `file` is the program named in the call, when it is not `exec`.
+ */
+export type Started = ({ line: string } | { args: string[] }) & { file?: string };
 
 /** `exec(command)` and `execSync(command)`: always a shell. */
-export function readExec(args: unknown[]): Started {
+export function readExec(args: unknown[]): Started | undefined {
   return typeof args[0] === 'string' ? { line: args[0] } : undefined;
 }
 
@@ -14,7 +17,7 @@ export function readExec(args: unknown[]): Started {
  * hands the line to a shell, so that line is what gets checked. A shell
  * started by hand (`sh -c line`) is read the same way.
  */
-export function readSpawn(args: unknown[]): Started {
+export function readSpawn(args: unknown[]): Started | undefined {
   const file = args[0];
   if (typeof file !== 'string') return undefined;
   const list = Array.isArray(args[1]) ? args[1].map(String) : [];
@@ -25,5 +28,5 @@ export function readSpawn(args: unknown[]): Started {
   const shell = typeof options === 'object' && options !== null && Boolean(options.shell);
   if (shell) return { line: [file, ...list].join(' ') };
   const line = shellLineOf(file, list);
-  return line === undefined ? { args: list } : { line };
+  return line === undefined ? { args: list, file } : { line };
 }

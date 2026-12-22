@@ -2,6 +2,7 @@ import { subscribe } from 'node:diagnostics_channel';
 import type { ClientRequest, IncomingMessage } from 'node:http';
 import type { Socket } from 'node:net';
 import { currentContext, type RequestContext } from '../../../context/context.ts';
+import { detectOutbound } from '../../../detectors/calls/outbound.ts';
 import { checkOutbound } from '../check.ts';
 import { noteRedirect } from '../redirect.ts';
 
@@ -14,7 +15,8 @@ function check(request: ClientRequest, socket: Socket | null): void {
   if (!socket?.remoteAddress) return;
   const context = contexts.get(request);
   const target = { host: request.host, address: socket.remoteAddress, port: socket.remotePort };
-  const blocked = checkOutbound(context, target);
+  const blocked =
+    detectOutbound(context, target.host, target.port) ?? checkOutbound(context, target);
   if (blocked) request.destroy(blocked);
 }
 

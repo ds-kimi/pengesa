@@ -1,8 +1,9 @@
 import { markHook } from '../../../runtime/hooks.ts';
 import { NO_VALUES } from '../../../tenant/values.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
-import { addHook, checkSqlOn, type Proto, patchMethod } from '../classes.ts';
+import { addHook, checkSqlOn, hooksOf, type Proto, patchMethod } from '../classes.ts';
 import { loadDriver } from '../resolve.ts';
+import { watchStatement } from './statement.ts';
 
 const HOOK = 'better-sqlite3';
 const GUARD = 'guard:sqlite';
@@ -17,16 +18,19 @@ const PREFIXES: Readonly<Record<string, string>> = { prepare: '', exec: '', prag
  * compiled, not each time it runs: its text cannot change afterwards, and
  * bound values never become SQL. The API is synchronous, so a block is
  * thrown. Only `exec` runs at once, with no values; a prepared statement's
- * values come later and are not seen.
+ * values come later, and only the application's detectors see them.
  */
 function wrapCompile(original: AnyMethod, prefix: string, method: string): AnyMethod {
   return standIn(function compile(this: unknown, ...args: unknown[]) {
     const source = args[0];
     if (typeof source !== 'string') return original.apply(this, args);
+    const later = method === 'prepare';
     const values = method === 'exec' ? NO_VALUES : undefined;
-    const blocked = checkSqlOn(this, prefix + source, { dialect: 'sqlite' }, values);
+    const blocked = checkSqlOn(this, prefix + source, { dialect: 'sqlite' }, values, later);
     if (blocked) throw blocked;
-    return original.apply(this, args);
+    const made = original.apply(this, args);
+    if (later) watchStatement(made, hooksOf(this)[0] ?? 'sqlite');
+    return made;
   }, original);
 }
 

@@ -2,12 +2,14 @@ import { syncBuiltinESMExports } from 'node:module';
 import {
   type BlockResponder,
   compileAllow,
+  compileDetectors,
   createEngine,
   type EngineOptions,
   type PengesaConfig,
   parseIp,
   stdoutSink,
 } from '@pengesa/core';
+import { quietSinks } from './detectors/quiet.ts';
 import { hookDispatch } from './dispatch/hook.ts';
 import { hookReport } from './runtime/hooks.ts';
 import { getRuntime, type Runtime, setRuntime } from './runtime/runtime.ts';
@@ -82,8 +84,12 @@ function installHooks(runtime: Runtime, options: InstallOptions): void {
 }
 
 function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime {
-  const sinks = options.sinks ?? [stdoutSink()];
-  const engine = createEngine(config, { ...options, sinks, countsFailures: true });
+  const { now = Date.now, onError = (error) => console.error('[pengesa]', error) } = options;
+  const given = options.sinks ?? [stdoutSink()];
+  const sinks = options.detectors?.length ? quietSinks(given) : given;
+  // The hooks run the detectors: at dispatch the engine has no body for them.
+  const { detectors, ...rest } = options;
+  const engine = createEngine(config, { ...rest, sinks, countsFailures: true });
   const allow = compileAllow(engine.config.allow);
   const { denyIps } = engine.config;
   const rateLimits = engine.config.rateLimits.filter((limit) => limit.key !== 'user');
@@ -92,6 +98,7 @@ function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime 
     engine,
     config: engine.config,
     sinks,
+    detectors: compileDetectors(detectors, { config: engine.config, now, onError }),
     // A failures limit keyed by user still needs dispatch to watch the response.
     inspectsRequests: Boolean(
       options.rules?.length || rateLimits.length || denyIps.length || failures,
@@ -99,7 +106,7 @@ function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime 
     countsFailures: failures,
     allow: (path, ip) => allow(path, ip === undefined ? null : parseIp(ip)),
     blockResponse: options.blockResponse,
-    onError: options.onError ?? ((error) => console.error('[pengesa]', error)),
+    onError,
   };
 }
 

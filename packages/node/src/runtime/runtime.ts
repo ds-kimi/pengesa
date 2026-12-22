@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   type BlockResponder,
+  type Detectors,
   type Engine,
   type EventSink,
   type ResolvedConfig,
@@ -16,6 +17,8 @@ export interface Runtime {
   readonly engine: Engine;
   readonly config: ResolvedConfig;
   readonly sinks: readonly EventSink[];
+  /** The application's own checks; undefined when it has none. */
+  readonly detectors: Detectors | undefined;
   /** True when the request layer has something to decide at dispatch. */
   readonly inspectsRequests: boolean;
   /** True when a `count: 'failures'` limit needs finished responses counted. */

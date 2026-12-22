@@ -10,6 +10,7 @@ import {
 } from '@pengesa/core';
 import { candidatesOf } from '../context/candidates.ts';
 import { currentContext, type RequestContext } from '../context/context.ts';
+import { detectSql } from '../detectors/calls/sql.ts';
 import { countNoContext, markSeen } from '../runtime/hooks.ts';
 import { getRuntime, type Runtime } from '../runtime/runtime.ts';
 import { checkTenantQuery } from '../tenant/sql.ts';
@@ -62,17 +63,20 @@ function reportMatch(
  * Checks a query about to be sent by the hook `hook`, with the values bound
  * to it when the driver passes them along. Returns the error to raise
  * instead of running the query when it must be blocked, else undefined. An
- * internal failure lets the query run.
+ * internal failure lets the query run. `runsLater` is for a statement that
+ * is only compiled now: the application's detectors see it when it runs.
  */
 export function checkSql(
   sql: string,
   hook: string,
   options: SqlCheckOptions,
   values?: QueryValues,
+  runsLater = false,
 ): Error | undefined {
   let blocked: Finding | undefined;
   try {
     blocked = inspectSql(sql, hook, options, values);
+    if (!runsLater) blocked ??= detectSql(currentContext(), sql, hook, options, values);
   } catch (error) {
     getRuntime()?.onError(error);
   }

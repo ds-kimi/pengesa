@@ -2,6 +2,7 @@
 // kept out of the public `pengesa/node` entry so it can change freely.
 export { requestOf } from './context/candidates.ts';
 export { createContext } from './context/context.ts';
+export { detectRequest } from './detectors/request.ts';
 export { handleRequest } from './dispatch/handle.ts';
 export { respondBlocked } from './dispatch/respond.ts';
 export type { RouteRecord } from './runtime/routes/record.ts';

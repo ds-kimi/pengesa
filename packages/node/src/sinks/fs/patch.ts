@@ -21,10 +21,11 @@ function refuse(error: Error, style: Style, args: unknown[]): unknown {
 /** How many leading arguments are paths, or how to pick them out. */
 type Paths = number | ((args: unknown[]) => unknown[]);
 
-function wrap(original: AnyMethod, paths: Paths, style: Style): AnyMethod {
+function wrap(original: AnyMethod, name: string, paths: Paths, style: Style): AnyMethod {
+  const base = name.replace(/Sync$/, '');
   const wrapped = function (this: unknown, ...args: unknown[]) {
     const picked = typeof paths === 'number' ? args : paths(args);
-    const blocked = checkPaths(picked, typeof paths === 'number' ? paths : picked.length);
+    const blocked = checkPaths(picked, typeof paths === 'number' ? paths : picked.length, base);
     return blocked ? refuse(blocked, style, args) : original.apply(this, args);
   };
   return standIn(wrapped, original);
@@ -34,7 +35,7 @@ function patch(target: object, name: string, paths: Paths, style: Style): void {
   const methods = target as Record<string, AnyMethod | undefined>;
   const current = methods[name];
   if (typeof current === 'function' && !isPatched(current)) {
-    methods[name] = wrap(current, paths, style);
+    methods[name] = wrap(current, name, paths, style);
   }
 }
 
