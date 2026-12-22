@@ -10,12 +10,12 @@ export const measures: Measure[] = [
   {
     question: 'Does it see the injections that the databases see?',
     answer:
-      'Tried with 954,448 cases on Postgres 17, 867,740 on MySQL 8.4 and 694,080 on SQLite, each judged by the engine itself. It missed no value that became more than one token. It does not look at values that stay one token.',
+      'Tried with 954,404 cases on Postgres 17, 911,043 on MySQL 8.4 and 737,545 on SQLite, each judged by the engine itself. It missed no value that became more than one token. It does not look at values that stay one token.',
     source: 'docs/benchmarks.md',
     proof: [
-      '| Cases | 954,448 | 867,740 | 694,080 |',
+      '| Cases | 954,404 | 911,043 | 737,545 |',
       '(**a bypass**) | **0** | **0** | **0** |',
-      '| Engine: changed. Check: silent, one token | 535 | 326 | 370 |',
+      '| Engine: changed. Check: silent, one token | 535 | 327 | 371 |',
     ],
   },
   {

@@ -15,17 +15,17 @@ The SQL check reads a query with a tokenizer written for this project. A tokeniz
 | libinjection, SQL injection test data | 41,145 | BSD-3-Clause |
 | libinjection, false positives | 428 | BSD-3-Clause |
 | PayloadsAllTheThings, SQL injection intruder lists | 1,037 | MIT |
-| sqlmap 1.9.9 tamper scripts, run on 12 seed payloads | 482 | GPL-2.0, used as a tool |
+| sqlmap 1.9.9 tamper scripts, run on 12 seed payloads | 480 | GPL-2.0, used as a tool |
 | Hand-written bypass attempts | 112 | own |
 | Written for the MySQL and SQLite dialects | 111 | own |
 | Hand-written harmless text | 69 | own |
 
-**Result.** 43,384 values in 22 places, 954,448 cases.
+**Result.** 43,382 values in 22 places, 954,404 cases.
 
 | Outcome | Cases |
 |---|---|
-| Engine: changed. Check: reported | 268,416 |
-| Engine: unchanged. Check: silent | 685,495 |
+| Engine: changed. Check: reported | 268,409 |
+| Engine: unchanged. Check: silent | 685,458 |
 | Engine: changed. Check: silent, value is more than one token (**a bypass**) | **0** |
 | Engine: changed. Check: silent, value is one token | 535 |
 | Engine: unchanged. Check: reported | 2 |
@@ -35,11 +35,11 @@ Agreement 99.944%. The 537 cases that are not agreements:
 - **535 single tokens** (140 distinct values). One name, one number, one operator, one complete string literal, written where the developer put no quotes: `id` in `WHERE id = ${value}`. Allowed by design, and a limit: see "One token is allowed" in [`limits.md`](limits.md).
 - **2 reports the engine does not back.** The values `--` and `' --`, written into the query whose own text holds `'a' --`. The value is found in the developer's text, where it does span tokens. Listed under false positives in `limits.md`.
 
-In the five places where the application escapes the value correctly (216,920 cases), the check never reported anything.
+In the five places where the application escapes the value correctly (216,910 cases), the check never reported anything.
 
 The count moves by a few dozen cases between runs, because some sqlmap tamper scripts pick letter case and comments at random.
 
-**Run it.** `PENGESA_DIFF_FULL=1 pnpm test:e2e packages/core/test/differential` (7 to 30 minutes, by what else the machine does: past 15, add `--hookTimeout=3600000`; needs Docker, and `git` and `python3` for the sqlmap set). Without the variable each external set is sampled down to 1,500 values, which is what CI runs. The full list of disagreements is written to `node_modules/.cache/pengesa/differential-postgres.json`. A set that cannot be fetched is skipped with a line that says so; without Docker the whole test is skipped the same way.
+**Run it.** `PENGESA_DIFF_FULL=1 pnpm test:e2e packages/core/test/differential` (7 to 32 minutes, by what else the machine does: past 15, add `--hookTimeout=3600000`; needs Docker, and `git` and `python3` for the sqlmap set). Without the variable each external set is sampled down to 1,500 values, which is what CI runs. The full list of disagreements is written to `node_modules/.cache/pengesa/differential-postgres.json`. A set that cannot be fetched is skipped with a line that says so; without Docker the whole test is skipped the same way.
 
 ## Does it block legitimate traffic?
 
@@ -165,9 +165,9 @@ On Node, importing the module takes 32 ms, and loading Node's own `http`, `http2
 
 | Entry | Minified | gzip |
 |---|---|---|
-| `pengesa/next` (Edge build) | 83.3 kB | 30.7 kB |
-| `pengesa/hono` (Edge build) | 82.9 kB | 30.6 kB |
-| `pengesa/fetch` | 81.8 kB | 30.2 kB |
+| `pengesa/next` (Edge build) | 88.6 kB | 32.8 kB |
+| `pengesa/hono` (Edge build) | 89.1 kB | 32.9 kB |
+| `pengesa/fetch` | 88.0 kB | 32.6 kB |
 
 They were 19.1 to 19.5 kB when measured on 2026-12-19.
 
@@ -183,26 +183,26 @@ Same method as for Postgres, same input, and an oracle per engine.
 PENGESA_DIFF_FULL=1 pnpm vitest run -c vitest.e2e.config.ts packages/core/test/differential
 ```
 
-**MySQL 8.4** (Docker). `STATEMENT_DIGEST_TEXT()` parses one statement under the session's SQL mode and returns it with constants replaced and comments removed. 20 places, with backslash escapes on and with `NO_BACKSLASH_ESCAPES`.
+**MySQL 8.4** (Docker). `STATEMENT_DIGEST_TEXT()` parses one statement under the session's SQL mode and returns it with constants replaced and comments removed. 21 places, with backslash escapes on and with `NO_BACKSLASH_ESCAPES`.
 
-**SQLite** (`node:sqlite`, the library built into Node). The bytecode of `EXPLAIN` with the operands that hold a constant masked, plus the names of the result columns, for each statement in the text. 16 places.
+**SQLite** (`node:sqlite`, the library built into Node). The bytecode of `EXPLAIN` with the operands that hold a constant masked, plus the names of the result columns, for each statement in the text. 17 places.
 
 | | Postgres 17 | MySQL 8.4 | SQLite |
 |---|---|---|---|
-| Values × places | 43,384 × 22 | 43,387 × 20 | 43,380 × 16 |
-| Cases | 954,448 | 867,740 | 694,080 |
-| Engine: changed. Check: reported | 268,416 | 243,337 | 227,587 |
-| Engine: unchanged. Check: silent | 685,495 | 624,051 | 466,038 |
+| Values × places | 43,382 × 22 | 43,383 × 21 | 43,385 × 17 |
+| Cases | 954,404 | 911,043 | 737,545 |
+| Engine: changed. Check: reported | 268,409 | 258,751 | 243,058 |
+| Engine: unchanged. Check: silent | 685,458 | 651,937 | 494,031 |
 | Engine: changed. Check: silent, more than one token (**a bypass**) | **0** | **0** | **0** |
-| Engine: changed. Check: silent, one token | 535 | 326 | 370 |
-| Engine: unchanged. Check: reported | 2 | 26 | 85 |
-| Reports where the application escaped correctly | 0 of 216,920 | 0 of 216,935 | 0 of 130,140 |
+| Engine: changed. Check: silent, one token | 535 | 327 | 371 |
+| Engine: unchanged. Check: reported | 2 | 28 | 85 |
+| Reports where the application escaped correctly | 0 of 216,910 | 0 of 216,915 | 0 of 130,155 |
 
 The Postgres column is the run described at the top of this page.
 
 **The reports the engines do not back** are all in places where the value was written without escaping, and each oracle is blind in a known way:
 
-- MySQL's digest drops comments and folds a list of constants into `(...)`. `1/**/` after a number, `1,2` in an `IN` list and a value that ends a block comment and opens another all leave the digest as it was. So does a conditional comment for a server version above its own. 26 cases.
+- MySQL's digest drops comments and folds a list of constants into `(...)`. `1/**/` after a number, `1,2` in an `IN` list and a value that ends a block comment and opens another all leave the digest as it was. So does a conditional comment for a server version above its own. 28 cases.
 - SQLite's bytecode does not show what compiles to nothing: a comment, a pair of parentheses, `COLLATE`, an operand the optimizer folds (`0 AND 3`). 85 cases.
 
 The test sets these aside with a rule per kind and fails on any report outside them. For the values written bare in SQLite, the rule is a pattern for "one constant or one name" that shares nothing with the tokenizer: a report is accepted only when the value is more than that. This makes SQLite's oracle the weakest of the three on false positives; on bypasses it is as strict as the others.
@@ -215,18 +215,18 @@ D19 lets an application mark a stored value as client input with `untrusted()`, 
 PENGESA_DIFF_FULL=1 pnpm vitest run -c vitest.e2e.config.ts packages/node/test/e2e/second-order.e2e.ts
 ```
 
-Every value of the SQLite differential's input (the external payload sets above, plus our own attempts and benign text) is inserted into a real SQLite database with a bound parameter. Then, in a job, it is read back, marked `untrusted()`, written into each of the 16 SQLite query contexts and prepared on the hooked `node:sqlite` driver. SQLite's compiled program is the ground truth, as in the differential.
+Every value of the SQLite differential's input (the external payload sets above, plus our own attempts and benign text) is inserted into a real SQLite database with a bound parameter. Then, in a job, it is read back, marked `untrusted()`, written into each of the 17 SQLite query contexts and prepared on the hooked `node:sqlite` driver. SQLite's compiled program is the ground truth, as in the differential.
 
 | | |
 |---|---|
-| Values × places | 43,381 × 16 |
-| Cases | 694,096 |
-| Blocked in the job | 227,680 |
+| Values × places | 43,383 × 17 |
+| Cases | 737,511 |
+| Blocked in the job | 243,125 |
 | Job verdict different from the request verdict for the same value | **0** |
 | Engine: changed. Check: silent, more than one token (**a bypass**) | **0** |
-| Engine: changed. Check: silent, one token | 370 |
+| Engine: changed. Check: silent, one token | 371 |
 | Engine: unchanged. Check: reported | 85, the bytecode blind spots described above |
-| Reports where the application escaped correctly | 0 of 130,143 |
+| Reports where the application escaped correctly | 0 of 130,149 |
 | Values that storage changed on the way | 0 |
 
 **Cost** (Apple M5, Node 26, a scratch measurement, not a CI benchmark). Requests that do not call the helpers run the same code as before plus one comparison when their values are cached; `pnpm bench` holds its budgets. A job that marks nothing adds 0.003 ms per call, for creating its context. Marking 20 rows of three text columns costs 0.16 ms, paid once by the first query that follows, the same work as a request with that many values. Each later query costs about 0.01 ms.

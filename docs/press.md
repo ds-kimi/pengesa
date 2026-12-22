@@ -73,15 +73,15 @@ small apps written for this project, one run each, one model.
 
 | Fact | Number | Source |
 |---|---|---|
-| SQL check vs the database engines, cases judged by Postgres 17, MySQL 8.4 and SQLite themselves | 954,448 / 867,740 / 694,080 | [`benchmarks.md`](benchmarks.md), "Do the MySQL and SQLite tokenizers agree" |
+| SQL check vs the database engines, cases judged by Postgres 17, MySQL 8.4 and SQLite themselves | 954,404 / 911,043 / 737,545 | [`benchmarks.md`](benchmarks.md), "Do the MySQL and SQLite tokenizers agree" |
 | Of those, injections the engine saw and the check missed (more than one token) | **0** in all three | same |
-| Reports where the application had escaped the value correctly | 0 of 563,995 | same |
+| Reports where the application had escaped the value correctly | 0 of 563,980 | same |
 | Real applications run in block mode with every sink rule (hackathon-starter, Umami, Payload) | 1,211 requests, **0 blocked**, 0 answers different from pengesa off | [`benchmarks.md`](benchmarks.md), "Does it block legitimate traffic?" |
 | Bypass attempts on the finished product (round 5) | 103: 48 caught, 48 got through and were fixed, 7 got through and are documented limits | [`bypass-log.md`](bypass-log.md), round 5 |
 | Request layer, GET with a query, a cookie and a referer | 0.024 ms mean, 0.028 ms p99 | [`benchmarks.md`](benchmarks.md), "What does it cost?" |
 | Added to a parameterised `better-sqlite3` `prepare` | 0.0006 ms | same |
 | Start-up on Node, import and install every hook | 39 ms | same |
-| Edge bundle, minified and gzipped | 30.2 to 30.7 kB | same |
+| Edge bundle, minified and gzipped | 32.6 to 32.9 kB | same |
 | Demo shop, 11 attacks | all exploited with pengesa off, all blocked in block mode, normal traffic 5/5 with 0 events | [`examples/demo`](../examples/demo/README.md), `pnpm demo` |
 | Detectors written by coding agents for an app kept aside until the end | **6 of 10** planted attacks stopped, 10 of 10 normal visits served; the built-in rules stop 0 of 10 | [`forge-results.md`](forge-results.md) |
 | Such detectors on a part of Umami, normal use | 717 requests, 0 refused | same |
