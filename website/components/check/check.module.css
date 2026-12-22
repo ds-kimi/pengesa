@@ -45,6 +45,37 @@
   color: var(--breach-text);
 }
 
+.gate {
+  --step: 5px;
+  --fill: var(--ink);
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-bottom: var(--space-2);
+}
+
+.gate::after,
+.door {
+  content: "";
+  position: absolute;
+  top: 0.875rem;
+  right: 1rem;
+  bottom: 0;
+  left: 1rem;
+  background: var(--page);
+}
+
+.door {
+  z-index: 1;
+  background: var(--breach);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform var(--quick);
+}
+
+.gate[data-shut="true"] .door {
+  transform: none;
+}
+
 .reason {
   color: var(--muted);
 }
@@ -75,7 +106,12 @@
 
 .settings {
   display: grid;
+  justify-items: start;
   gap: var(--space-4);
+}
+
+.settings > div {
+  width: 100%;
 }
 
 @media (min-width: 60rem) {
@@ -85,8 +121,9 @@
 
   .settings {
     grid-column: 1 / -1;
-    grid-template-columns: 1fr 1fr;
-    max-width: 58rem;
+    grid-template-columns: 1fr 1fr auto;
+    align-items: end;
+    max-width: 68rem;
   }
 }
 
@@ -98,11 +135,54 @@
     border-block: 1px solid var(--rule);
   }
 
-  .chart {
+  .stage .chart {
+    padding-right: var(--space-4);
     font-size: 2.125rem;
   }
 
   .verdict {
     padding: var(--space-8) var(--margin) var(--space-8) var(--space-8);
+  }
+}
+
+/* The one moment of the site: the value arrives in the query character by character, each
+   piece says what it does, the rest of the query is lost and the gate shuts. It starts from
+   what is on the page without it, and ends there. */
+@media (prefers-reduced-motion: no-preference) {
+  .playing {
+    --begin: 500ms;
+    --key: 70ms;
+  }
+
+  /* The value starts at the 47th character of the query of the home page. */
+  .playing :global(.stepped[style*="--at"]) {
+    animation: arrive 260ms calc(var(--begin) + (var(--at) - 47) * var(--key)) ease-out backwards;
+  }
+
+  .playing small {
+    animation: appear 200ms calc(var(--begin) + 900ms + (var(--at) - 47) * var(--key)) backwards;
+  }
+
+  .playing .door {
+    animation: shut 260ms calc(var(--begin) + 2000ms) ease-in backwards;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-3ch);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes shut {
+  from {
+    transform: scaleY(0);
   }
 }

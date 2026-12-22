@@ -7,8 +7,8 @@ function Lost({ text }: { text: string }) {
   return <span className={styles.lost}>{text}</span>;
 }
 
-function Piece({ part, level }: { part: Part; level: number }) {
-  const place = { '--level': level } as CSSProperties;
+function Piece({ part, level, start }: { part: Part; level: number; start: number }) {
+  const place = { '--level': level, '--at': start } as CSSProperties;
   return (
     <span className={`stepped ${styles.piece} ${styles[part.as ?? 'value']}`} style={place}>
       {part.text}
@@ -30,7 +30,7 @@ export function Query({ lines }: { lines: Part[][] }) {
           {line.parts.map(({ start, level, part }) => {
             if (!part.as) return part.text;
             if (part.as === 'lost') return <Lost key={start} text={part.text} />;
-            return <Piece key={start} part={part} level={level} />;
+            return <Piece key={start} part={part} level={level} start={start} />;
           })}
         </span>
       ))}

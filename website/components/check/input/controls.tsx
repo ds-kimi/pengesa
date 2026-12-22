@@ -1,6 +1,8 @@
 import { type Example, examples } from '../../../lib/check/examples.ts';
+import { toHash } from '../../../lib/check/share.ts';
 import type { Dialect, Input, Setting, Way } from '../../../lib/check/types.ts';
 import { Button } from '../../ui/button/button.tsx';
+import { CopyButton } from '../../ui/button/copy-button.tsx';
 import { Choice } from '../../ui/field/choice.tsx';
 import styles from '../check.module.css';
 
@@ -50,10 +52,13 @@ export function Examples(props: { current: Input; onTake: (input: Input) => void
   );
 }
 
-export function Settings(props: {
-  current: Setting;
+interface SettingsProps {
+  current: Input;
   onChange: (setting: Partial<Setting>) => void;
-}) {
+  shares: boolean;
+}
+
+export function Settings(props: SettingsProps) {
   const { way, dialect } = props.current;
   return (
     <div className={styles.settings}>
@@ -69,6 +74,14 @@ export function Settings(props: {
         options={DIALECTS}
         onChoose={(dialect) => props.onChange({ dialect })}
       />
+      {props.shares ? (
+        <CopyButton
+          what="to this value"
+          text={() => location.origin + location.pathname + toHash(props.current)}
+        >
+          Copy the link
+        </CopyButton>
+      ) : null}
     </div>
   );
 }
