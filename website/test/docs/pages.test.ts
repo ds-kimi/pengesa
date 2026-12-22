@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { neighboursOf, parentsOf } from '../../lib/docs/around.ts';
 import { pageMarkdown } from '../../lib/docs/markdown.ts';
-import { docPages, neighboursOf, pageAt, parentsOf } from '../../lib/docs/pages.ts';
+import { docPages, pageAt } from '../../lib/docs/pages.ts';
 import { prepare } from '../../lib/docs/prepare.ts';
 import { readSource, repository } from '../../lib/docs/source.ts';
 import { parseMarkdown } from '../../lib/markdown/parse.ts';
@@ -43,7 +44,7 @@ test('each page has its own address, name and description', () => {
 });
 
 test('every guide and reference is published', () => {
-  for (const folder of ['docs/guides', 'docs/reference']) {
+  for (const folder of ['docs/guides', 'docs/reference', 'docs/rules', 'docs/cve']) {
     assert.ok(existsSync(join(repository, folder)));
     for (const name of readdirSync(join(repository, folder))) {
       assert.ok(
@@ -62,4 +63,7 @@ test('a page knows its parents and its neighbours', () => {
     ['/docs'],
   );
   assert.equal(neighboursOf(next).next?.path, '/docs/guides/express');
+  const last = pageAt('/docs/rules/known-vulnerabilities');
+  assert.ok(last);
+  assert.equal(neighboursOf(last).next, undefined, 'the rules are read on their own');
 });

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { nameHeadings } from '../markdown/headings.ts';
 import { parseMarkdown } from '../markdown/parse.ts';
+import { decorate } from '../reference/decorate.ts';
 import type { DocPage } from './pages.ts';
 
 // The working folder, not the folder of this file: the build moves the code elsewhere.
@@ -32,6 +33,6 @@ function cutSection(source: string, id: string, file: string): string {
 
 /** The Markdown of one page, as it is in the repository. */
 export function readSource(page: Pick<DocPage, 'file' | 'section'>): string {
-  const source = readFileSync(join(repository, page.file), 'utf8');
+  const source = decorate(readFileSync(join(repository, page.file), 'utf8'), page.file);
   return page.section ? cutSection(source, page.section, page.file) : source;
 }

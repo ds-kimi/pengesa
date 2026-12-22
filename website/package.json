@@ -13,7 +13,7 @@
     "start": "node scripts/serve.mjs",
     "typecheck": "next typegen && tsc",
     "lint": "pnpm --dir .. lint",
-    "test": "node --test 'test/**/*.test.ts'",
+    "test": "node --import ./scripts/sources.mjs --test 'test/**/*.test.ts'",
     "budgets": "node scripts/check-budgets.mjs",
     "budgets:baseline": "node scripts/measure-baseline.mjs"
   },

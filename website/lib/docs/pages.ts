@@ -14,6 +14,8 @@ export interface DocPage {
 
 export interface DocGroup {
   title: string;
+  /** Listed beside the text only at this address and below it. */
+  under?: string;
   pages: DocPage[];
 }
 
@@ -26,19 +28,19 @@ export function pageAt(path: string): DocPage | undefined {
   return docPages.find((page) => page.path === path);
 }
 
+/** The rest of the address of each page at `root` or below it, in parts. */
+export function slugsUnder(root: string): string[][] {
+  return docPages
+    .filter(({ path }) => `${path}/`.startsWith(`${root}/`))
+    .map(({ path }) =>
+      path
+        .slice(root.length + 1)
+        .split('/')
+        .filter(Boolean),
+    );
+}
+
 /** Where a document of the repository is read: here when it is published, else on GitHub. */
 export function whereIs(file: string): string {
   return docPages.find((page) => page.file === file && !page.section)?.path ?? fileOnGitHub(file);
-}
-
-/** The documentation pages above this one, from the top. */
-export function parentsOf(page: DocPage): DocPage[] {
-  return docPages
-    .filter((other) => page.path.startsWith(`${other.path}/`))
-    .toSorted((a, b) => a.path.length - b.path.length);
-}
-
-export function neighboursOf(page: DocPage): Record<'previous' | 'next', DocPage | undefined> {
-  const at = docPages.indexOf(page);
-  return { previous: docPages[at - 1], next: docPages[at + 1] };
 }

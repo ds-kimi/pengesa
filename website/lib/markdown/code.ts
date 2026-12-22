@@ -9,8 +9,18 @@ const LANGUAGES: Record<string, string> = {
   yaml: 'YAML',
   sql: 'SQL',
 };
+/** What the word after the language says of an example. The tests replay those of the rules. */
+const NOTES: Record<string, string> = {
+  reported: 'Reported',
+  allowed: 'Not reported',
+  config: 'pengesa config',
+};
 const PATH_COMMENT = /^(?:\/\/|#) ((?:[\w.@[\]()-]+\/)*[\w.[\]-]+\.\w+)\n+/;
 const COMMAND = /^(?:\$ |[A-Z_]+=\S+ )?(?:npx|npm|pnpm|node) /;
+
+function nameNote(note?: string | null): string | undefined {
+  return NOTES[note?.split(' ')[0] ?? ''];
+}
 
 /** A first line that only says the file becomes the name of the block. */
 export function nameCode(text: string, lang?: string | null): { name: string; text: string } {
@@ -25,6 +35,6 @@ export function nameCodeBlocks(tree: Node): void {
     if (node.type !== 'code') continue;
     const { name, text } = nameCode(node.value ?? '', node.lang);
     node.value = text;
-    setAttributes(node, { 'data-name': name });
+    setAttributes(node, { 'data-name': nameNote(node.meta) ?? name });
   }
 }

@@ -1,12 +1,13 @@
-import { type DocPage, docGroups, neighboursOf } from '../../lib/docs/pages.ts';
-import type { Heading } from '../../lib/markdown/headings.ts';
-import styles from './docs.module.css';
-import { Panel } from './panel.tsx';
+import { groupsBeside, neighboursOf } from '../../../lib/docs/around.ts';
+import type { DocPage } from '../../../lib/docs/pages.ts';
+import type { Heading } from '../../../lib/markdown/headings.ts';
+import styles from '../docs.module.css';
+import { Panel } from '../panel.tsx';
 
 export function Pages({ page }: { page: DocPage }) {
   return (
     <Panel name="All pages" className={styles.pages}>
-      {docGroups.map((group) => (
+      {groupsBeside(page).map((group) => (
         <section key={group.title}>
           <h2>{group.title}</h2>
           <ul>

@@ -10,6 +10,7 @@
     "incremental": true,
     "isolatedDeclarations": false,
     "declaration": false,
+    "paths": { "@pengesa/*": ["../packages/*/src/index.ts"] },
     "plugins": [{ "name": "next" }]
   },
   "include": [
