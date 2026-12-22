@@ -14,6 +14,8 @@ export interface CapturedBody {
 /** The values of the request itself, kept until more of it arrives. */
 export interface RequestPart {
   bytes: number;
+  /** Changes on its own when the body goes on after exactly as many bytes as are kept. */
+  truncated: boolean;
   /** Header lines beyond `req.headers` when the values were computed. */
   hidden: number;
   request: NormalizedRequest;

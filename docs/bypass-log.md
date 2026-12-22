@@ -415,3 +415,17 @@ And of the request rules and the HTML check:
 | `xss-x-021`, `xss-x-022` | `<!-->` and `--!>`, which end a comment for a browser | Fixed |
 | `packages/core/test/detect-web.test.ts` | `&#000000000106;`, a character reference with many zeros | Fixed |
 | `packages/rules/test/cve.test.ts` | Next.js 15.6 canaries before 58 and 16.1 canaries before 12 were taken for fixed, so the rule for CVE-2025-55182 was left out | Fixed |
+
+And of the way a request is read, against busboy, undici, `qs`, `fast-querystring`, `cookie` and Fastify itself:
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/fastify/test/hardening.test.ts` | `/users#name=...`: Fastify starts the query at `#`, and at `;` before version 5 | Fixed |
+| `packages/core/test/request-readings.test.ts` | multipart: the delimiter in the middle of a line, a `filename` inside the name or in another header, two `Content-Disposition` lines, an escape or a blank in the boundary | Fixed |
+| the same file | multipart: a part in UTF-16 or latin1, base64 with line breaks, `filename*`, folders before a file name | Fixed |
+| the same file | forms: `sort[payload]=1` and `a[b=c]=payload` as `qs` reads them, escapes in latin1, a broken escape in a name | Fixed |
+| the same file | a JSON cookie of cookie-parser, `j:["payload"]`, for every check but MongoDB's | Fixed |
+| the same file | bodies read by hand: a form with blanks under `text/plain`, one JSON document a line, XML under a form type, JSON over 8 kB in a form field, a text that starts with `$` in the arguments of a server action | Fixed |
+| the same file | GraphQL: a document sent alone, in a form or as `operations`; quotes in a comment, `\u{27}`, a tab next to an escape | Fixed |
+| the same file | XML: text cut by a comment or character data, `>` in an attribute, entities the document declares | Fixed |
+| the same file | 1,000 fields in the query, the cookies and the body: the last field was no longer looked for | Fixed |

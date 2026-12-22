@@ -57,7 +57,15 @@ function requestPart(context: RequestContext, hidden: number): RequestPart {
     request.bodyTruncated ||
     request.values.length >= MAX_FIELDS ||
     candidates.length >= MAX_CANDIDATES;
-  return { bytes: body.bytes, hidden, request, values, candidates, incomplete };
+  return {
+    bytes: body.bytes,
+    truncated: body.truncated,
+    hidden,
+    request,
+    values,
+    candidates,
+    incomplete,
+  };
 }
 
 /**
@@ -70,7 +78,10 @@ export function refresh(context: RequestContext): Cache {
   const cached = context.cache;
   const hidden = incoming ? hiddenLines(incoming) : 0;
   const version = context.storedVersion ?? 0;
-  const same = cached?.base.bytes === body.bytes && cached.base.hidden === hidden;
+  const same =
+    cached?.base.bytes === body.bytes &&
+    cached.base.truncated === body.truncated &&
+    cached.base.hidden === hidden;
   if (same && cached.stored === version) return cached;
   const base = same ? cached.base : requestPart(context, hidden);
   const marked = markedValues(context);

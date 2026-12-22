@@ -1,5 +1,6 @@
 import { web } from '../web.ts';
 
+const loose = new web.TextDecoder('utf-8', { fatal: false });
 const strict = new web.TextDecoder('utf-8', { fatal: true });
 const RUN = /(?:%[0-9a-fA-F]{2})+/g;
 const STRAY = /%(?![0-9a-fA-F]{2})/;
@@ -13,6 +14,17 @@ function decodeRun(run: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The text as `querystring` and `URLSearchParams` give it: once an escape is
+ * broken, a character sent bare is a byte like the escaped ones.
+ */
+function asBytes(sent: string): string {
+  const text = sent.replace(/%([0-9a-fA-F]{2})/g, (_, hex: string) =>
+    String.fromCharCode(Number.parseInt(hex, 16)),
+  );
+  return loose.decode(Uint8Array.from(text, (c) => c.charCodeAt(0)));
 }
 
 /**
@@ -32,5 +44,6 @@ export function lenientForms(input: string, plus = false): string[] {
     if (text === undefined) broken = true;
     return text ?? run;
   });
-  return broken ? [...new Set([sent, partly])] : [];
+  if (!broken) return [];
+  return [...new Set([sent, partly, ...(/[\x80-\uffff]/.test(sent) ? [asBytes(sent)] : [])])];
 }
