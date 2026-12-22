@@ -5,6 +5,7 @@ import {
   type OutboundAllow,
 } from '@pengesa/core';
 import type { RequestContext } from '../../context/context.ts';
+import { isQuiet } from '../../detectors/quiet.ts';
 import { countNoContext } from '../../runtime/hooks.ts';
 import { getRuntime, state } from '../../runtime/runtime.ts';
 import { reportSinkMatch } from '../report.ts';
@@ -46,7 +47,8 @@ function inspect(
   const runtime = getRuntime();
   const list = runtime?.config.outboundAllow;
   if (!runtime || !list || runtime.config.mode === 'off') return undefined;
-  if (allowOf(list)(host, port)) return undefined;
+  // The sinks of the configuration are the developer's choice, listed or not.
+  if (isQuiet() || allowOf(list)(host, port)) return undefined;
   if (!context) {
     countNoContext();
     return undefined;
