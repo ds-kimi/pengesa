@@ -36,12 +36,16 @@ export function listText({ tag, author }: BlogPage) {
     return {
       title: `Articles about ${tag}`,
       label: tag,
-      description: `What the pengesa blog has on ${tag}, newest first.`,
+      description: `Everything the pengesa blog has on ${tag}, with the code and the measurements, newest first.`,
     };
   }
   if (author) {
     const { name, about } = readAuthor(author);
-    return { title: `Articles by ${name}`, label: name, description: about };
+    return {
+      title: `Articles by ${name}`,
+      label: name,
+      description: `Everything ${name} wrote on the pengesa blog, newest first. ${about}`,
+    };
   }
   const description =
     'Security of web apps, with the code, the measurements and what did not work.';

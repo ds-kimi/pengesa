@@ -65,7 +65,7 @@ first free day and a look that the articles around it do not have. Your page is 
 
 | Field | What it is |
 |---|---|
-| `title` | 10 to 80 characters |
+| `title` | 10 to 70 characters: a longer one is cut in the results of a search |
 | `description` | What the reader will know, in 50 to 160 characters |
 | `date` | The day it goes live, as `2027-01-12` |
 | `updated` | The day of a later correction. Leave it out at first |

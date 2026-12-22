@@ -1,9 +1,9 @@
-import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ListPage } from '../../../components/blog/list.tsx';
 import { PostArticle } from '../../../components/blog/post/post.tsx';
 import { type BlogPage, blogPages, listText } from '../../../lib/blog/pages.ts';
 import { shownPosts } from '../../../lib/blog/posts.ts';
+import { metadataOf } from '../../../lib/seo/metadata.ts';
 
 interface Props {
   params: Promise<{ path?: string[] }>;
@@ -21,26 +21,9 @@ async function asked({ params }: Props): Promise<BlogPage> {
   return found ?? notFound();
 }
 
-export async function generateMetadata(props: Props): Promise<Metadata> {
-  const page = await asked(props);
-  const address = ['/blog', ...page.path].join('/');
-  const feeds = {
-    'application/rss+xml': '/blog/rss.xml',
-    'application/feed+json': '/blog/feed.json',
-  };
-  if (page.post) {
-    const { title, description } = page.post;
-    const types = { ...feeds, 'text/markdown': `${address}.md` };
-    return { title, description, alternates: { canonical: address, types } };
-  }
-  const { title, description } = listText(page);
-  return {
-    title,
-    description,
-    alternates: { canonical: address, types: feeds },
-    // A short list of a tag only repeats the main one.
-    ...(page.tag && page.posts.length < 3 ? { robots: { index: false, follow: true } } : {}),
-  };
+export async function generateMetadata(props: Props) {
+  const { path } = await asked(props);
+  return metadataOf(['/blog', ...path].join('/'));
 }
 
 export default async function Page(props: Props) {

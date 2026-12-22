@@ -29,6 +29,16 @@ export function peopleOf(log: string, known: Author[], writing: ReadonlySet<stri
   return [...people.values()].filter(({ name }) => name);
 }
 
+/** The day somebody new came: before it, the list was another one. */
+export function newestPersonDay(): string | undefined {
+  const seen = new Map<string, string>();
+  for (const line of git('log', '--reverse', '--format=%aE %cs').split('\n').filter(Boolean)) {
+    const [address = '', day = ''] = line.split(' ');
+    if (!/\[bot\]/.test(line) && !seen.has(address)) seen.set(address, day);
+  }
+  return [...seen.values()].toSorted().at(-1);
+}
+
 /** `known` gives people the name they chose, `writing` are those with an article to read. */
 export function readPeople(known: Author[], writing: ReadonlySet<string>): Person[] {
   return peopleOf(git('log', '--reverse', '--format=%aN%x00%aE'), known, writing);

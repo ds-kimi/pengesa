@@ -1,16 +1,11 @@
-import type { Metadata } from 'next';
 import { Day } from '../../components/blog/post/facts.tsx';
 import prose from '../../components/docs/prose.module.css';
 import { Breadcrumbs } from '../../components/site/trail/breadcrumbs.tsx';
+import { metadataOf } from '../../lib/seo/metadata.ts';
 import styles from '../plain.module.css';
 import { readReleases, renderNotes } from './notes.tsx';
 
-export const metadata: Metadata = {
-  title: 'Changelog',
-  description:
-    'What changed in each released version of pengesa, newest first, as written in its release commit.',
-  alternates: { canonical: '/changelog', types: { 'text/markdown': '/changelog.md' } },
-};
+export const metadata = metadataOf('/changelog');
 
 export default async function Changelog() {
   const releases = await Promise.all(

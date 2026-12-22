@@ -8,6 +8,8 @@ export interface DocPage {
   section?: string;
   path: string;
   label: string;
+  /** For the results of a search engine and the tab: the words people look for. */
+  title: string;
   /** What the page answers, in one sentence. */
   description: string;
 }

@@ -51,4 +51,6 @@ jobs:
       # Asks the public list of pull requests who has which day. No token, no secret.
       - run: pnpm post check
       - run: pnpm build
+      # What search engines and agents get: titles, dates, structured data, Markdown.
+      - run: pnpm test:built
       - run: pnpm budgets

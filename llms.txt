@@ -25,6 +25,8 @@ It watches the calls an attack needs (SQL and NoSQL queries, shell commands, fil
 - [AGENTS.md](AGENTS.md): how to work on this repository, for coding agents
 - [Security policy](SECURITY.md): how to report a bypass
 
+- [Site](website/README.md): the source of pengesa.dev, not online yet, where every page is also Markdown and `llms-full.txt` holds the whole documentation
+
 ## Examples
 
 - [Demo shop](examples/demo/README.md): a vulnerable Next.js shop, attacked with pengesa off, in monitor mode and in block mode by `pnpm demo`

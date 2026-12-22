@@ -15,7 +15,6 @@ export const metadata: Metadata = {
     { url: '/favicon.ico', sizes: '32x32' },
     { url: '/favicon.svg', type: 'image/svg+xml' },
   ],
-  alternates: { canonical: '/' },
 };
 
 export const viewport: Viewport = {
