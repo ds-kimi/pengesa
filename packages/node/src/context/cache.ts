@@ -6,6 +6,7 @@ import {
   normalizeRequest,
   pathSegments,
   sniffText,
+  type UserValue,
 } from '@pengesa/core';
 import { getRuntime } from '../runtime/runtime.ts';
 import { inflateBody } from './capture/inflate.ts';
@@ -36,18 +37,22 @@ function readBoth(context: RequestContext, max: number) {
   return { request: inflated, plain, unread: read === undefined && sniffText(raw) === undefined };
 }
 
+/** The values that are in neither the head nor the body of the request. */
+function besides(context: RequestContext, rawPath: string): UserValue[] {
+  // A job's path is its name, which the application chose.
+  const segments = context.job === undefined ? pathSegments(rawPath) : [];
+  // A message has no type: it is read every way an untyped body is.
+  const messages = context.messages?.flatMap((text) => bodyValues(text, '')) ?? [];
+  return [...segments, ...(context.inherited ?? []), ...messages];
+}
+
 /** The request alone: its head, the body captured so far, hidden header lines. */
 function requestPart(context: RequestContext, hidden: number): RequestPart {
   const { body, incoming } = context;
   const max = getRuntime()?.config.maxBodyBytes ?? body.bytes;
   const { request, plain, unread } = readBoth(context, max);
   const more = incoming && hidden > 0 ? hiddenValues(incoming) : [];
-  // A job's path is its name, which the application chose.
-  const segments = context.job === undefined ? pathSegments(request.rawPath) : [];
-  const inherited = context.inherited ?? [];
-  // A message has no type: it is read every way an untyped body is.
-  const messages = context.messages?.flatMap((text) => bodyValues(text, '')) ?? [];
-  const values = [...request.values, ...plain, ...more, ...segments, ...inherited, ...messages];
+  const values = [...request.values, ...plain, ...more, ...besides(context, request.rawPath)];
   const candidates = buildCandidates(values);
   // Each source stops at MAX_FIELDS values, so a request with that many may
   // have lost some. It is a sign, not a count: the cost of being wrong is

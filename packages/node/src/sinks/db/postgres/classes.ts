@@ -1,40 +1,19 @@
 import { dirname, join } from 'node:path';
 import { markHook } from '../../../runtime/hooks.ts';
-import { templateValues } from '../../../tenant/values.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
 import { keepCallback } from '../callbacks.ts';
-import { addHook, checkSqlOn, type Proto, patchMethod } from '../classes.ts';
+import { addHook, type Proto, patchMethod } from '../classes.ts';
 import { loadFile, resolveDriver } from '../resolve.ts';
-import { queryText } from './text.ts';
+import { checkQuery } from './check.ts';
 
 const HOOK = 'postgres';
 const GUARD = 'guard:postgres';
 
-// The backslash setting of the server is not read from this driver, so a
-// query that holds a backslash is read both ways.
-const postgresOptions = { dialect: 'postgres' } as const;
-
 interface Query {
   executed?: boolean;
-  args?: unknown;
   reject?: (error: Error) => void;
-  /** The queries of `sql.batch([...])`, sent without starting each. */
-  parts?: Query[];
   forEachFn?: unknown;
   cursorFn?: unknown;
-}
-
-/** Checks a query, or every query of a batch. */
-function checkQuery(query: Query): Error | undefined {
-  for (const part of query.parts ?? [query]) {
-    const text = queryText(part);
-    const blocked =
-      text === undefined
-        ? undefined
-        : checkSqlOn(query, text, postgresOptions, templateValues(part.args));
-    if (blocked) return blocked;
-  }
-  return undefined;
 }
 
 /**
