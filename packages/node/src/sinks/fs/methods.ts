@@ -23,6 +23,7 @@ export const ONE_PATH = [
   'utimes',
   'lutimes',
   'mkdtemp',
+  'mkdtempDisposable',
   'readlink',
 ] as const;
 

@@ -2,6 +2,7 @@ import { web } from '../../web.ts';
 import type { Candidate } from '../candidates.ts';
 import type { SinkMatch } from '../match.ts';
 import { climbs } from './climb.ts';
+import { secretName } from './secret.ts';
 import { isAbsolute, isFileUrl, normalForm } from './segments.ts';
 
 /**
@@ -46,9 +47,18 @@ function withoutFileScheme(value: string): string {
 }
 
 /**
+ * A plain name that climbs nowhere: `/file?name=.env`. The file opened holds
+ * secrets and the request spelled its name.
+ */
+function namesSecret(path: string, value: string): string | undefined {
+  const name = secretName(path);
+  return name && name === secretName(value) ? 'value names a file that holds secrets' : undefined;
+}
+
+/**
  * Looks for a request value that decides where a file path points: it
- * climbs out of the directory the application put it in, or it is the
- * absolute path itself. `path` is the argument of the file system call.
+ * climbs out of the directory the application put it in, it is the
+ * absolute path itself, or it is the name of a secret file. `path` is the argument of the file system call.
  */
 export function detectPathTraversal(
   path: string,
@@ -58,7 +68,8 @@ export function detectPathTraversal(
   for (const candidate of candidates) {
     const value = withoutFileScheme(candidate.text);
     if (value.length < 2) continue;
-    const reason = climbs(target, value) ?? replacesRoot(target, value);
+    const reason =
+      climbs(target, value) ?? replacesRoot(target, value) ?? namesSecret(target, value);
     if (reason) return { reason, candidate };
   }
   return undefined;
