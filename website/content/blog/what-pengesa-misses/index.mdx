@@ -1,0 +1,135 @@
+---
+title: What pengesa still misses, and why each gap is there
+description: The injections that get past pengesa's SQL check, a figure where you can use them yourself, and what to do about each one in your code.
+author: ds-kimi
+tags: [sql-injection, node, testing]
+kit: gate
+cover: A row of dark stone gates, one for each word of the title. The door of the widest one is shut, in red
+interest: The author makes pengesa, the package whose gaps are listed here.
+draft: true
+---
+
+import { GetPast } from './scene.tsx';
+
+A security tool that lists no gaps has not looked, or is not telling you. pengesa keeps two files
+for this: [the limits](/docs/limits), and [a log of every attempt to get past it](https://github.com/ds-kimi/pengesa/blob/main/docs/bypass-log.md),
+with the ones that worked. This article takes the SQL part of both, because there you can try the
+gaps yourself.
+
+<Summary>
+  - pengesa looks for what the visitor sent inside the query that your app runs.
+  - Change the value in a way it does not know, and it finds nothing.
+  - A value that was stored yesterday is not in today's request.
+  - One bare word can sort by another column, and it is allowed.
+  - Parameters close the first two. The last one needs a list of names that you allow.
+</Summary>
+
+## What gets reported
+
+A query is reported when a value *from the current request* is *found in its text* and does not
+stay *one token*. A <Term means="The smallest part of a query that has a meaning: a name, a number, a sign, a text between quotes.">token</Term>
+is a word of the query. Each part of that sentence is there to avoid blocking normal people, and
+each part leaves a way through.
+
+## Get past it
+
+This is the detector of the package, running on this page. The shop puts a price in its query
+with no quotes and no parameter, which is a mistake in the shop. The app also does something to
+the value first. Start with "Nothing" to see the attack get caught, then try the others.
+
+<GetPast description="A shop writes a price from the visitor into its query. Sent as it is, 0 OR 1=1 is reported. When the app first cuts the value, splits it, decodes hex, removes characters or stores it until the next day, the same condition reaches the query and pengesa says nothing." />
+
+If you find another one, look in the limits first. Then [tell us in private](https://github.com/ds-kimi/pengesa/blob/main/SECURITY.md).
+It goes in the log with your name, if you want it there.
+
+## The value is changed on the way
+
+pengesa does not only look for the exact text. It knows percent-encoding, base64, HTML entities,
+JSON inside a value, Unicode forms, letter case, and the usual ways to escape a quote. It does not
+know what your own code does. If the app cuts a value to 8 characters, the 8 characters are
+nowhere in the request as a value.
+
+Why not look for every piece of every value? Because short pieces are everywhere. The letters
+`or` are in "order". A check that matched pieces would find them in queries where nothing is wrong.
+
+## The value waited in the database
+
+An outside reviewer reported this one:
+
+```js
+await db.query('insert into users(name) values($1)', [req.body.name]);
+// later, in a job
+const { rows } = await db.query('select name from users where digest = true');
+for (const r of rows) {
+  await db.query(`select * from events where actor = '${r.name}'`);
+}
+```
+
+The insert is safe. The job is not: an account named `x' or '1'='1` makes it return the events of
+everybody. When the job runs there is no request, so there is no value to look for. pengesa counts
+the call as unseen and lets it go.
+
+It could guess which columns were written by users. It does not, because a wrong guess blocks a
+job at night with nobody watching. You can say it instead:
+
+```js
+import { guardJob, untrusted } from 'pengesa/node';
+
+const digest = guardJob('digest', async () => {
+  const { rows } = await db.query('select name from users where digest = true');
+  for (const r of untrusted(rows)) {
+    // the same query as before: now each name is checked like a value of a request
+    await db.query(`select * from events where actor = '${r.name}'`);
+  }
+});
+```
+
+The same job, with the rows marked, was blocked on every SQL driver we tested. Without the mark it
+returned every row.
+
+## One word is enough
+
+With `ORDER BY ${sort}`, the value `password` sorts the users by their password. It is one token, exactly
+like `name`, which is what the developer hoped for. Nothing in the query says which of the two was
+meant.
+
+We asked three databases how often this happens. Each of some 43,000 values was written in 16 to
+21 places, and the database said whether the query had changed. These are the cases where it had,
+and pengesa was silent. All of them are a single token. The number with more than one token is zero.
+
+<Chart file="./tokens.json" />
+
+The fix is a list: `if (!['name', 'price'].includes(sort)) sort = 'name'`.
+
+## The row of somebody else
+
+`SELECT * FROM invoices WHERE id = $1` with the number of another customer is a correct query with
+a correct parameter. For the SQL check nothing is wrong. This kind of hole is
+[access control](/docs/guides/forge), and it needs a rule about your app that no general tool has.
+
+## What closes them
+
+| Gap | In your code |
+|---|---|
+| The value is changed on the way | A parameter. It does not matter then what the value holds |
+| The value was stored | A parameter there too, and `untrusted()` where you cannot change the query yet |
+| One bare word | A list of the names you allow |
+| The row of somebody else | The owner in the `WHERE` |
+
+You will notice that pengesa is in one of the four rows. It is a net under your code, for the
+query that somebody forgets. With parameters everywhere, it should have nothing to say.
+
+<Quiz question="A name is stored with a parameter, and a report pastes it in a query a week later. What does pengesa say by default?">
+  <Option why="The stored name is not in the request that runs the report, or there is no request at all.">It blocks the report</Option>
+  <Option right why="Until the app marks the row with untrusted(), nothing links it to a visitor.">Nothing</Option>
+  <Option why="The insert is safe. The value stays one value there.">It blocks the insert</Option>
+</Quiz>
+
+## How this was measured
+
+The values come from other people's collections: libinjection, PayloadsAllTheThings, the scripts of
+sqlmap, and 223 attempts of our own. Postgres 17, MySQL 8.4 and SQLite were the judges. The method,
+the numbers and the command to run it again are in [the measurements](/docs/benchmarks).
+
+One warning about it: those tests ask whether a value that reaches the query is judged correctly.
+They cannot find a value that pengesa never looked for. That is why the figure above exists.

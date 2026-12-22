@@ -1,5 +1,6 @@
 import { answer } from '../../check/answer.ts';
 import type { Dialect, Way } from '../../check/types.ts';
+import { site } from '../../site.ts';
 import type { Given } from '../blocks/value.ts';
 import { chartOf } from '../media/chart.ts';
 import { type SliderResult, sliderRows } from './slider.ts';
@@ -12,9 +13,9 @@ const AROUND: Record<string, [before: string, after?: string]> = {
   Quote: ['> ', '\n>\n> {by}'],
   Term: ['', ' ({means})'],
   Change: ['*{about}*\n\n'],
-  Side: ['**{title}**\n\n'],
+  Side: ['**{title}**\n\n', '\n'],
   Tabs: ['*{about}*\n\n'],
-  Tab: ['**{title}**\n\n'],
+  Tab: ['**{title}**\n\n', '\n'],
   Quiz: ['**{question}**\n\n'],
   Option: ['- ', ' ({verdict}: {why})'],
   Checklist: ['**{title}**\n\n'],
@@ -47,7 +48,7 @@ export function wordsOf(name: string, given: Given, slug: string): string {
   if (name === 'Chart') {
     const { title, counts, rows, source } = chartOf({ slug }, String(given.file));
     const cells = rows.map((row) => [row.name, row.value.toLocaleString('en')]);
-    return `**${title}**\n\n${table(['', counts], cells)}\n\nSource: [${source.name}](${source.url})`;
+    return `**${title}**\n\n${table(['', counts], cells)}\n\nSource: [${source.name}](${new URL(source.url, site.url)})`;
   }
   if (name === 'Slider') {
     const results = given.results as SliderResult[];

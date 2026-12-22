@@ -29,6 +29,13 @@ export const TOO_SIMPLE: Words = {
     'One character, or only letters and digits, can make this query fail, but not do something else. pengesa does not check it.',
 };
 
+export const MISSED: Words = {
+  reported: false,
+  headline: 'Passes: pengesa misses it',
+  detail:
+    'The value became code. But it is not in what this request sent, in any form that pengesa looks for, so nothing links the two.',
+};
+
 export const SAME_WORDS: Words = {
   reported: true,
   headline: 'Reported, by mistake',

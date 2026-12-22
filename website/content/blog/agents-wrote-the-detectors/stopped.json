@@ -1,0 +1,11 @@
+{
+  "title": "Attacks stopped by the forged detectors",
+  "counts": "Attacks stopped",
+  "source": { "name": "docs/forge-results.md", "url": "/docs/forge-results" },
+  "rows": [
+    { "name": "Shop, first run (of 12)", "value": 10 },
+    { "name": "Shop, second run (of 12)", "value": 10 },
+    { "name": "Clinic, only run (of 10)", "value": 6 },
+    { "name": "Any of them, built-in rules only", "value": 0 }
+  ]
+}

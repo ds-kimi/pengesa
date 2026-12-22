@@ -1,0 +1,100 @@
+.scene {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: 3px solid var(--ink);
+}
+
+.values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.values button[aria-pressed="true"] {
+  --fill: var(--thread);
+  color: var(--on-thread);
+}
+
+.way {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.way input {
+  width: 1.375rem;
+  height: 1.375rem;
+  margin: 0;
+  accent-color: var(--thread);
+}
+
+.scene section {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 3px solid var(--rule);
+}
+
+.scene code {
+  min-height: 1.6em;
+  overflow-wrap: anywhere;
+  font-size: var(--text-l);
+}
+
+.scene mark {
+  background: var(--breach);
+  color: var(--on-breach);
+}
+
+/* Each character is a thread of one cell. A token is a piece of cloth: where it ends, the
+   threads stop. */
+.scene .band {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) 1ch;
+  min-height: 11rem;
+  align-content: start;
+  padding: 0;
+  font-family: var(--font-code), ui-monospace, monospace;
+  font-size: 1.125rem;
+  list-style: none;
+}
+
+.scene .band li {
+  --thread-colour: var(--edge);
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.scene .band li::before {
+  content: "";
+  display: block;
+  height: 2rem;
+  margin-bottom: var(--space-1);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--thread-colour) 0 calc(1ch - 3px),
+    transparent 0 1ch
+  );
+}
+
+.scene .band li[data-own="true"] {
+  --thread-colour: var(--thread);
+  font-weight: 700;
+}
+
+.scene .band[data-broken="true"] li[data-own="true"] {
+  --thread-colour: var(--breach);
+  color: var(--breach-text);
+}
+
+.scene figcaption {
+  max-width: var(--measure);
+  color: var(--muted);
+  font-size: 1rem;
+}

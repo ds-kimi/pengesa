@@ -1,0 +1,143 @@
+---
+title: Agents wrote 12 detectors for one app. Four attacks still got through
+description: What coding agents caught and missed when they had to write security checks for an app and prove each one before keeping it.
+author: ds-kimi
+tags: [coding-agents, access-control, testing]
+kit: ledger
+cover: Rows of tally marks in violet pencil, one group for each word of the title, the longest word in red
+interest: The author makes pengesa, the package that is measured here.
+draft: true
+---
+
+import { TakeThemOut } from './scene.tsx';
+
+A patient opens the claims page and approves their own claim. The request is well formed. So is
+the query. No list of attack patterns has a line for it, because nothing about it looks like an
+attack. It is only wrong in this app, where patients may withdraw a claim and nothing else.
+
+Can a coding agent write the check for a rule like that? And can you trust the check afterwards?
+
+<Summary>
+  - On an app kept aside until the end, 6 of 10 planted attacks were stopped.
+  - The agents named all ten holes in their report, each with a fix.
+  - Every one of the 10 normal visits was still served.
+  - Of the other four, two were reported and not stopped. Two went unseen.
+</Summary>
+
+## What the agents had to do
+
+The app is a small clinic, written for this test, with ten holes planted in it. The agents got a
+copy with no list of the holes, no web, and one prompt: use the `pengesa-forge` skill on all of
+it, the owner is away, take what the code and the documents say.
+
+<Steps>
+  1. Map the app: each route, job and form, with the queries, files and calls it can reach.
+  2. Write down the rules. "A patient can only withdraw a claim" is a rule. The agents look
+     for them in the code and the documents.
+  3. Write a detector for a rule, on the routes where the rule holds.
+  4. Prove it. Another agent, the challenger, tries to get past it.
+</Steps>
+
+A detector is a small file. This one is for an app where an invoice belongs to one customer:
+
+```js
+// pengesa/detectors/invoice-owner.js
+import { ownedBy } from 'pengesa';
+
+export default ownedBy({
+  id: 'app.invoice-owner',
+  routes: ['GET /api/invoices/:id'],
+  table: 'invoices',
+  column: 'owner_id',
+  why: 'An invoice is read by somebody it was not sent to',
+});
+```
+
+It reports a query on `invoices` that does not say whose invoice it wants.
+
+## No proof, no detector
+
+An agent will tell you that its check works. So the check comes with cases: attacks that it must
+catch and ordinary visits that it must let through. A command replays them.
+
+```console
+$ npx pengesa forge check
+  proved     app.invoice-owner  pengesa/detectors/invoice-owner.js
+             2 attacks caught, 2 that nothing else refuses; 5 normal cases let through
+
+  1 proved; no recorded traffic to replay
+```
+
+"Nothing else refuses" matters. If a built-in rule already catches every attack in the cases, the
+new detector adds nothing, and the check says so.
+
+On the clinic, 12 detectors were kept. The challenger had sent 6 of them back once.
+
+## Take them out
+
+After the agents had finished, a script that they never saw attacked the built app, with every
+detector set to block. These are its results. Take a detector out and its attack passes, as it
+did with only the built-in rules, which stopped none of the ten.
+
+<TakeThemOut description="The ten attacks on the clinic. With the detectors, six are stopped, two are reported and not stopped, and two pass. Without them, all ten pass. Source: docs/forge-results.md." />
+
+## The four that were not stopped
+
+Two were a single row of somebody else. Staff open one record of another clinic, and a patient
+moves one appointment of another. The query asks for row 41 and does not say for whom. The
+detector sees the query and not the row that comes back, so it cannot know that row 41 is the
+wrong one. The agents wrote a detector that counts instead. Reading all the records gets
+reported. Reading one does not.
+
+<Callout kind="limit" title="A detector is the wrong tool for this one">
+  Put the owner in the query: `WHERE id = $1 AND clinic_id = $2`. A detector can then watch that
+  nobody takes it out again.
+</Callout>
+
+The other two were seen and let through. A doctor signs a prescription with the name of a colleague. Is
+that forbidden, or how the practice covers holidays? The nightly job calls the machine it runs
+on. Somebody might have installed the booking system there. The agents could not ask, because the
+owner was away, so they marked both detectors as unsure, which reports and never blocks.
+
+Both count as misses here. Blocking a doctor on a guess would still have been worse than telling a
+person to look.
+
+## The other app, where the numbers are better
+
+There was a shop before the clinic, with 12 holes. The skill was corrected on it between two
+runs, so its score says less: 10 of 12, twice. The clinic was run once, and nothing was changed
+after it because of what it missed.
+
+<Chart file="./stopped.json" />
+
+The clinic took 13.7 minutes and 7.38 US dollars at list price. The second run on the shop took
+9.6 minutes and 6.00 dollars.
+
+To look for false alarms, the agents also worked on part of Umami, an analytics app that we did not
+write. It then answered 717 requests of ordinary use with the detectors set to block, and refused
+none.
+
+## What the agents found in pengesa
+
+The challengers were asked to get past detectors. Two of their attempts got past pengesa itself.
+
+One sent JSON and called it a form, which is what `curl -d` does by default. `request.json()`
+does not look at the content type, so the app read the fields. pengesa believed the header and
+did not. An SQL injection went through that way on the built-in rules too. The other hid a slash
+in a route parameter. Both are fixed, and both are in the [bypass log](https://github.com/ds-kimi/pengesa/blob/main/docs/bypass-log.md).
+
+## How to repeat it
+
+- `claude -p` ran as a child process on a copy of the app, with `claude-opus-5-6`, on 22 December
+  2026.
+- The apps, the holes and the attack scripts are in
+  [`tests/forge`](https://github.com/ds-kimi/pengesa/tree/main/tests/forge). Both apps are
+  vulnerable on purpose: keep them on your own machine.
+- `node tests/forge/score.ts clinic <folder> <ids to block>` prints which attacks still work.
+
+These are one run for each line, with one model, on small apps whose holes were planted. A real
+app has holes that nobody planted, and another run will give another number. The whole table,
+with the tokens and the cost, is in [the results](/docs/forge-results).
+
+To try it on your own app, start with [the ten-minute guide](/docs/guides/forge). It needs no
+agent.
