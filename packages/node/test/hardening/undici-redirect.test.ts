@@ -1,3 +1,4 @@
+import { AsyncResource } from 'node:async_hooks';
 import { channel } from 'node:diagnostics_channel';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { param, startApp, type TestApp } from '../support/app.ts';
@@ -8,6 +9,7 @@ import { param, startApp, type TestApp } from '../support/app.ts';
 
 let app: TestApp;
 let first: object;
+let later: (() => void) | undefined;
 const publish = (name: string, message: object) => channel(`undici:${name}`).publish(message);
 const socket = { remoteAddress: '127.0.0.1', remotePort: 80, destroy() {} };
 
@@ -17,7 +19,10 @@ beforeAll(async () => {
     {
       '/': (req, res) => {
         first = { origin: param(req.url, 'v') };
-        publish('request:create', { request: first });
+        const create = () => publish('request:create', { request: first });
+        // As a `nextTick` of this request would run it, whoever's turn it is.
+        if (later) later = AsyncResource.bind(create);
+        else create();
         res.end();
       },
     },
@@ -41,4 +46,16 @@ it('checks where a redirect goes when it is followed outside any request', async
   publish('request:create', { request: third });
   publish('client:sendHeaders', { request: third, headers: '', socket });
   expect(app.events).toHaveLength(1);
+});
+
+it('gives a request to the one that makes it, while the response of another ends', async () => {
+  app.events.length = 0;
+  await (await app.get('/?v=http%3A%2F%2Ffiles.example.com')).text();
+  const ended = first;
+  later = () => {};
+  await (await app.get('/?v=http%3A%2F%2Flocalhost')).text();
+  publish('request:trailers', { request: ended, trailers: [] });
+  later();
+  publish('client:sendHeaders', { request: first, headers: '', socket });
+  expect(app.events.map((event) => event.findings[0]?.value)).toEqual(['http://localhost']);
 });

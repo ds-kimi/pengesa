@@ -1,22 +1,27 @@
 import dns from 'node:dns';
+import net from 'node:net';
 import { classifyHost } from '@pengesa/core';
 import { currentContext, type RequestContext } from '../../../context/context.ts';
 import { type AnyMethod, isPatched, standIn } from '../../patched.ts';
 import { noteSteered, steeredBy } from '../steered.ts';
 import { addressesOf } from './lookup.ts';
+import { namesIn } from './names.ts';
 
 /**
  * Remembers what a name the request chose resolved to. An application that
  * resolves a host itself and then dials the address makes a connection
  * whose host the request never spelled; the address counts as chosen by the
- * request all the same.
+ * request all the same. So does the mail server of a domain, which whoever
+ * owns the domain can point at an internal host.
  */
 function note(context: RequestContext, hostname: string, answer: unknown): void {
-  const source = steeredBy(context, hostname);
+  // A service is asked for in front of the name: `_sip._tcp.example.com`.
+  const source = steeredBy(context, hostname.replace(/^(?:_[^.]*\.)+/, ''));
   if (!source) return;
+  for (const text of namesIn(answer)) noteSteered(context, 'redirects', { ...source, text });
   // A connection to a public address is never refused: those would only fill the list.
   for (const address of addressesOf(answer))
-    if (classifyHost(address) !== 'public')
+    if (net.isIP(address) && classifyHost(address) !== 'public')
       noteSteered(context, 'resolved', { ...source, text: address });
 }
 
@@ -56,13 +61,18 @@ function patch(target: object, name: string): void {
   methods[name] = wrapped;
 }
 
+const METHODS =
+  'lookup resolve resolve4 resolve6 resolveAny resolveMx resolveSrv resolveCname resolveNs'.split(
+    ' ',
+  );
+
 /**
  * Follows names resolved with `dns.lookup` and `dns.resolve*`, in both APIs,
  * and with a `Resolver` of the application's own.
  */
 export function watchResolver(): void {
   const targets = [dns, dns.promises, dns.Resolver.prototype, dns.promises.Resolver.prototype];
-  for (const name of ['lookup', 'resolve', 'resolve4', 'resolve6', 'resolveAny']) {
+  for (const name of METHODS) {
     for (const target of targets) patch(target, name);
   }
 }

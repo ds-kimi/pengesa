@@ -5,6 +5,7 @@ import { guard, type Source } from './guard.ts';
 
 const VM_METHODS = [
   'Script',
+  'createScript',
   'runInContext',
   'runInNewContext',
   'runInThisContext',

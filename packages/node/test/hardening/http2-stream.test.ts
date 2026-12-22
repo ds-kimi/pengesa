@@ -1,6 +1,9 @@
 import { once } from 'node:events';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import http2 from 'node:http2';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { type Rule, sharedState, VERSION } from '@pengesa/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { param, startApp, type TestApp } from '../support/app.ts';
@@ -109,4 +112,24 @@ describe('round 7: HTTP/2 stream API', () => {
     expect(clean).toEqual({ status: 200, counted: 1 });
     expect(db.ran).toHaveLength(1);
   });
+});
+
+it('checks the file a stream answers with', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'pengesa-h2-'));
+  mkdirSync(join(root, 'public'));
+  writeFileSync(join(root, 'secret.txt'), 'SECRET');
+  writeFileSync(join(root, 'public', 'a.txt'), 'A');
+  const files = () => {
+    const server = http2.createServer();
+    server.on('stream', (stream: http2.ServerHttp2Stream, headers) => {
+      const name = param(String(headers[':path']), 'v');
+      stream.respondWithFile(join(root, 'public', name), { ':status': 200 });
+    });
+    return server;
+  };
+  expect((await ask(files(), '/?v=a.txt')).status).toBe(200);
+  expect(app.events).toEqual([]);
+  expect((await ask(files(), '/?v=../secret.txt')).status).toBe(403);
+  expect(app.events.map((event) => event.findings[0]?.ruleId)).toEqual(['path.sink']);
+  rmSync(root, { recursive: true });
 });

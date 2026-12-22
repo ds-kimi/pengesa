@@ -45,6 +45,7 @@ beforeAll(async () => {
     { mode: 'block', outbound: { allow: [`localhost:${port}`] } },
     {
       '/http-listed': outcome(() => get(http, `http://localhost:${port}/`)),
+      '/no-name': outcome(() => connect('')),
       '/http': outcome(() => get(http, `http://127.0.0.1:${port}/`)),
       '/https': outcome(() => get(https, `https://127.0.0.1:${port}/`)),
       '/fetch': outcome(() => fetch(`http://127.0.0.1:${port}/`)),
@@ -60,8 +61,9 @@ afterAll(() => {
 });
 
 describe('outbound.allow on Node, block mode', () => {
-  it('lets a listed host through', async () => {
-    expect(await (await app.get('/http-listed')).text()).toBe('opened');
+  // An empty name is this machine, as Node reads it.
+  it.each(['/http-listed', '/no-name'])('lets a listed host through (%s)', async (path) => {
+    expect(await (await app.get(path)).text()).toBe('opened');
   });
 
   it.each(['/http', '/https', '/fetch', '/net', '/fetch-port'])(
