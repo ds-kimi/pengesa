@@ -1,0 +1,16 @@
+.lost {
+  display: grid;
+  gap: var(--space-4);
+  max-width: calc(var(--measure) + 2 * var(--margin));
+  padding: var(--space-16) var(--margin) 0;
+}
+
+.lost ul {
+  padding: 0;
+  list-style: none;
+}
+
+.lost li a {
+  display: inline-block;
+  padding-block: var(--space-2);
+}

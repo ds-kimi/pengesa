@@ -1,0 +1,18 @@
+.trail {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.trail li + li::before {
+  content: "/";
+  padding-inline: var(--space-2);
+}
+
+.trail a {
+  display: inline-block;
+  padding-block: var(--space-2);
+}
