@@ -64,11 +64,11 @@ Each application was driven by a script through its HTTP interface (forms, JSON 
 
 | Application | Stack | Requests | Sink calls seen | Blocked | Answers that differ from `off` |
 |---|---|---|---|---|---|
-| hackathon-starter 10.0.0 | Express 5.3.0, Mongoose 9.13.6, connect-mongo 6.0.0 | 363 | 1,711 MongoDB, 331 `fs`, 33 connections, 10 compiled functions | **0** | 0 |
+| hackathon-starter 10.0.0 | Express 5.3.0, Mongoose 9.13.6, connect-mongo 6.0.0 | 363 | 1,077 MongoDB, 331 `fs`, 33 connections, 10 compiled functions | **0** | 0 |
 | Umami 3.5.1 | Next 16.4.6, Prisma 7 with the `pg` adapter | 606 | 5,047 queries, 1,320 `fs`, 3 connections, 469 compiled functions and scripts | **0** | 0 |
-| Payload 4.0.0-beta.15, blank template | Next 16.5.0, Drizzle on `pg` | 242 | 2,996 queries, 571 `fs`, 7 connections, 1 command | **0** | 0 |
+| Payload 4.0.0-beta.15, blank template | Next 16.5.0, Drizzle on `pg` | 242 | 2,996 queries, 571 `fs`, 6 connections, 1 command, 8 compiled functions and scripts | **0** | 0 |
 
-Taken again on 2026-12-22 with new scripts, after the review of that day and with `code.sink` on `block` as well.
+Taken again on 2026-12-22 with new scripts, after the two reviews of that day and with `code.sink` on `block` as well. `findOne` and `countDocuments` of MongoDB, which the driver runs through another of its functions, count once since the second review: 1,077 calls where the run before it counted 1,711.
 
 hackathon-starter: sign-up, profile and password changes, login with a wrong and a right password, contact form, password reset, a file upload, two pages that fetch from other sites, account deletion, twelve times over. Umami: 12 websites, teams and users created and renamed, 40 tracked page views and events, twelve metrics of three websites, with the texts as filters and searches, the list endpoints, 63 pages. Payload: first user, twelve users and twelve uploads created and edited, tags and folders, `where` filters with five operators and nested `or` and `and`, GraphQL with the text in variables and inline, admin pages with searches, deletes, logout and login.
 
@@ -233,7 +233,7 @@ Every value of the SQLite differential's input (the external payload sets above,
 
 ## What do the detectors find in the corpus?
 
-`corpus/` holds 1,299 recorded requests for fourteen detectors: attacks, attempts to get around a detector that already existed (`corpus/bypass/`, 289 of them), and harmless requests chosen to look suspicious. Most come with the call the application would make (a query, a command line, a path, a filter, an outbound host, an HTML response, a template source, a log line). The replay runs each through the request rules and through the sink check.
+`corpus/` holds 1,318 recorded requests for fourteen detectors: attacks, attempts to get around a detector that already existed (`corpus/bypass/`, 302 of them), and harmless requests chosen to look suspicious. Most come with the call the application would make (a query, a command line, a path, a filter, an outbound host, an HTML response, a template source, a log line). The replay runs each through the request rules and through the sink check.
 
 ```
 pnpm vitest run tests/corpus.test.ts
@@ -241,20 +241,20 @@ pnpm vitest run tests/corpus.test.ts
 
 | Detector | Attacks | Benign | Request layer: attacks flagged | Request layer: benign flagged | Sink: attacks reported | Sink: benign reported |
 |---|---|---|---|---|---|---|
-| sqli | 53 | 32 | 88.7% | 3.1% | 98.1% | 0% |
-| shell | 58 | 41 | 53.4% | 0% | 96.6% | 0% |
+| sqli | 58 | 32 | 84.5% | 3.1% | 98.3% | 0% |
+| shell | 61 | 41 | 50.8% | 0% | 96.7% | 0% |
 | code | 60 | 42 | 80.0% | 0% | 95.0% | 0% |
-| path | 60 | 40 | 83.3% | 2.5% | 96.7% | 0% |
-| nosqli | 53 | 31 | 94.3% | 3.2% | 100% | 0% |
-| ssrf | 64 | 34 | 87.5% | 2.9% | 98.4% | 0% |
-| tenant | 55 | 31 | no rule | no rule | 89.1% | 0% |
+| path | 61 | 41 | 82.0% | 2.4% | 96.7% | 0% |
+| nosqli | 55 | 31 | 94.5% | 3.2% | 100% | 0% |
+| ssrf | 65 | 34 | 86.2% | 2.9% | 98.4% | 0% |
+| tenant | 56 | 34 | no rule | no rule | 89.3% | 0% |
 | xss | 54 | 31 | 92.6% | 9.7% | 98.1% | 0% |
 | proto | 48 | 30 | 79.2% | 0% | 100% | 0% |
 | ssti | 49 | 31 | 87.8% | 6.5% | 95.9% | 0% |
 | jndi | 50 | 30 | 96.0% | 6.7% | 96.0% | 3.3% |
 | cve | 51 | 32 | 94.1% | 0% | no sink | no sink |
 | protocol | 48 | 31 | 93.8% | 0% | no sink | no sink |
-| probe | 76 | 84 | 97.4% | 1.2% | no sink | no sink |
+| probe | 76 | 86 | 97.4% | 1.2% | no sink | no sink |
 
 The attack column counts the bypass attempts. The sink rates are over the cases that record a sink call. Taken again on 2026-12-22.
 

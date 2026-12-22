@@ -24,9 +24,9 @@ export const measures: Measure[] = [
       'Three open source apps ran in block mode: hackathon-starter (363 requests), Umami (606) and Payload (242). None was blocked, after one mistake was found and fixed. All three send their values as parameters.',
     source: 'docs/benchmarks.md',
     proof: [
-      '| 363 | 1,711 MongoDB, 331 `fs`, 33 connections, 10 compiled functions | **0** |',
+      '| 363 | 1,077 MongoDB, 331 `fs`, 33 connections, 10 compiled functions | **0** |',
       '| 606 | 5,047 queries, 1,320 `fs`, 3 connections, 469 compiled functions and scripts | **0** |',
-      '| 242 | 2,996 queries, 571 `fs`, 7 connections, 1 command | **0** |',
+      '| 242 | 2,996 queries, 571 `fs`, 6 connections, 1 command, 8 compiled functions and scripts | **0** |',
       'The first pass, on 2026-12-19, was not clean.',
       'the three applications parameterise their queries',
     ],
