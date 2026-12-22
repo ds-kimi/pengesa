@@ -26,5 +26,7 @@ test('the security contact has an end within a year', () => {
   const text = read('.well-known/security.txt');
   const end = Date.parse(text.match(/^Expires: (.+)$/m)?.[1] ?? '');
   assert.match(text, /^Contact: https:\/\//);
-  assert.ok(end > Date.now() && end <= Date.now() + 365 * 24 * 60 * 60 * 1000);
+  // Counted from the day that was built, which `SITE_BUILD_TIME` can change.
+  const built = Date.parse(process.env.SITE_BUILD_TIME ?? new Date().toISOString());
+  assert.ok(end > built && end <= built + 365 * 24 * 60 * 60 * 1000);
 });

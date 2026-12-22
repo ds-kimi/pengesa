@@ -1,6 +1,6 @@
 // Tells the search engines that share IndexNow which pages changed between two builds.
 //   node scripts/indexnow.mjs <old changes.json> <new changes.json> [--send]
-// Without --send it only prints them. INDEXNOW_KEY is the key. Nothing here fails a deploy:
+// Without --send it only prints them. INDEXNOW_KEY is the key. It never exits with an error:
 // an engine that is not told finds the page later, by the sitemap.
 import { existsSync, readFileSync } from 'node:fs';
 import { announcement, compare } from './seo/compare.mjs';
