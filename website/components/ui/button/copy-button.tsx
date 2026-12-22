@@ -34,7 +34,7 @@ export function CopyButton({ text, what, children = 'Copy' }: CopyButtonProps) {
   }
 
   return (
-    <Button onClick={copy}>
+    <Button onClick={copy} data-script>
       <span aria-live="polite">{state ? ANSWERS[state] : children}</span>
       <span className="visually-hidden"> {what}</span>
     </Button>

@@ -86,7 +86,6 @@ cite {
   color: var(--thread);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
-  transition: text-decoration-thickness var(--quick);
 }
 
 :where(a:hover) {
@@ -106,6 +105,12 @@ cite {
 ::selection {
   background: var(--thread);
   color: var(--on-thread);
+}
+
+@media (scripting: none) {
+  [data-script] {
+    display: none;
+  }
 }
 
 .visually-hidden {

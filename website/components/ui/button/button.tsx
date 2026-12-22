@@ -19,6 +19,8 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   look?: Look;
   /** What the button says while it works. It stays focusable and ignores clicks. */
   busy?: string | undefined;
+  /** It does nothing without a script, and is not shown then. */
+  'data-script'?: boolean;
 }
 
 export function Button({ look = 'quiet', busy, children, onClick, ...rest }: ButtonProps) {

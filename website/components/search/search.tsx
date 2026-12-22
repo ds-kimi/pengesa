@@ -36,6 +36,7 @@ export function Search() {
       <button
         type="button"
         className={styles.opener}
+        data-script
         aria-haspopup="dialog"
         aria-keyshortcuts="/ Meta+K Control+K"
         onPointerEnter={load}

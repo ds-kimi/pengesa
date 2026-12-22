@@ -105,10 +105,14 @@ the header or what red means: side by side, two articles differ, and both are pe
 
 ## Motion
 
-It answers an action, in 140 ms, on colour only. The one exception is the live check on the
-home page, once: the value arrives in the query, its pieces say what they do, and the door of
-the gate shuts. It stops at the first key. The page without it is the finished drawing, so
-nothing waits for it. With reduced motion nothing moves, and every state is shown complete.
+It answers an action, in 140 ms: a colour under the pointer, a window or a list that opens, one
+page that takes the place of another while the header holds still. `styles/motion.css` has all of
+it but the colours. Only `opacity` and `transform` move, so nothing around has to be laid out again.
+
+The one exception is the live check on the home page, once: the value arrives in the query, its
+pieces say what they do, and the door of the gate shuts. It stops at the first key. The page
+without it is the finished drawing, so nothing waits for it. With reduced motion nothing moves, and
+every state is shown complete.
 
 ## Pictures for sharing
 
