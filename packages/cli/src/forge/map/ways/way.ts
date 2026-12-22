@@ -1,0 +1,35 @@
+import type { Module } from '../modules/load.ts';
+import type { Node } from '../reach/reach.ts';
+import type { Span } from '../read/expression.ts';
+
+/** One way into the app: something a client, a visitor or a timer can start. */
+export interface Way {
+  kind: 'route' | 'action' | 'page' | 'job';
+  /** `GET`, `ANY`; absent for a job and an action. */
+  method?: string;
+  /** The path with `:name` and `*`, or the name of the action or job. */
+  path: string;
+  file: string;
+  line: number;
+  /** The code that runs. */
+  starts: Node[];
+  /** Checks of the caller made before it, by middleware of its router. */
+  before: string[];
+  /** The package that gives the handler, when the app does not write it. */
+  answeredBy?: string;
+}
+
+/** The piece of `module` at `span`, as a place to start from. */
+export function nodeAt(module: Module, name: string, span: Span): Node {
+  return { module, name, from: span.from, to: span.to };
+}
+
+export function lineAt({ source }: Module, i: number): number {
+  return source.toks[i]?.line ?? 1;
+}
+
+/** One path out of its parts, with single slashes and none at the end. */
+export function joinPath(...parts: string[]): string {
+  const path = `/${parts.join('/')}`.replace(/\/{2,}/g, '/');
+  return path.length > 1 ? path.replace(/\/$/, '') : path;
+}

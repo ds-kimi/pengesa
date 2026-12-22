@@ -1,0 +1,50 @@
+import type { Dangerous } from './calls/dangerous.ts';
+
+/** A dangerous call a way in may reach, and the functions on the way to it. */
+export type MapCall = Dangerous & { via: string[] };
+
+/** One way into the app, with what the code behind it may do. */
+export interface MapWay {
+  /** `GET /api/invoices/:id`, `action createInvoice`, `job schedule mail`. */
+  id: string;
+  kind: 'route' | 'action' | 'page' | 'job';
+  method?: string;
+  path: string;
+  /** What `routes` of a detector takes for it. Routes and pages only. */
+  pattern?: string;
+  file: string;
+  line: number;
+  calls: MapCall[];
+  /** Calls on the way whose name speaks of who the caller is. A guess. */
+  checks: string[];
+  /** Files of the app its code goes through, its own first. */
+  files: string[];
+  /** The package that answers, when no code of the app does. */
+  answeredBy?: string;
+}
+
+/** A piece of work of a size an agent can read in one go. */
+export interface WorkUnit {
+  id: string;
+  /** Ids of the ways in it covers. */
+  ways: string[];
+  files: string[];
+  lines: number;
+  /** Four characters a token, the usual rough count. */
+  tokens: number;
+}
+
+/** What `pengesa forge map` writes. The same code always gives the same map. */
+export interface ForgeMap {
+  schema: 1;
+  app: { name: string; frameworks: string[] };
+  read: { files: number; lines: number; tooLarge: string[]; stopped: boolean };
+  ways: MapWay[];
+  /** Next.js middleware: runs before the routes its matcher names. */
+  proxies: Array<{ file: string; matcher: string[]; checks: string[] }>;
+  /** Files read by so many ways in that every agent should know them. */
+  shared: string[];
+  units: WorkUnit[];
+  /** What the map knows it does not see. */
+  blind: string[];
+}
