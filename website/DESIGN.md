@@ -78,6 +78,31 @@ Mono is for code, never for labels or decoration.
 | `Choice` | A native `select`, with the rules of `Field` |
 | `Query` | At most 33 characters a line; a value is never cut, a long one wraps in its own shape. What a value hides is struck through. A label is two to four words, and says what the piece does |
 
+## Kits of the blog
+
+Each article has a look, from a thing that its subject resembles. A kit changes colours, lines,
+headings, lists, the ground of figures and the cover. It never changes the typeface, the grid,
+the header or what red means: side by side, two articles differ, and both are pengesa.
+
+| Kit | World | Signs |
+|---|---|---|
+| `weave` | A loom, wool dyed green with indigo over weld | Woven edge above headings, thick lines, bars made of threads |
+| `trace` | A capture of the network | An axis of time under headings, arrows, thin lines, no filled ground |
+| `case` | A manila folder, words struck out | Headings on a tab, letters for numbers, paper on card |
+| `blueprint` | A drawing for the builder, white on blue at night | Dimension lines, double frame, hatched bars |
+| `ledger` | A book of measurements in copying pencil, violet | Double rules, lined lists, no boxes |
+| `gate` | Stone and iron, no colour | The heaviest type, bars of 12 px, deep steps |
+
+- The cover is the title, drawn word by word: lozenges, packets, struck lines, stones, tally marks
+  or gates. The longest word is the red one. Nobody has to make a picture.
+- A kit is one file of `components/blog/kits/`, with the names of `styles/tokens.css`. The
+  contrast test reads it like the site's own colours. `blueprint`, `case` and `gate` have a red of
+  their own where the red of the site could not be seen.
+- Blocks work without a script: tabs and quizzes are radio buttons, a term is a popover. Only the
+  slider and the live check have code, loaded by the articles that use them.
+- A chart or a timeline draws itself once, if it was below the window when the page opened.
+- Every block in every kit: <http://localhost:3000/design/kits>.
+
 ## Motion
 
 It answers an action, in 140 ms, on colour only. The one exception is the live check on the

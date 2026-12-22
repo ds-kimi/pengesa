@@ -1,0 +1,58 @@
+/* A capture of the network: two machines, time from left to right. Thin rules, ticks at equal
+   distance, open boxes, colour only in what moves. */
+[data-kit="trace"] {
+  --page: light-dark(#f3f8fa, #0b1c25);
+  --chart: light-dark(#e1edf1, #061219);
+  --raised: light-dark(#ffffff, #163140);
+  --rule: light-dark(#c7dae1, #214352);
+  --chart-line: light-dark(#d3e3e9, #0f2430);
+  --edge: light-dark(#5b7d8a, #6e9bac);
+  --ink: light-dark(#0d1f27, #f0f8fa);
+  --muted: light-dark(#44606b, #a9c6d1);
+  --thread: light-dark(#00596b, #7bd8e6);
+  --thread-strong: light-dark(#003f4d, #b4ecf4);
+  --on-thread: light-dark(#f3f8fa, #0b1c25);
+  --thread-tint: light-dark(#c3e4ea, #0f4452);
+  --quiet-hover: light-dark(#b4ccd5, #2f5868);
+  --cover: var(--page);
+  --figure: var(--page);
+  --callout-step: 0px;
+  --round: 50%;
+}
+
+[data-kit="trace"] h1 {
+  font-weight: 500;
+}
+
+/* The axis of time, with its ticks. */
+[data-kit="trace"] [data-text] > h2 {
+  max-width: none;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid var(--ink);
+  background:
+    repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 0 1.5rem) 0 100% / 100% 0.5rem
+    no-repeat;
+  font-weight: 600;
+}
+
+[data-kit="trace"] [data-text] > ul {
+  list-style: "\2192\00a0\00a0";
+}
+
+[data-kit="trace"] [data-text] > ul > li::marker {
+  color: var(--thread);
+}
+
+[data-kit="trace"] hr {
+  height: 0;
+  border: 0;
+  border-top: 2px dashed var(--edge);
+}
+
+[data-kit="trace"] [data-block="note"] {
+  border-left: 2px dashed var(--edge);
+}
+
+[data-kit="trace"] [data-block="chart"] td::before {
+  height: 0.75rem;
+}

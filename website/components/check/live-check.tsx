@@ -46,13 +46,13 @@ export function LiveCheck({ start, still, plays = false, shares = false }: LiveC
   useShared(shares, change);
 
   return (
-    <>
+    <div className={styles.check}>
       <ValueField value={input.value} onReach={load} onType={(value) => change({ value })} />
       <Stage result={result} failed={failed} playing={playing} />
       <div className={styles.below}>
         <Examples current={input} onTake={change} />
         <Settings current={input} onChange={change} shares={shares} />
       </div>
-    </>
+    </div>
   );
 }

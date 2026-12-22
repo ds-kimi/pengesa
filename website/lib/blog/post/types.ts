@@ -28,3 +28,5 @@ export const kits = ['weave', 'trace', 'case', 'blueprint', 'ledger', 'gate'] as
 export const postsFolder = 'content/blog';
 /** Copied by `pnpm post new`. It shows in development and is never published. */
 export const examplePost = '_example';
+/** The example, and the page with every block: neither is published, nor takes a day. */
+export const isSample = (slug: string): boolean => slug.startsWith('_');

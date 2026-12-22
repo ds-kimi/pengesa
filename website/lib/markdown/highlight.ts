@@ -42,8 +42,27 @@ function join(all: Iterable<Piece>): Piece[] {
   return joined;
 }
 
+/** What somebody typed after `$ `, and what the machine answered. */
+function consolePieces(text: string): Piece[] {
+  return text.split(/^/m).flatMap((line): Piece[] => {
+    if (!line.startsWith('$ ')) return [{ text: line }];
+    return [
+      { text: '$ ', role: 'comment' },
+      { text: line.slice(2), role: 'word' },
+    ];
+  });
+}
+
+/** What the copy button gives: of a console, only the commands. */
+export function copied(text: string, lang?: string): string {
+  if (lang !== 'console') return text;
+  const typed = text.split('\n').filter((line) => line.startsWith('$ '));
+  return typed.map((line) => line.slice(2)).join('\n');
+}
+
 /** `text` cut into pieces. In a language that is not known, there is one. */
 export function highlight(text: string, lang?: string): Piece[] {
+  if (lang === 'console') return join(consolePieces(text));
   if (!lang || !lowlight.registered(lang)) return [{ text }];
   return join(pieces(lowlight.highlight(lang, text) as Element));
 }

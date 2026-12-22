@@ -1,0 +1,94 @@
+.figure {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.picture {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  border: var(--line) solid var(--edge);
+}
+
+.figure figcaption {
+  max-width: var(--measure);
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.spot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin: -1rem 0 0 -1rem;
+  border: 2px solid var(--page);
+  border-radius: var(--round);
+  background: var(--ink);
+  color: var(--page);
+  font-weight: 750;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.spot::after {
+  content: "";
+  position: absolute;
+  inset: -0.5rem;
+}
+
+.points {
+  max-width: var(--measure);
+  padding: 0;
+  counter-reset: point;
+  list-style: none;
+}
+
+.points > li {
+  counter-increment: point;
+  margin: 0;
+}
+
+.points label {
+  position: relative;
+  display: block;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-12);
+  cursor: pointer;
+}
+
+.points label::before {
+  content: counter(point);
+  position: absolute;
+  left: var(--space-3);
+  font-weight: 750;
+}
+
+.points input {
+  position: absolute;
+  opacity: 0;
+}
+
+.points label:hover {
+  background: var(--figure);
+}
+
+.points label:has(:focus-visible) {
+  outline: 3px solid var(--thread);
+}
+
+.points label:has(:checked) {
+  background: var(--thread-tint);
+}
+
+/* The place of the picture that belongs to the chosen line. A post has at most six. */
+.figure:has(li:nth-child(1) :checked) .spot:nth-of-type(1),
+.figure:has(li:nth-child(2) :checked) .spot:nth-of-type(2),
+.figure:has(li:nth-child(3) :checked) .spot:nth-of-type(3),
+.figure:has(li:nth-child(4) :checked) .spot:nth-of-type(4),
+.figure:has(li:nth-child(5) :checked) .spot:nth-of-type(5),
+.figure:has(li:nth-child(6) :checked) .spot:nth-of-type(6) {
+  outline: 4px solid var(--thread);
+  background: var(--thread);
+  color: var(--on-thread);
+}

@@ -1,5 +1,5 @@
 .callout {
-  --step: 6px;
+  --step: var(--callout-step, 6px);
   display: grid;
   gap: var(--space-1);
   max-width: var(--measure);

@@ -1,7 +1,7 @@
 import { buildTime } from './post/dates.ts';
 import { isLive } from './post/live.ts';
 import { readPosts } from './post/read.ts';
-import { examplePost, type Post } from './post/types.ts';
+import { isSample, type Post } from './post/types.ts';
 
 /** Newest first. One without a date is being written, so it comes before all of them. */
 export function newestFirst(a: Post, b: Post): number {
@@ -10,10 +10,11 @@ export function newestFirst(a: Post, b: Post): number {
 
 /** The posts that readers can see at `now`. A mistake in any of them stops the build. */
 export function livePosts(now: Date, root?: string): Post[] {
-  return allPosts(root).filter((post) => post.slug !== examplePost && isLive(post, now));
+  return allPosts(root).filter((post) => !isSample(post.slug) && isLive(post, now));
 }
 
-function allPosts(root?: string): Post[] {
+/** Drafts, samples and posts to come as well. */
+export function allPosts(root?: string): Post[] {
   const posts = readPosts(root).map(({ slug, post, problems }) => {
     if (!post) throw new Error(`content/blog/${slug}: ${problems.join('; ')}`);
     return post;

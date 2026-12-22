@@ -8,9 +8,11 @@ import prose from '../../docs/prose.module.css';
 import { Breadcrumbs } from '../../site/trail/breadcrumbs.tsx';
 import { CopyPage } from '../../ui/button/copy-page.tsx';
 import styles from '../blog.module.css';
+import { Cover } from '../kits/covers/cover.tsx';
 import { PostList } from '../list.tsx';
 import { renderPost } from './content.tsx';
 import { Facts } from './facts.tsx';
+import '../kits/kits.css';
 
 function Neighbours({ post, posts }: { post: Post; posts: Post[] }) {
   const { newer, older } = neighboursIn(posts, post);
@@ -54,29 +56,41 @@ function Closing({ post, posts }: { post: Post; posts: Post[] }) {
   );
 }
 
+function Top({ post, path }: { post: Post; path: string }) {
+  return (
+    <>
+      <h1>{post.title}</h1>
+      <p className={styles.lead}>{post.description}</p>
+      <div className={docs.actions}>
+        <CopyPage address={`${path}.md`} />
+        <a href={editOnGitHub(`website/${postsFolder}/${post.slug}/index.mdx`)}>Edit on GitHub</a>
+      </div>
+    </>
+  );
+}
+
 export async function PostArticle({ post, posts }: { post: Post; posts: Post[] }) {
   const { headings, body } = await renderPost(post);
   const path = `/blog/${post.slug}`;
+  const trail = [
+    { path: '/blog', label: 'Blog' },
+    { path, label: post.title },
+  ];
   return (
-    <div className={styles.post} data-kit={post.kit}>
-      <Breadcrumbs
-        trail={[
-          { path: '/blog', label: 'Blog' },
-          { path, label: post.title },
-        ]}
-      />
-      <Facts post={post} />
-      <Contents headings={headings} />
-      <article>
-        <h1>{post.title}</h1>
-        <p className={styles.lead}>{post.description}</p>
-        <div className={docs.actions}>
-          <CopyPage address={`${path}.md`} />
-          <a href={editOnGitHub(`website/${postsFolder}/${post.slug}/index.mdx`)}>Edit on GitHub</a>
-        </div>
-        <div className={prose.prose}>{body}</div>
-        <Closing post={post} posts={posts} />
-      </article>
+    <div data-kit={post.kit}>
+      <Cover post={post} />
+      <div className={styles.post}>
+        <Breadcrumbs trail={trail} />
+        <Facts post={post} />
+        <Contents headings={headings} />
+        <article>
+          <Top post={post} path={path} />
+          <div className={prose.prose} data-text>
+            {body}
+          </div>
+          <Closing post={post} posts={posts} />
+        </article>
+      </div>
     </div>
   );
 }
