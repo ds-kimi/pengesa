@@ -34,5 +34,8 @@ describe('structure limits', () => {
     expect(checkFolders(files)).toEqual([]);
     expect(checkFolders([...files, 'p/src/f.ts'])).toHaveLength(1);
     expect(checkFolders(['examples/app/a.ts', 'examples/app/b.ts'].concat(files))).toEqual([]);
+    const site = (dir: string) => ['a', 'b', 'c', 'd', 'e', 'f'].map((n) => `${dir}/${n}.tsx`);
+    expect(checkFolders(site('website/app'))).toEqual([]);
+    expect(checkFolders(site('website/components'))).toHaveLength(1);
   });
 });
