@@ -73,11 +73,14 @@ export interface Target {
 /** Splits a request target into raw path and raw query without normalising it. */
 export function splitTarget(url: string): Target {
   let rest = url;
+  // Fastify 4 takes `http://host?/admin` for `/admin`: see `pathReadings`.
+  let hidden: string | undefined;
   const scheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.exec(rest);
   if (scheme) {
     const afterAuthority = rest.slice(scheme[0].length);
     const slash = afterAuthority.search(/[/?#]/);
     rest = slash === -1 ? '/' : afterAuthority.slice(slash);
+    hidden = /^[?#][^/]*(\/[^?#]*)/.exec(rest)?.[1];
   }
   const loose = /[?#;]/.exec(rest);
   const looseQuery = loose ? rest.slice(loose.index + 1) : '';
@@ -86,5 +89,6 @@ export function splitTarget(url: string): Target {
   let rawPath = q === -1 ? rest : rest.slice(0, q);
   const rawQuery = q === -1 ? '' : rest.slice(q + 1);
   if (!rawPath.startsWith('/')) rawPath = `/${rawPath}`;
+  if (hidden) rawPath = `/?${hidden}`;
   return { rawPath, rawQuery, ...(looseQuery !== rawQuery && { looseQuery }) };
 }

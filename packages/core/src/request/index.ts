@@ -5,6 +5,6 @@ export {
   canonicalPath,
   checkPathPattern,
   compilePathPattern,
-  pathReadings,
 } from './paths.ts';
+export { pathReadings } from './readings/readings.ts';
 export type { NormalizedRequest, RequestLike } from './types.ts';
