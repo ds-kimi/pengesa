@@ -367,3 +367,21 @@ Agents that were asked to get past detectors written for a test app sent its JSO
 JSON is now read as JSON under a form type as well, a body with a charset that is not an ASCII one is read a second time as UTF-8, and text that starts like JSON is read whatever broken bytes it holds. `cve.2025-55182` looks at both readings. A detector gets the fields of every reading in `request.body`, with a list where they disagree. The last one came from an agent that read Umami: Express and Next.js split a path before they decode it, so `1%2Fx` is one segment and `parseInt` makes it user 1, while the route of a detector was compared with the decoded path only. It is now compared with both. Built-in rules name no route and were not affected.
 
 One gap stays, in `limits.md`: a form parsed by hand from a body that is also valid JSON.
+
+## Review of the detectors (2026-12-22)
+
+What a review of the SQL, tenant and MongoDB checks got past them. Each case was reproduced before it was fixed.
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/core/test/sql-inject.test.ts` | a value sent 33 times: harmless in a list of quoted strings, then once without quotes in `ORDER BY` | Fixed, up to 50,000 places |
+| `packages/core/test/bypass/transformed.test.ts`, `nosqli-x-022` | a payload behind more than 32 other fields of a value that is itself JSON (`?filter={...}`) | Fixed |
+| `nosqli-x-018`, `nosqli-x-019` | `$bitsAllClear: 0`, `$sampleRate: 1` and the `$_internal...` operators, which MongoDB 8 takes from a client | Fixed |
+| `nosqli-x-020` | an operand a schema cast before the driver saw it: `1.0`, a date, an id | Fixed |
+| `nosqli-x-021` | `0\|\|1` in `$where`; any value in the body of `$function` | Fixed |
+| `tenant-x-018` | `tenant_id = 't1' AND a OR b`: nothing was said | Reported as unsure |
+| `tenant-x-019` to `tenant-x-023` | the `ON` of an outer join, a self join, a table after a comma, a `CASE`, a comparison after a cast | Fixed |
+| `packages/node/test/tenant.test.ts` | a query refused by `tenant.sink` ran when it was tried again, as did one with new values in the same list | Fixed |
+| `packages/node/test/hardening/retry.test.ts` | the same second try after a refusal by `input.untracked` | Fixed |
+
+The last two are the mistake of the section on second attempts above: a check was remembered without its answer. The tenant check also blocked queries that were right: `&&` in MySQL, `==` and `=@name` in SQLite, `LEFT(name, 1)` before the filter, an array before the tenant in an `INSERT`.
