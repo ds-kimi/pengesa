@@ -51,6 +51,17 @@ describe('multipart, as busboy and undici read it', () => {
     ['a blank in the boundary', part(FIELD, PAY, ' b'), PAY, `${MULTI.slice(0, -1)}" b"`],
     ['two file names, the first one empty', part(`${FIELD}; filename=""; filename="q"`, PAY), PAY],
     ['base64 with line breaks', part(encoded, folded), PAY],
+    ['a delimiter that does not start a line', `z${part(FIELD, PAY)}`, PAY],
+    [
+      'a head without its blank line, to busboy the head of the next part',
+      `--b\r\n${FIELD}\r\n${part(`${FIELD}; filename="q"`, PAY)}`,
+      PAY,
+    ],
+    [
+      'a header line that starts with a blank',
+      part(`X: 1\r\n ${FIELD.replace(':', ' :')}; filename="${PAY}"`, 'x'),
+      PAY,
+    ],
     ['`filename*`', part(`${FIELD}; filename*=utf-8''..%2f..%2fetc`, 'x'), '../../etc'],
     ['folders before the file name', part(`${FIELD}; filename="a/${PAY}"`, 'x'), PAY],
   ])('%s', (_name, body, expected, type = MULTI) => {
@@ -165,4 +176,70 @@ describe('bodies read by hand', () => {
   ])('XML text split or hidden by %s', (_name, body) => {
     expect(texts('application/xml', body)).toContain(PAY);
   });
+});
+
+describe('a content type with more in it than one type', () => {
+  const LIST = [
+    `text/plain, ${MULTI}`,
+    `application/json, ${MULTI}`,
+    `image/png, ${MULTI}`,
+    `${FORM}, ${MULTI}`,
+    `${MULTI}, x`,
+  ];
+  // A line before the disposition, so that the boundary is not found by the line after it.
+  const file = `--b\r\n${FIELD.replace('"a"', '"f"')}; filename="q"\r\n\r\n\xff\0\r\n`;
+  const body = bytes(file + part(`X-A: 1\r\n${FIELD}`, PAY));
+  it.each(LIST)('%s: `formData()` goes by the last one', (type) => {
+    expect(texts(type, body)).toContain(PAY);
+  });
+
+  it('takes the word for multipart where formidable does', () => {
+    expect(texts('application/x-multipart; boundary=b', body)).toContain(PAY);
+  });
+});
+
+describe('UTF-16 and UTF-32 without a byte order', () => {
+  const units = (size: number, order: 'be' | 'le', mark = '') =>
+    bytes(
+      [...`${mark}${PAY}`]
+        .map((c) => {
+          const code = c.charCodeAt(0);
+          const pair = [String.fromCharCode(code & 255), String.fromCharCode(code >> 8)];
+          const unit = [...pair, ...'\0'.repeat(size - 2)];
+          return (order === 'le' ? unit : unit.reverse()).join('');
+        })
+        .join(''),
+    );
+  it.each<[string, number]>([
+    ['utf-16', 2],
+    ['utf-32', 4],
+    ['ucs2', 2],
+  ])('%s is read in both', (charset, size) => {
+    for (const type of ['text/plain', 'application/octet-stream'])
+      for (const mark of ['', '\ufeff'])
+        for (const order of ['be', 'le'] as const)
+          expect(texts(`${type}; charset=${charset}`, units(size, order, mark))).toContain(PAY);
+  });
+});
+
+it('keeps the operator at the end of a path that is too long to keep whole', () => {
+  const { values } = normalizeRequest({
+    method: 'POST',
+    url: '/',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ['k'.repeat(300)]: { password: { $ne: 'x' } } }),
+  });
+  expect(values.find(({ value }) => value === 'x')?.key).toMatch(/\.\$ne$/);
+});
+
+it('gives the parts of a dotted name, which `parseBody({ dot: true })` of Hono nests', () => {
+  for (const name of [`sort.${PAY}`, `.${PAY}[]`])
+    expect(texts(FORM, `${encodeURIComponent(name)}=asc`)).toContain(PAY);
+  expect(texts(FORM, `a[b][${encodeURIComponent(PAY)}=asc`)).toContain(`[${PAY}`);
+});
+
+it('leaves out the parts of a forwarded header that are plain addresses', () => {
+  const headers = { host: 'localhost:3000', 'x-forwarded-for': '10.0.0.1, ::1' };
+  const { values } = normalizeRequest({ method: 'GET', url: '/', headers });
+  expect(values.filter(({ source }) => source === 'header')).toHaveLength(2);
 });

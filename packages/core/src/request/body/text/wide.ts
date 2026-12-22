@@ -1,9 +1,26 @@
-export function utf32(bytes: Uint8Array, bigEndian: boolean): string {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength - (bytes.length % 4));
+import { web } from '../../../web.ts';
+
+function utf32(bytes: Uint8Array, bigEndian: boolean): string {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let out = '';
   for (let i = 0; i < view.byteLength; i += 4) {
     const point = view.getUint32(i, !bigEndian);
     out += point <= 0x10ffff ? String.fromCodePoint(point) : '\ufffd';
   }
   return out;
+}
+
+/**
+ * UTF-16 or UTF-32 as text. Without an `order` in the name both are read, the
+ * likely one first: iconv, under every body parser, finds the order from the
+ * bytes, and the Encoding standard says little-endian whatever they are.
+ */
+export function wideText(bytes: Uint8Array, size: 2 | 4, order: string | undefined): string[] {
+  // Half a character at the end is dropped by Node and iconv, not replaced.
+  const whole = bytes.subarray(0, bytes.length - (bytes.length % size));
+  const read = (end: string) =>
+    size === 4 ? utf32(whole, end === 'be') : new web.TextDecoder(`utf-16${end}`).decode(whole);
+  if (order) return [read(order)];
+  const big = whole[0] === 0 || (whole[0] === 0xfe && whole[1] === 0xff);
+  return (big ? ['be', 'le'] : ['le', 'be']).map(read);
 }

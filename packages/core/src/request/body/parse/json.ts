@@ -1,6 +1,6 @@
 import { MAX_FIELDS, type UserValue } from '../types.ts';
 
-/** Past this length a key path stops growing, so nesting cannot make it quadratic. */
+/** Past this length the start of a key path is all that is kept, so nesting cannot make it quadratic. */
 const MAX_PATH = 256;
 
 /** A container being walked: `keys` is undefined for an array. */
@@ -12,8 +12,8 @@ interface Frame {
 }
 
 function join(path: string, key: string | number): string {
-  if (path.length > MAX_PATH) return path;
-  return path ? `${path}.${key}` : String(key);
+  // The last name stays: a check that reads `$ne` in the path must not lose it.
+  return path ? `${path.slice(0, MAX_PATH)}.${key}` : String(key);
 }
 
 function frameOf(node: object, path: string): Frame {

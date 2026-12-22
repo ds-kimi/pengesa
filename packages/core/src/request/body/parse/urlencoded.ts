@@ -14,25 +14,28 @@ function broken(text: string): string[] {
   return open === text ? forms : [...new Set([...forms, ...lenientForms(open, true)])];
 }
 
-/** The forms a value has for a parser that reads its escapes as bytes of `charset`. */
-function inCharset(value: string, charset: string): string[] {
-  if (!charset || !value.includes('%')) return [];
+/** The forms a value has for a parser that reads its escapes as bytes of one of `charsets`. */
+function inCharset(value: string, charsets: readonly string[]): string[] {
+  if (!charsets.length || !value.includes('%')) return [];
   const binary = value
     .replace(/\+/g, ' ')
     .replace(/%([\da-f]{2})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
-  return charsetForms(bytesOf(binary), charset);
+  return charsetForms(bytesOf(binary), charsets);
 }
 
 /**
- * A field name and the names in its brackets: `sort[price]=asc` is `{ sort: { price } }`
- * to `qs`, and the application gets `price` alone as a key.
+ * A field name and the names in it: `sort[price]=asc` is `{ sort: { price } }`
+ * to `qs`, and the application gets `price` alone as a key. So is `sort.price`
+ * to Hono (`dot`) and to `qs` (`allowDots`).
  */
 export function nameParts(name: string): string[] {
-  if (!name.includes('[')) return [name];
+  if (!/[.[]/.test(name)) return [name];
   const inner = [...name.matchAll(/\[([^[\]]+)\]/g)].map((m) => m[1] as string).slice(0, MAX_DEPTH);
-  const at = name.indexOf('[');
+  const words = name.split(/[.[\]]+/, MAX_DEPTH);
   // What `qs` makes of brackets that do not close, or nest deeper than it goes, is one name.
-  return [name, name.slice(0, at), name.slice(at), ...inner].filter(Boolean);
+  const rest = [...name.matchAll(/\[/g)].slice(0, MAX_DEPTH).map((m) => name.slice(m.index));
+  const head = name.split('[', 1)[0] as string;
+  return [...new Set([name, head, ...rest, ...inner, ...words])].filter(Boolean);
 }
 
 /** Name and value of `a=1`, cut at `at`. */
@@ -50,7 +53,7 @@ function cutAt(pair: string, at: number): [string, string] {
 export function parseUrlEncoded(
   input: string,
   limit: number = MAX_FIELDS,
-  charset = '',
+  charsets: readonly string[] = [],
 ): Array<[string, string]> {
   const out: Array<[string, string]> = [];
   for (const pair of input.split('&')) {
@@ -64,9 +67,9 @@ export function parseUrlEncoded(
       const text = percentDecode(value, true);
       out.push([name, text]);
       for (const form of broken(value)) out.push([name, form]);
-      for (const form of [...broken(key), ...inCharset(key, charset)])
+      for (const form of [...broken(key), ...inCharset(key, charsets)])
         if (form !== name) out.push([form, text]);
-      for (const form of inCharset(value, charset)) if (form !== text) out.push([name, form]);
+      for (const form of inCharset(value, charsets)) if (form !== text) out.push([name, form]);
     }
   }
   return out;
