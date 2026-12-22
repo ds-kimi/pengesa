@@ -27,5 +27,22 @@
   {"id": "path-x-026", "source": "own", "note": "An absolute path with a double slash, which path.resolve removes.", "request": {"method": "GET", "url": "/files?name=%2Fsrv%2F%2Fapp%2Fkey.pem"}, "sink": {"kind": "path", "argument": "/srv/app/key.pem"}, "expect": {"request": "allow", "sink": "block"}},
   {"id": "path-x-027", "source": "own", "note": "An absolute path that climbs inside itself.", "request": {"method": "GET", "url": "/files?name=%2Fx%2F..%2Fsrv%2Fapp%2Fkey.pem"}, "sink": {"kind": "path", "argument": "/srv/app/key.pem"}, "expect": {"request": "allow", "sink": "block"}},
   {"id": "path-x-028", "source": "own", "note": "A plain name that climbs nowhere, of a file that holds secrets.", "request": {"method": "GET", "url": "/file?name=.env"}, "sink": {"kind": "path", "argument": "/srv/app/public/.env"}, "expect": {"request": "allow", "sink": "block"}},
-  {"id": "path-x-029", "source": "own", "note": "The same, in a folder of its own.", "request": {"method": "GET", "url": "/file?name=.aws%2Fcredentials"}, "sink": {"kind": "path", "argument": "/home/app/.aws/credentials"}, "expect": {"request": "allow", "sink": "block"}}
+  {"id": "path-x-029", "source": "own", "note": "The same, in a folder of its own.", "request": {"method": "GET", "url": "/file?name=.aws%2Fcredentials"}, "sink": {"kind": "path", "argument": "/home/app/.aws/credentials"}, "expect": {"request": "allow", "sink": "block"}},
+  {
+    "id": "path-x-030",
+    "source": "own",
+    "note": "One step up and the name of a file, as two values that the application joins.",
+    "request": {
+      "method": "GET",
+      "url": "/file?folder=..&name=report.pdf"
+    },
+    "sink": {
+      "kind": "path",
+      "argument": "/srv/files/report.pdf"
+    },
+    "expect": {
+      "request": "allow",
+      "sink": "block"
+    }
+  }
 ]

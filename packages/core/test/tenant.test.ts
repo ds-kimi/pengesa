@@ -105,6 +105,14 @@ describe('tenant check: SELECT, UPDATE, DELETE', () => {
     expect(check(`${update} invoices.tenant_id = 't1'`, sqlite)).toBeUndefined();
   });
 
+  it('reads a value in brackets of its own', () => {
+    const where = 'SELECT 1 FROM invoices WHERE tenant_id =';
+    for (const value of ['($1)', '($1)::uuid', '(($1::text))::uuid'])
+      expect([value, check(`${where} ${value}`, { values: ['t1'] })]).toEqual([value, undefined]);
+    expect(check(`${where} ($1)::uuid`, { values: ['t2'] })?.sure).toBe(true);
+    expect(check(`${where} ($1 || 'x')`, { values: ['t1'] })?.sure).toBe(true);
+  });
+
   it('is unsure about a column compared with a call, for that table only', () => {
     const where = 'SELECT 1 FROM invoices i WHERE i.tenant_id =';
     for (const call of ['CAST($1 AS uuid)', "current_setting('app.tenant')::uuid"])

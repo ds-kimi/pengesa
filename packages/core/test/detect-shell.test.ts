@@ -166,6 +166,13 @@ describe('values that act together, and shells started another way', () => {
     expect(many('convert "`reboot`"', '`', 'reboot')).toBeDefined();
   });
 
+  it('finds that word in quotes, which only say where it ends', () => {
+    for (const line of ['ping ; "reboot"', "ping ;'reboot'", 'ping ; re"boot"'])
+      expect(many(line, ';', 'reboot')).toBeDefined();
+    expect(many('ping ";" "reboot"', ';', 'reboot')).toBeUndefined();
+    expect(many('ping x; "reboot now"', ';', 'reboot')).toBeUndefined();
+  });
+
   it('leaves the operators of the application alone', () => {
     expect(many('cd /tmp; convert in.csv', ';', 'in.csv')).toBeUndefined();
     expect(many("cut -d ';' in.csv", ';', 'in.csv')).toBeUndefined();

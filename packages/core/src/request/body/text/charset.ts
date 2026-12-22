@@ -19,6 +19,9 @@ export function charsetsOf(contentType: string): string[] {
   return [...new Set(names)].filter((name) => name && !/^utf-?8$/.test(name));
 }
 
+/** True when a reader that ignores `charset` still sees every ASCII character: `binary`, `latin1`. */
+export const keepsAscii = (charset: string): boolean => ASCII_BASED.test(charset);
+
 /** The texts decoders of `charset` make of `bytes`; none when nothing here knows it. */
 function decodeAs(bytes: Uint8Array, charset: string): string[] {
   // Signs do not count for iconv: `utf-16-be` is `utf-16be`.
@@ -39,7 +42,7 @@ function decodeAs(bytes: Uint8Array, charset: string): string[] {
  * the body is then input nobody has looked at, and the caller says so.
  */
 export function decodeBody(bytes: Uint8Array, contentType: string): string | undefined {
-  const named = charsetsOf(contentType).filter((charset) => !ASCII_BASED.test(charset));
+  const named = charsetsOf(contentType).filter((charset) => !keepsAscii(charset));
   if (!named.length) return loose.decode(bytes);
   const texts = named.map((charset) => decodeAs(bytes, charset)[0]);
   return texts.includes(undefined) ? undefined : texts[0];
@@ -54,6 +57,6 @@ export function charsetForms(bytes: Uint8Array, charsets: readonly string[]): st
   const named = charsets.filter((charset) => charset && !/^utf-?8$/.test(charset));
   if (!named.length) return [];
   const forms = [loose.decode(bytes), ...named.flatMap((charset) => decodeAs(bytes, charset))];
-  if (named.some((charset) => ASCII_BASED.test(charset))) forms.push(binaryText(bytes));
+  if (named.some(keepsAscii)) forms.push(binaryText(bytes));
   return [...new Set(forms)];
 }

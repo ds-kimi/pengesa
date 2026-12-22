@@ -1,4 +1,5 @@
 export * from './body/index.ts';
+export { credentialValues } from './credentials.ts';
 export { collectHeaders, type HeaderInput, parseCookies, splitTarget } from './headers.ts';
 export { collectValues, normalizeRequest } from './normalize.ts';
 export {

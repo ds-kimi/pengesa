@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import http from 'node:http';
 import type { AddressInfo, Server } from 'node:net';
-import { sharedState, VERSION } from '@pengesa/core';
+import { type PengesaConfig, sharedState, VERSION } from '@pengesa/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket, { WebSocketServer } from 'ws';
 import { currentContext, setTenant, setUser } from '../../src/index.ts';
@@ -24,8 +24,12 @@ async function listen(server: Server): Promise<string> {
 }
 
 describe('who is calling', () => {
-  async function talk(onMessage: (text: string) => void, onOpen: () => void): Promise<void> {
-    app = await startApp(BLOCK, {});
+  async function talk(
+    onMessage: (text: string) => void,
+    onOpen: () => void,
+    config: PengesaConfig = BLOCK,
+  ): Promise<void> {
+    app = await startApp(config, {});
     const server = http.createServer();
     new WebSocketServer({ server }).on('connection', (ws) => {
       onOpen();
@@ -36,7 +40,7 @@ describe('who is calling', () => {
     });
     const ws = new WebSocket(`ws://${await listen(server)}`);
     await once(ws, 'open');
-    for (const text of ['login', 'work']) {
+    for (const text of ['login', 'work', 'work']) {
       ws.send(text);
       await once(ws, 'message');
     }
@@ -51,10 +55,7 @@ describe('who is calling', () => {
   it('holds for the messages of a socket, named at the handshake', async () => {
     const got: unknown[] = [];
     await talk(() => got.push(seen()), name);
-    expect(got).toEqual([
-      ['acme', 'ann'],
-      ['acme', 'ann'],
-    ]);
+    expect(got).toEqual(Array(3).fill(['acme', 'ann']));
   });
 
   it('holds for the messages after the one that logs in', async () => {
@@ -63,7 +64,17 @@ describe('who is calling', () => {
       (text) => (text === 'login' ? name() : got.push(seen())),
       () => {},
     );
-    expect(got).toEqual([['acme', 'ann']]);
+    expect(got).toEqual(Array(2).fill(['acme', 'ann']));
+  });
+
+  it('a denied user of a socket is reported once, not for each message', async () => {
+    await talk(
+      (text) => (text === 'login' ? name() : new Function('return 1')()),
+      () => {},
+      { deny: { users: ['ann'] } },
+    );
+    const denied = app.events.filter(({ findings }) => findings[0]?.ruleId === 'user.deny');
+    expect(denied).toHaveLength(1);
   });
 
   it('an id that cannot be used is reported once; a bigint is one', async () => {

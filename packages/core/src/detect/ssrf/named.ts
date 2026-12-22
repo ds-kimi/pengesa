@@ -33,12 +33,17 @@ function namesPort(candidate: Candidate, named: Target, port: number | undefined
   return candidate.source !== 'header' && WEB_PORTS.has(named.port) && WEB_PORTS.has(port);
 }
 
+// A token names who issued it (`iss`), and the application fetches the keys of
+// that server, often inside its own network, to verify the token.
+const TOKEN_HEADER = 'authorization';
+
 // Headers that say who the client is, written by proxies and by frameworks
 // (Next adds `x-forwarded-for` to every request). They hold an address and
 // no application dials it. Counting them would make a request from this
 // machine, or through a proxy on it, claim every connection to loopback,
 // the application's own database included.
 const PEER_HEADERS = new Set([
+  TOKEN_HEADER,
   'forwarded',
   'x-forwarded-for',
   'x-forwarded-port',

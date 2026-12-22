@@ -2,7 +2,9 @@ import {
   bodyValues,
   buildCandidates,
   type Candidate,
+  credentialValues,
   MAX_CANDIDATES,
+  type NormalizedRequest,
   normalizeRequest,
   pathSegments,
   sniffText,
@@ -40,12 +42,13 @@ function readBoth(context: RequestContext, max: number) {
 }
 
 /** The values that are in neither the head nor the body of the request. */
-function besides(context: RequestContext, rawPath: string): UserValue[] {
+function besides(context: RequestContext, { rawPath, headers }: NormalizedRequest): UserValue[] {
   // A job's path is its name, which the application chose.
   const segments = context.job === undefined ? pathSegments(rawPath) : [];
+  const credentials = credentialValues(headers.get('authorization'));
   // A message has no type: it is read every way an untyped body is.
   const messages = context.messages?.flatMap((text) => bodyValues(text, '')) ?? [];
-  return [...segments, ...(context.inherited ?? []), ...messages];
+  return [...segments, ...credentials, ...(context.inherited ?? []), ...messages];
 }
 
 /** The request alone: its head, the body captured so far, hidden header lines. */
@@ -54,7 +57,7 @@ export function requestPart(context: RequestContext, hidden: number): RequestPar
   const max = getRuntime()?.config.maxBodyBytes ?? body.bytes;
   const { request, plain, unread } = readBoth(context, max);
   const more = incoming && hidden > 0 ? hiddenValues(incoming) : [];
-  const values = [...request.values, ...plain, ...more, ...besides(context, request.rawPath)];
+  const values = [...request.values, ...plain, ...more, ...besides(context, request)];
   const lost = unread || request.bodyTruncated || isFull(request);
   // Most of the cost of a request, and one that reaches no sink needs none:
   // a detector or a report asks for the request alone.

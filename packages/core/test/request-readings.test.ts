@@ -243,3 +243,20 @@ it('leaves out the parts of a forwarded header that are plain addresses', () => 
   const { values } = normalizeRequest({ method: 'GET', url: '/', headers });
   expect(values.filter(({ source }) => source === 'header')).toHaveLength(2);
 });
+
+describe('an upload that names a charset', () => {
+  const upload = (type: string, body: Uint8Array) =>
+    normalizeRequest({ method: 'PUT', url: '/', headers: { 'content-type': type }, body });
+  // The start of a PNG, then what a compressed picture holds by chance.
+  const picture = bytes(`\x89PNG\r\n\x1a\n\0\0${'<a b=c&d="\xff\0">'.repeat(500)}`);
+
+  it('is not read as text when it is a picture', () => {
+    for (const type of ['image/png; charset=binary', 'application/octet-stream; charset=latin1'])
+      expect(upload(type, picture).values.filter(({ source }) => source === 'body')).toEqual([]);
+  });
+
+  it('is read in that charset when it is text', () => {
+    const { values } = upload('image/png; charset=latin1', bytes('{"a":"x\xe9\' OR 1"}'));
+    expect(values.map(({ value }) => value)).toContain("x\xe9' OR 1");
+  });
+});

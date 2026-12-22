@@ -15,7 +15,7 @@ export { flattenJson } from './parse/json.ts';
 export { parseMultipart } from './parse/multipart/index.ts';
 export { nameParts, parseUrlEncoded } from './parse/urlencoded.ts';
 export { xmlValues } from './parse/xml/index.ts';
-export { charsetForms, charsetsOf, decodeBody } from './text/charset.ts';
+export { charsetForms, charsetsOf, decodeBody, keepsAscii } from './text/charset.ts';
 export { sniffText } from './text/sniff.ts';
 export { MAX_FIELDS, MAX_HEAD_FIELDS, type UserValue, type ValueSource } from './types.ts';
 

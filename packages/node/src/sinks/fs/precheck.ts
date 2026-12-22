@@ -1,4 +1,4 @@
-import { type Candidate, isAbsolute, secretName } from '@pengesa/core';
+import { type Candidate, isAbsolute, isStep, secretName } from '@pengesa/core';
 import { candidatesOf } from '../../context/candidates.ts';
 import type { RequestContext } from '../../context/context.ts';
 
@@ -12,8 +12,11 @@ const byCandidates = new WeakMap<readonly Candidate[], readonly Candidate[]>();
  */
 function couldMovePath(candidate: Candidate): boolean {
   if (candidate.text.includes('..') || secretName(candidate.text)) return true;
-  const wholePath = candidate.source === 'path' && candidate.original.startsWith('/');
-  return !wholePath && isAbsolute(candidate.text);
+  return !isWholePath(candidate) && isAbsolute(candidate.text);
+}
+
+function isWholePath({ source, original }: Candidate): boolean {
+  return source === 'path' && original.startsWith('/');
 }
 
 /**
@@ -25,7 +28,9 @@ export function pathValuesOf(context: RequestContext): readonly Candidate[] {
   const all = candidatesOf(context);
   let values = byCandidates.get(all);
   if (!values) {
-    values = all.filter(couldMovePath);
+    // With a `..` among them, a plain name says which file beside the folder.
+    const withNames = all.some(isStep);
+    values = all.filter((one) => couldMovePath(one) || (withNames && !isWholePath(one)));
     byCandidates.set(all, values);
   }
   return values;
