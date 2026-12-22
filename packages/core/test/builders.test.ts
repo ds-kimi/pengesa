@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileDetectors } from '../src/detectors/run/compile.ts';
 import { type DetectorHit, runDetectors } from '../src/detectors/run/run.ts';
+import { parseBody } from '../src/detectors/view/fields.ts';
 import {
   type Detector,
   type DetectorCalls,
@@ -216,6 +217,14 @@ describe('onlyFiles', () => {
     expect(check({}, { path, op })).toBeUndefined();
   });
 
+  it('takes a folder however it is written', () => {
+    const read = ['/data//files', '/srv/./x/', '/a/b//', '/c/.', '\\\\host\\share'];
+    const check = on(onlyFiles({ id: 'app.f', read }));
+    const paths = ['/data/files/1', '/srv/x/1', '/a/b/1', '/c/1', '\\\\host\\share\\1'];
+    for (const path of paths) expect(check({}, { path, op: 'read' })).toBeUndefined();
+    expect(check({}, { path: '/data/file', op: 'read' })).toBeDefined();
+  });
+
   it('reads Windows paths without their case', () => {
     const windows = on(onlyFiles({ id: 'app.files', read: ['C:\\srv\\public'] }));
     expect(windows({}, { path: 'c:\\Srv\\public\\a.txt', op: 'read' })).toBeUndefined();
@@ -359,6 +368,19 @@ describe('sequence', () => {
     expect(coupon()(pay(['A', 'A', 'A']))).toBeDefined();
   });
 
+  it('takes a code for the one a database finds with it', () => {
+    const replay = { id: 'app.s', routes: ['/pay'], count: 'same', window: '1m' } as const;
+    const check = on(sequence({ ...replay, key: 'body.code', limit: 1 }));
+    const pay = (code: string) => check({ url: '/pay', json: { code } }) !== undefined;
+    expect(['SAVE10', 'SÁVE10', 'save\u200b10', 'SAVE10\u0000'].map(pay)).toEqual([
+      false,
+      true,
+      true,
+      true,
+    ]);
+    expect(pay('SAVE11')).toBe(false);
+  });
+
   it('counts over everyone when asked to', () => {
     const [alone, together] = [coupon(), coupon('everyone')];
     const from = (i: number) => pay('SAVE', `198.51.100.${i}`);
@@ -372,6 +394,25 @@ describe('sequence', () => {
       expect(check(pay(code))).toBeUndefined();
     expect(check({ url: '/pay', json: null })).toBeUndefined();
   });
+});
+
+it('a body too deep to compare its two readings is still read', () => {
+  const body = Uint8Array.from('{"role":"é","x":[]}', (c) => c.charCodeAt(0));
+  const headers = { 'content-type': 'application/json; charset=latin1' };
+  const request = normalizeRequest({ method: 'POST', url: '/', headers, body });
+  const { stringify } = JSON;
+  let asked = 0;
+  // As Node 22 and 24 do for a list of 5,000 levels.
+  JSON.stringify = () => {
+    asked++;
+    throw new RangeError('Maximum call stack size exceeded');
+  };
+  try {
+    expect(Object.keys(parseBody(request) as object)).toContain('role');
+  } finally {
+    JSON.stringify = stringify;
+  }
+  expect(asked).toBeGreaterThan(0);
 });
 
 describe('trap', () => {
