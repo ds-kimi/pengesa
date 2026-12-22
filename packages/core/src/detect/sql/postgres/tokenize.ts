@@ -11,7 +11,7 @@ function startsComment(sql: string, i: number): boolean {
 
 function commentAt(sql: string, i: number): Token | undefined {
   if (!startsComment(sql, i)) return undefined;
-  if (sql[i] === '-') return delimited('comment', i, scanLineComment(sql, i, 2), 2, 0);
+  if (sql[i] === '-') return delimited('comment', i, scanLineComment(sql, i, 2, true), 2, 0);
   return { ...delimited('comment', i, scanBlockComment(sql, i, true), 2, 2), nests: true };
 }
 
@@ -20,9 +20,11 @@ function quotedAt(sql: string, i: number, options: TokenizeOptions): Token | und
   const prefix = stringPrefix(sql, i);
   const quote = sql[i + prefix];
   if (quote === "'") {
-    const escapes = prefix === 1 ? 'eE'.includes(sql[i] as string) : options.backslashEscapes;
-    const scan = scanQuoted(sql, i + prefix, quote, escapes === true);
-    return delimited('string', i, scan, prefix + 1, 1, escapes === true);
+    // N'...' follows the setting like '...'; B, X and U& never read a backslash as an escape.
+    const follows = prefix === 0 || 'nN'.includes(sql[i] as string);
+    const escapes = 'eE'.includes(sql[i] as string) || (follows && !!options.backslashEscapes);
+    const scan = scanQuoted(sql, i + prefix, quote, escapes);
+    return delimited('string', i, scan, prefix + 1, 1, escapes);
   }
   if (quote === '"') {
     return delimited('quoted', i, scanQuoted(sql, i + prefix, quote, false), prefix + 1, 1);
