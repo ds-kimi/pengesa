@@ -1,5 +1,6 @@
 import {
   bodyValues,
+  decodeAsUtf8,
   decodeBody,
   graphqlValues,
   isGraphqlField,
@@ -24,7 +25,7 @@ const SKIP_HEADERS = new Set(['cookie', 'authorization', 'proxy-authorization'])
 function readBody(
   req: RequestLike,
   contentType: string,
-): { text?: string | undefined; unread: boolean } {
+): { text?: string | undefined; asUtf8?: string | undefined; unread: boolean } {
   const { body } = req;
   if (body === undefined) return { unread: false };
   if (typeof body === 'string')
@@ -32,7 +33,7 @@ function readBody(
   if (!body.length) return { unread: false };
   if (!isTextual(contentType)) return { text: sniffText(body), unread: false };
   const text = decodeBody(body, contentType);
-  return text === undefined ? { unread: true } : { text, unread: false };
+  return { text, asUtf8: decodeAsUtf8(body, contentType), unread: text === undefined };
 }
 
 /** Every client-controlled value of a request, in a fixed order. */
@@ -50,7 +51,8 @@ export function collectValues(req: Omit<NormalizedRequest, 'values'>): UserValue
   for (const [key, value] of Object.entries(req.params ?? {})) {
     if (value !== undefined) out.push({ source: 'param', key, value });
   }
-  if (req.body !== undefined) out.push(...bodyValues(req.body, req.contentType));
+  for (const body of new Set([req.body, req.bodyAsUtf8]))
+    if (body !== undefined) out.push(...bodyValues(body, req.contentType));
   return out;
 }
 
@@ -70,6 +72,7 @@ export function normalizeRequest(req: RequestLike): NormalizedRequest {
     cookies: parseCookies(headers.get('cookie')),
     contentType,
     body: body.text,
+    bodyAsUtf8: body.asUtf8,
     bodyTruncated: req.bodyTruncated === true || body.unread,
     socketIp: req.socketIp,
     platformIp: req.platformIp,

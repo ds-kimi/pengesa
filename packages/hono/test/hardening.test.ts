@@ -64,6 +64,30 @@ describe.each(Object.entries(versions))('round 5: %s', (_name, Hono) => {
     expect(ran).toEqual([]);
   });
 
+  it.each([
+    ['prod-x-133', 'application/x-www-form-urlencoded'],
+    ['prod-x-134', 'multipart/form-data; boundary=x'],
+    ['prod-x-135', 'application/json; charset=utf-16'],
+    ['prod-x-136', 'application/json; charset=utf-7'],
+  ])('%s JSON under %s, read with `c.req.json()`', async (_, type) => {
+    const send = (name: string) =>
+      fetch(`${url}/json`, {
+        method: 'POST',
+        headers: { 'content-type': type },
+        body: new TextEncoder().encode(JSON.stringify({ name })),
+      });
+    expect((await send(ATTACK)).status).toBe(403);
+    expect(ran).toEqual([]);
+    expect(await (await send('ann')).json()).toEqual([{ name: 'ann' }]);
+  });
+
+  it('prod-x-137 JSON with a broken byte under an image type', async () => {
+    const text = new TextEncoder().encode(`{"name":${JSON.stringify(ATTACK)},"x":"`);
+    const body = new Uint8Array([...text, 0xff, 0x22, 0x7d]);
+    await fetch(`${url}/json`, { method: 'POST', headers: { 'content-type': 'image/png' }, body });
+    expect(ran).toEqual([]);
+  });
+
   it('prod-x-099 a multipart field read with `c.req.parseBody()`', async () => {
     const form = new FormData();
     form.set('name', ATTACK);

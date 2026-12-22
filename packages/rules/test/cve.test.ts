@@ -84,6 +84,17 @@ describe('cve.2025-55182', () => {
     expect(matches(rules, reply(SHAPE))).toEqual(['cve.2025-55182']);
   });
 
+  it('reports a reply whose charset would hide it: the decoder of React reads UTF-8', () => {
+    const headers = { 'next-action': 'x', 'content-type': 'text/plain; charset=utf-16' };
+    const hidden = {
+      method: 'POST',
+      url: '/',
+      headers,
+      body: Uint8Array.from(SHAPE, (c) => c.charCodeAt(0)),
+    };
+    expect(matches(cveRules(), hidden)).toEqual(['cve.2025-55182']);
+  });
+
   it('reports a reply past the inspection limit only on a vulnerable version', () => {
     const large = reply('["$K1"]', { bodyTruncated: true });
     expect(matches(cveRules({ next: '15.1.0' }), large)).toEqual(['cve.2025-55182']);

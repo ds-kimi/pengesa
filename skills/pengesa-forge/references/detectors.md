@@ -89,9 +89,14 @@ export default defineDetector({
   for some objects: look at `typeof` first. Then read the value the way the app
   does: if the app calls `Number(x)`, the text `"-5"` counts too.
 - **Every spelling.** The same value may come in the query, a JSON body or a
-  form, in another case, as a number or as text.
+  form, in another case, as a number or as text. The content type is taken care of:
+  `request.body` is read as JSON and as a form, and a field that two readings do
+  not agree on is a list.
 - `reason` is logged as it is: no value of the request in it. Put that in `value`.
 - `unsure: true` reports and never blocks. Use it when a real user could do this.
+- **Second addresses.** `routes` matches the path the client asked for. When
+  `rewrites` in `next.config`, a proxy or a mounted router serves the route under
+  another path too, name that path as well.
 - For a job, `jobs: true` and `routes: ['JOB /<name given to guardJob>']`;
   `request` is then undefined.
 - Always give `routes`. A detector without them answers for no route in

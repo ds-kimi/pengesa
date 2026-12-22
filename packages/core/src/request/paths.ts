@@ -21,6 +21,23 @@ export function canonicalPath(rawPath: string): string {
   return decoded.endsWith('/') && path !== '/' ? `${path}/` : path;
 }
 
+/** A slash that was sent encoded, in `segmentPath`. A character no text uses. */
+export const INNER_SLASH = '\ue000';
+
+/**
+ * The path as a router reads it that splits before it decodes, as those of
+ * Express and Next.js do: `/orders/7%2Fx/refund` is the refund of `7/x`, not a
+ * path of four segments. Undefined when `canonicalPath` says it all.
+ */
+export function segmentPath(rawPath: string): string | undefined {
+  if (!/[%\\]/.test(rawPath)) return undefined;
+  const segments = rawPath
+    .split('/')
+    .map((segment) => percentDecodeDeep(segment).replace(/[/\\]/g, INNER_SLASH));
+  const path = canonicalPath(segments.join('/'));
+  return path.includes(INNER_SLASH) ? path : undefined;
+}
+
 /**
  * Compiles a path pattern:
  * - `/login` matches that path exactly (a trailing slash is ignored);

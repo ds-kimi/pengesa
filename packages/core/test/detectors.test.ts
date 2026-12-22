@@ -93,6 +93,18 @@ describe('request detectors in the engine', () => {
     expect((await strict.engine.inspect(order(1, '/shops/S1'))).action).toBe('allow');
   });
 
+  it.each([
+    ['/shops/S1%2Fx/orders', 'S1/x'],
+    ['/shops/S1%252fx/orders', 'S1/x'],
+    ['/shops/S1%5C/orders', 'S1'],
+    ['/shops/S1\\x/orders', 'S1/x'],
+    ['/a/../shops/%2F/orders', '/'],
+    ['/shops/S1%2F/orders', 'S1'],
+  ])('see the segment that holds a slash in %s', async (path, value) => {
+    const { engine } = start([price], { 'app.price': 'block' });
+    expect((await engine.inspect(order(1, path))).blockedBy).toMatchObject({ value });
+  });
+
   it('do not run when off, or for a request on the allow list', async () => {
     const off = start([price], { 'app.price': 'off' });
     expect((await off.engine.inspect(order(1))).action).toBe('allow');
@@ -101,6 +113,47 @@ describe('request detectors in the engine', () => {
       { detectors: [price], sinks: [] },
     );
     expect((await engine.inspect(order(1))).action).toBe('allow');
+  });
+
+  it.each([
+    ['a form', 'application/x-www-form-urlencoded', '{"price":5}', { price: 5 }],
+    ['a form with files', 'multipart/form-data; boundary=b', '{"price":5}', { price: 5 }],
+    ['another charset', 'application/json; charset=utf-16', '{"price":5}', { price: 5 }],
+    // Each reading is a real one for some handler, so neither may hide the other.
+    [
+      'JSON that is also a form',
+      'application/x-www-form-urlencoded',
+      '{"price":1,"x":"&price=5&"}',
+      { price: ['5', 1], x: '&price=5&' },
+    ],
+    [
+      'a form, sent as one',
+      'application/x-www-form-urlencoded',
+      'price=5&a=1',
+      { price: '5', a: '1' },
+    ],
+    ['a list', 'application/json', '[{"price":5}]', [{ price: 5 }]],
+  ])('read a body sent as %s', async (_, type, text, body) => {
+    let seen: unknown;
+    const { engine } = start([
+      {
+        ...base,
+        check: ({ request }: { request: { body: unknown } }) => {
+          seen = request.body;
+        },
+      },
+    ]);
+    const bytes = new TextEncoder().encode(text);
+    await engine.inspect({
+      method: 'POST',
+      url: '/',
+      headers: { 'content-type': type },
+      body: bytes,
+    });
+    expect(seen).toMatchObject(body);
+    expect(Object.keys(seen as object).filter((key) => !key.startsWith('{'))).toEqual(
+      expect.arrayContaining(Object.keys(body)),
+    );
   });
 
   it('see a request they cannot confuse', async () => {

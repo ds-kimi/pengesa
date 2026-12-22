@@ -20,14 +20,25 @@ const onQuery = defineDetector({
   why: 'admin is not a user to look up',
   check: ({ call }) => (call.text.includes("'admin'") ? { reason: 'admin read' } : undefined),
 });
+const onSegment = defineDetector({
+  id: 'app.names-of-one',
+  on: 'sql',
+  routes: ['GET /users/:id/names'],
+  why: 'nobody reads the names of user 1',
+  check: ({ request }) =>
+    Number.parseInt(request?.params.id ?? '', 10) === 1 ? { reason: 'user 1 read' } : undefined,
+});
 const record = recorder();
 const middleware = pengesa(
-  { mode: 'block', rules: { 'app.name-root': 'block', 'app.name-admin': 'block' } },
+  {
+    mode: 'block',
+    rules: { 'app.name-root': 'block', 'app.name-admin': 'block', 'app.names-of-one': 'block' },
+  },
   {
     log: false,
     sinks: record.sinks,
     onError: record.onError,
-    detectors: [onRequest, onQuery],
+    detectors: [onRequest, onQuery, onSegment],
   },
 );
 const ids = () => record.events.flatMap((event) => event.findings.map((f) => f.ruleId));
@@ -54,6 +65,15 @@ describe.each(Object.entries(versions))('%s, detectors', (_name, make) => {
     expect(ids()).toEqual(['app.name-admin']);
     expect(app.ran).toEqual([]);
   });
+
+  it.each(['1', '1%2Fx', '1%5Cx'])(
+    'know their route when its id is sent as %s (prod-x-138)',
+    async (id) => {
+      expect((await fetch(`${app.url}/users/${id}/names`)).status).toBe(403);
+      expect(ids()).toEqual(['app.names-of-one']);
+      expect(await (await fetch(`${app.url}/users/0%2Fx/names`)).json()).toEqual([{ name: 'ann' }]);
+    },
+  );
 
   it('let the rest through', async () => {
     expect(await (await ask(app, 'ann', 'body')).json()).toEqual([{ name: 'ann' }]);

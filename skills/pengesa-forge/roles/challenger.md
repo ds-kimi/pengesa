@@ -17,7 +17,9 @@ request to the call. Then try, in this order:
 2. **Get past it.** The same attack in another form: the field in the query
    instead of the body, a list, another case, a number as text, `1e3`, a route of
    the app that does the same and is not in `routes`. Can a value make the check
-   throw? That lets the call through.
+   throw? That lets the call through. Plain forms, the ones a person with a
+   browser and `curl` would try. The content type and the charset are not among
+   them: pengesa reads the body in every way a handler could.
 3. **Find the case too easy.** Are the queries in the cases the ones in the code,
    letter by letter, with the right dialect? Does the `user` of the case match what
    the app gives to `setUser`? Does a `request` detector count on `user`?

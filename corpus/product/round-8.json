@@ -1,0 +1,44 @@
+[
+  {
+    "id": "prod-x-133",
+    "layer": "capture",
+    "idea": "JSON sent as application/x-www-form-urlencoded to a handler that calls request.json()",
+    "outcome": "fixed",
+    "test": "packages/hono/test/hardening.test.ts"
+  },
+  {
+    "id": "prod-x-134",
+    "layer": "capture",
+    "idea": "the same as multipart/form-data",
+    "outcome": "fixed",
+    "test": "packages/hono/test/hardening.test.ts"
+  },
+  {
+    "id": "prod-x-135",
+    "layer": "capture",
+    "idea": "the same as application/json with charset=utf-16: request.json() reads UTF-8 whatever the charset says",
+    "outcome": "fixed",
+    "test": "packages/hono/test/hardening.test.ts"
+  },
+  {
+    "id": "prod-x-136",
+    "layer": "capture",
+    "idea": "the same with charset=utf-7",
+    "outcome": "fixed",
+    "test": "packages/hono/test/hardening.test.ts"
+  },
+  {
+    "id": "prod-x-137",
+    "layer": "capture",
+    "idea": "JSON with one byte that is not UTF-8 under an image type: taken for a binary upload, while request.json() replaces the byte",
+    "outcome": "fixed",
+    "test": "packages/hono/test/hardening.test.ts"
+  },
+  {
+    "id": "prod-x-138",
+    "layer": "capture",
+    "idea": "an encoded slash inside a route parameter (/users/1%2Fx/names): Express and Next.js route it to the same handler, the route pattern of a detector counted one segment more",
+    "outcome": "fixed",
+    "test": "packages/express/test/detectors.test.ts"
+  }
+]

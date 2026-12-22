@@ -58,6 +58,10 @@ export async function startApp(make: typeof express5, middleware: Middleware): P
   app.use(middleware);
   app.use(make.json());
   app.get('/users', (req, res) => void res.json(find(String(req.query.name ?? ''))));
+  // The first digits of the id count, as with any `parseInt` on a parameter.
+  app.get('/users/:id/names', (req, res) => {
+    res.json(find(['ann', 'bob'][Number.parseInt(req.params.id, 10)] ?? ''));
+  });
   app.post('/users', async (req, res, next) => {
     await new Promise((resolve) => setTimeout(resolve, 1));
     try {
