@@ -2,7 +2,7 @@ import type { Candidate } from '../../candidates.ts';
 import { escapedTail, segmentsOf } from '../segments.ts';
 
 /** True for `..`, `../` and `./..`: one step up and nothing else. */
-function isStep({ text }: Candidate): boolean {
+export function isStep({ text }: Candidate): boolean {
   return text.length < 8 && text.includes('..') && escapedTail(text)?.length === 0;
 }
 
