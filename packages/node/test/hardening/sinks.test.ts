@@ -108,11 +108,8 @@ beforeEach(() => {
   app.events.length = 0;
 });
 
-// The built-in SQLite is hooked without `guard()` from Node 26 on.
-const HOOKS_BUILTIN_SQLITE = Number(process.versions.node.split('.')[0]) >= 26;
-
 describe.skipIf(process.platform === 'win32')('round 5: sinks', () => {
-  it.skipIf(!HOOKS_BUILTIN_SQLITE)('prod-x-053 `node:sqlite` without `guard()`', async () => {
+  it('prod-x-053 `node:sqlite` without `guard()`', async () => {
     expect(await get('/node-sqlite', ATTACK)).toBe('blocked');
   });
 
