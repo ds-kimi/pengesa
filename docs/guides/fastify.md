@@ -34,3 +34,25 @@ it call the adapter, as for [Express](express.md#or-with-a-preload-file), from
 
 Bundled or not-yet-seen drivers: wrap the client with `guard()` from
 `pengesa/fastify`, as described for [Express](express.md#databases).
+
+## NestJS
+
+On `@nestjs/platform-fastify`, call `pengesa()` before `NestFactory.create`,
+then `await app.register(plugin)`. Nest catches handler errors before Fastify
+sees them, so without a global filter a block still answers 403, but Nest
+logs it as an unhandled error:
+
+```ts fragment
+@Catch()
+export class PengesaFilter extends BaseExceptionFilter {
+  override catch(error: unknown, host: ArgumentsHost): void {
+    const reply = host.switchToHttp().getResponse();
+    if (isBlockedError(error) && reply.raw.writableEnded) return;
+    super.catch(error, host);
+  }
+}
+```
+
+`isBlockedError` comes from `pengesa/fastify`, `BaseExceptionFilter` from
+`@nestjs/core`. Mount it with
+`app.useGlobalFilters(new PengesaFilter(app.get(HttpAdapterHost).httpAdapter))`.
