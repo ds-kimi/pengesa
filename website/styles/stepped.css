@@ -38,9 +38,12 @@
   );
 }
 
-/* Clipped fills disappear when the system replaces backgrounds. */
+/* Clipped fills disappear when the system replaces backgrounds: the shape becomes a frame. The
+   gate of the verdict draws itself with the colours of the system. */
 @media (forced-colors: active) {
-  .stepped {
+  .stepped:not([data-shut])::before {
     border: 1px solid CanvasText;
+    background: Canvas;
+    clip-path: none;
   }
 }

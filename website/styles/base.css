@@ -135,3 +135,21 @@ cite {
 .skip:not(:focus) {
   clip-path: inset(50%);
 }
+
+/* On paper there is nothing to press, and a line that is cut is lost. */
+@media print {
+  :root {
+    color-scheme: only light;
+  }
+
+  nav,
+  [data-script],
+  body > header > a:not([href="/"]),
+  body > header > button {
+    display: none;
+  }
+
+  pre {
+    white-space: pre-wrap;
+  }
+}

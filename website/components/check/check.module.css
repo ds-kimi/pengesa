@@ -81,6 +81,21 @@
   transform: none;
 }
 
+@media (forced-colors: active) {
+  .gate {
+    --fill: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .gate::after {
+    background: Canvas;
+  }
+
+  .door {
+    background: LinkText;
+  }
+}
+
 .reason {
   color: var(--muted);
 }
