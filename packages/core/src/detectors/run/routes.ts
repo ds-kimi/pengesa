@@ -1,6 +1,7 @@
 import { JOB_METHOD } from '../../events/event.ts';
 import { compilePathPattern } from '../../request/paths.ts';
 import { INNER_SLASH, literalPath, pathReadings } from '../../request/readings/readings.ts';
+import type { NormalizedRequest } from '../../request/types.ts';
 import type { Detector } from '../types.ts';
 import { splitRoute } from '../validate.ts';
 
@@ -53,6 +54,9 @@ export function compileRoutes(detector: Detector): RouteMatch {
   };
 }
 
+/** Every detector asks on every call, for the same few paths. */
+const readings = new WeakMap<NormalizedRequest, readonly string[]>();
+
 const UP = new RegExp(`${INNER_SLASH}\\.\\.(?:${INNER_SLASH}|/|$)`);
 
 /**
@@ -61,8 +65,13 @@ const UP = new RegExp(`${INNER_SLASH}\\.\\.(?:${INNER_SLASH}|/|$)`);
  * resolved, while a router that splits before it decodes hands over all of
  * the segment, and `parseInt(params.id)` reads 7.
  */
-export function routerPaths(rawPath: string): readonly string[] {
+export function routerPaths(request: NormalizedRequest): readonly string[] {
+  const known = readings.get(request);
+  if (known) return known;
+  const { rawPath } = request;
   const all = pathReadings(rawPath);
   const literal = all.length > 1 ? literalPath(rawPath) : '';
-  return UP.test(literal) ? [literal, ...all] : all;
+  const paths = UP.test(literal) ? [literal, ...all] : all;
+  readings.set(request, paths);
+  return paths;
 }

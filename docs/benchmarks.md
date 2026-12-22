@@ -147,6 +147,8 @@ The budget of 0.5 ms at p99 holds for the first three with room to spare; the be
 
 The last row is paid once per request and only when a query holds text that a request value also holds: that is when the values are turned into the forms that are looked for. It was 0.013 ms before round 5; reading a request every way an application might costs the difference. The benchmark fails over 0.005 ms for the first two rows and 0.1 ms for the third.
 
+**Detectors of the application** (`packages/node/bench/detectors.bench.ts`): 20 of them on a request with 200 parameters, and on one query. What one of them reads is there for the next. The benchmark fails over 1 ms for the request and 0.1 ms for the query.
+
 **Start-up** (`pnpm budgets`, median of 15 fresh processes, from the first `import` to protected):
 
 | | Time |
