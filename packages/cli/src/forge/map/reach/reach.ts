@@ -21,6 +21,7 @@ const runsHere = (module: Module) => module.directive !== 'use client';
 
 /** The code at `place`, as `chain` leads there. */
 function leadTo(
+  app: App,
   module: Module,
   chain: Chain,
   { module: there, decl, span }: Exclude<Place, { package: string }>,
@@ -31,7 +32,7 @@ function leadTo(
   const steps = [chain.root, ...chain.steps];
   const name = steps.map((step) => step.name).join('.');
   const called = steps.find((step) => step.call !== undefined);
-  const print = called && { print: `uses ${name} ${printOf(module, called)}` };
+  const print = called && { print: `uses ${name} ${printOf(app, module, called)}` };
   return { module: there, name, from: code.from, to: code.to, ...print };
 }
 
@@ -51,7 +52,7 @@ function directOf(app: App, node: Node): Direct {
     const isTaken = module.opened.has(chain.at) && !chain.steps.some((step) => step.call);
     if (isTaken && chain.root.call === undefined) continue;
     if (place && !('package' in place) && runsHere(place.module)) {
-      const lead = leadTo(module, chain, place);
+      const lead = leadTo(app, module, chain, place);
       if (lead) direct.leads.push(lead);
     }
   }

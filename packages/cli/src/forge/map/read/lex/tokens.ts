@@ -1,5 +1,6 @@
 import { tokenizeJs } from '@pengesa/core';
 import { link } from './brackets.ts';
+import { withoutTagQuotes, withoutTagSlashes } from './tags.ts';
 
 /** `w` word, `s` quoted string, `t` template text, `n` number, `r` regular expression, `p` the rest. */
 export interface Tok {
@@ -20,18 +21,11 @@ export interface Source {
   match: Int32Array;
   /** The index of the bracket each token is directly inside; -1 at the top. */
   parent: Int32Array;
+  /** A bracket has no partner: part of the file was not understood. */
+  unbalanced: boolean;
 }
 
 type Raw = ReturnType<typeof tokenizeJs>[number];
-
-/**
- * The tokenizer reads JavaScript, where `</b>` would start a regular
- * expression that swallows the braces after it. A tag never needs its slash
- * here, so it is blanked, at the same length to keep every offset.
- */
-function withoutTagSlashes(text: string): string {
-  return text.replaceAll('</', '< ').replace(/(?<![*/])\/>/g, ' >');
-}
 
 /** Length in raw tokens and the kind of a comment or literal at `i`, 0 when it is neither. */
 function literalAt(raws: Raw[], text: string, i: number): { size: number; k?: 's' | 'r' } {
@@ -54,7 +48,15 @@ const KINDS = { word: 'w', number: 'n', text: 't', syntax: 'p' } as const;
 /** Reads a file into the tokens the map works on: no comments, no spaces. */
 export function readSource(path: string, original: string): Source {
   // Only a `.ts` file is sure to hold no tag.
-  const text = /\.[cm]?ts$/.test(path) ? original : withoutTagSlashes(original);
+  if (/\.[cm]?ts$/.test(path)) return read(path, original, original);
+  const text = withoutTagSlashes(original);
+  const source = read(path, original, text);
+  if (!source.unbalanced) return source;
+  const again = read(path, original, withoutTagQuotes(text));
+  return again.unbalanced ? source : again;
+}
+
+function read(path: string, original: string, text: string): Source {
   const raws = tokenizeJs(text);
   const toks: Tok[] = [];
   let line = 1;
@@ -79,5 +81,6 @@ export function readSource(path: string, original: string): Source {
     add(KINDS[kind], joined || text.slice(start, end), start);
     if (joined) i += joined.length - 1;
   }
-  return { path, text: original, toks, ...link(toks) };
+  const { match, parent, unbalanced } = link(toks);
+  return { path, text: original, toks, match, parent, unbalanced };
 }

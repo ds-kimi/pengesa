@@ -41,10 +41,13 @@ To be asked about what changes, commit ${LOCK_FILE}:
 
   --lock       Take the code as it is now as the base, whatever is unanswered
   --changed    List the ways in that are new or changed since, and which
-               detectors watch them. This one loads the detectors of the app
+               detectors watch them
   --none       Record that a way in needs no detector, as it is now. When it
                changes, the question comes back
   --reason     Why, in one sentence
+
+--changed, and --lock when there is a base already, load the detectors of
+the app. Nothing else here does.
 `;
 
 export const MAP_FILE = '.pengesa/forge/map.json';

@@ -11,6 +11,8 @@ export interface Decl extends Span {
   /** For `const { a: b } = init`: `a`. */
   member?: string;
   members: ReadonlyMap<string, Span>;
+  /** The name after `extends`. */
+  base?: number;
   /** The block it is visible in; absent at the top of the file. */
   scope?: Span;
 }
@@ -38,10 +40,20 @@ function named(source: Source, i: number): Decl | undefined {
     const body = toks[open]?.v === '(' ? bodyAfter(source, open) : undefined;
     return body && { name, kind: 'function', from: i, to: body.to, members: NO_MEMBERS };
   }
-  while (open < toks.length && toks[open]?.v !== '{') open++;
+  let base = 0;
+  // `class A<T extends { id: string }>` opens a brace that is not its body.
+  open = afterTypeArguments(source, open, ['{', 'extends', 'implements']);
+  for (; open < toks.length; open++) {
+    if (toks[open]?.v === 'extends') base ||= open + 1;
+    if (toks[open]?.v !== '{') continue;
+    // `extends Base<{ id: string }>`: a type, not the body.
+    if (!/^[<,:|&]$/.test(toks[open - 1]?.v ?? '')) break;
+    open = Math.max(open, match[open] as number);
+  }
   const to = match[open] ?? -1;
   if (to < 0) return undefined;
-  return { name, kind: 'class', from: i, to, members: membersOf(source, open) };
+  const members = membersOf(source, open);
+  return { name, kind: 'class', from: i, to, members, ...(base && { base }) };
 }
 
 /** The names in `{ a, b: c, ...rest }`, each with the member it stands for. */

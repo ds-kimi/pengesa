@@ -1,6 +1,7 @@
 import { locate } from '../modules/find/locate.ts';
 import type { Import } from '../modules/imports.ts';
 import type { App, Module } from '../modules/load.ts';
+import type { Chain } from '../read/chains.ts';
 import type { Decl } from '../read/declare.ts';
 
 /** What a name stands for: something the app wrote, a whole module, or a package. */
@@ -64,4 +65,12 @@ export function named(
   if (nearest) return { module, decl: nearest };
   const link = module.imports.get(name);
   return link && imported(app, module, link, hops);
+}
+
+/** The module named by `require('x')` or `import('x')`. */
+export function required(app: App, module: Module, { root }: Chain): Target | undefined {
+  if ((root.name !== 'require' && root.name !== 'import') || root.call === undefined)
+    return undefined;
+  const spec = module.source.toks[root.call + 1];
+  return spec?.k === 's' ? imported(app, module, { spec: spec.v, name: 'default' }) : undefined;
 }
