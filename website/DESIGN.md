@@ -72,7 +72,8 @@ Mono is for code, never for labels or decoration.
 | `CodeBlock` | Always named: a file, or "Terminal". Four roles of colour |
 | `Table` | Numbers to the right, with `data-number`. Scrolls in its own box |
 | `Field` | The label is always visible. The error says what is wrong, under the field |
-| `Query` | One line per clause. A label is two to four words, and says what the piece does |
+| `Choice` | A native `select`, with the rules of `Field` |
+| `Query` | At most 33 characters a line; a value is never cut, a long one wraps in its own shape. What a value hides is struck through. A label is two to four words, and says what the piece does |
 
 ## Motion
 

@@ -1,7 +1,7 @@
 export interface Part {
   text: string;
-  /** `value`: still one value. `breach`: a piece of a value that became code. */
-  as?: 'value' | 'breach';
+  /** `value`: still one value. `breach`: a piece of it that became code. `lost`: hidden by it. */
+  as?: 'value' | 'breach' | 'lost';
   label?: string;
 }
 
