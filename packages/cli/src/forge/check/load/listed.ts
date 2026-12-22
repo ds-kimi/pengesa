@@ -3,6 +3,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { readSource, type Source } from '../../map/read/lex/tokens.ts';
 import { spellings } from '../source/files.ts';
 import { modulesNamed } from '../source/words.ts';
+import { unusedImports } from './unused.ts';
 
 const INDEX = /^index\.(ts|mts|js|mjs)$/;
 const MAKERS = /^(defineDetector|neverFromClient|only(Files|Hosts|Queries)|ownedBy|sequence|trap)$/;
@@ -50,9 +51,11 @@ export function listed(folder: string, names: readonly string[]): Listed | undef
     .map((path) => relative(folder, path).split(sep).join('/'))
     .filter((path) => path.includes('/'));
   const { toks } = source;
+  const unused = unusedImports(source);
+  const used = modulesNamed(source).filter(({ spec }) => !unused.has(spec));
   return {
     name,
-    paths: new Set(modulesNamed(source).flatMap(({ spec }) => all(spec))),
+    paths: new Set(used.flatMap(({ spec }) => all(spec))),
     below: new Set(below),
     maker: toks.find(({ k, v }, i) => k === 'w' && MAKERS.test(v) && toks[i + 1]?.v === '(')?.v,
   };

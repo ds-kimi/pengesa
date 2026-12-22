@@ -37,6 +37,32 @@ export default [a, trap({ id: 'app.trap', paths: ['/x'] })];`;
   });
 });
 
+describe('forge check: a detector that index.ts imports', () => {
+  const other = { 'b.ts': OTHER, 'b.cases.ts': cases('b', [], []) };
+  it.each([
+    ['and forgets to list', "import b from './b';\nexport default [a]; // b"],
+    ['for its effects only', "import './b';\nexport default [a];"],
+  ])('%s is not in use', async (_, rest) => {
+    const index = `import a from './a';\n${rest}`;
+    const found = await check({ ...GOOD, ...other, 'index.ts': index });
+    expect(found).toMatchObject({ code: 0, verdicts: { 'app.other': 'rejected' } });
+    expect(found.json.detectors).toMatchObject([{ wired: true }, { wired: false }]);
+  });
+
+  it.each([
+    [
+      'in a list of its own',
+      "import b from './b';\nconst more = [b];\nexport default [a, ...more];",
+    ],
+    ['by another name', "import { default as b } from './b';\nexport default [a, b];"],
+    ['with all of its file', "import * as b from './b';\nexport default [a, b.default];"],
+    ['and hands on', "export { default as b } from './b';\nexport default [a];"],
+  ])('%s is in use', async (_, rest) => {
+    const index = `import a from './a';\n${rest}`;
+    expect(await check({ ...GOOD, ...other, 'index.ts': index })).toMatchObject({ code: 1 });
+  });
+});
+
 describe('forge check: cases that JSON cannot tell apart or write', () => {
   const source = (attacks: string) =>
     cases('a').replace(/"attacks": \[[\s\S]*?\n {2}\]/, `"attacks": ${attacks}`);
