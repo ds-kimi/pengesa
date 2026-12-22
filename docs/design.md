@@ -250,7 +250,7 @@ Details:
 - Marks are kept per request or job, the 1,000 most recent distinct texts; one `untrusted()` call that loses its own marks is reported once under `input.untracked` (amended 2026-12-20: the cap used to be a total that filled and stayed full). Only arrays and plain objects are walked; driver result wrappers are unwrapped to their rows.
 - `untrusted()` outside any context checks nothing, and says so once through `onError`. In a process where pengesa was never installed, `guardJob()` and `untrusted()` say so once on stderr (amended 2026-12-20).
 - Values fetched by the server (OAuth profiles, API responses) and session data are the same case as stored values and are marked the same way. Outbound response bodies are not marked automatically: that would break D1.
-- Evidence (D18): the reviewer's case and five variants are round 6 of the bypass log. The external payload sets of the SQLite differential are stored, read back in a job and judged by SQLite: the verdict in the job equals the verdict in the request in all 694,096 cases (`benchmarks.md`).
+- Evidence (D18): the reviewer's case and five variants are round 6 of the bypass log. The external payload sets of the SQLite differential are stored, read back in a job and judged by SQLite: the verdict in the job equals the verdict in the request in all 737,511 cases (`benchmarks.md`).
 
 ## Context and hooks: what works where
 

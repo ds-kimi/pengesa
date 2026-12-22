@@ -188,10 +188,10 @@ Every bypass attempt made so far, including the ones that worked and how each wa
 
 A test suite written by the detector's own author proves little, so each detector is checked against evidence its author didn't write ([`docs/benchmarks.md`](docs/benchmarks.md)):
 
-- The SQL check was run against Postgres 17, MySQL 8.4 and SQLite themselves: 954,448 / 867,740 / 694,080 cases where the engine's own parse decides whether the value changed the query. Injections the engine saw and the check missed: zero, in all three.
+- The SQL check was run against Postgres 17, MySQL 8.4 and SQLite themselves: 954,404 / 911,043 / 737,545 cases where the engine's own parse decides whether the value changed the query. Injections the engine saw and the check missed: zero, in all three.
 - Three real applications (hackathon-starter, Umami, Payload) driven through their normal flows in block mode with every sink rule on: 1,211 requests, 0 blocked, 0 answers different from a run with pengesa off.
 - Round 5 of the [bypass log](docs/bypass-log.md), against the finished product: 103 attempts: 48 caught, 48 got through and were fixed, 7 got through and are documented limits.
-- Cost on an Apple M5, Node 26: 0.024 ms for the request layer on a GET, 0.0006 ms added to a `better-sqlite3` `prepare`, 39 ms at start-up, 30.2 to 30.7 kB gzipped on Edge.
+- Cost on an Apple M5, Node 26: 0.024 ms for the request layer on a GET, 0.0006 ms added to a `better-sqlite3` `prepare`, 39 ms at start-up, 32.6 to 32.9 kB gzipped on Edge.
 
 ## Compared with the alternatives
 

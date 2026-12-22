@@ -10,12 +10,12 @@ export const measures: Measure[] = [
   {
     question: 'Does it see the injections that the databases see?',
     answer:
-      'Tried with 954,448 cases on Postgres 17, 867,740 on MySQL 8.4 and 694,080 on SQLite, each judged by the engine itself. It missed no value that became more than one token. It does not look at values that stay one token.',
+      'Tried with 954,404 cases on Postgres 17, 911,043 on MySQL 8.4 and 737,545 on SQLite, each judged by the engine itself. It missed no value that became more than one token. It does not look at values that stay one token.',
     source: 'docs/benchmarks.md',
     proof: [
-      '| Cases | 954,448 | 867,740 | 694,080 |',
+      '| Cases | 954,404 | 911,043 | 737,545 |',
       '(**a bypass**) | **0** | **0** | **0** |',
-      '| Engine: changed. Check: silent, one token | 535 | 326 | 370 |',
+      '| Engine: changed. Check: silent, one token | 535 | 327 | 371 |',
     ],
   },
   {
@@ -24,9 +24,9 @@ export const measures: Measure[] = [
       'Three open source apps ran in block mode: hackathon-starter (363 requests), Umami (606) and Payload (242). None was blocked, after one mistake was found and fixed. All three send their values as parameters.',
     source: 'docs/benchmarks.md',
     proof: [
-      '| 363 | 1,711 MongoDB, 331 `fs`, 33 connections, 10 compiled functions | **0** |',
+      '| 363 | 1,077 MongoDB, 331 `fs`, 33 connections, 10 compiled functions | **0** |',
       '| 606 | 5,047 queries, 1,320 `fs`, 3 connections, 469 compiled functions and scripts | **0** |',
-      '| 242 | 2,996 queries, 571 `fs`, 7 connections, 1 command | **0** |',
+      '| 242 | 2,996 queries, 571 `fs`, 6 connections, 1 command, 8 compiled functions and scripts | **0** |',
       'The first pass, on 2026-12-19, was not clean.',
       'the three applications parameterise their queries',
     ],

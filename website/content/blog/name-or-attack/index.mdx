@@ -85,15 +85,15 @@ can change the database.
 ## How we know that it agrees
 
 We asked the databases. Some 43,000 values, most of them attacks collected by other people, were
-each written in 16 to 22 places of a query. The database said whether the query had changed, and
+each written in 17 to 22 places of a query. The database said whether the query had changed, and
 the check had to say the same.
 
 | | Postgres 17 | MySQL 8.4 | SQLite |
 |---|---|---|---|
-| Cases | 954,448 | 867,740 | 694,080 |
+| Cases | 954,404 | 911,043 | 737,545 |
 | Changed by more than one token, and not reported | 0 | 0 | 0 |
-| Changed by a single token, and not reported | 535 | 326 | 370 |
-| Reported where the app had escaped correctly | 0 of 216,920 | 0 of 216,935 | 0 of 130,140 |
+| Changed by a single token, and not reported | 535 | 327 | 371 |
+| Reported where the app had escaped correctly | 0 of 216,910 | 0 of 216,915 | 0 of 130,155 |
 
 The last row is the one for O'Brien. The third row is a real gap: one bare word, where the app
 wrote no quotes, can still name another column. [The limits](/docs/limits#one-token-is-allowed)
