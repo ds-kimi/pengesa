@@ -1,5 +1,6 @@
 import { parseTriage, redactForAi, reportPrompt, triagePrompt } from '@pengesa/ai';
-import { formatTriage, terminalSafe } from '../print.ts';
+import { terminalSafe } from '../../output.ts';
+import { formatTriage } from '../print.ts';
 import { toTriage } from '../select.ts';
 import type { Build } from './types.ts';
 

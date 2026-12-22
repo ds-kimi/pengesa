@@ -1,23 +1,10 @@
 import { type Detector, type DetectorCase, stepsOf } from '@pengesa/core';
-import { type BuiltIn, refusedBy } from './builtin.ts';
-import { movesOf } from './moves/moves.ts';
-import { play } from './play.ts';
+import { type BuiltIn, refusedBy } from '../builtin.ts';
+import { movesOf } from '../moves/moves.ts';
+import { play } from '../play.ts';
 
 export const MIN_ATTACKS = 2;
 export const MIN_NORMAL = 5;
-
-/** The cases that say something of their own: two with the same steps are one. */
-export function distinct(list: readonly DetectorCase[]): DetectorCase[] {
-  const seen = new Map<string, DetectorCase>();
-  for (const entry of list) {
-    const steps = stepsOf(entry).map((step) => ({ ...step, name: undefined }));
-    const key = JSON.stringify(steps, (_, value) =>
-      typeof value === 'bigint' ? `${value}n` : value,
-    );
-    if (!seen.has(key)) seen.set(key, entry);
-  }
-  return [...seen.values()];
-}
 
 /** Why the attacks do not prove `detector`: too few, or one it does not find. */
 export function attackProblems(detector: Detector, attacks: readonly DetectorCase[]): string[] {

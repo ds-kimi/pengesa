@@ -1,5 +1,6 @@
 import { lstatSync, readdirSync, rmdirSync, rmSync, unlinkSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { insideProject } from '../places.ts';
 
 /** The skills of this package present in `folder`. */
 export function presentIn(folder: string, files: ReadonlyMap<string, string>): string[] {
@@ -23,13 +24,20 @@ function removeEmpty(folder: string): string[] {
  * Takes the skills out of `folder`: the files that came with this package,
  * and nothing somebody put next to them. Returns what it left.
  */
-export function removeFrom(folder: string, files: ReadonlyMap<string, string>): string[] {
+export function removeFrom(
+  root: string,
+  folder: string,
+  files: ReadonlyMap<string, string>,
+): string[] {
   // `npx skills add` links a folder instead of copying it: the link goes, its target is not ours.
   const [links, folders] = [true, false].map((wanted) =>
     presentIn(folder, files).filter((path) => lstatSync(path).isSymbolicLink() === wanted),
   ) as [string[], string[]];
   for (const link of links) unlinkSync(link);
   if (!folders.length) return [];
-  for (const name of files.keys()) rmSync(join(folder, name), { force: true });
+  // The folder of each file, and not the file: removing a link leaves its target alone.
+  const paths = [...files.keys()].map((name) => join(folder, name));
+  for (const path of paths) insideProject(root, dirname(path));
+  for (const path of paths) rmSync(path, { force: true });
   return folders.flatMap(removeEmpty);
 }

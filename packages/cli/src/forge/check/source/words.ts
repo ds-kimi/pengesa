@@ -41,7 +41,8 @@ export function modulesNamed({ toks }: Source): Array<{ spec: string; line: numb
  * code, not a sandbox: a detector is reviewed like any other file.
  */
 export function wordsRefused(path: string, text: string): { source: Source; problems: string[] } {
-  const source = readSource(path, text);
+  // As a `.ts` file: Node runs no tags, and reading for them could hide code after `</`.
+  const source = readSource(`${path}.ts`, text);
   if (HIDDEN_LINE.test(text))
     return { source, problems: [`${path}: a line ends in a way this check cannot read`] };
   const unclear = unclearSlash(source);

@@ -296,12 +296,17 @@ and no query is made: the detector is shown the calls the cases describe. It is
    block mode and the other detectors of the app in place;
 4. its files only compute. They import `pengesa` and files next to them, and
    hold nothing async, no network, file, process or timer, and no code made
-   from text.
+   from text;
+5. the cases end the same when they are played again, in another order and by
+   another client. A check that counts outside `memory` does not pass. A case
+   that depends on an address or a browser names it.
 
 It is **redundant** when only the third is missing: delete it. Otherwise it is
 **rejected**, with the reason. The exit code is 1 when a detector in use is not
 proved, so the command can run in CI. With a `pengesa/detectors/index.ts`, "in
-use" means that this file imports it; without one, every detector is.
+use" means that this file imports it; without one, every detector is. Give each
+detector a file of its own: one written inside the index has no cases next to it,
+and is rejected.
 
 What a proof does not say: the cases are yours. A detector is as good as the
 calls written in them, so copy the queries from the code or from

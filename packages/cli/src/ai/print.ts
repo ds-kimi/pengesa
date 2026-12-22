@@ -1,13 +1,6 @@
 import type { Suggestion, TriageItem } from '@pengesa/ai';
 import type { SecurityEvent } from '@pengesa/core';
-
-// Model output reaches a terminal. Escape sequences in it (which an attack
-// payload can coax a model into repeating) could rewrite the screen or the
-// title bar, so every control character but newline and tab is removed.
-export function terminalSafe(text: string): string {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: matching them is the point
-  return text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '');
-}
+import { terminalSafe } from '../output.ts';
 
 function oneLine(event: SecurityEvent): string {
   const rules = [...new Set(event.findings.map((f) => f.ruleId))].join(', ');

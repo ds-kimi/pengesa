@@ -5,7 +5,8 @@ import {
   redactForAi,
   suggestPrompt,
 } from '@pengesa/ai';
-import { formatSuggestion, terminalSafe } from '../print.ts';
+import { terminalSafe } from '../../output.ts';
+import { formatSuggestion } from '../print.ts';
 import { nthNewest } from '../select.ts';
 import type { Build } from './types.ts';
 

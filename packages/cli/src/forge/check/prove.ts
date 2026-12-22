@@ -1,8 +1,9 @@
-import type { Detector, DetectorCase } from '@pengesa/core';
+import type { Detector, DetectorCase, DetectorCases } from '@pengesa/core';
 import type { Loaded } from './load/load.ts';
 import type { BuiltIn } from './run/builtin.ts';
-import { attackProblems, distinct, normalProblems, refusedWithout } from './run/cases.ts';
-import { dialectHint } from './run/dialect.ts';
+import { distinct, wrongAgain } from './run/cases/again.ts';
+import { attackProblems, normalProblems, refusedWithout } from './run/cases/cases.ts';
+import { dialectHint } from './run/cases/dialect.ts';
 import type { Recorded } from './run/moves/traffic.ts';
 import { play } from './run/play.ts';
 import type { Result, TrafficHit } from './types.ts';
@@ -30,6 +31,17 @@ interface Tried {
   result: Result;
 }
 
+/** What the cases of `detector` say about it, when it is tried alone. */
+function outcome(detector: Detector, cases: DetectorCases) {
+  const attacks = distinct(detector, cases.attacks);
+  const usual = distinct(detector, cases.normal);
+  const normal = normalProblems(detector, usual);
+  const reasons = [...attackProblems(detector, attacks), ...normal.problems];
+  if (reasons.length) reasons.push(...dialectHint(detector.on, [...attacks, ...cases.normal]));
+  else reasons.push(...wrongAgain(detector, attacks, usual));
+  return { attacks, normal: normal.count, reasons };
+}
+
 /** Runs the cases of one detector on it alone. It is rejected when one goes wrong or they are too few. */
 function tryCases(one: Loaded): Tried {
   const { id, file, wired, detector, cases, problems } = one;
@@ -38,12 +50,14 @@ function tryCases(one: Loaded): Tried {
     ...{ attacks: 0, onlyHere: 0, normal: 0, traffic: [] },
   };
   if (problems.length || !detector || !cases) return { one, attacks: [], result };
-  const attacks = distinct(cases.attacks);
-  const normal = normalProblems(detector, distinct(cases.normal));
-  const reasons = [...attackProblems(detector, attacks), ...normal.problems];
-  if (reasons.length) reasons.push(...dialectHint(detector.on, [...attacks, ...cases.normal]));
-  const counted = { attacks: attacks.length, normal: normal.count, reasons };
-  return { one, attacks, result: { ...result, ...counted } };
+  try {
+    const { attacks, normal, reasons } = outcome(detector, cases);
+    return { one, attacks, result: { ...result, attacks: attacks.length, normal, reasons } };
+  } catch (error) {
+    // A body that JSON cannot write. The other detectors are still to be tried.
+    const reasons = [`a case cannot be played: ${error instanceof Error ? error.message : error}`];
+    return { one, attacks: [], result: { ...result, reasons } };
+  }
 }
 
 /** Redundant when no attack gets through without it, else proved. */

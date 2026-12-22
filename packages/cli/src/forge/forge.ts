@@ -1,4 +1,4 @@
-import type { Io } from '../output.ts';
+import { type Io, terminalSafe } from '../output.ts';
 import { CHECK_HELP, forgeCheck } from './check/check.ts';
 import { forgeMap, MAP_HELP } from './map/map.ts';
 import { forgeReport, REPORT_HELP } from './report/report.ts';
@@ -31,7 +31,9 @@ export function forge(argv: readonly string[], io: Io, cwd: string): number | Pr
     return 0;
   }
   const command = commandOf(name);
-  if (command) return command[0](rest, io, cwd);
+  // Everything these commands print can hold text of the repository.
+  const safe: Io = { ...io, out: (text) => io.out(terminalSafe(text)) };
+  if (command) return command[0](rest, safe, cwd);
   io.err(`Unknown command: forge ${name}\n\n${FORGE_HELP}`);
   return 1;
 }
