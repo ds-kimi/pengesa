@@ -31,7 +31,8 @@ All of these run in CI and must pass before a merge.
 [`ARCHITECTURE.md`](ARCHITECTURE.md) follows one request through the code, lists the
 packages with what each may import, and says for each kind of change which files to
 open, what to copy and which test to run. [`AGENTS.md`](AGENTS.md) is the short version
-for coding agents.
+for coding agents. The site is in [`website/`](website/README.md), with its own
+install and its own CI.
 
 ## Rules for the code
 
