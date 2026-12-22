@@ -15,7 +15,14 @@ export interface Query {
 const isCalled = ({ call }: Step) => call !== undefined;
 
 /** A query on something known to be a database handle. */
-function onHandle(module: Module, chain: Chain, kind: Family, inApp: boolean): Query | undefined {
+function onHandle(
+  module: Module,
+  chain: Chain,
+  kind: Family,
+  place: Place | undefined,
+): Query | undefined {
+  const inApp = place !== undefined && !('package' in place);
+  const taken = place && 'package' in place && !chain.steps.length ? place.rest.at(-1) : undefined;
   const { root, steps, made } = chain;
   if (inApp && !steps.length && !made && root.call !== undefined) {
     // `sql\`…\`` and `query('SELECT …')`, where the handle itself is called.
@@ -23,7 +30,9 @@ function onHandle(module: Module, chain: Chain, kind: Family, inApp: boolean): Q
     if (isTag || takesSql(module.source, root)) return { kind, step: root };
   }
   const step = steps.find((each) => isCalled(each) && QUERY_METHODS.has(each.name));
-  return step && { kind, step };
+  // `const { query } = db; query(…)`.
+  const isTaken = !step && !inApp && !made && isCalled(root) && QUERY_METHODS.has(taken ?? '');
+  return isTaken ? { kind, step: root } : step && { kind, step };
 }
 
 // What a transaction or a client is called when it comes as a parameter.
@@ -59,8 +68,7 @@ export function databaseQuery(
 ): Query | undefined {
   const { root, steps } = chain;
   const family = databaseOf(app, place);
-  const inApp = place !== undefined && !('package' in place);
-  const known = family && onHandle(module, chain, family, inApp);
+  const known = family && onHandle(module, chain, family, place);
   if (known) return known;
   const called = [root, ...steps].filter(isCalled);
   if (called.some(({ name }) => name === 'collection')) {

@@ -41,6 +41,27 @@ function stepAt(source: Source, i: number): { step: Step; next: number } {
   return { step: { name, line, call }, next: (source.match[call] as number) + 1 };
 }
 
+// Before a `(` that groups: anything else before it makes it a call, an `if` or a parameter list.
+const GROUPS = /^(?:[=(,;:?[{}!&|+]|=>|\.\.\.|\$\{|return|await|case|throw|void|typeof|in|of)$/;
+
+/**
+ * `(db as Pool).query()` and `(await connect()).query()`: past the bracket
+ * around the chain that starts at `at` and stops at `i`, when it goes on there.
+ */
+function pastGroup({ toks, match, parent }: Source, at: number, i: number): number | undefined {
+  const open = parent[at] as number;
+  const close = match[open] ?? -1;
+  if (toks[open]?.v !== '(' || close < i) return undefined;
+  if (close > i && !/^(?:as|satisfies)$/.test(toks[i]?.v ?? '')) return undefined;
+  if (!/^(?:\.|\?\.|\[|!)$/.test(toks[close + 1]?.v ?? '')) return undefined;
+  const before = toks[open - 1];
+  if (before && !toks[open]?.first && !GROUPS.test(before.v)) return undefined;
+  // `(await x)`, `(new X())` and `(<Pool>db)` are the value; `(a ?? b)` is not only `b`.
+  const inside = toks.slice(open + 1, at).map(({ v }) => v);
+  const isValue = !inside.length || inside.join(' ') === 'await' || inside.join(' ') === 'new';
+  return isValue || (inside[0] === '<' && inside.at(-1) === '>') ? close + 1 : undefined;
+}
+
 function chainAt(source: Source, at: number): Chain {
   const { toks, match } = source;
   const { step: root, next } = stepAt(source, at);
@@ -58,9 +79,15 @@ function chainAt(source: Source, at: number): Chain {
       // `client[model].findMany()`: which one is only known at run time, the method is not.
       const isText = toks[i + 1]?.k === 's' && match[i] === i + 2;
       const name = isText ? (toks[i + 1]?.v as string) : '[…]';
-      steps.push({ name, line: toks[i]?.line as number });
-      i = (match[i] as number) + 1;
-    } else break;
+      const close = match[i] as number;
+      const call = isText ? callAt(source, close + 1) : undefined;
+      steps.push({ name, line: toks[i]?.line as number, ...(call !== undefined && { call }) });
+      i = (call === undefined ? close : (match[call] as number)) + 1;
+    } else {
+      const outside = pastGroup(source, at, i);
+      if (outside === undefined) break;
+      i = outside;
+    }
   }
   return { at, root, steps, made: toks[at - 1]?.v === 'new', to: i - 1 };
 }
