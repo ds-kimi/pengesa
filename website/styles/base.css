@@ -1,0 +1,132 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+}
+
+html {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-text), system-ui, sans-serif;
+  font-size: 100%;
+  line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: var(--space-8);
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  font-size: var(--text-m);
+}
+
+main {
+  flex: 1;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  font-weight: 750;
+}
+
+h1 {
+  font-size: var(--text-3xl);
+  letter-spacing: -0.03em;
+}
+
+h2 {
+  font-size: var(--text-xl);
+}
+
+h3 {
+  font-size: var(--text-l);
+}
+
+h4 {
+  font-size: var(--text-m);
+}
+
+p,
+li,
+dd,
+figcaption {
+  text-wrap: pretty;
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--font-code), ui-monospace, monospace;
+  font-size: 0.94em;
+}
+
+em,
+i,
+cite {
+  font-family: var(--font-italic), var(--font-text), sans-serif;
+}
+
+:not(pre) > code {
+  overflow-wrap: anywhere;
+}
+
+:where(a) {
+  color: var(--thread);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-thickness var(--quick);
+}
+
+:where(a:hover) {
+  color: var(--thread-strong);
+  text-decoration-thickness: 2px;
+}
+
+:where(a:active) {
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--thread);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--thread);
+  color: var(--on-thread);
+}
+
+.visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-2);
+  left: var(--margin);
+  padding: var(--space-2) var(--space-4);
+  background: var(--ink);
+  color: var(--page);
+}
+
+.skip:not(:focus) {
+  clip-path: inset(50%);
+}
