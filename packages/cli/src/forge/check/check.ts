@@ -17,7 +17,8 @@ detector is
              every built-in rule in block mode
   redundant  when the attacks are refused without it
   rejected   when a case goes wrong, there are fewer than 2 attacks or 5
-             normal cases, or the file does more than compute: anything
+             normal cases, one ends otherwise when played again by
+             another client, or the file does more than compute: anything
              async, the network, files, the process, timers, code from text
 
   --changed   Only the detectors that watch what changed since

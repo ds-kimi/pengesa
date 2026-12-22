@@ -140,6 +140,8 @@ export default defineCases(transferAmount, {
 ```
 
 - At least 2 attacks and 5 normal cases, all different, on routes it watches.
+  They are played twice, the second time in another order and by another client:
+  count in `memory` only, and give `ip` when the rule depends on it.
 - `call` is what the app does then: `call: { text, values, dialect }` for `sql`,
   `{ path, op }` for `file`, `{ host, port }` for `outbound`. **Copy the query
   from the code, letter by letter**, with the `dialect` of the app (`postgres`
