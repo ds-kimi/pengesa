@@ -1,5 +1,28 @@
 import type { Token } from '../token.ts';
 
+const PAIR = 1;
+const CLOSER = 2;
+
+// Pairs are read from the start of a token, and a client chooses how long
+// the token is and how often its values occur there. So each token is read
+// once, and an occurrence only looks at its own two ends.
+const read = new WeakMap<Token, Uint8Array>();
+
+/** What starts at each character inside `token`: 0, `PAIR` or `CLOSER`. */
+function marksOf(token: Token, at: (i: number) => number): Uint8Array {
+  let marks = read.get(token);
+  if (!marks) {
+    marks = new Uint8Array(token.innerEnd - token.innerStart);
+    for (let i = token.innerStart; i < token.innerEnd; ) {
+      const mark = at(i);
+      marks[i - token.innerStart] = mark;
+      i += mark ? 2 : 1;
+    }
+    read.set(token, marks);
+  }
+  return marks;
+}
+
 /**
  * True when an escape pair inside a string or quoted name (a doubled quote,
  * or a backslash and the character after it) has one character inside
@@ -14,17 +37,13 @@ import type { Token } from '../token.ts';
 function splitsEscapePair(sql: string, token: Token, start: number, end: number): boolean {
   const quote = sql[token.innerStart - 1];
   if (quote !== "'" && quote !== '"' && quote !== '`') return false;
-  let i = token.innerStart;
-  while (i < end && i < token.innerEnd) {
-    const slashed = token.backslash && sql[i] === '\\';
-    const escaped = slashed || (sql[i] === quote && sql[i + 1] === quote);
-    const next = i + (escaped ? 2 : 1);
-    if (i < start && next > start) return true;
-    const swallowed = sql[i + 1];
-    if (next > end && (!slashed || swallowed === quote || swallowed === '\\')) return true;
-    i = next;
-  }
-  return false;
+  const slashed = (i: number) => token.backslash && sql[i] === '\\';
+  const marks = marksOf(token, (i) =>
+    slashed(i) || (sql[i] === quote && sql[i + 1] === quote) ? PAIR : 0,
+  );
+  if (marks[start - 1 - token.innerStart]) return true;
+  if (!marks[end - 1 - token.innerStart]) return false;
+  return !slashed(end - 1) || sql[end] === quote || sql[end] === '\\';
 }
 
 /**
@@ -37,19 +56,16 @@ function splitsEscapePair(sql: string, token: Token, start: number, end: number)
  */
 function nestsComment(sql: string, token: Token, start: number, end: number): boolean {
   if (!token.nests) return false;
-  let depth = 0;
-  let i = token.innerStart;
-  while (i < end && i < token.innerEnd) {
+  const marks = marksOf(token, (i) => {
     const two = sql.slice(i, i + 2);
-    if (two !== '/*' && two !== '*/') {
-      i++;
-      continue;
-    }
-    const inside = i >= start && i + 2 <= end;
-    if (!inside && i + 2 > start) return true;
-    if (inside) depth += two === '/*' ? 1 : -1;
+    return two === '/*' ? PAIR : two === '*/' ? CLOSER : 0;
+  });
+  const [from, to] = [start - token.innerStart, end - token.innerStart];
+  if (marks[from - 1] || marks[to - 1]) return true;
+  let depth = 0;
+  for (let i = from; i < to; i++) {
+    if (marks[i]) depth += marks[i] === PAIR ? 1 : -1;
     if (depth < 0) return true;
-    i += 2;
   }
   return depth !== 0;
 }

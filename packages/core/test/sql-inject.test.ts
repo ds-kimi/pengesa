@@ -44,6 +44,22 @@ describe('detectSqlInjection: attacks', () => {
     });
   }
 
+  it('finds the one harmful place of a value sent many times', () => {
+    const v = '(select 1)';
+    const list = Array.from({ length: 2_000 }, () => `'${v}'`).join(', ');
+    const query = (sort: string) => `SELECT * FROM t WHERE n IN (${list}) ORDER BY ${sort}`;
+    expect(check(query, v)).toBeDefined();
+    expect(check(query, 'name', v)).toBeUndefined();
+  });
+
+  it('reads a backslash in a national string the way the server does', () => {
+    const sql = "SELECT N'\\', ' OR 1=1 --'";
+    const find = (backslashEscapes: boolean) =>
+      detectSqlInjection(sql, buildCandidates(values('\\', ' OR 1=1 --')), { backslashEscapes });
+    expect(find(true)).toBeDefined();
+    expect(find(false)).toBeUndefined();
+  });
+
   it('reports the reason and the value as the client sent it', () => {
     const found = check(quoted, "x' OR '1'='1", 'x%27%20OR%20%271%27%3D%271');
     expect(found?.reason).toMatch(/quoted SQL string/);

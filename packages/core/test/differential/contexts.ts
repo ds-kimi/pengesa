@@ -105,6 +105,14 @@ export const CONTEXTS: readonly QueryContext[] = [
     backslashEscapes: true,
     escaped: true,
   },
+  {
+    id: 'scs-off/national-addslashes',
+    template: (v) => where(`name = N'${v}'`),
+    escape: addSlashes,
+    baselines: TEXT,
+    backslashEscapes: true,
+    escaped: true,
+  },
 ];
 
 export const SCHEMA = `
