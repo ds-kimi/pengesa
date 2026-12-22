@@ -44,8 +44,10 @@ Tell the user, before any agent starts, how many and how much:
 
 - agents: 1 scout, 1 reader per unit, 1 smith per 5 detectors, 1 challenger per
   8 detectors (count on 1 detector for every 2 or 3 ways in);
-- tokens: about 60,000 for each agent, plus twice the size of its unit for a
-  reader. It is a rough count, to the nearest 100,000.
+- a second round: count half of the smiths and one challenger more, since about
+  half of the detectors come back from the challenge;
+- tokens: about 90,000 for each agent, you included, plus twice the size of its
+  unit for a reader. It is a rough count, to the nearest 100,000.
 
 Ask: all of it, only some units, or not now. For a large app propose the units
 that take money, personal data or files first, and say that the rest will be
@@ -95,7 +97,8 @@ work.
 A challenger, with [roles/challenger.md](roles/challenger.md), that wrote none of
 what it is given. Not the reasons of the smith: only the files, the rules and the
 code. It writes `.pengesa/forge/verdicts/<id>.md`. Send what it refuted back to a
-smith, once. What is refuted a second time is dropped, with the reason.
+smith, once, and have the new version challenged on what was refuted, not from
+the start. What is refuted a second time is dropped, with the reason.
 
 ## 6. Close
 
