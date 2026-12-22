@@ -1,0 +1,28 @@
+.scene {
+  --margin: var(--space-6);
+  container-type: inline-size;
+  border: 4px solid var(--ink);
+}
+
+.controls {
+  display: grid;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-6);
+}
+
+.chart {
+  min-height: 21ch;
+}
+
+.scene figcaption {
+  max-width: var(--measure);
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+@container (min-width: 38rem) {
+  .controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
