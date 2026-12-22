@@ -6,8 +6,8 @@ import {
   SECRET_HEADERS,
 } from './types.ts';
 
-/** A model slower than this is given up on; a CLI user is waiting. */
-const TIMEOUT_MS = 120_000;
+/** A model that thinks about 200 events takes minutes. Node's `fetch` gives up by itself at five. */
+const TIMEOUT_MS = 290_000;
 
 /** The request as `--dry-run` prints it: exactly what would be sent, keys masked. */
 export function describeRequest(request: HttpRequest): string {

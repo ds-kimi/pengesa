@@ -1,5 +1,5 @@
 import { trimSlashes } from './send.ts';
-import type { HttpRequest, Prompt, Provider } from './types.ts';
+import { CUT, type HttpRequest, type Prompt, type Provider, THINKING_TOKENS } from './types.ts';
 
 export const ANTHROPIC_DEFAULT_MODEL = 'claude-opus-5-5';
 const API_VERSION = '2026-10-21';
@@ -8,11 +8,14 @@ const API_VERSION = '2026-10-21';
 // decline them. On these models the API can re-run a declined request on a
 // fallback model inside the same call; others do not accept the parameter.
 const FALLBACK_MODELS = new Set([
+  'claude-fable-5-2',
+  'claude-fable-5-1',
+  'claude-fable-5',
+  'claude-opus-5-6',
   'claude-opus-5-5',
   'claude-opus-5',
+  'claude-sonnet-5-6',
   'claude-sonnet-5-5',
-  'claude-fable-5-1',
-  'claude-fable-5-2',
 ]);
 
 export interface AnthropicOptions {
@@ -35,7 +38,7 @@ function readText(response: unknown): string {
     .map((block) => (block?.type === 'text' && typeof block.text === 'string' ? block.text : ''))
     .join('');
   if (!text) throw new Error('the model returned no text');
-  return text;
+  return message?.stop_reason === 'max_tokens' ? text + CUT : text;
 }
 
 /** The Anthropic Messages API (`POST /v1/messages`). */
@@ -51,7 +54,7 @@ export function anthropicProvider(options: AnthropicOptions): Provider {
     else if (options.authToken) headers.authorization = `Bearer ${options.authToken}`;
     const body: Record<string, unknown> = {
       model,
-      max_tokens: prompt.maxTokens,
+      max_tokens: prompt.maxTokens + THINKING_TOKENS,
       system: prompt.system,
       messages: [{ role: 'user', content: prompt.user }],
     };
