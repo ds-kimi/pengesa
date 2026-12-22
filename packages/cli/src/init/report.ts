@@ -1,5 +1,5 @@
+import { commandsOf } from '../project/commands.ts';
 import type { Project } from '../project/detect.ts';
-import { commandsOf } from '../project/manager.ts';
 import type { Outcome } from './apply.ts';
 import type { EntryFile } from './files.ts';
 
@@ -42,19 +42,21 @@ export function describeOutcome(outcome: Outcome, entry: EntryFile): string {
  * call, the exact new script is printed; anything else gets the flag, and
  * one that loads pengesa already gets nothing.
  */
-function preloadStep(project: Project): string | undefined {
+function preloadStep(project: Project, file: string): string | undefined {
   const start = project.manifest.scripts?.start;
   if (start?.includes('pengesa')) return undefined;
   if (start?.startsWith('node '))
-    return `Load pengesa first. In package.json:\n       "start": "node --import ./pengesa.mjs ${start.slice(5)}"`;
-  return 'Start the app with node --import ./pengesa.mjs <your entry file>';
+    return `Load pengesa first. In package.json:\n       "start": ${JSON.stringify(`node --import ./${file} ${start.slice(5)}`)}`;
+  return `Start the app with node --import ./${file} <your entry file>`;
 }
 
 /** The steps after `init`, numbered, in the project's package manager. */
 export function nextSteps(project: Project, outcomes: readonly Outcome[]): string {
   const commands = commandsOf(project.packageManager);
   const dev = project.manifest.scripts?.dev ? commands.run('dev') : commands.run('start');
-  const preload = project.framework === 'next' ? undefined : preloadStep(project);
+  // The file may be there under another name, and Node stops on one that is not.
+  const file = outcomes[0]?.path ?? 'pengesa.mjs';
+  const preload = project.framework === 'next' ? undefined : preloadStep(project, file);
   const steps = [
     ...(project.hasPengesa ? [] : [commands.add]),
     ...(preload ? [preload] : []),

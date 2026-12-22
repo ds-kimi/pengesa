@@ -6,6 +6,7 @@ export interface Manifest {
   name?: string;
   type?: string;
   packageManager?: string;
+  workspaces?: unknown;
   scripts?: Record<string, string>;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;

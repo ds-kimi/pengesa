@@ -1,8 +1,8 @@
 import { applyEntry } from '../../init/apply.ts';
 import { entryFiles } from '../../init/files.ts';
 import type { Line } from '../../output.ts';
+import { commandsOf } from '../../project/commands.ts';
 import type { Project } from '../../project/detect.ts';
-import { commandsOf } from '../../project/manager.ts';
 
 /** Next runs `instrumentation` by itself, and only from one folder. */
 function nextLine(project: Project): Line | undefined {
