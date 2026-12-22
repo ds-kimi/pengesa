@@ -25,11 +25,32 @@ function singleAt(reader: Reader, command: string, i: number): number {
   return close < command.length ? push(reader, 'syntax', close, close + 1) : close;
 }
 
+// What a `#` has to follow to start a comment, besides a space.
+const BEFORE_COMMENT = '\n;&|()<>`';
+
+/**
+ * Reads a comment at `i`, or returns `i`. An apostrophe in one (`# don't`)
+ * would otherwise open a string and hide the lines after it. Inside
+ * backticks a comment also ends where they do.
+ */
+function commentAt(reader: Reader, command: string, i: number): number {
+  const last = reader.tokens.at(-1);
+  const starts =
+    !last || last.kind === 'space' || BEFORE_COMMENT.includes(command.slice(last.start, last.end));
+  if (command[i] !== '#' || !starts) return i;
+  const stop = reader.levels.at(-1) === 'backtick' ? '\n`' : '\n';
+  const end = runEnd(command, i + 1, (c) => !stop.includes(c));
+  push(reader, 'syntax', i, i + 1);
+  return end > i + 1 ? push(reader, 'comment', i + 1, end) : end;
+}
+
 function commandAt(reader: Reader, command: string, i: number): number {
   const c = command[i] as string;
   if (isSpace(c)) return push(reader, 'space', i, runEnd(command, i, isSpace));
   if (isWordChar(c)) return push(reader, 'word', i, runEnd(command, i, isWordChar));
   if (c === "'") return singleAt(reader, command, i);
+  const comment = commentAt(reader, command, i);
+  if (comment > i) return comment;
   nest(reader.levels, c);
   return push(reader, 'syntax', i, i + 1);
 }

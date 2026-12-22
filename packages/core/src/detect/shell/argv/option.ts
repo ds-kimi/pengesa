@@ -6,8 +6,22 @@ const NEGATIVE_NUMBER = /^-\d+(?:\.\d+)?$/;
 
 /** Programs that run their argument as a command line when given `-c` or `/c`. */
 const SHELLS =
-  /(?:^|[\\/])(?:sh|bash|dash|zsh|ksh|ash|busybox|cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh)$/i;
-const RUN_FLAG = /^(?:-[a-z]*c|\/c|-command)$/i;
+  /(?:^|[\\/])(?:sh|bash|dash|zsh|ksh|ash|fish|busybox|cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh)$/i;
+const RUN_FLAG = /^(?:-[a-z]*c|\/[ckr]|-command)$/i;
+/** These run everything after the flag as one line, not only the next argument. */
+const JOINS_REST = /(?:^|[\\/])(?:cmd|powershell|pwsh)(?:\.exe)?$/i;
+
+/** A shell started through an argument list. */
+export interface ShellStart {
+  /** The command line it is given. */
+  line: string;
+  /**
+   * The arguments up to that line. They are still checked as arguments: a
+   * request that supplies several can write `sh` and `-c` among them, and
+   * the program may be `tar`.
+   */
+  before: string[];
+}
 
 /**
  * The command line inside an argument list that starts a shell by hand
@@ -16,12 +30,19 @@ const RUN_FLAG = /^(?:-[a-z]*c|\/c|-command)$/i;
  * `env sh -c line`, `sudo`, `nice`, `docker exec ... sh -c line`. Undefined
  * when no shell is given a line.
  */
-export function shellLineOf(file: string, args: readonly string[]): string | undefined {
+export function shellStartOf(file: string, args: readonly string[]): ShellStart | undefined {
   const words = [file, ...args];
   const shell = words.findIndex((word) => SHELLS.test(word));
   if (shell < 0) return undefined;
   const flag = words.findIndex((word, i) => i > shell && RUN_FLAG.test(word));
-  return flag >= 0 ? words[flag + 1] : undefined;
+  if (flag < 0 || flag + 1 >= words.length) return undefined;
+  const end = JOINS_REST.test(words[shell] as string) ? words.length : flag + 2;
+  return { line: words.slice(flag + 1, end).join(' '), before: words.slice(1, flag + 1) };
+}
+
+/** The command line alone. */
+export function shellLineOf(file: string, args: readonly string[]): string | undefined {
+  return shellStartOf(file, args)?.line;
 }
 
 /** A value is split into at most this many arguments before it is given up on. */
@@ -57,12 +78,15 @@ function isSplitInto(text: string, args: readonly string[], options: ReadonlySet
  *
  * An option the application built itself (`--depth=` followed by the value)
  * is a different argument from the value and is left alone.
+ *
+ * A `--` the request itself sent ends nothing: after `-o` it is a file name,
+ * and the next value is an option again.
  */
 export function detectArgumentInjection(
   args: readonly string[],
   candidates: readonly Candidate[],
 ): SinkMatch | undefined {
-  const end = args.indexOf('--');
+  const end = candidates.some((c) => c.text === '--') ? -1 : args.indexOf('--');
   const options = (end < 0 ? args : args.slice(0, end)).filter(
     (arg) => arg.length > 1 && arg.startsWith('-') && !NEGATIVE_NUMBER.test(arg),
   );

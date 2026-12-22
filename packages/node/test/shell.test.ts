@@ -50,6 +50,10 @@ const routes: Record<string, Handler> = {
   '/sh-c': text((v) => childProcess.spawnSync('sh', ['-c', `echo ${v}`]).stdout.toString()),
   '/argv': text((v) => childProcess.execFileSync('echo', ['listing', v]).toString()),
   '/argv-end': text((v) => childProcess.execFileSync('echo', ['--', v]).toString()),
+  '/files': (req, res) => {
+    const names = new URL(req.url ?? '/', 'http://x').searchParams.getAll('v');
+    res.end(childProcess.execFileSync('echo', names));
+  },
   '/caught': text((v) => {
     try {
       return childProcess.execSync(`echo ${v}`, SH).toString();
@@ -116,6 +120,10 @@ describe('child_process: argument injection', () => {
     const res = await attack('/argv', '--version');
     expect(res.status).toBe(403);
     expect(JSON.stringify(app.events[0])).toContain('argument injection');
+  });
+
+  it('blocks an option sent next to words that look like a shell being started', async () => {
+    expect((await app.get('/files?v=sh&v=-c&v=x&v=--version')).status).toBe(403);
   });
 
   it('runs for an ordinary argument, a negative number, and after "--"', async () => {

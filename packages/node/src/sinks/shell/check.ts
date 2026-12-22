@@ -1,8 +1,10 @@
 import {
+  type Candidate,
   detectArgumentInjection,
   detectShellInjection,
   type ShellCall,
   SINK_RULES,
+  type SinkMatch,
 } from '@pengesa/core';
 import { candidatesOf } from '../../context/candidates.ts';
 import { currentContext } from '../../context/context.ts';
@@ -18,6 +20,15 @@ function shellCall(started: Started): ShellCall {
   return { command: started.file ?? '', args: started.args, shell: false };
 }
 
+/** The request value that changes what is started, and the kind of attack it is. */
+function injectionIn(started: Started, candidates: readonly Candidate[]): SinkMatch | undefined {
+  const args = 'line' in started ? started.before : started.args;
+  const shell = 'line' in started ? detectShellInjection(started.line, candidates) : undefined;
+  if (shell) return { ...shell, reason: `shell injection: ${shell.reason}` };
+  const option = args && detectArgumentInjection(args, candidates);
+  return option && { ...option, reason: `argument injection: ${option.reason}` };
+}
+
 /**
  * Checks what a `child_process` call is about to start. Returns the error
  * to throw instead of starting it, else undefined.
@@ -28,14 +39,8 @@ export function checkStarted(started: Started | undefined): Error | undefined {
     hook: HOOK,
     what: 'a command ran (child_process)',
     detect(context) {
-      const candidates = candidatesOf(context);
-      const match =
-        'line' in started
-          ? detectShellInjection(started.line, candidates)
-          : detectArgumentInjection(started.args, candidates);
-      if (!match) return undefined;
-      const kind = 'line' in started ? 'shell injection' : 'argument injection';
-      return { rule: SINK_RULES.shell, match: { ...match, reason: `${kind}: ${match.reason}` } };
+      const match = injectionIn(started, candidatesOf(context));
+      return match && { rule: SINK_RULES.shell, match };
     },
   });
   return injected ?? refuseCall(currentContext(), 'shell', HOOK, () => shellCall(started));
