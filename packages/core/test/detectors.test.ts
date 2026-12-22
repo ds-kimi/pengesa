@@ -39,6 +39,11 @@ describe('detectors at startup', () => {
     ['an async check', [{ ...base, check: async () => undefined }], 'check must be synchronous'],
     ['a route without /', [{ ...base, routes: ['GET api'] }], 'route "GET api" must look like'],
     ['a bad pattern', [{ ...base, routes: ['/a*'] }], 'route "/a*": "*" must be a whole segment'],
+    ['a route of Next', [{ ...base, routes: ['/a/[id]'] }], 'is written ":id"'],
+    ['an optional segment', [{ ...base, routes: ['/a/:id?'] }], 'is written ":id"'],
+    ['a segment with a pattern', [{ ...base, routes: ['/a/:id(\\d+)'] }], 'is written ":id"'],
+    ['an encoded route', [{ ...base, routes: ['/caf%C3%A9'] }], 'write the path decoded'],
+    ['a job that is not watched', [{ ...base, on: 'sql', routes: ['JOB /a'] }], 'needs jobs: true'],
     ['no route', [{ ...base, routes: [] }], 'routes must be a list with at least one'],
     ['jobs on a request', [{ ...base, jobs: true }], 'a job has no request'],
   ])('refuses %s, by name', (_, detectors, message) => {
@@ -103,6 +108,19 @@ describe('request detectors in the engine', () => {
   ])('see the segment that holds a slash in %s', async (path, value) => {
     const { engine } = start([price], { 'app.price': 'block' });
     expect((await engine.inspect(order(1, path))).blockedBy).toMatchObject({ value });
+  });
+
+  it('all run, however long the body took to read', async () => {
+    const slow = defineDetector({
+      id: 'app.slow',
+      on: 'request',
+      why: 'takes longer than the rules may',
+      check: () => {
+        for (const end = performance.now() + 30; performance.now() < end; );
+      },
+    });
+    const { engine } = start([slow, price], { 'app.price': 'block' });
+    expect((await engine.inspect(order(1))).action).toBe('block');
   });
 
   it('do not run when off, or for a request on the allow list', async () => {
