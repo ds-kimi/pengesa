@@ -1,9 +1,8 @@
 import { markHook } from '../../../runtime/hooks.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
 import { addHook, hooksOf, type Proto, patchMethod } from '../classes.ts';
-import { loadDriver } from '../resolve.ts';
+import { loadCopies } from '../copies/load.ts';
 import { checkFilters, detectMongo } from './check.ts';
-import { watchCursor, wrapBulk } from './cursors.ts';
 import {
   CLIENT_ARGUMENTS,
   CURSOR_METHODS,
@@ -11,6 +10,9 @@ import {
   FILTER_ARGUMENTS,
   filtersIn,
 } from './filters.ts';
+import { noteOperations, wrapBulk } from './steps/bulk.ts';
+import { watchCursor } from './steps/cursors.ts';
+import { callOnce, isInside } from './steps/once.ts';
 import { checkTenantOn } from './tenant.ts';
 
 const HOOK = 'mongodb';
@@ -22,13 +24,15 @@ const GUARD = 'guard:mongodb';
  */
 function wrapMethod(original: AnyMethod, method: string, positions: readonly number[]) {
   return standIn(function call(this: unknown, ...args: unknown[]) {
-    const filters = filtersIn(args, positions);
     const hooks = hooksOf(this);
+    if (isInside()) return watchCursor(original.apply(this, args), hooks[0] ?? HOOK);
+    const filters = filtersIn(args, positions);
     const blocked =
       (filters.length ? checkFilters(hooks, method, filters) : undefined) ??
       checkTenantOn(this, method, args[positions[0] ?? 0]) ??
       detectMongo(this, method, args[positions[0] ?? 0], args[positions[1] ?? -1]);
-    if (!blocked) return watchCursor(original.apply(this, args), hooks[0] ?? HOOK);
+    if (!blocked && method === 'bulkWrite') noteOperations(args[0]);
+    if (!blocked) return watchCursor(callOnce(original, this, args), hooks[0] ?? HOOK);
     if (CURSOR_METHODS.has(method)) throw blocked;
     return Promise.reject(blocked);
   }, original);
@@ -46,23 +50,20 @@ function patchClass(proto: Proto | undefined, hook: string, methods = FILTER_ARG
 }
 
 /**
- * Hooks the `mongodb` driver the application at `root` uses: its own, or
- * the one Mongoose depends on when the application only installs Mongoose
- * and the package manager does not hoist.
+ * Hooks every copy of the `mongodb` driver the application at `root` can
+ * load. Mongoose pins its own version, so an application that also installs
+ * the driver often has two.
  */
 export function hookMongodb(root: string): void {
   type Class = { prototype: Proto };
   type Driver = { Collection?: Class; Db?: Class; MongoClient?: Class };
-  const driver =
-    loadDriver<Driver>(root, 'mongodb') ??
-    loadDriver<Driver>(root, 'mongoose/node_modules/mongodb');
-  if (!driver?.Collection) {
-    markHook(HOOK, 'not-on-disk');
-    return;
+  const drivers = loadCopies<Driver>(root, 'mongodb', 'mongoose').filter((one) => one.Collection);
+  if (!drivers.length) markHook(HOOK, 'not-on-disk');
+  for (const { Collection, Db, MongoClient } of drivers) {
+    patchClass(Collection?.prototype, HOOK);
+    patchClass(Db?.prototype, HOOK, DB_ARGUMENTS);
+    patchClass(MongoClient?.prototype, HOOK, CLIENT_ARGUMENTS);
   }
-  patchClass(driver.Collection.prototype, HOOK);
-  patchClass(driver.Db?.prototype, HOOK, DB_ARGUMENTS);
-  patchClass(driver.MongoClient?.prototype, HOOK, CLIENT_ARGUMENTS);
 }
 
 interface Mongo {
