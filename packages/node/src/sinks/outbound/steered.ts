@@ -5,6 +5,28 @@ import { passedFor } from '../memory/passed.ts';
 
 type Outbound = NonNullable<RequestContext['outbound']>;
 
+/**
+ * Hosts and addresses remembered per request. The servers of an attacker
+ * decide how many there are, so it is far more than they get to with the few
+ * connections an application makes for one request.
+ */
+const MAX_LED_TO = 4_096;
+
+/** Remembers a host or an address the request led to, so that a connection there counts as its choice. */
+export function noteSteered(
+  context: RequestContext,
+  list: 'redirects' | 'resolved',
+  next: Candidate,
+): void {
+  const outbound = outboundOf(context);
+  const known = outbound[list];
+  if (known.length >= MAX_LED_TO || known.some(({ text }) => text === next.text)) return;
+  known.push(next);
+  // A host that was let through before the request had a say in it has to
+  // be looked at again.
+  delete outbound.passed;
+}
+
 /** What is remembered about the outbound connections of one request. */
 export function outboundOf(context: RequestContext): Outbound {
   context.outbound ??= { checked: new Map(), redirects: [], resolved: [] };

@@ -463,6 +463,12 @@ And of the hooks on files, connections and compiled code:
 | `path-x-028`, `path-x-029` | `/file?name=.env`: a plain name of a file that holds secrets | Fixed for the names in [`limits.md`](limits.md) |
 | `packages/node/test/hardening/undici-redirect.test.ts` | a redirect followed by undici's `redirect` interceptor on a connection another request opened | Fixed |
 
+And of the lists a request fills, looked for once the same cause had come back three times:
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/filled-lists.test.ts` | a redirect to an internal address after 32 others in the same request (three links of the attacker, each redirecting some ten times); an internal address after a name that has 64 | Fixed: up to 4,096 of each are remembered, once each, and public addresses not at all |
+
 And of the life of a request:
 
 | Case | What got through | Outcome |

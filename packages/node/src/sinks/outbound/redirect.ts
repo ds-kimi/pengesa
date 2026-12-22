@@ -1,8 +1,5 @@
 import type { RequestContext } from '../../context/context.ts';
-import { outboundOf, steeredBy } from './steered.ts';
-
-/** Redirect hosts kept per request; a longer chain than any client follows. */
-const MAX_REDIRECTS = 32;
+import { noteSteered, steeredBy } from './steered.ts';
 
 export interface Reply {
   /** Host and port the request was sent to. */
@@ -23,16 +20,11 @@ export interface Reply {
 export function noteRedirect(context: RequestContext | undefined, reply: Reply): void {
   const { status, location } = reply;
   if (!context || !location || !status || status < 300 || status > 399) return;
-  const outbound = outboundOf(context);
-  const { redirects } = outbound;
-  if (redirects.length >= MAX_REDIRECTS) return;
   const source = steeredBy(context, reply.host, reply.port);
   if (!source || !URL.canParse(location, reply.base)) return;
   const next = new URL(location, reply.base);
   if (!next.hostname) return;
   // Kept as an origin, so that the port of the next hop is part of it.
-  redirects.push({ ...source, text: next.origin === 'null' ? next.host : next.origin });
-  // A host that was let through before the request had a say in it has to
-  // be looked at again.
-  delete outbound.passed;
+  const text = next.origin === 'null' ? next.host : next.origin;
+  noteSteered(context, 'redirects', { ...source, text });
 }
