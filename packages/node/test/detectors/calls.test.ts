@@ -101,6 +101,14 @@ const detectors: Detector[] = [
     check: ({ call }) =>
       call.host === 'localhost' && call.port === port ? undefined : { reason: 'another host' },
   }),
+  defineDetector({
+    id: 'app.inside',
+    on: 'outbound',
+    routes: ['/call-inside'],
+    why: 'billing is not called from here',
+    check: ({ call }) =>
+      call.host === 'billing.internal' ? { reason: 'one of our machines' } : undefined,
+  }),
 ];
 
 const attempt =
@@ -156,6 +164,7 @@ beforeAll(async () => {
       '/run-shell': attempt((v) => String(execSync(v || 'true'))),
       '/file': attempt((v) => fs.readFileSync(join(root, v || 'salary.txt'), 'utf8')),
       '/write': attempt(() => fs.promises.writeFile(join(root, 'new.txt'), 'x')),
+      '/call-inside': attempt((v) => fetch(`http://${v}:${port}/`).then((r) => r.text())),
       '/call': attempt((v) =>
         fetch(`http://${v ? 'localhost' : '127.0.0.1'}:${port}/`).then((r) => r.text()),
       ),
@@ -197,6 +206,14 @@ describe('a detector on a call', () => {
     expect(ids()).toEqual([id]);
     expect(app.errors).toEqual([]);
   });
+
+  it.each(['billing.internal', 'BILLING.internal', 'billing.internal.'])(
+    'gives one name to a host, written %s',
+    async (host) => {
+      expect((await app.get(`/call-inside?v=${host}`)).status).toBe(403);
+      expect(ids()).toContain('app.inside');
+    },
+  );
 
   it('names the value, the hook and the user in the event', async () => {
     await app.get('/invoices/1');

@@ -1,1 +1,1 @@
-export { compileOutboundAllow, type OutboundAllow, readOutbound } from './hosts.ts';
+export { bareHost, compileOutboundAllow, type OutboundAllow, readOutbound } from './hosts.ts';

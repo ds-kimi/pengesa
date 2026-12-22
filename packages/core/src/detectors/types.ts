@@ -44,7 +44,7 @@ export interface FileCall {
 
 /** A connection about to be opened, or used again for another request. */
 export interface OutboundCall {
-  /** As the application asked for it: a name, or an address. Lower case. */
+  /** As the application asked for it: a name, or an address. Lower case, no dot at the end. */
   host: string;
   port: number | undefined;
 }

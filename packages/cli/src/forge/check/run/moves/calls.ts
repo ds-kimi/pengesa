@@ -1,5 +1,11 @@
 import { resolve } from 'node:path';
-import { type CaseCalls, type DetectorCalls, type DetectorKind, sqlCall } from '@pengesa/core';
+import {
+  bareHost,
+  type CaseCalls,
+  type DetectorCalls,
+  type DetectorKind,
+  sqlCall,
+} from '@pengesa/core';
 
 type OfKind<T extends { [K in DetectorKind]: unknown }> = {
   [K in DetectorKind]: { kind: K; call: T[K] };
@@ -30,7 +36,7 @@ export function callOf(given: OfKind<CaseCalls>): Call {
       };
     case 'outbound': {
       const { host, port } = given.call;
-      return { kind: 'outbound', call: { host: host.toLowerCase(), port } };
+      return { kind: 'outbound', call: { host: bareHost(host), port } };
     }
     case 'request':
       return given;

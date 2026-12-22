@@ -13,7 +13,8 @@ export type OutboundAllow = (host: string, port: number | undefined) => boolean;
 
 const ENTRY = /^(\*\.)?(\[[0-9a-f:.]+\]|[^:\s[\]]+)(?::(\d{1,5}))?$/i;
 
-function bareHost(host: string): string {
+/** One spelling of a host: `API.example.com.` and `[::1]` are what they reach without the signs. */
+export function bareHost(host: string): string {
   return host
     .toLowerCase()
     .replace(/^\[|\]$/g, '')
