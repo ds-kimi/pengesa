@@ -1,0 +1,65 @@
+/* Every colour and size of the site. Each pair is light, then dark. The contrast of each
+   use is checked by test/contrast.test.ts, and the reasons are in DESIGN.md. */
+:root {
+  color-scheme: light dark;
+
+  --page: light-dark(#fafaf7, #14182a);
+  --chart: light-dark(#ecedeb, #0c101d);
+  --raised: light-dark(#ffffff, #222942);
+  --rule: light-dark(#dadbd6, #2c3450);
+  --chart-line: light-dark(#dfe0dd, #171c2f);
+  --edge: light-dark(#7a7d87, #7c86a6);
+
+  --ink: light-dark(#141414, #fafaf7);
+  --muted: light-dark(#54565e, #b2b8cb);
+
+  /* A value that stayed a value, links, focus. */
+  --thread: light-dark(#2b3f73, #bcc9ec);
+  --thread-strong: light-dark(#1b2a52, #dfe6f8);
+  --on-thread: light-dark(#fafaf7, #14182a);
+  --thread-tint: light-dark(#dfe5f3, #273257);
+
+  /* A value that became code, or something refused. Nothing else is red but the mark. */
+  --breach: light-dark(#c8161d, #d3222a);
+  --on-breach: #ffffff;
+  --breach-text: light-dark(#b8131a, #ff9a93);
+  --breach-tint: light-dark(#f9dedc, #4a1d24);
+
+  --weld-text: light-dark(#7a4b00, #f0c45c);
+  --weld-tint: light-dark(#f6e7c1, #3a3118);
+
+  --button: light-dark(#141414, #fafaf7);
+  --button-hover: light-dark(#3a3b40, #d5d9e4);
+  --button-active: light-dark(#54565e, #b2b8cb);
+  --on-button: light-dark(#fafaf7, #14182a);
+  --quiet-hover: light-dark(#cbccc6, #39436a);
+
+  --text-s: 0.9375rem;
+  --text-m: 1.125rem;
+  --text-l: 1.375rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2.25rem;
+  --text-3xl: clamp(2.125rem, 1.6rem + 2.2vw, 3.25rem);
+  --text-display: clamp(2.625rem, 1.2rem + 5.6vw, 5.75rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+
+  --margin: max(clamp(1.25rem, 5vw, 4.5rem), (100vw - 81rem) / 2);
+  --measure: 38rem;
+
+  --quick: 140ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --quick: 0s;
+  }
+}

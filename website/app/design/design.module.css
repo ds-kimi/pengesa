@@ -1,0 +1,10 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+  padding-top: var(--space-8);
+}
+
+.page > h1 {
+  margin-inline: var(--margin);
+}

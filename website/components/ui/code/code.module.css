@@ -1,0 +1,45 @@
+.block {
+  max-width: 100%;
+  background: var(--chart);
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-6);
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--text-s);
+  font-weight: 650;
+}
+
+.name > span {
+  overflow-wrap: anywhere;
+}
+
+.code {
+  width: max-content;
+  padding: var(--space-6);
+  font-size: 1rem;
+  line-height: 1.6;
+  tab-size: 2;
+}
+
+/* The highlighter names these. Four roles are enough to read code by. */
+.code :global(.tok-word) {
+  font-weight: 700;
+}
+
+.code :global(.tok-string) {
+  color: var(--thread);
+}
+
+.code :global(.tok-comment) {
+  color: var(--muted);
+}
+
+.code :global(.tok-breach) {
+  background: var(--breach);
+  color: var(--on-breach);
+}

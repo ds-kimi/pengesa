@@ -1,0 +1,10 @@
+.page {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-6);
+  padding: var(--space-12) var(--margin);
+}
+
+.page p {
+  max-width: var(--measure);
+}
