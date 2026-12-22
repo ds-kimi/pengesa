@@ -1,4 +1,5 @@
 import { markHook } from '../../../runtime/hooks.ts';
+import { wrapCallbacks } from '../callbacks.ts';
 import { addHook, type Proto, patchMethod } from '../classes.ts';
 import { loadDriver } from '../resolve.ts';
 import { wrapCall } from './call.ts';
@@ -10,9 +11,13 @@ const GUARD = 'guard:sqlite3';
 // values to SQL that `prepare` already saw.
 const METHODS = ['prepare', 'run', 'get', 'all', 'each', 'map', 'exec'];
 
+/** Methods of `Database` that take no SQL and call back from the driver's thread. */
+const CALLS = ['wait', 'close', 'loadExtension'];
+
 function patchClass(proto: Proto | undefined, hook: string): void {
   if (!proto) return;
   for (const method of METHODS) patchMethod(proto, method, (m) => wrapCall(m, method));
+  for (const method of CALLS) patchMethod(proto, method, wrapCallbacks);
   addHook(proto, hook);
 }
 

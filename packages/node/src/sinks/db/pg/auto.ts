@@ -47,7 +47,7 @@ function hookNative(pg: Pg, dir: string): void {
  * bundled into the app), the hook is recorded as "not on disk".
  */
 export function hookPg(root: string): void {
-  const copies = driverCopies(root, 'pg').flatMap((dir) => {
+  const copies = driverCopies(root, 'pg', '@prisma/adapter-pg').flatMap((dir) => {
     const pg = loadDriver<Pg>(root, dir);
     return pg ? [{ pg, dir }] : [];
   });

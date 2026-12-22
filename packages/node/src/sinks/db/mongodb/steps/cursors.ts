@@ -1,9 +1,9 @@
-import { type AnyMethod, standIn } from '../../patched.ts';
-import { type Proto, patchMethod } from '../classes.ts';
-import { checkFilters } from './check.ts';
+import { type AnyMethod, standIn } from '../../../patched.ts';
+import { type Proto, patchMethod } from '../../classes.ts';
+import { checkFilters } from '../check.ts';
 
 /** Throws when the first argument of `method` holds an operator of the request. */
-function wrapStep(original: AnyMethod, method: string, hook: string): AnyMethod {
+export function wrapStep(original: AnyMethod, method: string, hook: string): AnyMethod {
   return standIn(function step(this: unknown, ...args: unknown[]) {
     const [given] = args;
     const blocked =
@@ -16,9 +16,8 @@ function wrapStep(original: AnyMethod, method: string, hook: string): AnyMethod 
 // What each object adds to a call after it was made. `match`, `project` and
 // the other stages of an aggregation all go through `addStage`.
 const CURSOR = ['filter', 'addStage'];
-const BULK_FIND = ['update', 'updateOne', 'arrayFilters'];
 
-function patchSteps(made: object, methods: readonly string[], hook: string): void {
+export function patchSteps(made: object, methods: readonly string[], hook: string): void {
   const proto = Object.getPrototypeOf(made) as Proto;
   for (const method of methods) patchMethod(proto, method, (m) => wrapStep(m, method, hook));
 }
@@ -31,23 +30,4 @@ function patchSteps(made: object, methods: readonly string[], hook: string): voi
 export function watchCursor<T>(cursor: T, hook: string): T {
   if (cursor && typeof cursor === 'object') patchSteps(cursor, CURSOR, hook);
   return cursor;
-}
-
-/** Wraps `initializeOrderedBulkOp()`: checks each `find(...)` of the bulk and its updates. */
-export function wrapBulk(original: AnyMethod, hook: string): AnyMethod {
-  return standIn(function initialize(this: unknown, ...args: unknown[]) {
-    const bulk = original.apply(this, args) as object;
-    patchMethod(Object.getPrototypeOf(bulk) as Proto, 'find', (find) =>
-      wrapStep(
-        function steps(this: unknown, selector: unknown) {
-          const made = find.call(this, selector) as object;
-          patchSteps(made, BULK_FIND, hook);
-          return made;
-        },
-        'find',
-        hook,
-      ),
-    );
-    return bulk;
-  }, original);
 }

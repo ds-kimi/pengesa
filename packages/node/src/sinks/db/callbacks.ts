@@ -33,6 +33,15 @@ export function keepEvents<T>(made: T): T {
   return made;
 }
 
+/** What a `mysql` or `mysql2` connection does besides queries, and answers from its socket. */
+export const CONNECTION_CALLS: readonly string[] = [
+  'changeUser',
+  'ping',
+  'reset',
+  'statistics',
+  'end',
+];
+
 /** Wraps a method that sends no SQL text of its own, for its callbacks alone. */
 export function wrapCallbacks(original: AnyMethod): AnyMethod {
   return standIn(function call(this: unknown, ...args: unknown[]) {

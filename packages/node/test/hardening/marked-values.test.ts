@@ -131,3 +131,12 @@ describe('marked values that stay quiet', () => {
     expect(app.events).toEqual([]);
   });
 });
+
+it('looks again at a query that ran before its value was marked', () => {
+  const twice = guardJob('late-mark', () => {
+    eventsOf(ATTACK);
+    untrusted({ name: ATTACK });
+    return eventsOf(ATTACK);
+  });
+  expect(outcome(twice)).toBe('PENGESA_BLOCKED');
+});

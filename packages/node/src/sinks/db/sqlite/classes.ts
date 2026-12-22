@@ -2,8 +2,9 @@ import { markHook } from '../../../runtime/hooks.ts';
 import { NO_VALUES } from '../../../tenant/values.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
 import { addHook, checkSqlOn, type Proto, patchMethod } from '../classes.ts';
-import { loadDriver } from '../resolve.ts';
+import { loadCopies } from '../copies/load.ts';
 import { watchStatement } from './statement.ts';
+import { wrapTagStore } from './tags.ts';
 
 const HOOK = 'better-sqlite3';
 const GUARD = 'guard:sqlite';
@@ -40,14 +41,16 @@ export function patchClass(proto: Proto | undefined, hook: string): void {
   for (const [method, prefix] of Object.entries(PREFIXES)) {
     patchMethod(proto, method, (m) => wrapCompile(m, prefix, method));
   }
+  patchMethod(proto, 'createTagStore', (m) => wrapTagStore(m, hook));
   addHook(proto, hook);
 }
 
-/** Hooks the `better-sqlite3` installed in the application at `root`. */
+/** Hooks every `better-sqlite3` the application at `root` can load. */
 export function hookSqlite(root: string): void {
-  const Database = loadDriver<{ prototype?: Proto }>(root, 'better-sqlite3');
-  if (Database?.prototype) patchClass(Database.prototype, HOOK);
-  else markHook(HOOK, 'not-on-disk');
+  type Class = { prototype?: Proto };
+  const copies = loadCopies<Class>(root, 'better-sqlite3', '@prisma/adapter-better-sqlite3');
+  if (!copies.some((one) => one.prototype)) markHook(HOOK, 'not-on-disk');
+  for (const { prototype } of copies) patchClass(prototype, HOOK);
 }
 
 /**
