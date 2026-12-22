@@ -98,6 +98,19 @@ describe('forge report', () => {
     expect(text).not.toContain('No detector, check');
   });
 
+  it('does not round one that is left to none, nor the others to all', async () => {
+    const calls = "import { Pool } from 'pg';\nconst db = new Pool();\n";
+    const route = (n: number, check: string) =>
+      `app.get('/r${n}', ${check}(q, s) => db.query('SELECT 1'));\n`;
+    const many = Array.from({ length: 400 }, (_, n) => route(n, 'requireUser, ')).join('');
+    const { read } = await report({
+      'package.json': json({ name: 'big', dependencies: { express: '5', pg: '8' } }),
+      'app.js': `import express from 'express';\n${calls}const app = express();\n${many}${route(400, '')}`,
+    });
+    expect(read('report.html')).toMatch(/in sight<.*?>400<.*?&gt;99%/s);
+    expect(read('report.html')).toMatch(/or answer yet<.*?>1<.*?&lt;1%/s);
+  });
+
   it('draws the mark of the brand', () => {
     const file = new URL('../../../../brand/mark.svg', import.meta.url);
     expect(readFileSync(file, 'utf8')).toContain(`d="${MARK}"`);
