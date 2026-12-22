@@ -311,11 +311,14 @@ behind a proxy needs `trustProxy`, as for every address rule.
 - **`ownedBy` reads what the tenant check reads**, and shares [its limits](#tenant-isolation): an update that gives a row to somebody else passes, and a subquery is only reported. It needs the column on the table itself.
 - **Values the driver does not pass along.** After `prepare` of `mysql2`, and after `.bind()` of `better-sqlite3`, `call.values` is undefined: `ownedBy` accepts a parameter on the column without comparing it.
 - **MongoDB calls without a filter** (`insertOne`, `insertMany`) are not shown to detectors.
+- **Fields named inside another language.** `neverFromClient` and `trap` read JSON, forms, and JSON held in a field of either. They do not read the arguments written in the text of a GraphQL query (its `variables` are read).
+- **`ownedBy` looks for the table after `FROM`, `JOIN`, `INTO`, `UPDATE` and the like.** `TABLE invoices`, `COPY`, `TRUNCATE`, `LOCK`, `EXPLAIN ANALYZE DELETE`, a cursor, a name in brackets (`FROM (invoices)`) and a name in a MySQL version comment are not seen as using it.
+- **`sequence` compares texts.** `count: 'same'` takes `7` and `07` for two values, though the application may read one number.
 - **Bodies that are neither JSON nor a form**, or longer than `body.maxBytes`, have no `request.body`: `neverFromClient` and `sequence` find nothing in them. Keep the body limit of the framework below `body.maxBytes`.
 - **Work done while a module loads belongs to the request that loaded it.** In Next.js a file loads on first use. A blocked call there leaves the module broken until the next start: [what to do](guides/detectors.md#where-they-run).
 - **A route has the path the client asked for.** A route that is also served under another path, by `rewrites` in `next.config` for one, is not watched there unless `routes` names that path as well. `forge map` does not list rewrites.
 - **`onlyFiles` compares names.** A link inside an allowed folder leads out of it.
-- **Memory is per process and per address.** Several instances each count from zero, a restart forgets, and a client with many addresses has many counts (an IPv6 /64 is one). It holds 20,000 counts and 200,000 values per detector: a flood of clients pushes out the ones not seen for longest.
+- **Memory is per process and per address.** Several instances each count from zero, a restart forgets, and a client with many addresses has many counts (an IPv6 /64 is one). It holds 20,000 counts and 200,000 values per detector: a flood of clients pushes out the ones not seen for longest. One client starts at most 5,000 counts in a window; what it starts after that shares one count.
 - **A `request` detector runs once the body has arrived.** What the handler did before it read the body was done. When it never reads the body, the detector runs as the handler begins to answer, with the part of the body that arrived: a refusal then replaces the answer, and undoes nothing. A client that leaves before that is only reported.
 
 ## The request layer only flags

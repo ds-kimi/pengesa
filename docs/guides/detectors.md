@@ -87,7 +87,7 @@ folder leads out of it.
 ### `neverFromClient({ id, routes, fields })`
 
 Looks in the query and in a JSON or form body, at any depth, without regard to
-case. `user[role]` and `user.role` hold `role`.
+case. `user[role]` and `user.role` hold `role`, and so does a field that holds JSON.
 
 ### `sequence({ id, routes, key, limit, window, count, across })`
 
@@ -116,7 +116,8 @@ sequence({
 ```
 
 `key` starts with `params`, `query`, `body`, `headers` or `cookies`, or is a
-function of the request. Once over the limit, a client stays over it until
+function of the request. `body.order.coupon` also reads the form field
+`order[coupon]`. Once over the limit, a client stays over it until
 its window ends. A client is its address, so people behind one address share
 a count: choose the limit with that in mind, and set `trustProxy` behind a
 proxy. Counts live in one process. Three instances allow three times the limit,
@@ -156,7 +157,7 @@ export default defineDetector({
 |---|---|
 | `id` | `app.` and lowercase words joined by `.` or `-`. No built-in rule starts with `app.`. |
 | `on` | What it looks at, from the table below. |
-| `routes` | `'GET /path'`, or `'/path'` for every method. [Path patterns](configuration.md#path-patterns), and `:name` for a segment that `request.params` then holds. Every route when left out. |
+| `routes` | `'GET /path'`, or `'/path'` for every method. [Path patterns](configuration.md#path-patterns), and `:name` for a segment that `request.params` then holds. Every route when left out. The signs of other routers (`[id]`, `:id?`, `:id(\\d+)`) are refused at start-up: they would match nothing. |
 | `why` | What goes wrong without it. |
 | `jobs` | Also run in jobs and at start-up, where `request` is undefined. `'JOB /digest'` in `routes` is the job `guardJob('digest', ...)`; `'JOB /'` is every call that belongs to no request and no job. |
 | `check` | Returns `{ reason, value?, unsure? }`, or nothing to pass. Not async. |
