@@ -15,10 +15,11 @@ const MAX_RESOLVED = 64;
  */
 function note(context: RequestContext, hostname: string, answer: unknown): void {
   const source = steeredBy(context, hostname);
-  const { resolved, checked } = outboundOf(context);
+  const outbound = outboundOf(context);
+  const { resolved } = outbound;
   if (!source || resolved.length >= MAX_RESOLVED) return;
   for (const address of addressesOf(answer)) resolved.push({ ...source, text: address });
-  checked.clear();
+  delete outbound.passed;
 }
 
 /** Wraps a resolver function in its callback or its promise form. */
@@ -57,10 +58,13 @@ function patch(target: object, name: string): void {
   methods[name] = wrapped;
 }
 
-/** Follows names resolved with `dns.lookup` and `dns.resolve*`, in both APIs. */
+/**
+ * Follows names resolved with `dns.lookup` and `dns.resolve*`, in both APIs,
+ * and with a `Resolver` of the application's own.
+ */
 export function watchResolver(): void {
-  for (const name of ['lookup', 'resolve', 'resolve4', 'resolve6']) {
-    patch(dns, name);
-    patch(dns.promises, name);
+  const targets = [dns, dns.promises, dns.Resolver.prototype, dns.promises.Resolver.prototype];
+  for (const name of ['lookup', 'resolve', 'resolve4', 'resolve6', 'resolveAny']) {
+    for (const target of targets) patch(target, name);
   }
 }
