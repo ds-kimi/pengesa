@@ -34,7 +34,7 @@ export function createInspection(engine: Engine, onError: (error: unknown) => vo
     async inspect(request, address) {
       try {
         const where = typeof address === 'string' ? { platformIp: address } : (address ?? {});
-        const head = await requestLikeOf(request, max, where.platformIp);
+        const head = await requestLikeOf(request, max, where.platformIp, onError);
         const like = { ...head, socketIp: where.socketIp };
         seen.set(request, like);
         return await engine.inspect(like);

@@ -1,5 +1,6 @@
 import type { ResolvedRateLimit } from '../config/types.ts';
-import { compilePathPattern, pathReadings } from '../request/paths.ts';
+import { compilePathPattern } from '../request/paths.ts';
+import { pathReadings } from '../request/readings/readings.ts';
 import type { NormalizedRequest } from '../request/types.ts';
 import { keyFor, type RateLimitWho } from './key.ts';
 import { msUntilFree, type RateLimitStore, slidingCount, type WindowCounts } from './store.ts';
