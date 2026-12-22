@@ -47,7 +47,7 @@ A body the server inflates is covered for `gzip`, `deflate` and `br` when the re
 
 On its own, the sink layer knows the values of the request being served and nothing else. Two helpers let the application say what else is client input; where it does not, the cases below get through.
 
-- **Second-order injection.** A value stored by one request and written into a query later, by a job or by another request, has no link to the request that sent it. As written, the reviewer's case gets through: a name stored with a bound insert, then concatenated into a query by a digest job, returns every row (`prod-x-104`). So does the same name shown by a later request (`prod-x-108`). pengesa cannot tell on its own which stored columns a user wrote, so it does not guess. The application says so with `untrusted(value)`. That adds the text of a row, a list of rows, a document or a payload to the current request or job, and every sink then checks it like a value of the request, under the same rules (`prod-x-105`, `prod-x-107`). The value is checked as it was read back, so what storage did to it on the way (truncation, a character set, a normaliser) does not hide it. What it does not cover:
+- **Second-order injection.** A value stored by one request and written into a query later, by a job or by another request, has no link to the request that sent it. As written, the reviewer's case gets through: a name stored with a bound insert, then concatenated into a query by a digest job, returns every row (`prod-x-104`). So does the same name shown by a later request (`prod-x-108`). pengesa cannot tell on its own which stored columns a user wrote, so it does not guess. The application says so with `untrusted(value)`. That adds the text of a row, a list of rows, a document or a payload to the current request or job, and every sink then checks it like a value of the request, under the same rules (`prod-x-105`, `prod-x-107`). A detector of the application closes both without marking anything: [`onlyQueries`](guides/detectors.md) on the route or the job finds a query the code does not hold. The value is checked as it was read back, so what storage did to it on the way (truncation, a character set, a normaliser) does not hide it. What it does not cover:
   - **A value used without `untrusted()`.** Same as before: not seen.
   - **A value the application wrote itself and then marked.** A stored SQL fragment, a column name or a file path the application chose is reported when it shapes the call. That is a false positive of the marking, not of the check. Mark the fields users wrote, not whole tables.
   - **More than 1,000 distinct marked texts in one request or job.** The 1,000 most recent are kept and older ones are dropped, so a loop that marks row by row always has its current row checked (`prod-x-111`). One `untrusted()` call over more than 1,000 texts keeps its last 1,000; the attacker's text among the dropped ones is not checked, and the next sink call is reported once under `input.untracked` (`prod-x-113`). Mark rows where they are used, not a whole table at once.
@@ -87,7 +87,7 @@ A value that the database reads as a single token is never reported, wherever it
 - a value made only of letters, digits and `_`.
 - one number, with or without a sign; one operator.
 
-This matters where the application writes a value with no quotes around it. With `ORDER BY ${sort}` the value `password` sorts by another column, and with `WHERE id = ${id}` the value `id` matches every row. Both are one token. Pengesa cannot tell them from the column name or number the developer expected, because the developer's intent is not in the query. Validate such values against a list.
+This matters where the application writes a value with no quotes around it. With `ORDER BY ${sort}` the value `password` sorts by another column, and with `WHERE id = ${id}` the value `id` matches every row. Both are one token. Pengesa cannot tell them from the column name or number the developer expected, because the developer's intent is not in the query. Validate such values against a list, or say which queries the route runs with [`onlyQueries`](guides/detectors.md): both examples then have a shape that is not on the list.
 
 Two tokens are enough to be reported: `1 OR`, `id--`, `1)`.
 
@@ -289,6 +289,20 @@ behind a proxy needs `trustProxy`, as for every address rule.
 - **`withoutTenant` covers what runs inside it.** Lazy query builders (postgres.js, Drizzle) send the query when awaited: await them inside the callback.
 - **MongoDB:** inserts, `bulkWrite` and change streams are not checked; an `aggregate` is read by its first `$match` only.
 - **The tenant is a string.** A number set with `setTenant(42)` matches `42` and `'42'`.
+
+## Detectors of the application
+
+[Detectors](guides/detectors.md) close limits that the built-in rules leave open, on the routes that name them and nowhere else. Tested through a real server, with the same code left open beside it (`packages/node/test/detectors/limits.test.ts`): `prod-x-104` and `prod-x-108` (a stored value), `sqli-x-011` (a condition sent in three parts) and the two one-token cases with `onlyQueries`; `ssrf-x-019` (a host sent in two parts) with `onlyHosts`. The limits stay for every route without a detector. What a detector does not do:
+
+- **A `check` that throws lets the call through.** One that a client can make throw is a hole. After twenty failures in a row it is switched off, for every client, until the next start.
+- **A shape is not the whole query.** `onlyQueries` does not see a longer list of values, more rows in an insert, an added comment, or an attack that writes the rest of the query again and comments out the original. Ten of 572 blocked bypass attempts keep the shape of the query they attack; `sqli.sink` stops those when their value is in the request. A changed value is not seen either: that is what `ownedBy` is for.
+- **`ownedBy` reads what the tenant check reads**, and shares [its limits](#tenant-isolation): an update that gives a row to somebody else passes, and a subquery is only reported. It needs the column on the table itself.
+- **Values the driver does not pass along.** After `prepare` of `mysql2`, and after `.bind()` of `better-sqlite3`, `call.values` is undefined: `ownedBy` accepts a parameter on the column without comparing it.
+- **MongoDB calls without a filter** (`insertOne`, `insertMany`) are not shown to detectors.
+- **Bodies that are neither JSON nor a form**, or longer than `body.maxBytes`, have no `request.body`: `neverFromClient` and `sequence` find nothing in them. Keep the body limit of the framework below `body.maxBytes`.
+- **`onlyFiles` compares names.** A link inside an allowed folder leads out of it.
+- **Memory is per process and per address.** Several instances each count from zero, a restart forgets, and a client with many addresses has many counts (an IPv6 /64 is one). It holds 20,000 counts and 200,000 values per detector: a flood of clients pushes out the ones not seen for longest.
+- **A `request` detector runs once the body has arrived.** What the handler did before it read the body was done. A body nobody reads, and a WebSocket handshake, are only reported.
 
 ## The request layer only flags
 

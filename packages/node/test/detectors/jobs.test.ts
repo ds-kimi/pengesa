@@ -24,7 +24,7 @@ const file = {
   },
 };
 install(
-  { mode: 'block', rules: { 'app.digest': 'block', 'app.trap': 'block' } },
+  { mode: 'block', rules: { 'app.digest': 'block', 'app.outside': 'block', 'app.trap': 'block' } },
   {
     log: false,
     sinks: [file],
@@ -42,6 +42,14 @@ install(
             ? undefined
             : { reason: 'another query' };
         },
+      }),
+      defineDetector({
+        id: 'app.outside',
+        on: 'sql',
+        routes: ['JOB /'],
+        jobs: true,
+        why: 'only in calls that belong to no request and no named job',
+        check: ({ call }) => (call.text.includes('nightly') ? { reason: 'nightly' } : undefined),
       }),
       defineDetector({
         id: 'app.every-query',
@@ -81,6 +89,13 @@ afterAll(() => fs.rmSync(dir, { recursive: true }));
 describe('detectors with jobs: true', () => {
   it('see the calls made at startup, outside any request', () => {
     expect(atStartup).toEqual(['CREATE TABLE users (id INT, name TEXT)']);
+  });
+
+  it('refuse a call that belongs to no request and no job, as `JOB /`', () => {
+    const nightly = () => db.prepare('SELECT name FROM users -- nightly').all();
+    expect(nightly).toThrow(expect.objectContaining({ code: 'PENGESA_BLOCKED' }));
+    expect(ids()).toEqual(['app.outside']);
+    expect(guardJob('other', nightly)()).toEqual([]);
   });
 
   it('hold the job they name to its queries', () => {

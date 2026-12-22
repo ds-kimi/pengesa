@@ -1,4 +1,5 @@
-import { type Entries, scopeOf } from './scope.ts';
+import { createEntries } from './entries.ts';
+import { scopeOf } from './scope.ts';
 
 /** Counts kept between calls. Nothing is kept past its window. */
 export interface MemoryScope {
@@ -10,7 +11,7 @@ export interface MemoryScope {
 
 /**
  * What a detector remembers, about the client being served: its user, else
- * its address. Kept in this process only, and bounded: under a flood of
+ * its address (the /64 of an IPv6 one). Kept in this process only, and bounded: under a flood of
  * clients the ones not seen for longest are forgotten.
  */
 export interface DetectorMemory extends MemoryScope {
@@ -20,7 +21,7 @@ export interface DetectorMemory extends MemoryScope {
 
 /** The memory of one detector: `of(client)` is what its check is given. */
 export function createMemory(now: () => number): { of(client: string): DetectorMemory } {
-  const entries: Entries = new Map();
+  const entries = createEntries();
   // A client's name starts with `:`, so none can be called "everyone".
   const everyone = scopeOf(entries, '', now);
   return { of: (client) => ({ ...scopeOf(entries, `:${client}`, now), everyone }) };

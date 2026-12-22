@@ -1,3 +1,4 @@
+export * from './builders/index.ts';
 export { defineDetector } from './define.ts';
 export type { DetectorMemory, MemoryScope } from './memory/memory.ts';
 export {
