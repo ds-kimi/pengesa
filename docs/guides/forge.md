@@ -66,6 +66,8 @@ no model. `npx skills add ds-kimi/pengesa` installs the same files.
 | `pengesa-review` | for a pull request: what it adds that nobody watches, and what it loosened |
 | `pengesa-respond` | from an event in the log to an explanation, a fix and a detector |
 
+What it found, missed and cost on three apps is in [forge results](../forge-results.md).
+
 None of them edits the code of your app by itself or sends a request to a running
 one. A detector that `forge check` does not prove is not kept, whoever wrote it.
 They leave `pengesa/` in your repository: `RULES.md`, the rules of your app in
