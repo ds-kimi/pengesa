@@ -8,7 +8,8 @@ Every file here is a recording of the real thing. `pnpm media` builds the
 demo shop in [`examples/demo`](../../examples/demo), starts it with pengesa
 off and in block mode, sends the requests with `curl`, runs `npx pengesa
 init` on a copy of the shop, opens `npx pengesa dashboard` on the events of
-the block-mode run in a headless browser, and draws the frames from what
+the block-mode run in a headless browser, follows the forge guide on its
+own small app, and draws the frames from what
 those commands printed. Nothing is typed in afterwards. The port in the
 `curl` lines and the timestamps change from one build to the next.
 
@@ -37,6 +38,24 @@ parameter, the value and the reason. A real run, rebuilt by `pnpm media`.
 The same recording in 9:16 (1080x1920), for reels and shorts. Same alt text
 and caption.
 
+## `forge.gif`, `forge.mp4`
+
+16:9. The GIF is 800 px wide and loops; the MP4 is 1280x720. The app is the one
+of [the forge guide](../guides/forge.md#follow-it-once), written from the code
+blocks of that page. The recording goes straight to the detector set to block;
+the guide watches it in monitor mode first, and so should you.
+
+**Alt text.** A terminal, six steps on a small invoice app. Ann asks for invoice
+2 and gets one that belongs to Bob. `npx pengesa forge map` lists the route
+`GET /api/invoices/:id` with no check of the caller in sight. A detector of nine
+lines says that an invoice belongs to its `owner_id`. `npx pengesa forge check`
+answers proved. With the detector set to block, the same request gets a 403.
+With the owner added to the query, Ann gets her own invoice, and null for the
+one of Bob.
+
+**Caption.** A rule only this app has: found on the map, written in nine lines,
+proved, then at work. A real run, rebuilt by `pnpm media`.
+
 ## `hero.png`
 
 1280x720. One still that tells the story alone.
@@ -54,7 +73,7 @@ the secret it was after.
 
 ## `dashboard.png`
 
-2560x2000 (1280x1000 at 2x). The local dashboard, `npx pengesa dashboard`,
+2560x2400 (1280x1200 at 2x). The local dashboard, `npx pengesa dashboard`,
 on the events of the block-mode run.
 
 **Alt text.** The pengesa dashboard: counters for 8 events, 5 blocked, 3
