@@ -69,6 +69,8 @@ const RULE_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
 export function checkRule(rule: Rule): string | undefined {
   if (!RULE_ID.test(rule.id))
     return `rule id "${rule.id}" must be lowercase words joined by "." or "-"`;
+  if (rule.id.startsWith('app.'))
+    return `rule id "${rule.id}": "app." is kept for the detectors of the application`;
   if (rule.level !== 'stable' && rule.level !== 'preview')
     return `rule "${rule.id}" has an unknown level`;
   if (rule.phase !== 'request' && rule.phase !== 'body')

@@ -1,18 +1,19 @@
 import type { Env } from '../config/env.ts';
 import { resolveConfig } from '../config/resolve.ts';
 import type { PengesaConfig, ResolvedConfig } from '../config/types.ts';
+import { compileDetectors } from '../detectors/run/compile.ts';
+import { warnUnhooked } from '../detectors/run/findings.ts';
+import type { Detector } from '../detectors/types.ts';
 import { PengesaError } from '../errors.ts';
-import { createEvent } from '../events/event.ts';
-import { type EventSink, emitEvent, stdoutSink } from '../events/sink.ts';
+import { type EventSink, stdoutSink } from '../events/sink.ts';
 import { IpList } from '../ip/cidr.ts';
 import { compileRestrict } from '../ip/restrict.ts';
 import { compileRateLimits } from '../ratelimit/limiter.ts';
 import { MemoryStore } from '../ratelimit/memory.ts';
 import type { RateLimitStore } from '../ratelimit/store.ts';
-import { normalizeRequest } from '../request/normalize.ts';
-import type { NormalizedRequest, RequestLike } from '../request/types.ts';
+import type { RequestLike } from '../request/types.ts';
 import { compileAllow } from '../rules/allow.ts';
-import { ALLOW, type Decision } from '../rules/decision.ts';
+import type { Decision } from '../rules/decision.ts';
 import { checkRule, type Phase, type Rule } from '../rules/rule.ts';
 import { runtimeProblems } from '../rules/startup.ts';
 import { WaveTracker } from '../waves/tracker.ts';
@@ -22,6 +23,11 @@ import { checker } from './run.ts';
 
 export interface EngineOptions {
   rules?: readonly Rule[];
+  /**
+   * Checks written for this application (`defineDetector`). The engine runs
+   * those on `request`; the others need the hooks of Node.
+   */
+  detectors?: readonly Detector[];
   store?: RateLimitStore;
   /** Default: one stdout JSON sink. */
   sinks?: readonly EventSink[];
@@ -51,7 +57,11 @@ export interface Engine {
   countFailure(request: RequestLike, user?: string): Promise<void>;
 }
 
-function buildInspector(config: ResolvedConfig, options: EngineOptions): Inspector {
+function buildInspector(
+  config: ResolvedConfig,
+  options: EngineOptions,
+  onError: (error: unknown) => void,
+): Inspector {
   const rules = options.rules ?? [];
   const bad = rules.map(checkRule).filter((p): p is string => p !== undefined);
   if (bad.length)
@@ -62,9 +72,11 @@ function buildInspector(config: ResolvedConfig, options: EngineOptions): Inspect
       'PENGESA_CONFIG',
       `Invalid pengesa config:\n  - ${problems.join('\n  - ')}`,
     );
+  const now = options.now ?? Date.now;
   return {
     config,
     rules,
+    detectors: compileDetectors(options.detectors, { config, now, onError }),
     allow: compileAllow(config.allow),
     deny: new IpList(config.denyIps),
     restrict: compileRestrict(config.restrict),
@@ -72,7 +84,7 @@ function buildInspector(config: ResolvedConfig, options: EngineOptions): Inspect
     limits: compileRateLimits(config.rateLimits),
     store: options.store ?? new MemoryStore(),
     waves: new WaveTracker(),
-    now: options.now ?? Date.now,
+    now,
   };
 }
 
@@ -82,9 +94,10 @@ function buildInspector(config: ResolvedConfig, options: EngineOptions): Inspect
  */
 export function createEngine(input: PengesaConfig = {}, options: EngineOptions = {}): Engine {
   const config = resolveConfig(input, options.env);
-  const inspector = buildInspector(config, options);
-  const sinks = options.sinks ?? [stdoutSink()];
   const onError = options.onError ?? ((error: unknown) => web.console.error('[pengesa]', error));
+  const inspector = buildInspector(config, options, onError);
+  warnUnhooked(inspector.detectors, onError);
+  const sinks = options.sinks ?? [stdoutSink()];
   const run = checker(config, sinks, onError);
   return {
     config,

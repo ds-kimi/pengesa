@@ -1,10 +1,16 @@
 import fs from 'node:fs';
 import { join } from 'node:path';
-import { type HookRecord, type PengesaConfig, VERSION } from '@pengesa/core';
+import {
+  type DetectorState,
+  detectorStates,
+  type HookRecord,
+  type PengesaConfig,
+  VERSION,
+} from '@pengesa/core';
 import type { InstallOptions } from '../install.ts';
 import { seenHosts } from '../sinks/outbound/allowed.ts';
 import { type RouteRecord, routeList } from './routes/record.ts';
-import { type Runtime, state } from './runtime.ts';
+import { getRuntime, type Runtime, state } from './runtime.ts';
 import { statusTarget } from './status-file.ts';
 
 // Taken when this module loads, before `install()` hooks `fs`: the snapshot
@@ -45,17 +51,17 @@ export interface StatusSnapshot {
   outboundHosts?: string[];
   /** Routes seen, with the sinks they reached and their parameter names (see `pengesa routes`). */
   routes?: RouteRecord[];
+  /** The application's detectors, and whether one was switched off. */
+  detectors?: DetectorState[];
 }
 
-type Fixed = Omit<
+type Live = Pick<
   StatusSnapshot,
-  'updatedAt' | 'hooks' | 'callsWithoutContext' | 'requests' | 'outboundHosts' | 'routes'
+  'hooks' | 'callsWithoutContext' | 'requests' | 'outboundHosts' | 'routes' | 'detectors'
 >;
+type Fixed = Omit<StatusSnapshot, 'updatedAt' | keyof Live>;
 
-function live(): Pick<
-  StatusSnapshot,
-  'hooks' | 'callsWithoutContext' | 'requests' | 'outboundHosts' | 'routes'
-> {
+function live(): Live {
   const { hooks, counters } = state();
   return {
     hooks: [...hooks.values()].map((hook) => ({ ...hook })),
@@ -66,6 +72,7 @@ function live(): Pick<
     },
     outboundHosts: [...seenHosts()],
     routes: routeList(),
+    detectors: detectorStates(getRuntime()?.detectors),
   };
 }
 

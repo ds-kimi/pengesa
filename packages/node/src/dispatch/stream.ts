@@ -1,12 +1,11 @@
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http';
 import type { ServerHttp2Stream } from 'node:http2';
 import { bindEvents } from '../context/bind.ts';
-import { tapBody } from '../context/capture/body.ts';
-import { type RequestContext, runWithContext } from '../context/context.ts';
+import type { RequestContext } from '../context/context.ts';
 import { getRuntime } from '../runtime/runtime.ts';
 import { noteRequest } from '../runtime/traffic.ts';
-import { inspectThenEmit } from './handle.ts';
-import { respondStreamBlocked } from './respond.ts';
+import { captureBody, inspectThenEmit } from './layer/inspect.ts';
+import { type BlockCause, respondStreamBlocked } from './respond.ts';
 
 // A compatibility server (`http2.createServer(handler)`) answers each
 // stream by emitting `request` from its own `stream` listener. That request
@@ -38,12 +37,14 @@ export function handleStream(
 ): boolean {
   let context: RequestContext | undefined;
   const runtime = getRuntime();
+  const respond = (cause: BlockCause | undefined) =>
+    context !== undefined && respondStreamBlocked(stream, context, cause);
   try {
     if (runtime && runtime.config.mode !== 'off') {
       const fields = (headers ?? {}) as IncomingHttpHeaders;
       context = streamContext(stream, fields);
       noteRequest(fields);
-      tapBody(stream, context.body, runtime.config.maxBodyBytes);
+      captureBody(runtime, context, stream, respond, stream);
       bindEvents(stream, context);
       contexts.set(stream, context);
     }
@@ -52,10 +53,7 @@ export function handleStream(
     context = undefined;
   }
   if (!runtime || !context) return emit();
-  if (!runtime.inspectsRequests) return runWithContext(context, emit);
-  const started = context;
-  inspectThenEmit(runtime, context, emit, (cause) => respondStreamBlocked(stream, started, cause));
-  return true;
+  return inspectThenEmit(runtime, context, emit, respond);
 }
 
 /**

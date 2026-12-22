@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createEngine,
+  type Detector,
+  defineDetector,
+  type EngineOptions,
+  type SecurityEvent,
+} from '../src/index.ts';
+
+const base = { id: 'app.a', on: 'request', why: 'test', check: () => undefined } as const;
+
+function start(detectors: unknown, rules = {}, options: EngineOptions = {}) {
+  const events: SecurityEvent[] = [];
+  const errors: string[] = [];
+  const engine = createEngine(
+    { mode: 'block', rules },
+    {
+      sinks: [{ name: 'test', write: (event) => void events.push(event) }],
+      onError: (error) => errors.push((error as Error).message),
+      detectors: detectors as Detector[],
+      ...options,
+    },
+  );
+  return { engine, events, errors };
+}
+
+describe('detectors at startup', () => {
+  it.each([
+    ['not a list', {}, 'detectors must be a list'],
+    ['no object', [null], 'detectors[0] must come from defineDetector'],
+    ['no id', [{ ...base, id: undefined }], 'detectors[0]: id must be "app."'],
+    ['another prefix', [{ ...base, id: 'sqli.sink' }], 'detector "sqli.sink": id must be "app."'],
+    ['an upper-case id', [{ ...base, id: 'app.Invoice' }], 'detector "app.Invoice": id must be'],
+    ['the same id twice', [base, base], 'detector "app.a" is listed twice'],
+    ['an unknown kind', [{ ...base, on: 'redis' }], 'on must be one of request, sql, mongo'],
+    ['a kind of Object', [{ ...base, on: 'toString' }], 'on must be one of'],
+    ['no reason', [{ ...base, why: ' ' }], 'why must say'],
+    ['no check', [{ ...base, check: 'x' }], 'check must be a function'],
+    ['an async check', [{ ...base, check: async () => undefined }], 'check must be synchronous'],
+    ['a route without /', [{ ...base, routes: ['GET api'] }], 'route "GET api" must look like'],
+    ['a bad pattern', [{ ...base, routes: ['/a*'] }], 'route "/a*": "*" must be a whole segment'],
+    ['no route', [{ ...base, routes: [] }], 'routes must be a list with at least one'],
+    ['jobs on a request', [{ ...base, jobs: true }], 'a job has no request'],
+  ])('refuses %s, by name', (_, detectors, message) => {
+    expect(() => start(detectors)).toThrow(message);
+  });
+
+  it('refuses a setting for a detector that is not there', () => {
+    expect(() => start([base], { 'app.b': 'block' })).toThrow('rules["app.b"]: no detector');
+  });
+
+  it('keeps the prefix for the application', () => {
+    const rule = { id: 'app.x', level: 'stable', phase: 'request', description: '' } as const;
+    expect(() => start([], {}, { rules: [{ ...rule, check: () => null }] })).toThrow(
+      '"app." is kept',
+    );
+  });
+
+  it('says which detectors have nothing to run on outside Node', () => {
+    const { errors } = start([{ ...base, on: 'sql' }]);
+    expect(errors).toEqual([expect.stringContaining('detectors app.a')]);
+  });
+});
+
+describe('request detectors in the engine', () => {
+  const price = defineDetector({
+    id: 'app.price',
+    on: 'request',
+    routes: ['POST /shops/:shop/orders'],
+    why: 'the price comes from the client',
+    check: ({ request }) => {
+      const { price } = (request.body ?? {}) as { price?: unknown };
+      return price === undefined
+        ? undefined
+        : { reason: 'a price was sent', value: request.params.shop, unsure: price === 'maybe' };
+    },
+  });
+  const order = (price: unknown, path = '/shops/S1/orders') => ({
+    method: 'POST',
+    url: path,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ price }),
+  });
+
+  it('report in block mode, and block once set to', async () => {
+    const quiet = start([price]);
+    expect((await quiet.engine.inspect(order(1))).action).toBe('flag');
+    const strict = start([price], { 'app.price': 'block' });
+    const decision = await strict.engine.inspect(order(1));
+    expect(decision.blockedBy).toMatchObject({ ruleId: 'app.price', value: 'S1' });
+    expect((await strict.engine.inspect(order('maybe'))).action).toBe('flag');
+    expect((await strict.engine.inspect(order(undefined))).action).toBe('allow');
+    expect((await strict.engine.inspect(order(1, '/shops/S1'))).action).toBe('allow');
+  });
+
+  it('do not run when off, or for a request on the allow list', async () => {
+    const off = start([price], { 'app.price': 'off' });
+    expect((await off.engine.inspect(order(1))).action).toBe('allow');
+    const engine = createEngine(
+      { allow: [{ path: '/shops/**', rules: ['app.price'] }] },
+      { detectors: [price], sinks: [] },
+    );
+    expect((await engine.inspect(order(1))).action).toBe('allow');
+  });
+
+  it('see a request they cannot confuse', async () => {
+    let seen: Record<string, unknown> = {};
+    const { engine } = start([
+      {
+        ...base,
+        check: ({ request }: { request: typeof seen }) => {
+          seen = request;
+        },
+      },
+    ]);
+    await engine.inspect({
+      method: 'get',
+      url: '/a/%2e%2e/b?id=1&id=2&__proto__=x&one=1',
+      headers: { cookie: 'sid=first; sid=second', 'X-Team': 't' },
+      body: 'not json',
+    });
+    expect(seen).toMatchObject({ method: 'GET', path: '/b', body: undefined });
+    expect(seen.query).toMatchObject({ id: ['1', '2'], one: '1' });
+    expect(Object.keys(seen.query as object)).toContain('__proto__');
+    expect(seen.cookies).toEqual({ sid: 'first' });
+    expect(seen.headers).toMatchObject({ 'x-team': 't' });
+  });
+});
+
+describe('a detector that fails', () => {
+  const get = { method: 'GET', url: '/' };
+  it('lets the request through, is reported once a minute, and stops after 20', async () => {
+    let now = 0;
+    let calls = 0;
+    const { engine, errors } = start(
+      [
+        {
+          ...base,
+          check: () => {
+            calls++;
+            throw new Error('boom');
+          },
+        },
+      ],
+      { 'app.a': 'block' },
+      { now: () => now },
+    );
+    for (let i = 0; i < 10; i++) expect((await engine.inspect(get)).action).toBe('allow');
+    expect(errors).toEqual(['detector app.a failed, the call was let through: boom']);
+    now = 60_000;
+    await engine.inspect(get);
+    expect(errors).toHaveLength(2);
+    for (let i = 0; i < 20; i++) await engine.inspect(get);
+    expect(calls).toBe(20);
+    expect(errors[2]).toBe(
+      'detector app.a failed 20 times in a row and is off until restart: boom',
+    );
+    expect(errors).toHaveLength(3);
+  });
+
+  it('counts only failures in a row', async () => {
+    let calls = 0;
+    const check = () => {
+      if (++calls % 20) throw new Error('boom');
+    };
+    const { engine } = start([{ ...base, check }]);
+    for (let i = 0; i < 60; i++) await engine.inspect(get);
+    expect(calls).toBe(60);
+  });
+
+  it.each([
+    ['a promise', () => Promise.resolve({ reason: 'x' }), 'must be synchronous'],
+    ['a text', () => 'bad', 'must return nothing or { reason }'],
+    ['no reason', () => ({}), 'must return nothing or { reason }'],
+  ])('counts %s as a failure', async (_, check, message) => {
+    const { engine, errors } = start([{ ...base, check }], { 'app.a': 'block' });
+    expect((await engine.inspect(get)).action).toBe('allow');
+    expect(errors).toEqual([expect.stringContaining(message)]);
+  });
+});

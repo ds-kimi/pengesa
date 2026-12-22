@@ -1,4 +1,5 @@
-import type { Lexeme } from './lex/lexemes.ts';
+import type { SqlDialect } from '../sql/inject.ts';
+import { type Lexeme, lexemesOf } from './lex/lexemes.ts';
 import { isName, isPunct, isWord, queryScope } from './lex/scope.ts';
 
 /** A table a statement reads or writes, with the alias it goes by there. */
@@ -75,4 +76,10 @@ export function tableRefs(lexemes: readonly Lexeme[]): { refs: TableRef[]; deriv
     }
   }
   return { refs, derived };
+}
+
+/** Lower-case names of the tables a query names, at any depth, each once. */
+export function tablesIn(sql: string, dialect: SqlDialect): string[] {
+  const { refs } = tableRefs(lexemesOf(sql, dialect));
+  return [...new Set(refs.map((ref) => ref.name.toLowerCase()))];
 }

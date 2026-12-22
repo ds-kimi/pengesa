@@ -1,6 +1,7 @@
 export * from './config/index.ts';
 export * from './decode/index.ts';
 export * from './detect/index.ts';
+export * from './detectors/index.ts';
 export * from './engine/index.ts';
 export { blockedError, isBlockedError, PengesaError, type PengesaErrorCode } from './errors.ts';
 export * from './events/index.ts';

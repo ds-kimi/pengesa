@@ -42,7 +42,7 @@ function inspect(
   context: RequestContext | undefined,
   host: string,
   port: number | undefined,
-): ReturnType<typeof reportSinkMatch> {
+): Error | undefined {
   const runtime = getRuntime();
   const list = runtime?.config.outboundAllow;
   if (!runtime || !list || runtime.config.mode === 'off') return undefined;
@@ -53,12 +53,14 @@ function inspect(
   }
   const checked = outboundOf(context).checked;
   const key = `allow|${host}|${port ?? ''}`;
-  if (checked.has(key)) return undefined;
-  checked.add(key);
+  if (checked.has(key)) return checked.get(key);
   const where = port === undefined ? host : `${host}:${port}`;
-  return reportSinkMatch(runtime, context, ENGINE_RULES.outboundDeny, {
+  const finding = reportSinkMatch(runtime, context, ENGINE_RULES.outboundDeny, {
     reason: `connection to ${where}, which is not on outbound.allow (net.connect)`,
   });
+  const blocked = finding && blockedError(finding.ruleId, finding.reason);
+  checked.set(key, blocked);
+  return blocked;
 }
 
 /**
@@ -75,8 +77,7 @@ export function checkAllowedHost(
   try {
     const seen = seenHosts();
     if (seen.size < MAX_SEEN_HOSTS) seen.add(port === undefined ? host : `${host}:${port}`);
-    const blocked = inspect(context, host, port);
-    return blocked ? blockedError(blocked.ruleId, blocked.reason) : undefined;
+    return inspect(context, host, port);
   } catch (error) {
     getRuntime()?.onError(error);
     return undefined;

@@ -1,6 +1,6 @@
 import type { RateLimitRetry, RequestLike } from '@pengesa/core';
 import type { RequestContext } from '@pengesa/node';
-import type { Runtime } from '@pengesa/node/internal';
+import { detectRequest, type Runtime } from '@pengesa/node/internal';
 import { argsAsJson } from '../args.ts';
 import { actionHeaders } from '../headers.ts';
 
@@ -20,8 +20,9 @@ export function contextOf(like: RequestLike): RequestContext {
 
 /**
  * Starts the context the guard runs in when dispatch did not (a platform
- * where the HTTP server cannot be hooked), after the request layer. Returns
- * the rule id (and a rate limit's retry) when the request layer blocks it.
+ * where the HTTP server cannot be hooked), after the request layer and the
+ * application's `request` detectors. Returns the rule id (and a rate
+ * limit's retry) when one of them blocks it.
  */
 export async function enter(
   runtime: Runtime,
@@ -30,7 +31,9 @@ export async function enter(
   const decision = runtime.inspectsRequests ? await runtime.engine.inspect(like) : undefined;
   if (decision?.action === 'block')
     return { ruleId: decision.blockedBy?.ruleId ?? 'blocked', retry: decision.blockedBy?.retry };
-  return contextOf(like);
+  const context = contextOf(like);
+  const refused = detectRequest(runtime, context);
+  return refused ? { ruleId: refused.ruleId, retry: undefined } : context;
 }
 
 /** The values of a server action as a request: its headers and its arguments as a JSON body. */

@@ -1,8 +1,12 @@
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { blockedError, detectPathTraversal, SINK_RULES } from '@pengesa/core';
 import { currentContext, type RequestContext } from '../../context/context.ts';
+import { refuseCall } from '../../detectors/call.ts';
 import { markSeen } from '../../runtime/hooks.ts';
 import { getRuntime } from '../../runtime/runtime.ts';
 import { reportSinkMatch } from '../report.ts';
+import { opOf } from './methods.ts';
 import { pathValuesOf } from './precheck.ts';
 
 const HOOK = 'fs';
@@ -24,10 +28,10 @@ function textOf(path: unknown): string | undefined {
 function inspect(context: RequestContext, path: string): Error | undefined {
   const values = pathValuesOf(context);
   if (!values.length) return undefined;
-  context.pathsChecked ??= new Set();
+  context.pathsChecked ??= new Map();
   const checked = context.pathsChecked;
-  if (checked.has(path)) return undefined;
-  if (checked.size < MAX_REMEMBERED) checked.add(path);
+  if (checked.has(path)) return checked.get(path);
+  if (checked.size < MAX_REMEMBERED) checked.set(path, undefined);
   const runtime = getRuntime();
   const match = runtime && detectPathTraversal(path, values);
   if (!runtime || !match) return undefined;
@@ -38,23 +42,39 @@ function inspect(context: RequestContext, path: string): Error | undefined {
     key: candidate.key,
     value: candidate.original,
   });
-  return finding && blockedError(finding.ruleId, finding.reason);
+  const blocked = finding && blockedError(finding.ruleId, finding.reason);
+  if (blocked && checked.has(path)) checked.set(path, blocked);
+  return blocked;
+}
+
+/** Runs the application's `file` detectors on one path. */
+function detectFile(
+  context: RequestContext | undefined,
+  text: string,
+  op: 'read' | 'write',
+): Error | undefined {
+  if (!getRuntime()?.detectors) return undefined;
+  const path = resolve(text.startsWith('file:') ? fileURLToPath(text) : text);
+  return refuseCall(context, 'file', HOOK, () => ({ path, op }), `${op} ${path}`);
 }
 
 /**
- * Checks the first `count` arguments of an `fs` call as paths. Returns the
- * error to raise instead of touching the file, else undefined. Outside a
- * request, and for a request with no value that could move a path, it does
- * nothing; an internal failure lets the call through.
+ * Checks the first `count` arguments of the call `name` of `fs` as paths.
+ * Returns the error to raise instead of touching the file, else undefined.
+ * Outside a request, and for a request with no value that could move a
+ * path, only the application's own detectors look at it; an internal
+ * failure lets the call through.
  */
-export function checkPaths(args: unknown[], count: number): Error | undefined {
+export function checkPaths(args: unknown[], count: number, name: string): Error | undefined {
   markSeen(HOOK);
   const context = currentContext();
-  if (!context) return undefined;
+  if (!context && !getRuntime()?.detectors) return undefined;
   try {
     for (let i = 0; i < count; i++) {
       const path = textOf(args[i]);
-      const blocked = path === undefined ? undefined : inspect(context, path);
+      if (path === undefined) continue;
+      const blocked =
+        (context && inspect(context, path)) ?? detectFile(context, path, opOf(name, args, i));
       if (blocked) return blocked;
     }
   } catch (error) {

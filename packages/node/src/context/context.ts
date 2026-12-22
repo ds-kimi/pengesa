@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Candidate, Finding, NormalizedRequest, RequestLike, UserValue } from '@pengesa/core';
+import type { Detected } from '../detectors/state.ts';
 import { contextStore } from '../runtime/runtime.ts';
 
 /** The part of the request body captured so far. */
@@ -68,8 +69,11 @@ export interface RequestContext {
   lastPassedSql?: string;
   /** Outbound connections made for this request. */
   outbound?: {
-    /** `host|address|port` already checked, so one connection is reported once. */
-    checked: Set<string>;
+    /**
+     * `host|address|port` already checked, with the error when it was refused:
+     * one connection is reported once, and a retry is refused again.
+     */
+    checked: Map<string, Error | undefined>;
     /** Hosts that a response from a host the request named redirected to. */
     redirects: Candidate[];
     /** Addresses that a name the request chose was resolved to by the application. */
@@ -88,8 +92,13 @@ export interface RequestContext {
   tenantChecked?: { sql: string; values: unknown };
   /** Hooks of the dangerous calls this request made, for the routes inventory. */
   reached?: Set<string>;
-  /** File paths already checked: one open goes through several hooked functions. */
-  pathsChecked?: Set<string>;
+  /**
+   * File paths already checked, with the error when one was refused: one
+   * open goes through several hooked functions, and a retry is refused again.
+   */
+  pathsChecked?: Map<string, Error | undefined>;
+  /** What the application's detectors did for this request. */
+  detected?: Detected;
 }
 
 /**

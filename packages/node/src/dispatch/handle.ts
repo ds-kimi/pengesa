@@ -1,35 +1,14 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Duplex } from 'node:stream';
 import { bindEvents } from '../context/bind.ts';
-import { tapBody } from '../context/capture/body.ts';
 import { isWebSocket, tapWebSocket } from '../context/capture/websocket/tap.ts';
 import { createContext, type RequestContext, runWithContext } from '../context/context.ts';
-import { getRuntime, type Runtime } from '../runtime/runtime.ts';
+import { detectRequest } from '../detectors/request.ts';
+import { getRuntime } from '../runtime/runtime.ts';
 import { noteRequest, watchRoute } from '../runtime/traffic.ts';
-import { watchFailures } from '../user/failures.ts';
+import { captureBody, inspectThenEmit } from './layer/inspect.ts';
 import { type BlockCause, respondBlocked } from './respond.ts';
 import { compatContext } from './stream.ts';
-
-/**
- * Runs the request layer, then hands the request to the server, or calls
- * `respond` to answer the block (false when it could not, and the request goes on).
- */
-export function inspectThenEmit(
-  runtime: Runtime,
-  context: RequestContext,
-  emit: () => boolean,
-  respond: (cause: BlockCause | undefined) => boolean,
-  onBlocked?: () => void,
-): void {
-  const proceed = () => {
-    watchFailures(runtime, context);
-    runWithContext(context, emit);
-  };
-  runtime.engine.inspect(context.head, ['request']).then((decision) => {
-    if (decision.action !== 'block' || !respond(decision.blockedBy)) return proceed();
-    onBlocked?.();
-  }, proceed);
-}
 
 /**
  * Called for every `request` event of a Node HTTP server, before the
@@ -47,13 +26,15 @@ export function handleRequest(
   let context: RequestContext | undefined;
   let shared: RequestContext | undefined;
   const runtime = getRuntime();
+  const respond = (cause: BlockCause | undefined) =>
+    context !== undefined && respondBlocked(context, cause);
   try {
     shared = runtime && runtime.config.mode !== 'off' ? compatContext(req, res) : undefined;
     if (runtime && runtime.config.mode !== 'off' && !shared) {
       context = createContext(req, res);
       noteRequest(req.headers);
       watchRoute(context);
-      tapBody(req, context.body, runtime.config.maxBodyBytes);
+      captureBody(runtime, context, req, respond, res);
       bindEvents(req, context);
       bindEvents(res, context);
     }
@@ -63,10 +44,7 @@ export function handleRequest(
   }
   if (shared) return runWithContext(shared, emit);
   if (!runtime || !context) return emit();
-  if (!runtime.inspectsRequests) return runWithContext(context, emit);
-  const started = context;
-  inspectThenEmit(runtime, context, emit, (cause) => respondBlocked(started, cause), onBlocked);
-  return true;
+  return inspectThenEmit(runtime, context, emit, respond, onBlocked);
 }
 
 /** Binds what comes on the socket after the handshake; failing here costs only that. */
@@ -96,6 +74,7 @@ export function handleHandshake(
       context = createContext(req);
       noteRequest(req.headers);
       followSocket(req, socket, context, runtime.config.maxBodyBytes);
+      detectRequest(runtime, context, true);
     }
   } catch (error) {
     runtime?.onError(error);

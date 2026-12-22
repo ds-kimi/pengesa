@@ -5,7 +5,7 @@ import { type AnyMethod, isPatched, standIn } from '../patched.ts';
 import { checkStarted } from './check.ts';
 import { readExec, readSpawn, type Started } from './command.ts';
 
-type Read = (args: unknown[]) => Started;
+type Read = (args: unknown[]) => Started | undefined;
 
 const READERS: Record<string, Read> = {
   exec: readExec,

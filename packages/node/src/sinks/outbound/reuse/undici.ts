@@ -2,6 +2,7 @@ import { subscribe } from 'node:diagnostics_channel';
 import type { Socket } from 'node:net';
 import { namedIn } from '@pengesa/core';
 import { currentContext, type RequestContext } from '../../../context/context.ts';
+import { detectOutbound } from '../../../detectors/calls/outbound.ts';
 import { checkOutbound } from '../check.ts';
 import { noteRedirect } from '../redirect.ts';
 
@@ -32,7 +33,9 @@ function onSendHeaders({ request, socket }: { request: UndiciRequest; socket: So
   const context = contexts.get(request);
   const target = targetOf(request);
   if (!context || !target || !socket.remoteAddress) return;
-  const blocked = checkOutbound(context, { ...target, address: socket.remoteAddress });
+  const blocked =
+    detectOutbound(context, target.host, target.port) ??
+    checkOutbound(context, { ...target, address: socket.remoteAddress });
   if (blocked) socket.destroy(blocked);
 }
 

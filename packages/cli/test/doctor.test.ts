@@ -123,4 +123,15 @@ describe('pengesa doctor', () => {
     const { stdout } = await doctorWith(snapshot({ pid: 2 ** 22 + 12345 }));
     expect(stdout).toMatch(/pid \d+ has stopped; last update/);
   });
+
+  it('says which detectors run, and which one was switched off', async () => {
+    const detectors = [
+      { id: 'app.a', on: 'sql' as const, off: false },
+      { id: 'app.b', on: 'request' as const, off: true },
+    ];
+    const { stdout } = await doctorWith(snapshot({ detectors }));
+    expect(stdout).toContain('1 detector(s) of the app run.');
+    expect(stdout).toMatch(/WARN .*switched off after failing 20 times in a row.*app\.b/);
+    expect((await doctorWith(snapshot())).stdout).not.toContain('detector(s)');
+  });
 });

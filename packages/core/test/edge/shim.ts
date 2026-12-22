@@ -43,11 +43,13 @@ function add(name: string, fn: TestFn, skip: boolean): void {
 
 export const it = Object.assign((name: string, fn: TestFn) => add(name, fn, false), {
   skipIf: (condition: unknown) => (name: string, fn: TestFn) => add(name, fn, Boolean(condition)),
-  each:
-    <T>(rows: readonly T[]) =>
-    (name: string, fn: (row: T) => unknown) => {
-      for (const row of rows) add(name.replace('%s', String(row)), () => fn(row), false);
-    },
+  // As in vitest: a row that is a list is spread over the arguments.
+  each: (rows: readonly unknown[]) => (name: string, fn: (...row: never[]) => unknown) => {
+    for (const row of rows) {
+      const args = Array.isArray(row) ? row : [row];
+      add(name.replace('%s', String(args[0])), () => fn(...(args as never[])), false);
+    }
+  },
 });
 export const test = it;
 

@@ -1,0 +1,89 @@
+import type { NormalizedRequest } from '../../request/types.ts';
+import type { Level } from '../../rules/rule.ts';
+import type { DetectorCalls, DetectorKind, DetectorMatch } from '../types.ts';
+import { requestView } from '../view/request.ts';
+import type { Compiled, Detectors } from './compile.ts';
+
+/** Who and what a call belongs to. */
+export interface Subject {
+  /** The request, or the stand-in for a job: method `JOB`, its name as path. */
+  request: NormalizedRequest;
+  /** True for a job, and for a call made at startup. */
+  job?: boolean;
+  ip: string | undefined;
+  user: string | undefined;
+  tenant: string | undefined;
+}
+
+/** What a detector found, as a finding is made from it. */
+export interface DetectorHit {
+  /** Detectors start in monitor, like every preview rule. */
+  rule: { id: string; level: Level };
+  match: { reason: string; value: string | undefined };
+  /** True when the detector is not sure: reported, never blocked. */
+  unsure: boolean;
+}
+
+/** Reads what a check returned; throws when it is not an answer. */
+function answerOf(raw: unknown): DetectorMatch | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const answer = raw as Partial<DetectorMatch> & { then?: unknown };
+  if (typeof answer.then === 'function')
+    throw new Error('check returned a promise; it must be synchronous');
+  if (typeof answer.reason !== 'string' || !answer.reason)
+    throw new Error('check must return nothing or { reason }');
+  return answer as DetectorMatch;
+}
+
+function check<K extends DetectorKind>(
+  compiled: Compiled,
+  call: DetectorCalls[K],
+  subject: Subject,
+): DetectorHit | undefined {
+  const { detector, matches, faults, memory } = compiled;
+  const { request, job, ip, user, tenant } = subject;
+  if (faults.off) return undefined;
+  const params = matches(request.method, request.path, job);
+  if (!params) return undefined;
+  try {
+    const found = answerOf(
+      detector.check({
+        call,
+        request: job ? undefined : requestView(request, ip, params),
+        user,
+        tenant,
+        memory: memory.of(user === undefined ? `ip ${ip}` : `user ${user}`),
+      }),
+    );
+    faults.passed();
+    if (!found) return undefined;
+    const value = found.value === undefined ? undefined : String(found.value);
+    const rule = { id: detector.id, level: 'preview' } as const;
+    return { rule, match: { reason: found.reason, value }, unsure: found.unsure === true };
+  } catch (error) {
+    faults.failed(error);
+    return undefined;
+  }
+}
+
+/**
+ * Runs the detectors of one kind on a call, and hands each find to `stop`,
+ * which says whether the call is refused; the rest are then skipped. Never
+ * throws for a detector: one that fails lets the call through.
+ */
+export function runDetectors<K extends DetectorKind, T>(
+  detectors: Detectors,
+  kind: K,
+  call: DetectorCalls[K],
+  subject: Subject,
+  stop: (hit: DetectorHit) => T | undefined,
+  overBudget: () => boolean = () => false,
+): T | undefined {
+  for (const compiled of detectors.get(kind) ?? []) {
+    if (overBudget()) return undefined;
+    const hit = check(compiled, call, subject);
+    const refused = hit && stop(hit);
+    if (refused) return refused;
+  }
+  return undefined;
+}

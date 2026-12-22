@@ -1,5 +1,7 @@
 import { detectNoSqlInjection, SINK_RULES } from '@pengesa/core';
 import { valuesOf } from '../../../context/candidates.ts';
+import { currentContext } from '../../../context/context.ts';
+import { refuseCall } from '../../../detectors/call.ts';
 import { markSeen } from '../../../runtime/hooks.ts';
 import { checkSink, type SinkVerdict } from '../../check.ts';
 import { hooksOf } from '../classes.ts';
@@ -37,5 +39,18 @@ export function checkFilters(
       const reason = `NoSQL injection in ${method}: ${found.reason}`;
       return { rule: SINK_RULES.nosqli, match: { reason, candidate } };
     },
+  });
+}
+
+/** Runs the application's `mongo` detectors on one call on `target`. */
+export function detectMongo(
+  target: unknown,
+  method: string,
+  filter: unknown,
+  update: unknown,
+): Error | undefined {
+  return refuseCall(currentContext(), 'mongo', hooksOf(target)[0] ?? 'mongodb', () => {
+    const { collectionName } = target as { collectionName?: unknown };
+    return { collection: String(collectionName ?? ''), method, filter, update };
   });
 }

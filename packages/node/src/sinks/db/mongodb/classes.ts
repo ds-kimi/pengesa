@@ -2,7 +2,7 @@ import { markHook } from '../../../runtime/hooks.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
 import { addHook, type Proto, patchMethod } from '../classes.ts';
 import { loadDriver } from '../resolve.ts';
-import { checkFilters } from './check.ts';
+import { checkFilters, detectMongo } from './check.ts';
 import { CURSOR_METHODS, FILTER_ARGUMENTS } from './filters.ts';
 import { checkTenantOn } from './tenant.ts';
 
@@ -18,7 +18,8 @@ function wrapMethod(original: AnyMethod, method: string, positions: readonly num
     const filters = positions.map((at) => args[at]).filter((arg) => arg && typeof arg === 'object');
     const blocked =
       (filters.length ? checkFilters(this, method, filters) : undefined) ??
-      checkTenantOn(this, method, args[positions[0] ?? 0]);
+      checkTenantOn(this, method, args[positions[0] ?? 0]) ??
+      detectMongo(this, method, args[positions[0] ?? 0], args[positions[1] ?? -1]);
     if (!blocked) return original.apply(this, args);
     if (CURSOR_METHODS.has(method)) throw blocked;
     return Promise.reject(blocked);
