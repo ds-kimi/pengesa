@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { insideProject } from '../places.ts';
+import { insideProject } from '../../project/inside.ts';
 
 /** One file of a skill and what copying it would do. */
 export interface Copy {

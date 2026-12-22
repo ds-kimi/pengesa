@@ -1,7 +1,7 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Io } from '../../output.ts';
+import { writeInside } from '../../project/inside.ts';
 import { readManifest } from '../../project/manifest.ts';
 import { recordNone, showChanged, takeAsBase } from '../lock/command.ts';
 import { LOCK_FILE } from '../lock/lock.ts';
@@ -63,13 +63,12 @@ export const FORGE_FOLDER = '.pengesa/forge';
 
 /** Makes the folder for what forge writes, which keeps itself out of git. */
 export function makeFolder(root: string): void {
-  mkdirSync(join(root, FORGE_FOLDER), { recursive: true });
-  writeFileSync(join(root, FORGE_FOLDER, '.gitignore'), '*\n');
+  writeInside(root, `${FORGE_FOLDER}/.gitignore`, '*\n');
 }
 
 function save(root: string, map: ForgeMap): void {
   makeFolder(root);
-  writeFileSync(join(root, MAP_FILE), `${JSON.stringify(map, null, 2)}\n`);
+  writeInside(root, MAP_FILE, `${JSON.stringify(map, null, 2)}\n`);
 }
 
 const OPTIONS = {

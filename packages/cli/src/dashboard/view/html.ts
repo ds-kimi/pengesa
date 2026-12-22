@@ -1,7 +1,14 @@
-/** Markup that is already safe to insert. Only `html` and `raw` make one. */
-export interface Html {
+/**
+ * Markup that is already safe to insert. Only `html` and `raw` make one. A
+ * class, since data read from JSON can have a field `html` as well.
+ */
+class Markup {
   readonly html: string;
+  constructor(text: string) {
+    this.html = text;
+  }
 }
+export type Html = Markup;
 
 const ENTITIES: Record<string, string> = {
   '&': '&amp;',
@@ -18,7 +25,7 @@ export function escapeHtml(text: string): string {
 function part(value: unknown): string {
   if (value === undefined || value === null || value === false) return '';
   if (Array.isArray(value)) return value.map(part).join('');
-  if (typeof value === 'object' && 'html' in value) return String((value as Html).html);
+  if (value instanceof Markup) return value.html;
   return escapeHtml(String(value));
 }
 
@@ -30,10 +37,10 @@ function part(value: unknown): string {
 export function html(strings: TemplateStringsArray, ...values: unknown[]): Html {
   let out = strings[0] ?? '';
   for (let i = 0; i < values.length; i++) out += part(values[i]) + (strings[i + 1] ?? '');
-  return { html: out };
+  return new Markup(out);
 }
 
 /** Trusted text inserted as is: the page's own CSS and script, never event data. */
 export function raw(text: string): Html {
-  return { html: text };
+  return new Markup(text);
 }

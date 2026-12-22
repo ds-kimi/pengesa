@@ -4,7 +4,7 @@ import { reachOf } from './reach/reach.ts';
 import type { Known } from './reach/signature.ts';
 import type { ForgeMap, MapWay } from './types.ts';
 import { sharedFiles, unitsOf } from './units.ts';
-import { unlisted } from './unlisted.ts';
+import { handedOver, unlisted } from './unlisted.ts';
 import { actionWays } from './ways/actions.ts';
 import { httpWays } from './ways/http/http.ts';
 import { jobWays } from './ways/jobs.ts';
@@ -62,8 +62,17 @@ function waysOf(app: App, http: readonly Way[]): Way[] {
   );
 }
 
-/** `buildMap`, with what `pengesa/map.lock.json` keeps of each way in. */
-export function buildSigned(root: string, name: string): { map: ForgeMap; signed: Signed[] } {
+/** What the map was made from, for the lock and the report. */
+export interface Built {
+  map: ForgeMap;
+  /** What `pengesa/map.lock.json` keeps of each way in. */
+  signed: Signed[];
+  /** `map.blind` without the names of files and packages. */
+  unnamed: string[];
+}
+
+/** `buildMap`, with what it leaves out. */
+export function buildSigned(root: string, name: string): Built {
   const app = loadApp(root);
   const known: Known = new Map();
   const http = httpWays(app);
@@ -78,6 +87,7 @@ export function buildSigned(root: string, name: string): { map: ForgeMap; signed
   });
   const shared = sharedFiles(ways);
   const lines = modules.reduce((sum, { source }) => sum + source.text.split('\n').length, 0);
+  const spots = [...unlisted(app, http.middleware, known), ...handedOver(ways), ...blindSpots(app)];
   const map: ForgeMap = {
     schema: 1,
     app: { name, frameworks: frameworksOf(app) },
@@ -86,9 +96,9 @@ export function buildSigned(root: string, name: string): { map: ForgeMap; signed
     proxies,
     shared,
     units: unitsOf(app, ways, shared),
-    blind: [...unlisted(app, http.middleware, known), ...blindSpots(app, ways)],
+    blind: spots.map(({ line }) => line),
   };
-  return { map, signed };
+  return { map, signed, unnamed: spots.map(({ line, unnamed }) => unnamed ?? line) };
 }
 
 /** Reads the app at `root` and maps its ways in to the dangerous calls they may reach. */

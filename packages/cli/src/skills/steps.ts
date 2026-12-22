@@ -1,11 +1,12 @@
 import { relative } from 'node:path';
 import type { Io } from '../output.ts';
+import { boundsOf, insideProject } from '../project/inside.ts';
 import { agree, type Consent } from './agree.ts';
 import { addEdits, applyEdits, removeEdits } from './block/edits.ts';
 import { editsText } from './block/print.ts';
 import { applyCopy, copyText, planCopy } from './copy/copy.ts';
 import { presentIn, removeFrom } from './copy/remove.ts';
-import { boundsOf, CLAUDE, insideProject, SHARED } from './places.ts';
+import { CLAUDE, SHARED } from './places.ts';
 import { SKILLS, shippedFiles } from './shipped.ts';
 
 const nameOf = (root: string, path: string) => relative(root, path) || '.';

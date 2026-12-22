@@ -50,6 +50,12 @@ describe('dashboard page', () => {
     expect(res.status).toBe(421);
   });
 
+  it('goes on after a request it cannot read', async () => {
+    const { dashboard } = await open();
+    expect((await call(`${dashboard.url}//`)).status).toBe(500);
+    expect((await call(dashboard.url)).status).toBe(200);
+  });
+
   it('filters by rule, address and outcome, and serves the main part alone', async () => {
     const other = sample({
       request: { method: 'GET', path: '/.env', ip: '198.51.100.1' },

@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { writeInside } from '../../project/inside.ts';
 
 export const LOCK_FILE = 'pengesa/map.lock.json';
 
@@ -41,10 +42,8 @@ export function readLock(root: string): Lock | undefined {
 }
 
 export function writeLock(root: string, ways: Lock['ways']): void {
-  const file = join(root, LOCK_FILE);
   const sorted = Object.fromEntries(
     Object.entries(ways).sort(([a], [b]) => (a < b ? -1 : Number(a > b))),
   );
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify({ schema: 1, ways: sorted }, null, 2)}\n`);
+  writeInside(root, LOCK_FILE, `${JSON.stringify({ schema: 1, ways: sorted }, null, 2)}\n`);
 }

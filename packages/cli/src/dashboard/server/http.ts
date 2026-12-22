@@ -64,7 +64,14 @@ export function startServer(options: ServerOptions, port: number): Promise<Serve
   return new Promise((done, fail) => {
     const server = createServer((req, res) => {
       const address = server.address();
-      route(req, res, options, typeof address === 'object' && address ? address.port : port);
+      // A throw here would end the command, and any page open in the browser
+      // can send a request: an address like `//` is enough to make one.
+      try {
+        route(req, res, options, typeof address === 'object' && address ? address.port : port);
+      } catch {
+        if (!res.headersSent) res.writeHead(500);
+        res.end('The dashboard cannot answer this request.\n');
+      }
     });
     server.once('error', fail);
     server.listen(port, '127.0.0.1', () => done(server));

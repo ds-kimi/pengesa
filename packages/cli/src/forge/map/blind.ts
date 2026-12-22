@@ -1,6 +1,6 @@
 import { MAX_FILES } from './modules/find/walk/entry.ts';
 import type { App } from './modules/load.ts';
-import type { MapWay } from './types.ts';
+import { plural } from './output/words.ts';
 
 const READ: ReadonlyArray<[string, string]> = [
   ['next', 'Next.js'],
@@ -32,6 +32,13 @@ const NOT_READ: ReadonlyArray<[string, string]> = [
   ['ws', 'ws'],
 ];
 
+/** Something the map does not see. */
+export interface Spot {
+  line: string;
+  /** The same without the names of files and packages, for a page that is shared. */
+  unnamed?: string;
+}
+
 const SHOWN = 5;
 
 /** The first few of a list, and how many more there are. */
@@ -51,34 +58,44 @@ export function frameworksOf(app: App): string[] {
 }
 
 /** The files that were left out, or only half understood. */
-function unreadFiles({ modules, tooLarge, skipped }: App): string[] {
+function unreadFiles({ modules, tooLarge, skipped }: App): Spot[] {
   const unclear = [...modules.values()].filter(({ source }) => source.unbalanced);
-  const lists: Array<[string, readonly string[]]> = [
-    ['Too large to read', tooLarge],
-    ['Links and files that could not be opened, not read', skipped],
-    ['Read only in part, for code the map does not understand', unclear.map((m) => m.source.path)],
+  const lists: Array<[string, readonly string[], string]> = [
+    ['Too large to read', tooLarge, 'too large to read'],
+    [
+      'Links and files that could not be opened, not read',
+      skipped,
+      'not read: a link, or it could not be opened',
+    ],
+    [
+      'Read only in part, for code the map does not understand',
+      unclear.map((m) => m.source.path),
+      'read only in part, for code the map does not understand',
+    ],
   ];
-  return lists.flatMap(([what, files]) => (files.length ? [`${what}: ${namesOf(files)}.`] : []));
+  return lists.flatMap(([what, files, short]) =>
+    files.length
+      ? [
+          {
+            line: `${what}: ${namesOf(files)}.`,
+            unnamed: `${plural(files.length, 'file')} ${short}.`,
+          },
+        ]
+      : [],
+  );
 }
 
 /** What the map did not look at, or cannot follow. An empty list would be a lie. */
-export function blindSpots(app: App, ways: readonly MapWay[]): string[] {
-  const found: string[] = [];
+export function blindSpots(app: App): Spot[] {
   const unread = declared(app, NOT_READ);
-  if (unread.length) found.push(`The routes of ${unread.join(', ')} are not read.`);
-  const handed = new Map<string, number>();
-  for (const { answeredBy } of ways)
-    if (answeredBy) handed.set(answeredBy, (handed.get(answeredBy) ?? 0) + 1);
-  for (const [name, count] of handed)
-    found.push(
-      `${count} way${count > 1 ? 's' : ''} in answered by ${name}, whose code is not read.`,
-    );
-  if (frameworksOf(app).includes('Next.js'))
-    found.push('Layouts, templates and error pages are not counted with their pages.');
-  found.push(...unreadFiles(app));
-  if (app.stopped) found.push(`Stopped after ${MAX_FILES.toLocaleString('en')} files.`);
-  found.push(
-    'Code inside packages, functions chosen at run time (handlers[name]()), dependency injection, and callbacks given to a library at start-up (passport strategies, database hooks, Fastify decorators) are not followed.',
-  );
-  return found;
+  const always =
+    'Code inside packages, functions chosen at run time (handlers[name]()), dependency injection, and callbacks given to a library at start-up (passport strategies, database hooks, Fastify decorators) are not followed.';
+  const pages = 'Layouts, templates and error pages are not counted with their pages.';
+  return [
+    ...(unread.length ? [{ line: `The routes of ${unread.join(', ')} are not read.` }] : []),
+    ...(frameworksOf(app).includes('Next.js') ? [{ line: pages }] : []),
+    ...unreadFiles(app),
+    ...(app.stopped ? [{ line: `Stopped after ${MAX_FILES.toLocaleString('en')} files.` }] : []),
+    { line: always },
+  ];
 }
