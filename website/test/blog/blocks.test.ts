@@ -68,7 +68,7 @@ const told: [string, RegExp][] = [
   ['the answers of the quiz', /- A value sent as a parameter \(wrong: The driver sends it apart/],
   ['the right one', /\(right: Without quotes around it/],
   ['a word and its meaning', /token \(The smallest part of a query/],
-  ['the numbers of a chart', /\| Postgres 17 \| 911,085 \|/],
+  ['the numbers of a chart', /\| Postgres 17 \| 954,448 \|/],
   ['the source of a chart', /Source: \[docs\/benchmarks\.md\]/],
   ['the slider as a table', /\| 50 \| 5,000 \|/],
   ['the places of a picture', /1\. The quote that ends the text too early\.\n2\. A condition/],
