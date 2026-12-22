@@ -520,3 +520,11 @@ And of the first ten minutes ([`first-attacks.md`](first-attacks.md)):
 |---|---|---|
 | `packages/node/test/hardening/sinks.test.ts`, on Node 22 and 24 | `?id=1 OR 1=1` through `node:sqlite`, which was hooked on Node 26 only; the start-up line and `doctor` did not name it | Fixed: hooked on every version |
 | `packages/express/test/preload.test.ts` | `/.env` and every other probe, with the file `init` writes and the adapter mounted as well: not reported | Fixed: the adapter adds its request rules |
+
+## Second review of the detectors (2026-12-22)
+
+| Case | What got through | Outcome |
+|---|---|---|
+| `packages/core/test/sql-dialects.test.ts`, `sqli-x-022`, `sqli-x-023` | any value, in MySQL and SQLite, when the query of the application has a backtick right after an operator (``a=`b` ``): the operator took the backtick, and every quote after it was read the wrong way around | Fixed |
+| the same file | the same after `/*!40001 SQL_NO_CACHE */* FROM` in MySQL | Fixed |
+| `packages/core/test/sql-inject.test.ts`, `sqli-x-024` | `'`, `-` and `'` in three strings of one query: each is one character, together they return every row in MySQL (`!=` does it in SQLite) | Fixed |

@@ -12,6 +12,8 @@ function startsComment(sql: string, i: number): boolean {
   return two === '--' || two === '/*';
 }
 
+const endsOperator = (sql: string, i: number) => sql[i] === '`' || startsComment(sql, i);
+
 function commentAt(sql: string, i: number): Token | undefined {
   if (!startsComment(sql, i)) return undefined;
   if (sql[i] === '-') return delimited('comment', i, scanLineComment(sql, i, 2), 2, 0);
@@ -37,7 +39,7 @@ export function tokenizeSqlite(sql: string): Token[] {
   const tokens: Token[] = [];
   let i = 0;
   while (i < sql.length) {
-    const token = commentAt(sql, i) ?? quotedAt(sql, i) ?? plainAt(sql, i, startsComment);
+    const token = commentAt(sql, i) ?? quotedAt(sql, i) ?? plainAt(sql, i, endsOperator);
     tokens.push(token);
     i = token.end;
   }

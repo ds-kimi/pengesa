@@ -11,6 +11,8 @@ const addSlashes = (v: string) => v.replaceAll('\\', '\\\\').replaceAll("'", "\\
 
 const where = (expr: string) => `SELECT id FROM users WHERE ${expr} AND email = 'a'`;
 const plain = (v: string) => where(`name = '${v}'`);
+// No space before a quoted name: the operator must not take its backtick.
+const tight = (v: string) => where(`\`id\`=\`id\` AND name='${v}'`);
 const commented = (comment: string) =>
   `SELECT id FROM users WHERE email = 'a' ${comment} AND id = 1`;
 const alias = (open: string, close: string) => (v: string) =>
@@ -22,6 +24,7 @@ const asDoubleQuoted = (undo: string) => (written: string) => [
 
 export const SQLITE_CONTEXTS: readonly QueryContext[] = [
   { id: 'string', template: plain, baselines: TEXT },
+  { id: 'string-after-name', template: tight, baselines: TEXT },
   { id: 'like', template: (v) => where(`name LIKE '%${v}%'`), baselines: TEXT },
   { id: 'number', template: (v) => where(`id = ${v}`), baselines: NUMBERS },
   { id: 'in-list', template: (v) => where(`id IN (${v})`), baselines: NUMBERS },
