@@ -76,7 +76,7 @@ export function checkSql(
   let blocked: Finding | undefined;
   try {
     blocked = inspectSql(sql, hook, options, values);
-    if (!runsLater) blocked ??= detectSql(currentContext(), sql, hook, options, values);
+    if (!runsLater) blocked ??= detectSql(sql, hook, options, values);
   } catch (error) {
     getRuntime()?.onError(error);
   }

@@ -6,7 +6,7 @@ import {
   type SqlCheckOptions,
   tablesIn,
 } from '@pengesa/core';
-import type { RequestContext } from '../../context/context.ts';
+import { currentContext } from '../../context/context.ts';
 import { getRuntime } from '../../runtime/runtime.ts';
 import { detectCall } from '../call.ts';
 import { detectedOf, outside } from '../state.ts';
@@ -42,13 +42,13 @@ function valueList(values: QueryValues): readonly unknown[] {
  * application may fill one list again and again.
  */
 export function detectSql(
-  context: RequestContext | undefined,
   sql: string,
   hook: string,
   options: SqlCheckOptions,
   values: QueryValues,
 ): Finding | undefined {
   if (!getRuntime()?.detectors) return undefined;
+  const context = currentContext();
   const detected = detectedOf(context ?? outside());
   const list = valueList(values);
   const last = detected.query;

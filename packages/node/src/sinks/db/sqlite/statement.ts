@@ -1,10 +1,9 @@
 import { blockedError, type QueryValues } from '@pengesa/core';
-import { currentContext } from '../../../context/context.ts';
 import { detectSql } from '../../../detectors/calls/sql.ts';
 import { getRuntime } from '../../../runtime/runtime.ts';
 import { NO_VALUES } from '../../../tenant/values.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
-import { type Proto, patchMethod } from '../classes.ts';
+import { hooksOf, type Proto, patchMethod } from '../classes.ts';
 
 const RUNS = ['run', 'get', 'all', 'iterate'];
 
@@ -38,7 +37,7 @@ function wrapRun(original: AnyMethod, hook: string): AnyMethod {
 
 function checkRun(text: string, hook: string, values: QueryValues): Error | undefined {
   try {
-    const found = detectSql(currentContext(), text, hook, { dialect: 'sqlite' }, values);
+    const found = detectSql(text, hook, { dialect: 'sqlite' }, values);
     return found && blockedError(found.ruleId, found.reason);
   } catch (error) {
     getRuntime()?.onError(error);
@@ -54,8 +53,9 @@ function checkRun(text: string, hook: string, values: QueryValues): Error | unde
  * reachable from one, so it is patched when the first is made, and only in
  * an application that has such detectors.
  */
-export function watchStatement(statement: unknown, hook: string): void {
+export function watchStatement(statement: unknown, database: unknown): void {
   if (!statement || typeof statement !== 'object' || !getRuntime()?.detectors) return;
+  const [hook = 'sqlite'] = hooksOf(database);
   const proto = Object.getPrototypeOf(statement) as Proto;
   for (const method of RUNS) patchMethod(proto, method, (m) => wrapRun(m, hook));
 }

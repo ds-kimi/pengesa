@@ -1,7 +1,7 @@
 import { markHook } from '../../../runtime/hooks.ts';
 import { NO_VALUES } from '../../../tenant/values.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
-import { addHook, checkSqlOn, hooksOf, type Proto, patchMethod } from '../classes.ts';
+import { addHook, checkSqlOn, type Proto, patchMethod } from '../classes.ts';
 import { loadDriver } from '../resolve.ts';
 import { watchStatement } from './statement.ts';
 
@@ -29,7 +29,7 @@ function wrapCompile(original: AnyMethod, prefix: string, method: string): AnyMe
     const blocked = checkSqlOn(this, prefix + source, { dialect: 'sqlite' }, values, later);
     if (blocked) throw blocked;
     const made = original.apply(this, args);
-    if (later) watchStatement(made, hooksOf(this)[0] ?? 'sqlite');
+    if (later) watchStatement(made, this);
     return made;
   }, original);
 }
