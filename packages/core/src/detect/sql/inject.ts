@@ -1,10 +1,10 @@
 import type { Candidate } from '../candidates.ts';
-import { newBudget } from '../match.ts';
-import { untouchedRun, writtenForms } from './forms.ts';
+import { newBudget } from '../occurrences/offsets.ts';
 import { tokenizeMysql } from './mysql/tokenize.ts';
 import { tokenizePostgres } from './postgres/tokenize.ts';
 import { tokenizeSqlite } from './sqlite/tokenize.ts';
-import { betweenStrings, endsInQuote } from './structure/between.ts';
+import { betweenStrings } from './structure/between.ts';
+import { prepare, presentIn } from './structure/present.ts';
 import type { Token, TokenizeOptions } from './token.ts';
 import { checkValue } from './value.ts';
 
@@ -35,48 +35,11 @@ export interface SqlCheckOptions {
   ansiQuotes?: boolean | undefined;
 }
 
-const HARMLESS = /^[A-Za-z0-9_]+$/;
 const TOKENIZERS: Record<SqlDialect, (sql: string, options?: TokenizeOptions) => Token[]> = {
   postgres: tokenizePostgres,
   mysql: tokenizeMysql,
   sqlite: tokenizeSqlite,
 };
-
-/**
- * True for values that can only ever be part of one word or number. A value
- * of one character is left out too: it would match every quote or operator
- * the developer wrote. A lone backslash is the exception, because it has no
- * business in a query at all.
- */
-function cannotInject(text: string): boolean {
-  return (text.length < 2 && text !== '\\') || HARMLESS.test(text);
-}
-
-interface Written {
-  probe: string;
-  forms: string[];
-}
-
-// The escaped forms of a candidate do not depend on the query, and an ORM
-// sends dozens of queries per request against the same candidates.
-const written = new WeakMap<Candidate, Written>();
-
-function writtenOf(candidate: Candidate): Written {
-  let known = written.get(candidate);
-  if (!known) {
-    known = { probe: untouchedRun(candidate.text), forms: writtenForms(candidate.text) };
-    written.set(candidate, known);
-  }
-  return known;
-}
-
-/** The forms of a candidate that the query holds. */
-function formsIn(sql: string, candidate: Candidate): string[] {
-  if (cannotInject(candidate.text)) return [];
-  const { probe, forms } = writtenOf(candidate);
-  if (!sql.includes(probe)) return [];
-  return forms.filter((form) => sql.includes(form));
-}
 
 /**
  * The ways the server may read the query: one, unless the dialect is
@@ -104,12 +67,9 @@ export function detectSqlInjection(
   candidates: readonly Candidate[],
   options: SqlCheckOptions = {},
 ): SqlInjection | undefined {
-  const present: { candidate: Candidate; forms: string[] }[] = [];
-  for (const candidate of candidates) {
-    const forms = formsIn(sql, candidate);
-    if (forms.length) present.push({ candidate, forms });
-  }
-  const moved = candidates.some(endsInQuote);
+  const known = prepare(candidates);
+  const { moved } = known;
+  const present = presentIn(sql, known);
   if (!present.length && !moved) return undefined;
   for (const tokens of readings(sql, options)) {
     const budget = newBudget();

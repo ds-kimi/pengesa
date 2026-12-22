@@ -1,4 +1,5 @@
 import type { Token } from '../token.ts';
+import { isBalanced } from './nesting.ts';
 
 const PAIR = 1;
 const CLOSER = 2;
@@ -60,14 +61,10 @@ function nestsComment(sql: string, token: Token, start: number, end: number): bo
     const two = sql.slice(i, i + 2);
     return two === '/*' ? PAIR : two === '*/' ? CLOSER : 0;
   });
-  const [from, to] = [start - token.innerStart, end - token.innerStart];
+  const from = start - token.innerStart;
+  const to = end - token.innerStart;
   if (marks[from - 1] || marks[to - 1]) return true;
-  let depth = 0;
-  for (let i = from; i < to; i++) {
-    if (marks[i]) depth += marks[i] === PAIR ? 1 : -1;
-    if (depth < 0) return true;
-  }
-  return depth !== 0;
+  return !isBalanced(token, marks, PAIR, [from, to]);
 }
 
 /**
