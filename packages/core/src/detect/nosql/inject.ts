@@ -1,7 +1,7 @@
 import type { UserValue } from '../../request/body/types.ts';
 import { buildCandidates } from '../candidates.ts';
 import { detectCodeInjection } from '../code/inject.ts';
-import { leaves } from './leaves.ts';
+import { folded, leaves } from './leaves.ts';
 import { CODE_OPERATORS, isOperator, operatorsIn } from './operators.ts';
 import { withParsedJson } from './values.ts';
 
@@ -26,7 +26,7 @@ function suppliedBy(
 ): NoSqlInjection | undefined {
   const named = values.filter((v) => operatorsIn(v).includes(operator));
   if (!named.length) return undefined;
-  const sent = new Set(named.map((v) => v.value));
+  const sent = new Set(named.flatMap((v) => [v.value, folded(v.value)]));
   if (!leaves(operand).every((leaf) => leaf(sent))) return undefined;
   return { reason: `operator ${operator} came from the request`, value: named[0] as UserValue };
 }

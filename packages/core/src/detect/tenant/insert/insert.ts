@@ -1,7 +1,8 @@
-import { groupEnd, splitTop } from './lex/groups.ts';
-import type { Lexeme } from './lex/lexemes.ts';
-import { isName, isPunct, isWord } from './lex/scope.ts';
-import { matchValue, type QueryValues, soleValue } from './value.ts';
+import { groupEnd, splitTop } from '../lex/groups.ts';
+import type { Lexeme } from '../lex/lexemes.ts';
+import { isName, isPunct, isWord } from '../lex/scope.ts';
+import { matchValue, type QueryValues, soleValue } from '../value.ts';
+import { bulkProblem } from './bulk.ts';
 
 /** Why a statement fails the tenant check: sure of it, or unable to tell. */
 export interface TenantProblem {
@@ -33,6 +34,8 @@ function checkRows(
   index: number,
   check: InsertCheck,
 ): TenantProblem | undefined {
+  const list = lexemes[at];
+  if (list?.param) return bulkProblem(list.param, index, check);
   let i = at;
   while (isPunct(lexemes[i], '(') || isWord(lexemes[i], 'row')) {
     if (isWord(lexemes[i], 'row')) i++;

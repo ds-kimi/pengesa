@@ -8,6 +8,7 @@ const OPERATORS = new Set(
   `eq ne gt gte lt lte in nin exists type regex options where expr function accumulator
    or and not nor all elemMatch size mod bitsAllClear bitsAllSet bitsAnyClear bitsAnySet sampleRate alwaysTrue text search jsonSchema comment
    set unset inc mul rename push pull pullAll addToSet pop min max currentDate setOnInsert
+   addFields replaceRoot replaceWith project bit match group facet
    lookup merge out unionWith graphLookup`.split(/\s+/),
 );
 

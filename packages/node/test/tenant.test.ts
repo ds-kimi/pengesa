@@ -3,6 +3,7 @@ import Database from 'better-sqlite3';
 import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { ObjectId } from 'mongodb';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { guard, setTenant, withoutTenant } from '../src/index.ts';
 import { startApp, type TestApp } from './support/app.ts';
@@ -14,6 +15,8 @@ const SEED = `
   INSERT INTO invoices VALUES (1, 't1'), (2, 't2');
 `;
 const invoices = sqliteTable('invoices', { id: integer('id'), tenantId: text('tenant_id') });
+
+const ORG = '64b5f0f0f0f0f0f0f0f0f0f0';
 
 class FakeCollection {
   collectionName = 'invoices';
@@ -68,6 +71,12 @@ const routes: Record<string, Handler> = {
   '/exec': as(() => void builtin.exec('DELETE FROM invoices WHERE id = 99')),
   '/mongo': as(() => mongo.findOne({ _id: 1, tenant_id: 't1' })),
   '/mongo-and': as(() => mongo.find({ $and: [{ tenant_id: { $eq: 't1' } }] }).toArray()),
+  '/mongo-id': async (_req, res) => {
+    setTenant(ORG);
+    await mongo.findOne({ _id: 1, tenant_id: new ObjectId(ORG) });
+    res.end(JSON.stringify(await mongo.findOne({ tenant_id: { $eq: new ObjectId(ORG) } })));
+  },
+  '/mongo-other-id': as(() => mongo.findOne({ tenant_id: new ObjectId(ORG) })),
   '/mongo-leak': as(() => mongo.findOne({ _id: 1 })),
   '/mongo-all': as(() => mongo.find().toArray()),
   '/again': as(() => {
@@ -115,23 +124,35 @@ beforeEach(() => {
 });
 
 describe('tenant isolation at the SQL and MongoDB sinks', () => {
-  it.each(['/leak', '/other', '/insert', '/drizzle-leak', '/exec', '/mongo-leak', '/mongo-all'])(
-    'blocks %s, a query that leaves the tenant',
-    async (path) => {
-      const res = await app.get(path);
-      expect([path, res.status]).toEqual([path, 403]);
-      expect(app.events.map((e) => e.findings[0]?.ruleId)).toEqual(['tenant.sink']);
-    },
-  );
+  it.each([
+    '/leak',
+    '/other',
+    '/insert',
+    '/drizzle-leak',
+    '/exec',
+    '/mongo-leak',
+    '/mongo-all',
+    '/mongo-other-id',
+  ])('blocks %s, a query that leaves the tenant', async (path) => {
+    const res = await app.get(path);
+    expect([path, res.status]).toEqual([path, 403]);
+    expect(app.events.map((e) => e.findings[0]?.ruleId)).toEqual(['tenant.sink']);
+  });
 
-  it.each(['/scoped', '/admin', '/users', '/drizzle', '/mongo', '/mongo-and', '/untenanted'])(
-    'lets %s through with no event',
-    async (path) => {
-      const res = await app.get(path);
-      expect([path, res.status]).toEqual([path, 200]);
-      expect(app.events).toEqual([]);
-    },
-  );
+  it.each([
+    '/scoped',
+    '/admin',
+    '/users',
+    '/drizzle',
+    '/mongo',
+    '/mongo-and',
+    '/mongo-id',
+    '/untenanted',
+  ])('lets %s through with no event', async (path) => {
+    const res = await app.get(path);
+    expect([path, res.status]).toEqual([path, 200]);
+    expect(app.events).toEqual([]);
+  });
 
   it('refuses a query again when it is tried again, and reports it once', async () => {
     await app.get('/again');

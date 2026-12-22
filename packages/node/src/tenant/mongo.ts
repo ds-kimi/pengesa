@@ -21,10 +21,21 @@ function conditionsOf(filter: unknown, column: string): unknown[] {
   return [...own, ...and.flatMap((part) => conditionsOf(part, column))];
 }
 
-/** `'t1'`, `{ $eq: 't1' }` or a number equal to the tenant. */
+/**
+ * An id as text. An `ObjectId`, a `UUID` or a `Long` of the driver counts as
+ * what it prints: `setTenant` takes a string, and the filter the id itself.
+ */
+function idText(value: unknown): string | undefined {
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'bigint')
+    return String(value);
+  const bson = value && typeof value === 'object' && '_bsontype' in value;
+  return bson ? String(value) : undefined;
+}
+
+/** `'t1'`, `{ $eq: 't1' }` or an id that reads the same as the tenant. */
 function isTenant(test: unknown, tenant: string): boolean {
-  const value = test && typeof test === 'object' ? (test as { $eq?: unknown }).$eq : test;
-  return (typeof value === 'string' || typeof value === 'number') && String(value) === tenant;
+  const equal = test && typeof test === 'object' && '$eq' in test ? test.$eq : test;
+  return idText(equal) === tenant;
 }
 
 /** The filter the call matches documents with: a pipeline's first `$match`. */

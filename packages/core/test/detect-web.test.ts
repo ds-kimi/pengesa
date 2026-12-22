@@ -256,15 +256,38 @@ describe('NoSQL operators', () => {
     class Id {
       toHexString = id.toHexString;
     }
+    // `Decimal128` and `Long` of the driver, which does not load on Edge runtimes.
+    class Bson {
+      _bsontype = 'Decimal128';
+      #text: string;
+      constructor(text: string) {
+        this.#text = text;
+      }
+      toString() {
+        return this.#text;
+      }
+    }
     const cases: [unknown, string, string][] = [
       [1, '1.0', '2'],
       [true, 'yes', 'no'],
       [day, '2026-01-02', '2026-01-03'],
       [new Id(), 'A'.repeat(24), 'b'.repeat(24)],
+      [new Bson('1.50'), '1.5', '2'],
+      [new Bson('0'), '0', '1'],
+      ['ada@example.com', ' Ada@Example.com', 'bob'],
+      [1, 'true', 'false'],
     ];
     for (const [cast, same, other] of cases) {
       expect(detectNoSqlInjection({ a: { $ne: cast } }, sent(same)), same).toBeDefined();
       expect(detectNoSqlInjection({ a: { $ne: cast } }, sent(other)), other).toBeUndefined();
+    }
+  });
+
+  it('knows the stages of an update written as a pipeline', () => {
+    for (const stage of ['$addFields', '$replaceWith', '$project']) {
+      const sent = [body(`0.${stage}.role`, 'admin')];
+      expect(detectNoSqlInjection([{ [stage]: { role: 'admin' } }], sent), stage).toBeDefined();
+      expect(detectNoSqlInjection([{ [stage]: { role: 'x' } }], sent)).toBeUndefined();
     }
   });
 

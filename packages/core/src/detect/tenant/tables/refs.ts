@@ -1,19 +1,14 @@
-import type { SqlDialect } from '../sql/inject.ts';
-import { type Lexeme, lexemesOf } from './lex/lexemes.ts';
-import { isName, isPunct, isWord, queryScope } from './lex/scope.ts';
-
-/** A table a statement reads or writes, with the alias it goes by there. */
-export interface TableRef {
-  name: string;
-  alias: string | undefined;
-  /** Index of the name in the statement, to tell the two sides of a join. */
-  at: number;
-}
+import type { SqlDialect } from '../../sql/inject.ts';
+import { type Lexeme, lexemesOf } from '../lex/lexemes.ts';
+import { isName, isPunct, isWord, queryScope } from '../lex/scope.ts';
+import { nameAfter, readTable, type TableRef } from './name.ts';
 
 // Words after which a table name follows.
 const OPENERS: ReadonlySet<string> = new Set([
   ...['from', 'join', 'straight_join', 'into', 'update', 'using'],
 ]);
+// Those followed by one table and no list.
+const WRITES: ReadonlySet<string> = new Set(['into', 'insert', 'replace']);
 const AFTER: ReadonlySet<string> = new Set(['for', 'do', 'key', 'on']);
 // Words after which a comma no longer goes on with the list of tables.
 const LIST_ENDS: ReadonlySet<string> = new Set(
@@ -22,34 +17,14 @@ const LIST_ENDS: ReadonlySet<string> = new Set(
     'union intersect except'
   ).split(' '),
 );
-// Words that may sit between an opener and the name.
-const SKIPPED: ReadonlySet<string> = new Set(['only', 'ignore', 'low_priority', 'lateral']);
-// Words that end a table reference instead of being its alias.
-const CLAUSE: ReadonlySet<string> = new Set(
-  (
-    'where join inner left right full cross natural on using group order limit set returning ' +
-    'having window union values value offset for outer fetch intersect except straight_join ' +
-    'select default partition tablesample indexed not as'
-  ).split(' '),
-);
-
-function isClause(lexeme: Lexeme | undefined): boolean {
-  return lexeme?.kind === 'word' && CLAUSE.has(lexeme.text);
-}
-
-/** Reads `schema.table AS alias` from `at`; the table is the last part of its name. */
-function readTable(lexemes: readonly Lexeme[], at: number): TableRef | undefined {
-  if (!isName(lexemes[at]) || isClause(lexemes[at])) return undefined;
-  let i = at;
-  while (isPunct(lexemes[i + 1], '.') && isName(lexemes[i + 2])) i += 2;
-  const next = lexemes[isWord(lexemes[i + 1], 'as') ? i + 2 : i + 1];
-  const alias = isName(next) && !isClause(next) ? next?.text : undefined;
-  return { name: lexemes[i]?.text ?? '', alias, at };
-}
-
 /** True when the word at `i` is followed by a table. */
 function opensTable(lexemes: readonly Lexeme[], i: number, deletes: boolean): boolean {
   const opener = lexemes[i];
+  // MySQL leaves out the INTO of `INSERT invoices ...`.
+  if (i === 0 && (isWord(opener, 'insert') || isWord(opener, 'replace'))) {
+    const next = lexemes[nameAfter(lexemes, i)];
+    return isName(next) && !isWord(next, 'into') && !isWord(next, 'or');
+  }
   if (opener?.kind !== 'word' || !OPENERS.has(opener.text)) return false;
   const before = lexemes[i - 1]?.text ?? '';
   // `FOR UPDATE`, `DO UPDATE SET` and `ON DUPLICATE KEY UPDATE` name no table.
@@ -79,11 +54,10 @@ export function tableRefs(lexemes: readonly Lexeme[]): { refs: TableRef[]; deriv
     const word = lexeme.kind === 'word' ? lexeme.text : '';
     if (word === 'delete' || word === 'merge') deletes = true;
     const opens = inQuery[i] && opensTable(lexemes, i, deletes);
-    if (opens) lists[lists.length - 1] = word !== 'into';
+    if (opens) lists[lists.length - 1] = !WRITES.has(word);
     else if (LIST_ENDS.has(word)) lists[lists.length - 1] = false;
     if (!opens && !(lists.at(-1) && isPunct(lexeme, ','))) return;
-    let at = i + 1;
-    while (lexemes[at]?.kind === 'word' && SKIPPED.has(lexemes[at]?.text ?? '')) at++;
+    const at = nameAfter(lexemes, i);
     if (isPunct(lexemes[at], '(')) derived = true;
     const ref = readTable(lexemes, at);
     if (ref) refs.push(ref);

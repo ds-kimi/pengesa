@@ -528,3 +528,7 @@ And of the first ten minutes ([`first-attacks.md`](first-attacks.md)):
 | `packages/core/test/sql-dialects.test.ts`, `sqli-x-022`, `sqli-x-023` | any value, in MySQL and SQLite, when the query of the application has a backtick right after an operator (``a=`b` ``): the operator took the backtick, and every quote after it was read the wrong way around | Fixed |
 | the same file | the same after `/*!40001 SQL_NO_CACHE */* FROM` in MySQL | Fixed |
 | `packages/core/test/sql-inject.test.ts`, `sqli-x-024` | `'`, `-` and `'` in three strings of one query: each is one character, together they return every row in MySQL (`!=` does it in SQLite) | Fixed |
+| `packages/core/test/detect-web.test.ts`, `nosqli-x-023` | `{"email": {"$ne": "X"}}` where the Mongoose schema has `lowercase` or `trim`: the constant no longer matched. The same with `Decimal128`, `Long`, and `true` for a number | Fixed, and every type of Mongoose 9 tried |
+| the same file, `nosqli-x-024` | an update sent as a pipeline: `[{"$addFields": {"role": "admin"}}]`, `$replaceWith`, `$project` | Fixed |
+| `packages/core/test/tenant.test.ts`, `tenant-x-024` | another tenant in the rows of MySQL's `VALUES ?`; `INSERT invoices` without `INTO`, `UPDATE OR IGNORE invoices`, `tenant_id = ? AND a XOR b` | Fixed |
+| `packages/node/test/e2e/mysql2.e2e.ts` | `\' OR 1=1 --` through a `mysql2` pool whose connections run with `NO_BACKSLASH_ESCAPES`: the pool let it pass on the default, and the connection, which knew better, did not look again | Fixed |

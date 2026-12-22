@@ -32,19 +32,26 @@ export class ParamCounter {
   /** A `?` placeholder, or `?NNN` in SQLite; Postgres reads `?` as an operator. */
   question(at: number, number: string | undefined): Lexeme | undefined {
     if (this.dialect === 'postgres') return undefined;
-    const index = number ? Number(number) - 1 : this.next++;
+    const index = number ? Number(number) - 1 : this.next;
+    this.next = Math.max(this.next, index + 1);
     return { kind: 'param', text: '?', at, param: { index } };
   }
 }
 
-/** Splits an operator holding `?` placeholders (`=?`, `?)`) into its pieces. */
+/**
+ * Splits an operator holding `?` placeholders (`=?`, `?)`) into its pieces.
+ * `??` is one value in the drivers of MySQL: a name they quote.
+ */
 function splitQuestions(lexeme: Lexeme, sql: string, counter: ParamCounter): Lexeme[] {
   const out: Lexeme[] = [];
   let at = lexeme.at;
-  for (const part of lexeme.text.split(/(\?)/)) {
+  for (const part of lexeme.text.split(/(\?\??)/)) {
     if (part === '?') {
       const number = /^\d+/.exec(sql.slice(at + 1))?.[0];
       out.push(counter.question(at, number) ?? { ...lexeme, text: part, at });
+    } else if (part === '??') {
+      const name = counter.question(at, undefined);
+      out.push({ ...(name ?? lexeme), text: part, at });
     } else if (part) out.push({ ...lexeme, text: part, at });
     at += part.length;
   }

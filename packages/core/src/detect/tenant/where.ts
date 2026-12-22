@@ -1,5 +1,5 @@
 import { type Clause, clausesOf } from './lex/clauses.ts';
-import { splitTop, wrapped } from './lex/groups.ts';
+import { groupEnd, splitTop, wrapped } from './lex/groups.ts';
 import type { Lexeme } from './lex/lexemes.ts';
 import { isName, isPunct, isWord } from './lex/scope.ts';
 import { isCast, soleValue } from './value.ts';
@@ -8,10 +8,13 @@ import { isCast, soleValue } from './value.ts';
 export interface TenantCondition {
   /** The table or alias in front of the column, when there is one. */
   qualifier: string | undefined;
-  value: Lexeme;
+  /** Undefined when it is a call or the like, which is not read. */
+  value: Lexeme | undefined;
   /** The tables whose rows the test removes. */
   filters: Clause['filters'];
 }
+
+type Test = Omit<TenantCondition, 'filters'>;
 
 export interface Conditions {
   found: TenantCondition[];
@@ -20,6 +23,8 @@ export interface Conditions {
 }
 
 // `==` is SQLite's, `<=>` the equality of MySQL that also compares NULL.
+// `= ANY(list)` compares with every value of a list, like `IN`.
+const LISTS: ReadonlySet<string> = new Set(['any', 'some', 'all']);
 const EQUALS: ReadonlySet<string> = new Set(['=', '==', '<=>']);
 
 /** A side of `=` that is a column: its parts (`schema.table.column`), or undefined. */
@@ -33,10 +38,7 @@ function columnParts(side: readonly Lexeme[]): string[] | undefined {
 }
 
 /** `tenant_id = $1`, `t.tenant_id = 'a'` or `'a' = tenant_id`, with an optional cast. */
-function readCondition(
-  part: readonly Lexeme[],
-  column: string,
-): Omit<TenantCondition, 'filters'> | undefined {
+function readCondition(part: readonly Lexeme[], column: string): Test | undefined {
   const eq = part.findIndex((l) => l.kind === 'op' && EQUALS.has(l.text));
   if (eq < 0) return undefined;
   for (const [left, right] of [
@@ -52,8 +54,27 @@ function readCondition(
 }
 
 /**
+ * `tenant_id = CAST($1 AS uuid)`, `= current_setting('app.tenant')` or, with
+ * the column bound by the driver, MySQL's `?? = ?`: perhaps the tenant.
+ */
+function unreadCondition(part: readonly Lexeme[], column: string): Test | undefined {
+  const eq = part.findIndex((l) => l.kind === 'op' && EQUALS.has(l.text));
+  if (eq < 0) return undefined;
+  const sides = [part.slice(0, eq), part.slice(eq + 1)];
+  if (sides.some((side) => side.length === 1 && side[0]?.text === '??'))
+    return { qualifier: undefined, value: undefined };
+  const at = sides.findIndex((side) => columnParts(side)?.at(-1) === column);
+  const call = sides[1 - at] ?? [];
+  const open = call.findIndex((l) => isPunct(l, '('));
+  if (at < 0 || open < 1 || !isName(call[0]) || LISTS.has(call[0]?.text ?? '')) return undefined;
+  const rest = call.slice(groupEnd(call, open) + 1);
+  if (rest.length && !isCast(rest)) return undefined;
+  return { qualifier: columnParts(sides[at] ?? [])?.at(-2), value: undefined };
+}
+
+/**
  * Adds the tests of a chain of ANDs, entering groups that wrap a whole term.
- * OR binds less than AND: one at this level leaves no test that every row
+ * OR, and XOR in MySQL, bind less than AND: one at this level leaves no test that every row
  * passes, `tenant_id = 1 AND a = 2 OR b = 3` included.
  */
 function collect(
@@ -62,7 +83,7 @@ function collect(
   filters: Clause['filters'],
   into: Conditions,
 ): void {
-  if (splitTop(lexemes, (l) => isWord(l, 'or')).length > 1) {
+  if (splitTop(lexemes, (l) => isWord(l, 'or') || isWord(l, 'xor')).length > 1) {
     into.or = true;
     return;
   }
@@ -77,7 +98,7 @@ function collect(
   for (const term of terms) {
     if (wrapped(term)) collect(term.slice(1, -1), column, filters, into);
     else {
-      const found = readCondition(term, column);
+      const found = readCondition(term, column) ?? unreadCondition(term, column);
       if (found) into.found.push({ ...found, filters });
     }
   }

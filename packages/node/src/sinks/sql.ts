@@ -18,9 +18,23 @@ import { checkTenantQuery } from '../tenant/sql.ts';
 import { reportSinkMatch } from './report.ts';
 import { reportUntracked } from './untracked.ts';
 
+type Passed = NonNullable<RequestContext['lastPassedSql']>;
+
 /** `sent` is the text the driver sends when it writes raw SQL among the values into the query. */
 export interface QueryOptions extends SqlCheckOptions {
   sent?: string | undefined;
+}
+
+/**
+ * True when this text was checked and allowed for the request, read the way
+ * it is read now. A MySQL pool does not know that the connection it picks
+ * runs with NO_BACKSLASH_ESCAPES: the connection, which does, looks again.
+ */
+function hasPassed({ lastPassedSql: last }: RequestContext, now: Passed): boolean {
+  if (last?.sql !== now.sql || last.dialect !== now.dialect) return false;
+  // Not known in Postgres: it was read both ways.
+  const both = last.backslash === undefined && now.dialect === 'postgres';
+  return both || last.backslash === now.backslash || !now.sql.includes('\\');
 }
 
 function inspectSql(
@@ -39,13 +53,15 @@ function inspectSql(
   }
   const dialect = options.dialect ?? 'postgres';
   const sent = options.sent ?? sql;
-  if (context.lastPassedSql !== sent) {
+  const backslash = options.backslashEscapes ?? (dialect === 'mysql' ? true : undefined);
+  const passed = { sql: sent, dialect, backslash };
+  if (!hasPassed(context, passed)) {
     const found = detectSqlInjection(sent, candidatesOf(context), options);
     const blocked = found
       ? reportMatch(runtime, context, sql, found, hook, dialect)
       : reportUntracked(runtime, context, `a query ran (${hook})`);
     if (blocked) return blocked;
-    context.lastPassedSql = sent;
+    context.lastPassedSql = passed;
   }
   return checkTenantQuery(runtime, context, { sql, values, dialect, hook });
 }
