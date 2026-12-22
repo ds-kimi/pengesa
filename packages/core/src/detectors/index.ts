@@ -18,6 +18,7 @@ export {
   type Detectors,
   detectorStates,
 } from './run/compile.ts';
+export { matchRoutes } from './run/routes.ts';
 export { type DetectorHit, runDetectors, type Subject } from './run/run.ts';
 export type {
   Detector,

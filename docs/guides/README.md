@@ -10,6 +10,7 @@ Start with the [quick start](../../README.md#quick-start), then:
 - [Rate-limit stores](rate-limit-stores.md): memory, Redis, Upstash, Workers KV
 - [Events, dashboard and report](events-and-dashboard.md): where events go (including OpenTelemetry), how to read them, and the routes inventory
 - [AI tooling](ai.md): optional help to read events, never in the request path
+- [The judge](judge.md): optional, a language model that reads what was reported and let through, and can have a client held
 
 What pengesa does not do, and every known way around it, is in
 [`../limits.md`](../limits.md). Read it before you rely on a layer.

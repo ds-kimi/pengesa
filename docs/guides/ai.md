@@ -2,7 +2,8 @@
 
 Optional. A language model can help read events: explain one, sort a batch
 into attacks and false positives, suggest a config change, write a summary.
-It runs when you run it, from the command line, never from the app.
+It runs when you run it, from the command line, never from the app. The one
+exception is a separate entry you have to import yourself: [the judge](judge.md).
 
 ```sh
 npx pengesa ai explain            # the newest event, in plain words
@@ -13,8 +14,8 @@ npx pengesa ai report             # a short written summary of the period
 
 ## What it can and cannot do
 
-- **No model call can allow or block a request.** Nothing in the request
-  path imports the AI code; a test fails the build if anything does.
+- **None of these commands can allow or block a request.** Nothing in the
+  request path imports the AI code; a test fails the build if anything does.
 - **It never edits a file.** `suggest` prints a change; writing it is your
   step. The change is built by pengesa from the event (a narrow allow
   entry, `'block'` for a rule that only reported, or block mode); the model

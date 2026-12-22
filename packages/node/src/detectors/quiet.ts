@@ -20,6 +20,11 @@ export function isQuiet(): boolean {
   return quietStore().getStore() === true;
 }
 
+/** Runs `work`, and what it starts, out of the detectors' sight. */
+export function quietly<T>(work: () => T): T {
+  return quietStore().run(true, work);
+}
+
 /**
  * The same sinks, with their own calls out of the detectors' sight. An
  * event about a file or a connection is itself written to a file or sent
@@ -28,6 +33,6 @@ export function isQuiet(): boolean {
 export function quietSinks(sinks: readonly EventSink[]): EventSink[] {
   return sinks.map((sink) => ({
     name: sink.name,
-    write: (event) => quietStore().run(true, () => sink.write(event)),
+    write: (event) => quietly(() => sink.write(event)),
   }));
 }

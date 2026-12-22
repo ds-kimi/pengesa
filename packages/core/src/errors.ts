@@ -49,6 +49,12 @@ export function isBlockedError(error: unknown): boolean {
   return codeOf(cause) === 'PENGESA_BLOCKED';
 }
 
+/** Throws `PENGESA_CONFIG` listing `problems`, if there are any. */
+export function refuseConfig(title: string, problems: readonly string[]): void {
+  if (problems.length)
+    throw new PengesaError('PENGESA_CONFIG', `${title}:\n  - ${problems.join('\n  - ')}`);
+}
+
 /** Creates the error thrown by a sink in block mode. */
 export function blockedError(ruleId: string, reason: string): PengesaError {
   return new PengesaError('PENGESA_BLOCKED', `Blocked by pengesa (${ruleId}): ${reason}`, ruleId);
