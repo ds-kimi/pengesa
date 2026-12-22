@@ -8,14 +8,16 @@ import { MAX_UNPACK_LENGTH, unpack } from './base64/unpack.ts';
 /** Longer values are matched as they are, without transforms. */
 export const MAX_TRANSFORM_LENGTH = 8_192;
 
+const NOT_ASCII = /[\x80-\uffff]/;
+
 /** Adds each form normalised, with whitespace runs collapsed, trimmed, lowercased and uppercased. */
 function addShaped(forms: Set<string>): void {
   const short = (form: string) => form.length <= MAX_TRANSFORM_LENGTH;
   for (const form of [...forms].filter(short)) {
     // NFKC turns a fullwidth quote (U+FF07) into a real one; an application
     // that normalises names before a query hands the attacker that quote.
-    forms.add(form.normalize('NFKC'));
-    forms.add(form.normalize('NFC'));
+    // ASCII has one form only, and normalising it costs more than looking.
+    if (NOT_ASCII.test(form)) forms.add(form.normalize('NFKC')).add(form.normalize('NFC'));
     forms.add(form.replace(/\s+/g, ' '));
   }
   for (const form of [...forms].filter(short)) {
