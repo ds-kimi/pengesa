@@ -37,13 +37,26 @@ function readings(body: string, contentType: string): unknown[] {
   return out;
 }
 
+/**
+ * True when two readings of a field agree. Node 22 and 24 run out of stack
+ * on a list a few thousand levels deep: thrown here, it would let the
+ * request past every detector that reads the body.
+ */
+function agree(a: unknown, b: unknown): boolean {
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
 /** One object with the fields of all of them; a field they disagree on holds a list. */
 function together(objects: readonly object[]): Record<string, unknown> {
   const out: Record<string, unknown> = Object.create(null);
   for (const object of objects) {
     for (const [name, value] of Object.entries(object)) {
       const known = out[name];
-      const same = known === undefined || JSON.stringify(known) === JSON.stringify(value);
+      const same = known === undefined || agree(known, value);
       out[name] = same ? value : [known, value];
     }
   }
