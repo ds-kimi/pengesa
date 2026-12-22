@@ -4,6 +4,7 @@ import { bindEvents } from '../context/bind.ts';
 import type { RequestContext } from '../context/context.ts';
 import { getRuntime } from '../runtime/runtime.ts';
 import { noteRequest } from '../runtime/traffic.ts';
+import { watchFileAnswers } from '../sinks/fs/http2/answer.ts';
 import { watchFailures } from '../user/failures.ts';
 import { keepContext, latestContext, respondOn } from './layer/compat.ts';
 import { captureBody, inspectThenEmit } from './layer/inspect.ts';
@@ -45,6 +46,7 @@ export function handleStream(
       captureBody(runtime, context, stream, respond, stream);
       bindEvents(stream, context);
       keepContext(stream, context);
+      watchFileAnswers(stream);
       const started = context;
       watchFailures(runtime, stream, () => latestContext(stream, started));
     }
