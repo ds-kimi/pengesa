@@ -46,6 +46,9 @@ Try these first. They are less code to write and less to review.
 | `sequence` | a client uses this many values, or uses one this often | ids tried in turn, a coupon used again |
 | `trap` | nothing in the application has this name | somebody guessing |
 
+`onlyQueries` and `ownedBy` read SQL. A call to MongoDB passes them unseen: write a detector
+`on: 'mongo'`, as [this recipe](recipes.md#the-same-with-mongodb) does.
+
 Each takes an `id`, `routes` and an optional `why`, shown to whoever reads the
 report. A mistake in the options stops the app at start-up with a message
 that names the detector.

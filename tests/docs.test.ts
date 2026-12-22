@@ -113,7 +113,7 @@ const appWith = (files: Record<string, string>) =>
 
 describe('detectors in the guides', () => {
   it.each([
-    ['recipes.md', 10],
+    ['recipes.md', 11],
     ['forge.md', 1],
   ])('%s: forge check proves each as it is written', async (page, count) => {
     const files = Object.entries(namedFiles(read(`docs/guides/${page}`)));

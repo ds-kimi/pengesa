@@ -24,8 +24,10 @@ use as well as the attack. Each one starts by reporting only
 | [A webhook sent inside your network](#a-webhook-sent-inside-your-network) | `defineDetector` on `outbound` |
 | [Somebody guessing names](#somebody-guessing-names) | `trap` |
 
-The examples use Postgres. For another database, name the `dialect` in each `call`
-that has a query. What each builder does is in [detectors](detectors.md).
+The examples use Postgres. For MySQL or SQLite, name the `dialect` in each `call`
+that has a query. `ownedBy` and `onlyQueries` read SQL and never see a call to MongoDB:
+there, look at the filter, as [the first recipe](#the-same-with-mongodb) does. What each
+builder does is in [detectors](detectors.md).
 
 ## A record of somebody else
 
@@ -97,6 +99,61 @@ the row is not shown to detectors, so a correct route written that way is
 reported. A query with a top-level `OR`, a subquery or a CTE is reported and never
 blocked, since it cannot be read for sure. Needs [`setUser`](configuration.md#naming-the-user). Leave out of
 `routes` the ones where staff open every booking.
+
+### The same with MongoDB
+
+`ownedBy` does not see these calls. This one looks for the owner in the filter:
+
+```ts
+// pengesa/detectors/booking-filter.ts
+import { defineDetector } from 'pengesa';
+
+export default defineDetector({
+  id: 'app.booking-filter',
+  on: 'mongo',
+  routes: ['/api/bookings/:id'],
+  why: 'A booking is read or changed by somebody who did not make it',
+  check({ call, user }) {
+    if (call.collection !== 'bookings') return;
+    if (Array.isArray(call.filter)) return { reason: 'a pipeline, not read here', unsure: true };
+    const { memberId } = (call.filter ?? {}) as { memberId?: unknown };
+    // An `ObjectId` prints its id. An operator such as `{ $ne: null }` prints something else.
+    if (user === undefined || String(memberId) !== user)
+      return { reason: 'the filter does not hold the member who asks' };
+  },
+});
+```
+
+```ts
+// pengesa/detectors/booking-filter.cases.ts
+import { type DetectorCase, defineCases } from 'pengesa';
+import bookingFilter from './booking-filter';
+
+const ask = (name: string, method: string, filter: unknown): DetectorCase<'mongo'> => ({
+  name,
+  request: { url: '/api/bookings/2' },
+  user: 'ann',
+  call: { collection: 'bookings', method, filter },
+});
+
+export default defineCases(bookingFilter, {
+  attacks: [
+    ask('ann opens the booking of bob', 'findOne', { _id: 2 }),
+    ask('ann cancels the booking of bob', 'updateOne', { _id: 2 }),
+    ask('any member will do', 'findOne', { _id: 2, memberId: { $ne: null } }),
+  ],
+  normal: [
+    ask('ann opens hers', 'findOne', { _id: 1, memberId: 'ann' }),
+    ask('ann lists hers', 'find', { memberId: 'ann' }),
+    ask('ann cancels hers', 'updateOne', { _id: 1, memberId: 'ann' }),
+    ask('ann deletes hers', 'deleteOne', { _id: 1, memberId: 'ann' }),
+    ask('ann looks for the open ones', 'find', { memberId: 'ann', cancelled: { $ne: true } }),
+  ],
+});
+```
+
+**It misses** an insert, which detectors are not shown, and only reports a pipeline or a `bulkWrite`. A filter
+that holds the owner inside `$and` is refused: write it at the top.
 
 ## A price sent by the client
 
@@ -363,8 +420,10 @@ export default defineDetector({
   check({ call }) {
     if (!call.tables.includes('orders')) return;
     if (call.shape === undefined) return { reason: 'a query that cannot be read', unsure: true };
-    if (!call.shape.startsWith('update')) return;
-    if (!/\bwhere\b.* refunded \+ \? <= total\b/.test(call.shape))
+    // Many ORMs write "orders"."refunded", or `orders`.`refunded` in MySQL.
+    const shape = call.shape.replace(/["`]/g, '');
+    if (!shape.startsWith('update')) return;
+    if (!/\bwhere\b.*\brefunded \+ \? <= (?:orders\.)?total\b/.test(shape))
       return { reason: 'a refund that is not held to the total of the order' };
   },
 });
@@ -395,6 +454,7 @@ export default defineCases(refundLimit, {
     refund('all of it', 50, held),
     refund('some cents', 0.5, held),
     refund('too much, which the query turns down', 900, held),
+    refund('names in quotes', 10, held.replace(/\b(orders|refunded|total)\b/g, '"$1"')),
     refund('the order is read first', 10, 'SELECT * FROM orders WHERE refunded < $1 AND id = $2'),
   ],
 });
