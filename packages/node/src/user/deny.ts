@@ -17,6 +17,9 @@ export function deniedUser(runtime: Runtime, context: RequestContext): Finding |
       reason: 'user is on the deny list',
       value: id,
     });
+    // Named in a WebSocket message, the user stays for the next ones: so does the answer.
+    const { handshake, userChecked, userDenied } = context;
+    if (handshake?.user?.id === id) Object.assign(handshake, { userChecked, userDenied });
   }
   return context.userDenied;
 }
