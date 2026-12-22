@@ -4,11 +4,11 @@ import { IpList } from './cidr.ts';
 import type { ParsedIp } from './parse.ts';
 
 /** The `restrict` entry a request breaks, or undefined. */
-export type RestrictCheck = (path: string, ip: ParsedIp) => RestrictEntry | undefined;
+export type RestrictCheck = (paths: readonly string[], ip: ParsedIp) => RestrictEntry | undefined;
 
 /**
- * Compiles `restrict`. Paths match the canonical path, so an encoded `..`
- * cannot step around a restricted prefix. Every matching entry must hold
+ * Compiles `restrict`. Any reading of the path counts (see `pathReadings`),
+ * so an encoded `..` or `/` cannot step around a restricted path. Every matching entry must hold
  * the address.
  */
 export function compileRestrict(entries: readonly RestrictEntry[]): RestrictCheck {
@@ -17,5 +17,5 @@ export function compileRestrict(entries: readonly RestrictEntry[]): RestrictChec
     path: compilePathPattern(entry.path),
     ips: new IpList(entry.ips),
   }));
-  return (path, ip) => compiled.find((c) => c.path(path) && !c.ips.has(ip))?.entry;
+  return (paths, ip) => compiled.find((c) => paths.some(c.path) && !c.ips.has(ip))?.entry;
 }

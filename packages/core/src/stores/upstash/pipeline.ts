@@ -4,7 +4,7 @@ import { web } from '../../web.ts';
 /** The part of `fetch` the store uses. */
 export type UpstashFetch = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body: string },
+  init: { method: string; headers: Record<string, string>; body: string; signal?: unknown },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 export interface UpstashStoreOptions {
@@ -26,6 +26,9 @@ function trimSlashes(url: string): string {
   return url.slice(0, end);
 }
 
+/** Every counted request waits for the answer: past this it goes on uncounted. */
+const TIMEOUT_MS = 2_000;
+
 type Command = (string | number)[];
 
 /** Sends commands in one `/pipeline` request and returns their results in order. */
@@ -38,6 +41,7 @@ export async function pipeline(
     method: 'POST',
     headers: { authorization: `Bearer ${options.token}`, 'content-type': 'application/json' },
     body: JSON.stringify(commands),
+    signal: web.AbortSignal?.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new PengesaError('PENGESA_STORE', `Upstash answered ${res.status}`);
   const replies = (await res.json()) as { result?: unknown; error?: string }[];

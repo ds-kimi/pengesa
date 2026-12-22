@@ -22,17 +22,18 @@ function compileEntry(entry: AllowEntry): CompiledEntry {
 
 /**
  * Compiles the allow list into a function that says which rules a request
- * skips. Paths match the canonical path, so encoded `..` cannot reach an
- * allowed prefix from outside.
+ * skips. Every reading of the path must match (see `pathReadings`), so an
+ * encoded `..` cannot reach an allowed prefix from outside.
  */
 export function compileAllow(
   entries: readonly AllowEntry[],
-): (path: string, ip: ParsedIp | null) => Skips {
+): (path: string | readonly string[], ip: ParsedIp | null) => Skips {
   const compiled = entries.map(compileEntry);
   return (path, ip) => {
     const skipped = new Set<string>();
+    const paths = typeof path === 'string' ? [path] : path;
     for (const entry of compiled) {
-      if (entry.path && !entry.path(path)) continue;
+      if (entry.path && !paths.every(entry.path)) continue;
       if (entry.ip && !entry.ip.has(ip)) continue;
       if (!entry.rules) return 'all';
       for (const id of entry.rules) skipped.add(id);

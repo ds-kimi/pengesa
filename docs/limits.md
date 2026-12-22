@@ -245,11 +245,14 @@ These rules look at the request alone. All of them are `preview`.
 - **An IPv6 client is counted by its /64.** A subscriber is handed at least that much and can send every request from a new address inside it. Clients behind one /64 (a mobile carrier's gateway, an office) share a count, as clients behind one IPv4 address do. A client with a /48 or a /56 has 65,536 or 256 times the limit.
 - **The limit follows the address pengesa was told to trust** (D6 in [`design.md`](design.md)): forged `X-Forwarded-For`, `X-Real-IP`, `Forwarded`, `CF-Connecting-IP` and `True-Client-IP` headers change nothing unless `trustProxy` says a proxy writes them, and then only the entries the trusted proxies added count.
 
+- **`count: 'failures'` counts answers.** Attempts sent at the same moment are all let in before the first one has failed; the limit holds from the next one on. Add a limit that counts every request next to it.
+- **The time budget is for the request layer only.** After `timeBudgetMs` (20 ms) the rules that are left are skipped, and the event says `timedOut` if another rule found something; when none did, nothing is reported. A busy machine gets there, and so can a client that sends a large body where body rules run. Deny lists, `restrict`, rate limits and every sink check are outside the budget.
+
 ## Per-route address restriction
 
 - **`restrict` checks the address pengesa was told to trust.** With `trustProxy` off behind a proxy every client has the proxy's address: a list that holds it lets everyone in, one that does not refuses everyone. pengesa warns at startup and in `doctor`.
 - **A request without a known address is not refused** by `restrict`: nothing proves it comes from outside. A TCP connection always has one; it can be missing on Edge without `clientIp`.
-- **Paths match the canonical path**, as `allow` does, so `/x/..%2fadmin` is checked as `/admin`. A route the router reaches under another spelling than the decoded path (a framework that does not decode `%2f`) is restricted under the decoded one.
+- **A path is matched in every reading a router may take**: decoded with `..` resolved, split before it is decoded (`/admin/a%2Fb` is two segments to Express), and cut at `;`. `restrict` and rate limits apply when one reading matches, an `allow` entry only when all do. A second address the framework gives the same page is not known: add it to the list.
 - **It is a request-layer check.** It does not replace authentication on the restricted routes.
 
 ## User-agent deny list
@@ -368,7 +371,7 @@ Where each build has been run:
 
 ## Shared rate-limit stores
 
-- **A store that fails lets the request through** and reports the error (`PENGESA_STORE` for Upstash, the client's own error for Redis). A Redis client that queues commands while it reconnects (ioredis does by default) makes requests wait for it; set `maxRetriesPerRequest` and a command timeout on the client.
+- **A store that fails leaves the request uncounted** (the deny lists and the rules still apply) and reports the error (`PENGESA_STORE` for Upstash, the client's own error for Redis). A Redis client that queues commands while it reconnects (ioredis does by default) makes requests wait for it; set `maxRetriesPerRequest` and a command timeout on the client. `UpstashStore` gives up after 2 seconds.
 - **`KvStore` is best effort.** Two hits read at the same moment count as one, and a count written in one location takes up to a minute to reach the others. It slows a client down; it is not an exact limit.
 - **Redis and Upstash** were tested against a stand-in server that speaks the Redis protocol and the Upstash REST format, with the real ioredis 6.2 and node-redis 6.4 clients. Docker was not available to run a real Redis. KV was tested against Miniflare's namespace.
 

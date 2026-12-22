@@ -5,6 +5,7 @@ import {
   emitEvent,
   type Finding,
   isSkipped,
+  pathReadings,
   type RuleMatch,
   toFinding,
 } from '@pengesa/core';
@@ -30,8 +31,8 @@ export function reportSinkMatch(
   const request = requestOf(context);
   const ip = clientIp(request, runtime.config.trustProxy);
   // A job has a name, not a path: an allow entry is for HTTP routes only.
-  if (context.job === undefined && isSkipped(runtime.allow(request.path, ip), rule.id))
-    return undefined;
+  const skips = context.job === undefined && runtime.allow(pathReadings(request.rawPath), ip);
+  if (skips && isSkipped(skips, rule.id)) return undefined;
   const found = toFinding(runtime.config, rule, match);
   if (!found) return undefined;
   const finding: Finding = flagOnly ? { ...found, action: 'flag', wouldBlock: false } : found;

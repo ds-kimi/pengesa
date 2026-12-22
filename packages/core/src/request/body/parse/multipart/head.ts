@@ -36,7 +36,7 @@ export function readHead(head: string): PartHead {
   const out: PartHead = { names: [], files: [], field: false, charsets: [], base64: false };
   const lines = linesOf(head, 'content-disposition');
   for (const line of lines.length ? lines : ['']) {
-    for (const how of PARAMS) {
+    for (const how of line.includes('\\') ? PARAMS : PARAMS.slice(1)) {
       const files = param(line, how, 'filename');
       const extended = param(line, how, 'filename*').map((text) =>
         text.replace(/^[^']*'[^']*'/, ''),

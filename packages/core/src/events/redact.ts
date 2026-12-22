@@ -17,6 +17,17 @@ const SECRET_SHAPES: readonly RegExp[] = [
   /\bAKIA[0-9A-Z]{16}\b/g,
 ];
 
+/** A named field inside a text: a form, JSON, a cookie, a line of a log. */
+const FIELD = /([\w-]{1,64})(["']?\s{0,8}[:=]\s{0,8})("(?:[^"\\]|\\.)*"?|[^\s&;,}]+)/g;
+/** Masks run on this much of a value: far more than an event shows. */
+const MAX_MASKED = 4_096;
+
+function maskFields(text: string): string {
+  return text.replace(FIELD, (all, name: string, between: string) =>
+    isSensitiveKey(name) ? `${name}${between}${MASK}` : all,
+  );
+}
+
 /** True when a field with this name likely holds a credential. */
 export function isSensitiveKey(key: string): boolean {
   return SENSITIVE_KEY.test(key);
@@ -45,5 +56,7 @@ export function redactValue(
   value: string,
 ): string {
   if (source === 'cookie' || (key !== undefined && isSensitiveKey(key))) return MASK;
-  return truncate(maskSecrets(value));
+  const start = maskFields(maskSecrets(value.slice(0, MAX_MASKED)));
+  if (value.length <= MAX_MASKED) return truncate(start);
+  return `${start.slice(0, MAX_VALUE_LENGTH)}…[+${value.length - MAX_VALUE_LENGTH}]`;
 }

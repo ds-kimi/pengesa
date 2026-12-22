@@ -1,9 +1,11 @@
+import { web } from '../../web.ts';
 import { mediaType, startsJson } from './content-type.ts';
 import { graphqlValues, isGraphqlField } from './parse/graphql.ts';
 import { flattenJson } from './parse/json.ts';
 import { multipartForms } from './parse/multipart/index.ts';
 import { nameParts, parseUrlEncoded } from './parse/urlencoded.ts';
 import { xmlValues } from './parse/xml/index.ts';
+import { byteText } from './text/bytes.ts';
 import { charsetOf } from './text/charset.ts';
 import { MAX_FIELDS, type UserValue } from './types.ts';
 
@@ -13,11 +15,11 @@ export { flattenJson } from './parse/json.ts';
 export { parseMultipart } from './parse/multipart/index.ts';
 export { nameParts, parseUrlEncoded } from './parse/urlencoded.ts';
 export { xmlValues } from './parse/xml/index.ts';
-export { binaryText } from './text/bytes.ts';
 export { charsetForms, charsetOf, decodeBody } from './text/charset.ts';
 export { sniffText } from './text/sniff.ts';
 export { MAX_FIELDS, type UserValue, type ValueSource } from './types.ts';
 
+const utf8 = new web.TextEncoder();
 const URL_ENCODED = 'application/x-www-form-urlencoded';
 const GRAPHQL = /^\s*(?:[{#]|query\b|mutation\b|subscription\b|fragment\b)/;
 /** A field with longer JSON is not looked into where the forms of a value are made. */
@@ -75,9 +77,9 @@ function untyped(body: string, out: UserValue[]): void {
 /**
  * Turns a body into user values according to its content type. A body that
  * does not parse as its declared type is read as one without a type.
- * `binary` is the same body with one character per byte, for multipart.
+ * `bytes` is the same body as it was sent, for multipart.
  */
-export function bodyValues(body: string, contentType: string, binary: string = body): UserValue[] {
+export function bodyValues(body: string, contentType: string, bytes?: Uint8Array): UserValue[] {
   const type = mediaType(contentType);
   const out: UserValue[] = [];
   if (type === 'application/json' || type.endsWith('+json')) {
@@ -87,7 +89,7 @@ export function bodyValues(body: string, contentType: string, binary: string = b
     pairs(
       form
         ? parseUrlEncoded(body, MAX_FIELDS, charsetOf(contentType))
-        : multipartForms(binary, contentType),
+        : multipartForms(byteText(bytes ?? utf8.encode(body)), contentType),
       out,
     );
     // `request.json()` reads JSON under any type, and no form starts like JSON or XML.

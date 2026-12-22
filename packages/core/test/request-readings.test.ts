@@ -60,6 +60,13 @@ describe('multipart, as busboy and undici read it', () => {
     );
   });
 
+  it('reads a body handed over as text', () => {
+    const headers = { 'content-type': MULTI };
+    const body = part(`${FIELD}; filename=""`, `\xe9\u20ac${PAY}`);
+    const { values } = normalizeRequest({ method: 'POST', url: '/', headers, body });
+    expect(values.map(({ value }) => value)).toContain(`\xe9\u20ac${PAY}`);
+  });
+
   it('still takes only the name of a file', () => {
     const found = texts(MULTI, part(`${FIELD}; filename="a.txt"`, PAY));
     expect(found).toContain('a.txt');

@@ -1,5 +1,5 @@
 import type { ResolvedRateLimit } from '../config/types.ts';
-import { compilePathPattern } from '../request/paths.ts';
+import { compilePathPattern, pathReadings } from '../request/paths.ts';
 import type { NormalizedRequest } from '../request/types.ts';
 import { keyFor, type RateLimitWho } from './key.ts';
 import { msUntilFree, type RateLimitStore, slidingCount, type WindowCounts } from './store.ts';
@@ -22,10 +22,13 @@ export interface CompiledRateLimit extends ResolvedRateLimit {
 export function compileRateLimits(limits: readonly ResolvedRateLimit[]): CompiledRateLimit[] {
   return limits.map((limit) => {
     const path = limit.path === undefined ? undefined : compilePathPattern(limit.path);
+    // A HEAD request runs the handler of GET.
+    const methods = limit.methods?.includes('GET') ? [...limit.methods, 'HEAD'] : limit.methods;
     return {
       ...limit,
       matches: (request) =>
-        (!limit.methods || limit.methods.includes(request.method)) && (!path || path(request.path)),
+        (!methods || methods.includes(request.method)) &&
+        (!path || pathReadings(request.rawPath).some(path)),
     };
   });
 }
