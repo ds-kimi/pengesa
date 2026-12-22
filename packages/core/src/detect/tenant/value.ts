@@ -34,9 +34,24 @@ export function matchValue(lexeme: Lexeme, tenant: string, values: QueryValues):
   return textOf(value) === tenant ? 'same' : 'other';
 }
 
+const NOT_A_TYPE = new Set(
+  'is in like ilike not between similar collate at operator isnull notnull overlaps'.split(' '),
+);
+
+/**
+ * True when `rest` is one or more casts, `::numeric(10, 2)`, up to its end.
+ * `::text = false` or `::text || 'x'` makes another value of what it follows.
+ */
+export function isCast(rest: readonly Lexeme[]): boolean {
+  if (!isPunct(rest[0], ':') || !isPunct(rest[1], ':')) return false;
+  return rest.every(
+    (l) => l.kind !== 'op' && l.kind !== 'param' && !(l.kind === 'word' && NOT_A_TYPE.has(l.text)),
+  );
+}
+
 /** The one literal or parameter `side` holds, cast or not (`$1::uuid`). */
 export function soleValue(side: readonly Lexeme[]): Lexeme | undefined {
   const value = side[0];
   if (value?.kind !== 'value' && value?.kind !== 'param') return undefined;
-  return side.length === 1 || (isPunct(side[1], ':') && isPunct(side[2], ':')) ? value : undefined;
+  return side.length === 1 || isCast(side.slice(1)) ? value : undefined;
 }

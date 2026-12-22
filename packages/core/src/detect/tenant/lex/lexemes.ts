@@ -39,6 +39,25 @@ function lexemeOf(sql: string, token: Token): Lexeme {
 }
 
 /**
+ * Takes the `@` of `id=@id` off the operator the tokenizer put it in. In
+ * Postgres `=@` is an operator, and `@@name` in MySQL is no parameter.
+ */
+function splitSign(before: Lexeme[], at: number, dialect: SqlDialect): void {
+  const last = before[before.length - 1];
+  if (dialect === 'postgres' || last?.kind !== 'op' || !/[^@]@$/.test(last.text)) return;
+  const sign = last.at + last.text.length - 1;
+  if (sign + 1 !== at) return;
+  before[before.length - 1] = { ...last, text: last.text.slice(0, -1) };
+  before.push({ kind: 'op', text: '@', at: sign });
+}
+
+/** MySQL reads `&&` as AND and, unless its mode says otherwise, `||` as OR. */
+function withWords(lexeme: Lexeme): Lexeme {
+  if (lexeme.kind !== 'op' || (lexeme.text !== '&&' && lexeme.text !== '||')) return lexeme;
+  return { ...lexeme, kind: 'word', text: lexeme.text === '&&' ? 'and' : 'or' };
+}
+
+/**
  * The meaningful pieces of a query for the tenant check: spaces and
  * comments dropped, names lower-cased, strings unescaped, and every bound
  * parameter (`$1`, `?`, `?2`, `:name`, `@name`, `$name`) turned into one
@@ -50,7 +69,9 @@ export function lexemesOf(sql: string, dialect: SqlDialect): Lexeme[] {
   for (const token of TOKENIZERS[dialect](sql)) {
     if (token.kind === 'space' || token.kind === 'comment') continue;
     const lexeme = token.kind === 'param' ? counter.dollar(sql, token) : lexemeOf(sql, token);
-    out.push(...paramsIn(lexeme, out, sql, counter));
+    if (lexeme.kind === 'word') splitSign(out, lexeme.at, dialect);
+    for (const piece of paramsIn(lexeme, out, sql, counter))
+      out.push(dialect === 'mysql' ? withWords(piece) : piece);
   }
   return out;
 }

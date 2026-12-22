@@ -22,6 +22,16 @@ export interface RequestPart {
   incomplete: boolean;
 }
 
+/** The tenant check of one query, with what it answered. */
+export interface TenantChecked {
+  sql: string;
+  tenant: string;
+  /** The values as passed, and what they held then: the caller may change them. */
+  values: unknown;
+  held: readonly unknown[];
+  refused: Finding | undefined;
+}
+
 /** What pengesa knows about the request being served, kept for its whole life. */
 export interface RequestContext {
   readonly head: RequestLike;
@@ -62,7 +72,7 @@ export interface RequestContext {
     incomplete: boolean;
   };
   /** Set once the request was reported for carrying untracked input. */
-  untrackedReported?: boolean;
+  untrackedReported?: { refused: Finding | undefined };
   /**
    * Last query that was checked and allowed to run. A driver passes the same
    * text through several hooked methods; it is checked and reported once.
@@ -89,8 +99,8 @@ export interface RequestContext {
   userDenied?: Finding | undefined;
   /** Set by `setTenant`: the tenant queries must stay within. */
   tenant?: string;
-  /** The last query whose tenant filter was checked, so one call is checked once. */
-  tenantChecked?: { sql: string; values: unknown };
+  /** The last query whose tenant filter was checked, so one call is reported once. */
+  tenantChecked?: TenantChecked;
   /** Hooks of the dangerous calls this request made, for the routes inventory. */
   reached?: Set<string>;
   /** The queries and hosts of this request, for the same inventory. */

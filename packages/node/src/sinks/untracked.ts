@@ -15,12 +15,15 @@ export function reportUntracked(
   context: RequestContext,
   what: string,
 ): Finding | undefined {
-  if (context.untrackedReported || !isIncomplete(context)) return undefined;
-  context.untrackedReported = true;
-  return reportSinkMatch(runtime, context, SINK_RULES.untracked, {
+  // A refusal is given again, or a second try would go through.
+  if (context.untrackedReported) return context.untrackedReported.refused;
+  if (!isIncomplete(context)) return undefined;
+  const refused = reportSinkMatch(runtime, context, SINK_RULES.untracked, {
     reason: `${what} for a request with more input than is tracked`,
     source: 'body',
     key: '',
     value: '',
   });
+  context.untrackedReported = { refused };
+  return refused;
 }
