@@ -1,9 +1,10 @@
 import type { SqlDialect } from '../sql/inject.ts';
-import { checkInsert, type TenantProblem } from './insert.ts';
+import { checkInsert, type TenantProblem } from './insert/insert.ts';
 import { splitTop } from './lex/groups.ts';
 import { type Lexeme, lexemesOf } from './lex/lexemes.ts';
 import { isPunct, isWord } from './lex/scope.ts';
-import { type TableRef, tableRefs } from './tables.ts';
+import type { TableRef } from './tables/name.ts';
+import { tableRefs } from './tables/refs.ts';
 import { matchValue, type QueryValues, type ValueMatch } from './value.ts';
 import { type Conditions, tenantConditions } from './where.ts';
 
@@ -43,16 +44,20 @@ function coverage(
   check: TenantSqlCheck,
 ): TenantProblem | undefined {
   const own = (q: string | undefined) => (q === undefined ? single : q === (ref.alias ?? ref.name));
-  const matches = new Set<ValueMatch>();
+  const matches = new Set<ValueMatch | 'unread'>();
   for (const condition of conditions.found)
     if (own(condition.qualifier) && ref.at >= condition.filters[0] && ref.at < condition.filters[1])
-      matches.add(matchValue(condition.value, check.tenant, check.values));
+      matches.add(
+        condition.value ? matchValue(condition.value, check.tenant, check.values) : 'unread',
+      );
   if (matches.has('same') || matches.has('unbound')) return undefined;
   const where = `${ref.name}.${check.column}`;
   if (matches.has('other'))
     return { sure: true, reason: `${where} is compared with another ${check.who ?? 'tenant'}` };
   if (matches.has('missing'))
     return { sure: false, reason: `the value compared with ${where} is not bound` };
+  if (matches.has('unread'))
+    return { sure: false, reason: `${where} is compared with an expression` };
   const ambiguous = !single && conditions.found.some((c) => c.qualifier === undefined);
   const reason = `no filter on ${where}`;
   return conditions.or || ambiguous ? { sure: false, reason } : { sure: true, reason };

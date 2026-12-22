@@ -93,6 +93,32 @@ describe('tenant check: SELECT, UPDATE, DELETE', () => {
     expect(check(`${where} a IS DISTINCT FROM b AND tenant_id = 't1'::varchar(9)`)).toBeUndefined();
   });
 
+  it('reads the clauses and hints of MySQL, and OR IGNORE of SQLite', () => {
+    const mysql = (sql: string, ...values: unknown[]) => check(sql, { dialect: 'mysql', values });
+    const where = 'SELECT ?? FROM invoices FORCE INDEX (i) WHERE invoices.tenant_id = ?';
+    expect(mysql(`${where} AND x = ?`, ['id'], 't1', 5)).toBeUndefined();
+    expect(mysql(`${where} AND x = ?`, ['id'], 't2', 't1')?.sure).toBe(true);
+    expect(mysql('SELECT 1 FROM invoices WHERE tenant_id = ? AND a XOR b', 't1')?.sure).toBe(false);
+    const update = 'UPDATE OR IGNORE invoices SET x = 1 WHERE';
+    const sqlite = { dialect: 'sqlite', tables: ['invoices'] } as const;
+    expect(sure(`${update} id = 1`, sqlite)).toBe(true);
+    expect(check(`${update} invoices.tenant_id = 't1'`, sqlite)).toBeUndefined();
+  });
+
+  it('is unsure about a column compared with a call, for that table only', () => {
+    const where = 'SELECT 1 FROM invoices i WHERE i.tenant_id =';
+    for (const call of ['CAST($1 AS uuid)', "current_setting('app.tenant')::uuid"])
+      expect(check(`${where} ${call}`)).toEqual({
+        sure: false,
+        reason: 'invoices.tenant_id is compared with an expression',
+      });
+    expect(check('SELECT 1 FROM invoices WHERE ?? = ?', { dialect: 'mysql' })?.sure).toBe(false);
+    expect(sure(`${where} ANY($1)`)).toBe(true);
+    expect(sure(`${where} lower('t1') <> 'x'`)).toBe(true);
+    const join = 'SELECT 1 FROM invoices i JOIN lines l ON l.id = i.id WHERE l.tenant_id = f(1)';
+    expect(sure(join)).toBe(true);
+  });
+
   it('is unsure, never sure, about OR, subqueries, CTEs and unions', () => {
     expect(sure("SELECT 1 FROM invoices WHERE tenant_id = 't1' OR id = 2")).toBe(false);
     expect(sure("SELECT 1 FROM invoices WHERE tenant_id = 't1' AND a = 1 OR id = 2")).toBe(false);
@@ -129,6 +155,16 @@ describe('tenant check: INSERT', () => {
     const bound = 'INSERT INTO invoices (id, tenant_id) VALUES ($1, $2) ON CONFLICT DO NOTHING';
     expect(check(bound, { values: [1, 't1'] })).toBeUndefined();
     expect(sure(bound, { values: [1, 't9'] })).toBe(true);
+  });
+
+  it('reads the rows of a bulk insert, and an INSERT without INTO', () => {
+    const bulk = (...rows: unknown[]) =>
+      sure('INSERT INTO invoices (tenant_id, x) VALUES ?', { dialect: 'mysql', values: [rows] });
+    expect(bulk(['t1', 1], ['t1', 2])).toBeUndefined();
+    expect(bulk(['t1', 1], ['t2', 2])).toBe(true);
+    const short = 'INSERT IGNORE invoices (tenant_id) VALUES (?)';
+    expect(sure(short, { dialect: 'mysql', values: ['t2'] })).toBe(true);
+    expect(check(short, { dialect: 'mysql', values: ['t1'] })).toBeUndefined();
   });
 
   it('is unsure about shapes it does not read', () => {
