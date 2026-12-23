@@ -75,6 +75,20 @@ describe('doctor on a running app that is less protected than it looks', () => {
     const off = await doctor(root, { config: { rules: { 'app.owner': 'off' } } });
     expect(off.stdout).not.toContain('none runs');
   });
+
+  it('warns when one of them was not passed, and the others run', async () => {
+    const root = express('x', {
+      'pengesa/detectors/owner.js': "export default { id: 'app.owner' };",
+      'pengesa/detectors/price.js': "export default { id: 'app.price' };",
+      'pengesa/detectors/made.js': 'export default make();',
+    });
+    const detectors = [{ id: 'app.owner', on: 'sql' as const, off: false }];
+    const { code, stdout } = await doctor(root, { detectors });
+    expect(code).toBe(1);
+    expect(stdout).toContain('WARN  pengesa/detectors/price.js: not among the detectors that run');
+    const off = await doctor(root, { detectors, config: { rules: { 'app.price': 'off' } } });
+    expect(off.stdout).not.toContain('not among');
+  });
 });
 
 it('init does not call a file it left alone monitor', async () => {

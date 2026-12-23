@@ -31,7 +31,7 @@ export function notLoadedLines(project: Project): Line[] {
   return [
     {
       level: 'note',
-      text: `${outcome.path} is there, but no script of package.json loads it. Started that way, the app has no protection: start it with node --import ./${outcome.path} <your entry file>.`,
+      text: `${outcome.path} is there, but no script of package.json loads it. Unless the code of the app calls pengesa too, it has no protection started that way: start it with node --import ./${outcome.path} <your entry file>.`,
     },
   ];
 }

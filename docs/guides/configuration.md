@@ -21,7 +21,9 @@ upgrade never does.
 
 `doctor` adds, as notes, what only a running app shows: `tenant`, `deny.users` or a limit
 by user when no request called `setTenant` or `setUser`, and a rule set to `'block'` that
-no hook of this app asks.
+no hook of this app asks. It also names a rate limit, a `restrict` entry or a detector on whose
+path no request came yet, a page below a `restrict` path that is open to everybody, and a
+script that starts the app without the preload file.
 
 ## The config
 
@@ -223,7 +225,7 @@ it throws the block as before, with a `retry` field on the error.
 
 | Variable | Effect |
 |---|---|
-| `PENGESA_MODE` | `off` or `monitor`: overrides the config at start-up. The kill switch. `block` is not accepted, so the variable can only make pengesa less strict. |
+| `PENGESA_MODE` | `off` or `monitor`: overrides the config at start-up. The kill switch, read [when pengesa starts](monitor-to-block.md#6-if-something-breaks). `block` is not accepted, so the variable can only make pengesa less strict. |
 | `PENGESA_STATUS_FILE` | Where the running app writes its status for `doctor`. |
 
 ## Allow entries for false positives

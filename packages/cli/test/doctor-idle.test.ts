@@ -34,6 +34,11 @@ describe('doctor on settings that nothing applies', () => {
     );
   });
 
+  it('says that the cross-site check is not there outside Next.js', async () => {
+    const { stdout } = await doctor({ config: { rules: { 'csrf.origin': 'block' } } });
+    expect(stdout).toContain('csrf.origin: for Next.js only, and not loaded in this app');
+  });
+
   it('warns when a request rule set to block is not loaded', async () => {
     const config = { rules: { 'sqli.sink': 'block', 'probe.dotenv': 'block' } } as const;
     const { code, stdout } = await doctor({ config, requestRules: 0 });

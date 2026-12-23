@@ -83,7 +83,8 @@ attack or your own traffic.
 - **A `.sink` event on your own traffic** (a search box that legitimately
   holds SQL, an admin tool that runs commands) means the value really did
   change the structure of the call. Fix the code if you can: a
-  parameterised query passes whatever the value holds. If the behaviour
+  parameterised query passes whatever the value holds. Two common ones are `?ids=1,2,3`
+  written into `IN (...)` and `?sort=price desc` into `ORDER BY`: correct them before you block. If the behaviour
   is intended, copy the allow entry the dashboard offers.
 - **A `.request` event** is a flag by design. Request rules for injection
   shapes are there so you see who is probing. They block only if you set one to
@@ -117,7 +118,7 @@ pengesa({
 ```
 
 `mode: 'block'` alone blocks the stable rules only: deny lists, rate
-limits, cross-site server actions. Detection rules are `preview` and must
+limits, and calls from another site to a `guardAction` or `guardRoute` of Next.js. Detection rules are `preview` and must
 each be named. That is deliberate: you switch on what you have watched,
 and a new rule in a later release starts as a report. `npx pengesa doctor`
 prints this list for the hooks your app has, and warns when the mode is
@@ -139,6 +140,11 @@ PENGESA_MODE=monitor   # or off
 Set it and restart: it overrides the config, including per-rule `'block'`
 settings, with no code change. The start-up line says
 `mode monitor (forced by PENGESA_MODE)`.
+
+The variable is read when pengesa starts. A `.env` that the app reads itself (dotenv) comes
+too late for a preload file: set it in the environment, or start with
+`node --env-file=.env --import ./pengesa.mjs server.js`. `doctor` warns when `.env` holds it and
+the running app did not get it.
 
 ## What the client sees
 

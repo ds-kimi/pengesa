@@ -4,7 +4,7 @@ import { detectProject } from '../project/detect.ts';
 import { applyEntry } from './apply.ts';
 import { edgeReason } from './edge.ts';
 import { entryFiles } from './files.ts';
-import { describeOutcome, headline, nextSteps } from './report.ts';
+import { describeOutcome, headline, nextSteps } from './say/report.ts';
 
 export const INIT_HELP = `Usage: pengesa init [--dry-run] [--edge | --no-edge]
 

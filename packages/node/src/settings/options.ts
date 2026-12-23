@@ -1,5 +1,7 @@
 import { missingDetectors, type ResolvedConfig } from '@pengesa/core';
 import type { InstallOptions } from '../install.ts';
+import { getRuntime } from '../runtime/runtime.ts';
+import { earlyWarnings } from './early.ts';
 
 const OPTIONS: ReadonlySet<string> = new Set([
   ...['rules', 'detectors', 'store', 'sinks', 'env', 'now', 'countsFailures', 'onError'],
@@ -38,11 +40,26 @@ function optionWarnings(
   return [...unknown, ...deaf];
 }
 
+/** Asked once, before the hooks. A file that cannot be read says nothing. */
+function early(options: InstallOptions, { mode }: ResolvedConfig): string[] {
+  if (mode === 'off' || getRuntime()) return [];
+  try {
+    return earlyWarnings(options.root ?? process.cwd());
+  } catch {
+    return [];
+  }
+}
+
 /** The configuration, with what only `install()` can see added to its warnings. */
 export function withWarnings(config: ResolvedConfig, options: InstallOptions): ResolvedConfig {
   const missing = missingDetectors(config, options.detectors ?? []);
   return {
     ...config,
-    warnings: [...config.warnings, ...missing, ...optionWarnings(options, config)],
+    warnings: [
+      ...config.warnings,
+      ...missing,
+      ...optionWarnings(options, config),
+      ...early(options, config),
+    ],
   };
 }

@@ -2,6 +2,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { pengesa } from '../src/index.ts';
+import { APIS } from './ordinary/apis.ts';
 import { ordinaryApp } from './ordinary/app.ts';
 import { ORDINARY } from './ordinary/requests.ts';
 import { recorder } from './support/app.ts';
@@ -29,7 +30,7 @@ describe('ordinary traffic', () => {
     record.events.length = 0;
   });
 
-  it.each(ORDINARY.map((request) => [request.name, request] as const))(
+  it.each([...ORDINARY, ...APIS].map((request) => [request.name, request] as const))(
     '%s: served, and nothing is reported',
     async (name, { path, method = 'GET', headers = {}, body = null }) => {
       const { port } = server.address() as AddressInfo;

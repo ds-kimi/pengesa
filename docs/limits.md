@@ -110,7 +110,7 @@ A value that the database reads as a single token is never reported, wherever it
 
 This matters where the application writes a value with no quotes around it. With `ORDER BY ${sort}` the value `password` sorts by another column, and with `WHERE id = ${id}` the value `id` matches every row. Both are one token. Pengesa cannot tell them from the column name or number the developer expected, because the developer's intent is not in the query. Validate such values against a list, or say which queries the route runs with [`onlyQueries`](guides/detectors.md): both examples then have a shape that is not on the list.
 
-Two tokens are enough to be reported: `1 OR`, `id--`, `1)`.
+Two tokens are enough to be reported: `1 OR`, `id--`, `1)`. So are two that are meant: `?ids=1,2,3` in `IN (${ids})` and `?sort=price desc` in `ORDER BY ${sort}` are reported, and refused once `sqli.sink` blocks. The check cannot tell them from `1,(SELECT ...)` by what they are for. Bind the list, and take the order from a list of your own.
 
 ## Postgres specifics
 
@@ -199,7 +199,7 @@ A path is reported when a request value holds `..` segments that climb above the
 - **Symbolic links and Windows short names** are resolved by the file system, after the check.
 - **What is hooked:** in `fs`, their `Sync` forms and `fs/promises`: `readFile`, `writeFile`, `appendFile`, `open` (and so every `FileHandle`), `readdir`, `opendir`, `unlink`, `rm`, `rmdir`, `mkdir`, `mkdtemp`, `truncate`, `rename`, `copyFile`, `cp`, `symlink`, `link`, `chmod`, `chown`, `utimes` and their `l` forms, plus `createReadStream`, `createWriteStream` and `openAsBlob`, and `respondWithFile` of an HTTP/2 stream. A path given as a `Buffer`, a typed array or a `file:` URL is read like a string. Not hooked: `stat`, `lstat`, `access`, `exists`, `realpath`, `watch`, `process.loadEnvFile`, the `cwd` of a command, the path a server listens on, and a file that a native module opens (the name of a SQLite database). The first ones are the calls a framework makes most, and what a traversal learns from them is whether a file exists and how large it is (`prod-x-051`).
 - **The path of the request URL does not count as an absolute path.** Every request has one, and it starts with `/`. A server that reads the file the URL path names from the root of the disk is not seen; a URL path with `..` in it is looked at like any other value, and so is a single segment with encoded slashes (`/files/%2Fetc%2Fpasswd`).
-- **A module that kept its own reference.** `const { readFile } = require('fs')` evaluated before pengesa was installed holds the original function. Installing from `instrumentation.ts`, or first thing in the entry file, comes before application code. The same goes for `child_process` (`prod-x-047`).
+- **A module that kept its own reference.** `const { readFile } = require('fs')` evaluated before pengesa was installed holds the original function. Installing from `instrumentation.ts`, or first thing in the entry file, comes before application code. The same goes for `child_process` (`prod-x-047`) and `vm`. In CommonJS files that were loaded before, this is found by the way they are written, and the start-up line and `doctor` name them; in a module loaded with `import`, `const read = promisify(fs.readFile)` at the top is not found (a named import is, and is hooked). With a preload file neither can happen.
 - **The hook is a preview.** It can be left out: `install(config, { hooks: { fs: false } })`.
 
 ## MongoDB filters
@@ -272,7 +272,7 @@ These rules look at the request alone. All of them are `preview`.
 - **The limit follows the address pengesa was told to trust** (D6 in [`design.md`](design.md)): forged `X-Forwarded-For`, `X-Real-IP`, `Forwarded`, `CF-Connecting-IP` and `True-Client-IP` headers change nothing unless `trustProxy` says a proxy writes them, and then only the entries the trusted proxies added count.
 
 - **`count: 'failures'` counts answers.** Attempts sent at the same moment are all let in before the first one has failed; the limit holds from the next one on. Add a limit that counts every request next to it.
-- **The time budget is for the request layer only.** After `timeBudgetMs` (20 ms) the rules that are left are skipped, and the event says `timedOut` if another rule found something; when none did, nothing is reported. A busy machine gets there, and so can a client that sends a large body where body rules run. Deny lists, `restrict`, rate limits and every sink check are outside the budget.
+- **The time budget is for the request layer only.** After `timeBudgetMs` (20 ms) the rules that are left are skipped, and the event says `timedOut` if another rule found something; when none did, there is no event: `doctor` says in how many requests it happened. A busy machine gets there, and so can a client that sends a large body where body rules run. Deny lists, `restrict`, rate limits and every sink check are outside the budget.
 
 ## Per-route address restriction
 
@@ -412,7 +412,7 @@ Where each build has been run:
 ## Command line
 
 - **`doctor` knows only what the running app wrote.** With no status file it checks versions only. The file is written by default in development; in production it needs `PENGESA_STATUS_FILE`, and on a host with a read-only or per-instance disk (Vercel, Workers) there is none to read. Several instances each write their own. The default file is named after the app's root folder, so the server, cron processes, cluster workers and worker threads of one app overwrite each other, and `doctor` shows the last writer; give each a `PENGESA_STATUS_FILE` of its own.
-- **`doctor` shows one process.** The workers of a cluster and the copies of a server write the same status file, and the last one to write is the one shown. One that was started without pengesa writes nothing, so nothing says it is there.
+- **`doctor` shows one process.** The workers of a cluster and the copies of a server write the same status file, and the last one to write is the one shown. One that was started without pengesa writes nothing, so nothing says it is there; `doctor` reads the scripts `start`, `dev` and `serve`, a `Dockerfile` and a `Procfile` for a start without the preload file, and no other place.
 - **A `matcher` that leaves a path out of `proxy.ts` or `middleware.ts`** leaves it without the request layer on Edge and on function hosts. pengesa is not called there, so it cannot report it.
 - **Not tested:** Next.js `'use cache'` and ISR and background revalidation (the cached function may run outside the triggering request's context, or in the context of the request that triggered revalidation).
 - **Advisories without a rule are not checked by `doctor`.** It warns only for the ones the rule pack covers (CVE-2025-29927, CVE-2025-55182, CVE-2026-29057). `npm audit` covers the rest. The React server runtime vendored inside `next` has no version of its own and is not checked.

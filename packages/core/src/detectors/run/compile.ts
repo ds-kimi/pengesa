@@ -54,12 +54,14 @@ export function compileDetectors(
 export interface DetectorState {
   id: string;
   on: DetectorKind;
+  /** Where it runs; absent when it runs on every route. */
+  routes?: readonly string[] | undefined;
   /** True while it is switched off: it failed every time so far. */
   off: boolean;
 }
 
 export function detectorStates(detectors: Detectors | undefined): DetectorState[] {
   return [...(detectors?.values() ?? [])].flatMap((list) =>
-    list.map(({ detector, faults }) => ({ id: detector.id, on: detector.on, off: faults.off })),
+    list.map(({ detector: { id, on, routes }, faults }) => ({ id, on, routes, off: faults.off })),
   );
 }
