@@ -45,6 +45,15 @@ describe('events by the line that made the call', () => {
     expect(linesToFix([at('lib/a.ts:1', '/x', 'input.untracked')]).lines).toEqual([]);
   });
 
+  it('counts a refused program or host without a line as one not known', () => {
+    const events = [
+      at('lib/a.ts:1'),
+      at(undefined, '/x', 'shell.deny'),
+      at(undefined, '/x', 'xss.request'),
+    ];
+    expect(linesToFix(events).unknown).toBe(1);
+  });
+
   it('skips an event whose lines are no texts', () => {
     const [first] = EVENTS[0]?.findings ?? [];
     expect(asEvent(EVENTS[0])).toBeDefined();
@@ -61,6 +70,12 @@ describe('lines in the dashboard', () => {
     expect(page).toContain('called from app/route.ts:9');
     const filter = parseFilter(new URLSearchParams('line=lib/run.ts:3'));
     expect(applyFilter(stored(EVENTS), filter).map(({ id }) => id)).toEqual([3]);
+  });
+
+  it('lead to as many events as they count', () => {
+    const events = stored([at('lib/a.ts:1'), at('lib/a.ts:1', '/x', 'input.untracked')]);
+    const [line] = linesToFix(events.map(({ event }) => event)).lines;
+    expect(applyFilter(events, { line: 'lib/a.ts:1' })).toHaveLength(line?.count ?? -1);
   });
 
   it('are shown as text', () => {

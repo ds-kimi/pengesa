@@ -93,6 +93,8 @@ install(
 
 An event of a tool has the method `JOB` and the name of the tool as its path, so
 detectors [name it that way](detectors.md): `routes: ['JOB /get_diff']` with `jobs: true`.
+The name is the one given to `guardTool`. A tool without it has no such event, and
+`forge check --changed` does not count that detector for it.
 
 ## What it leaves alone, and what it reports
 

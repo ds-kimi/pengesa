@@ -6,6 +6,7 @@ import type { ForgeMap, MapWay } from './types.ts';
 import { sharedFiles, unitsOf } from './units.ts';
 import { handedOver, unlisted } from './unlisted.ts';
 import { actionWays } from './ways/actions.ts';
+import { runsAs } from './ways/guarded/runs-as.ts';
 import { httpWays } from './ways/http/http.ts';
 import { jobWays } from './ways/jobs.ts';
 import { nextWays } from './ways/next/next.ts';
@@ -22,10 +23,19 @@ export interface Signed {
   signature: string[];
 }
 
+/** The jobs of pengesa this way in runs as. A route is known by its request. */
+function guardsOf(app: App, { kind, path, starts, guard }: Way): string[] {
+  if (kind !== 'job' && kind !== 'tool') return [];
+  // `process mail`: the queue's name without the call's.
+  const name = kind === 'job' ? path.slice(path.indexOf(' ') + 1) : path;
+  return [...new Set([...(guard === undefined ? [] : [guard]), ...runsAs(app, starts, name)])];
+}
+
 function describe(app: App, way: Way, known: Known): Signed {
   const { calls, checks, files, signature } = reachOf(app, way.starts, known);
   const { kind, method, path, file, line, answeredBy } = way;
   const pattern = patternOf(way);
+  const guards = guardsOf(app, way);
   const described: MapWay = {
     id: method ? `${method} ${path}` : `${kind} ${path}`,
     kind,
@@ -34,6 +44,7 @@ function describe(app: App, way: Way, known: Known): Signed {
     ...(pattern && { pattern }),
     file,
     line,
+    ...(guards.length && { runsAs: guards }),
     calls,
     checks: [...new Set([...way.before, ...checks])],
     files: [...new Set([file, ...files])],

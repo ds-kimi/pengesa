@@ -13,6 +13,8 @@ export interface Tool {
   at: number;
   /** Where its code is. */
   work: Span;
+  /** Made by `guardTool()` itself. */
+  guards?: true;
 }
 
 const isIn = ({ from, to }: Span, at: number) => from <= at && at <= to;
@@ -26,7 +28,7 @@ function toolsOf(app: App, module: Module): Tool[] {
 
 /** What a model can ask for: the tools of an MCP server and of the AI SDK, and `guardTool()`. */
 export function toolWays(app: App, module: Module): Way[] {
-  return toolsOf(app, module).flatMap(({ name, at, work }) =>
+  return toolsOf(app, module).flatMap(({ name, at, work, guards }) =>
     name === undefined
       ? []
       : [
@@ -37,6 +39,7 @@ export function toolWays(app: App, module: Module): Way[] {
             line: lineAt(module, at),
             starts: [nodeAt(module, name, work)],
             before: [],
+            ...(guards && { guard: name }),
           },
         ],
   );

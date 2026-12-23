@@ -10,9 +10,15 @@ export const DATA_NOT_INSTRUCTIONS = `You help a developer read the security eve
 /**
  * The events as one JSON object per line inside `<events>`. `<` is escaped
  * so that a payload holding `</events>` cannot close the block early.
+ * `counts` stands there too: rules and lines are read from a file, which may
+ * hold whatever somebody wrote in it.
  */
-export function eventsBlock(events: readonly AiEvent[]): string {
-  const lines = events.map((event) => JSON.stringify(event).replace(/</g, '\\u003c'));
+export function eventsBlock(events: readonly AiEvent[], counts?: string): string {
+  const all = [
+    ...(counts ? [counts.replace(/\s+/g, ' ')] : []),
+    ...events.map((e) => JSON.stringify(e)),
+  ];
+  const lines = all.map((line) => line.replace(/</g, '\\u003c'));
   return `<events>\n${lines.join('\n')}\n</events>`;
 }
 

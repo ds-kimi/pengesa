@@ -1,4 +1,5 @@
 import type { SecurityEvent } from '@pengesa/core';
+import { isAboutLine } from '../../events/summary/lines.ts';
 import type { StoredEvent } from '../server/store.ts';
 
 export type Outcome = 'block' | 'would' | 'flag' | 'error';
@@ -35,7 +36,8 @@ export function parseFilter(query: URLSearchParams): Filter {
 export function applyFilter(events: readonly StoredEvent[], filter: Filter): StoredEvent[] {
   return events.filter(({ event }) => {
     if (filter.rule && !event.findings.some((f) => f.ruleId === filter.rule)) return false;
-    if (filter.line && !event.findings.some((f) => f.at === filter.line)) return false;
+    if (filter.line && !event.findings.some((f) => f.at === filter.line && isAboutLine(f)))
+      return false;
     if (filter.ip && (event.request.ip ?? 'unknown') !== filter.ip) return false;
     return !filter.outcome || outcomeOf(event) === filter.outcome;
   });
