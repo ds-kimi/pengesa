@@ -8,27 +8,33 @@ const note = (text: string): Line => ({ level: 'note', text });
 /** Clients of a database that pengesa has no hook for (docs/limits.md, "Not hooked at all"). */
 const NOT_HOOKED = [
   ...['mariadb', '@vercel/postgres', 'oracledb', 'tedious', 'mssql'],
-  ...['@planetscale/database', '@clickhouse/client', '@prisma/adapter-mariadb'],
-  ...['@prisma/adapter-mssql', '@prisma/adapter-planetscale'],
+  ...['@planetscale/database', '@clickhouse/client', '@prisma/adapter-mssql'],
 ];
 
-/** Prisma talks to the database through a driver only when one of these is there. */
+/** Prisma sends its queries through a driver that is hooked only when one of these is there. */
 const PRISMA_DRIVERS = ['pg', 'neon', 'libsql', 'better-sqlite3'].map(
   (d) => `@prisma/adapter-${d}`,
 );
 
 /** The database clients of the app whose queries nothing checks. */
-export function clientLines(project: Project): Line[] {
+export function clientLines(project: Project, { hooks }: Pick<StatusSnapshot, 'hooks'>): Line[] {
   const has = (name: string) => declares(project.manifest, name);
   const names = NOT_HOOKED.filter(has);
-  const prisma = has('@prisma/client') && ![...PRISMA_DRIVERS, ...names].some(has);
-  if (prisma) names.push('@prisma/client without a driver adapter');
-  if (!names.length) return [];
-  return [
-    note(
-      `pengesa has no hook for ${names.join(', ')}: queries sent that way are not checked, and an injection there is neither reported nor blocked.`,
-    ),
-  ];
+  const lines: Line[] = [];
+  if (names.length)
+    lines.push(
+      note(
+        `pengesa has no hook for ${names.join(', ')}: queries sent that way are not checked, and an injection there is neither reported nor blocked.`,
+      ),
+    );
+  const hooked = PRISMA_DRIVERS.some(has) || hooks.some(({ name }) => /^guard:prisma/.test(name));
+  if (has('@prisma/client') && !hooked && !has('@prisma/adapter-mssql'))
+    lines.push(
+      note(
+        'No raw query of Prisma is checked in this app. Where the client is made, write: export const prisma = guard(new PrismaClient())',
+      ),
+    );
+  return lines;
 }
 
 const DRIVERS: Readonly<Record<string, string>> = {

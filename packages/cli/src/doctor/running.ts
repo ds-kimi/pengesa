@@ -58,7 +58,7 @@ export function runtimeSections(status: Status, project: Project): Section[] {
     : `pid ${snapshot.pid} has stopped; last update ${snapshot.updatedAt}`;
   const sections: Section[] = [
     [`Running app (pengesa ${snapshot.version}, ${age})`, appLines(status, snapshot, project)],
-    ['Hooks', [...hookLines(snapshot, project), ...clientLines(project)]],
+    ['Hooks', [...hookLines(snapshot, project), ...clientLines(project, snapshot)]],
     ['Outbound hosts', outboundLines(snapshot)],
     ['Detectors', [...detectorLines(snapshot), ...unwiredLines(snapshot, project)]],
   ];
