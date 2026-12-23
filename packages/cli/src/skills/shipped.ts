@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -16,12 +16,12 @@ export function shippedFolder(from: string = dirname(fileURLToPath(import.meta.u
 
 /** Every file of the skills with its content, keyed by its `/` path: `pengesa-setup/SKILL.md`. */
 export function shippedFiles(folder: string = shippedFolder()): Map<string, string> {
-  const files = readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
-    .map((entry) => join(entry.parentPath, entry.name))
+  // Names, not entries: in the archives of Yarn Plug'n'Play the `parentPath` of an entry leaves out `folder`.
+  const files = readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.md'))
     .sort();
   return new Map(
-    files.map((file) => [relative(folder, file).split(sep).join('/'), readFileSync(file, 'utf8')]),
+    files.map((file) => [file.split(sep).join('/'), readFileSync(join(folder, file), 'utf8')]),
   );
 }
 
