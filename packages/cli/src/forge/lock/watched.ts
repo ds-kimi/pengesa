@@ -12,12 +12,15 @@ export interface Watched extends Change {
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
-/** `/users/:id` as a request would have it, and `schedule mail` as the job `/mail`; `guardTool` runs a tool as a job. */
-function pathOf({ kind, path }: MapWay): string {
-  if (kind === 'job') return `/${encodeURIComponent(path.slice(path.indexOf(' ') + 1))}`;
-  if (kind === 'tool') return `/${encodeURIComponent(path)}`;
+/**
+ * `/users/:id` as a request would have it. A job or a tool has the names pengesa runs it
+ * under: with no `guardJob` or `guardTool` around it, no detector on `JOB /name` is asked.
+ */
+function pathsOf({ kind, path, runsAs = [] }: MapWay): string[] {
+  if (kind === 'job' || kind === 'tool')
+    return runsAs.map((name) => `/${encodeURIComponent(name)}`);
   // Two segments for the rest of a path: a detector on `/files/*` does not watch all of `/files/a/b`.
-  return path.replace(/\/\*[^/]*$/, '/x/x').replace(/:[^/]+|\*/g, 'x');
+  return [path.replace(/\/\*[^/]*$/, '/x/x').replace(/:[^/]+|\*/g, 'x')];
 }
 
 /**
@@ -38,7 +41,9 @@ export function watches(detector: Detector, way: MapWay): boolean {
   const matches = compiled?.get(detector.on)?.[0]?.matches;
   const isJob = way.kind === 'job' || way.kind === 'tool';
   const methods = isJob ? ['JOB'] : way.method === 'ANY' ? METHODS : [way.method ?? 'GET'];
-  return methods.some((method) => matches?.(method, pathOf(way), isJob) !== undefined);
+  return pathsOf(way).some((path) =>
+    methods.some((method) => matches?.(method, path, isJob) !== undefined),
+  );
 }
 
 export interface Changes {

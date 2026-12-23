@@ -15,6 +15,6 @@ export function wrappedTools(app: App, module: Module): Tool[] {
     if ((place.rest.at(-1) ?? place.name) !== 'guardTool') return [];
     const name = textAt(app, module, argumentsOf(source, call)[0]);
     const work = { from: call, to: source.match[call] as number };
-    return [{ at: chain.at, work, ...(name !== undefined && { name }) }];
+    return [{ at: chain.at, work, guards: true, ...(name !== undefined && { name }) }];
   });
 }

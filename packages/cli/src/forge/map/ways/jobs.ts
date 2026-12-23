@@ -55,6 +55,7 @@ export function jobWays(app: App, module: Module): Way[] {
       line: lineAt(module, chain.at),
       starts: [nodeAt(module, step.name, work)],
       before: [],
+      ...(step.name === 'guardJob' && label !== undefined && { guard: label }),
     });
   }
   return found;

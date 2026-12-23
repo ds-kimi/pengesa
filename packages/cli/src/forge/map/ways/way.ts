@@ -15,6 +15,8 @@ export interface Way {
   starts: Node[];
   /** Checks of the caller made before it, by middleware of its router. */
   before: string[];
+  /** The name pengesa itself runs it under: this way in is a `guardTool()` or a `guardJob()`. */
+  guard?: string;
   /** The package that gives the handler, when the app does not write it. */
   answeredBy?: string;
 }

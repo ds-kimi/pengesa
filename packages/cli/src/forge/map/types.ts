@@ -14,6 +14,11 @@ export interface MapWay {
   pattern?: string;
   file: string;
   line: number;
+  /**
+   * Of a job or a tool: the names `guardJob` and `guardTool` run it under, which
+   * is what `JOB /name` of a detector takes. Absent when neither holds it.
+   */
+  runsAs?: string[];
   calls: MapCall[];
   /** Calls on the way whose name speaks of who the caller is. A guess. */
   checks: string[];
