@@ -2,13 +2,14 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { rolldown } from 'rolldown';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 // An application built into one minified file, started with plain Node: what
 // the event names is a line of the source, by the map beside the file.
 
-const INSTALL = join(import.meta.dirname, '..', '..', 'src', 'index.ts');
+const INSTALL = pathToFileURL(join(import.meta.dirname, '../../src/index.ts')).href;
 const DB = `import { execSync } from 'node:child_process';
 
 export function list(folder) {

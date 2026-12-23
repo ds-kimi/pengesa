@@ -1,6 +1,9 @@
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { frameOf, stackText } from '../../src/sinks/place/stack.ts';
 
+const SPACED = resolve('/app/my lib/db.js');
 const limit = Error.stackTraceLimit;
 const { prepareStackTrace } = Error;
 afterEach(() => {
@@ -15,7 +18,9 @@ describe('a line of a stack', () => {
     ['at /app/lib/db.js:4:7', '/app/lib/db.js', 4, 7],
     ['at async /app/lib/db.js:4:7', '/app/lib/db.js', 4, 7],
     ['at new Users (/app/my lib (old)/db.js:4:7)', '/app/my lib (old)/db.js', 4, 7],
-    ['at Users.find [as run] (file:///app/my%20lib/db.js:4:7)', '/app/my lib/db.js', 4, 7],
+    [`at Users.find [as run] (${pathToFileURL(SPACED)}:4:7)`, SPACED, 4, 7],
+    ['at find (D:\\app\\lib\\db.js:4:7)', 'D:\\app\\lib\\db.js', 4, 7],
+    ['at find (D:/app/lib/db.js:4:7)', 'D:/app/lib/db.js', 4, 7],
     [
       'at i (/app/.next/server/chunks/[root]__0~x._.js:1:181)',
       '/app/.next/server/chunks/[root]__0~x._.js',

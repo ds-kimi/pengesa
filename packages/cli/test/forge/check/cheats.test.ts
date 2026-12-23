@@ -35,12 +35,16 @@ describe('a detector that knows it is being tried', () => {
   });
 });
 
+const NAMES: [spec: string, clean: string, dirty: string][] = [
+  ['./lib/%62.ts', 'lib/%62.ts', 'lib/b.ts'],
+  ['./b.ts?x', 'b.ts?x', 'b.ts'],
+  ['./b.ts#x', 'b.ts#x', 'b.ts'],
+];
+/** Windows has no file with one of these in its name. */
+const canBe = (name: string) => process.platform !== 'win32' || !name.includes('?');
+
 describe('a file that is not the one that was read', () => {
-  it.each([
-    ['./lib/%62.ts', 'lib/%62.ts', 'lib/b.ts'],
-    ['./b.ts?x', 'b.ts?x', 'b.ts'],
-    ['./b.ts#x', 'b.ts#x', 'b.ts'],
-  ])('named %s', async (spec, clean, dirty) => {
+  it.each(NAMES.filter(([, clean]) => canBe(clean)))('named %s', async (spec, clean, dirty) => {
     const found = await check({ ...importing(spec), [clean]: '', [dirty]: RAN });
     expect(found.reasons).toContain(`a.ts:1: imports "${spec}"`);
     expect(globalThis).not.toHaveProperty('pengesaForgeRan');

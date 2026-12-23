@@ -25,7 +25,11 @@ const drawn = formats.filter(({ file }) => /\.(svg|css|json|html)$/.test(file));
 const folders = [...new Set(drawn.map(({ file }) => dirname(file)))];
 const files = readdirSync(brand, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile() && entry.name !== '.DS_Store')
-  .map((entry) => join(entry.parentPath, entry.name).slice(brand.length + 1));
+  .map((entry) =>
+    join(entry.parentPath, entry.name)
+      .slice(brand.length + 1)
+      .replaceAll('\\', '/'),
+  );
 
 describe('brand kit', () => {
   it('has every file of the list of formats, and no other', () => {

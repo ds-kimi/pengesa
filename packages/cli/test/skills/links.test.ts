@@ -39,8 +39,11 @@ describe('pengesa skills, with a link planted in the project', () => {
   });
 
   it('follows a link that stays inside', async () => {
-    const root = linked(CODE, '../../.agents/skills/pengesa-code');
+    // The folder first: Windows asks what a link leads to when it is made.
+    const root = project({ 'package.json': '{"name":"app"}', 'pengesa/RULES.md': '# Rules\n' });
     mkdirSync(join(root, '.agents/skills/pengesa-code'), { recursive: true });
+    mkdirSync(join(root, CODE, '..'), { recursive: true });
+    symlinkSync('../../.agents/skills/pengesa-code', join(root, CODE));
     expect((await cli(root, 'skills', '--yes')).code).toBe(0);
   });
 });

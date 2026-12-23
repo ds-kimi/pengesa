@@ -186,8 +186,8 @@ describe('guardTool() as a function', () => {
       yield (await run(`echo ${a}`)).stdout;
     });
     const seen: string[] = [];
-    for await (const part of parts({ a: 'one' })) seen.push(part);
-    expect(seen).toEqual(['begins', 'one\n']);
+    for await (const part of parts({ a: 'one' })) seen.push(part.trimEnd());
+    expect(seen).toEqual(['begins', 'one']);
     const attack = async () => {
       for await (const part of parts({ a: `one; touch ${MARK}` })) seen.push(part);
     };

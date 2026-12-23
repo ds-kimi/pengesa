@@ -273,7 +273,8 @@ app.get('/e', () => new Users().find());`,
     expect(blind).toContain('does not understand: broken.js.');
     expect(blind).toMatch(/not read: .*linked/);
     expect(blind).not.toContain('dead.js');
-    if (process.getuid?.() !== 0) expect(blind).toMatch(/not read: .*elsewhere\/b\.js/);
+    // Root reads every file, and Windows has no such mode.
+    if (process.getuid?.()) expect(blind).toMatch(/not read: .*elsewhere\/b\.js/);
   });
 
   it('reads a file of many thousand lines in a time that grows with it', () => {

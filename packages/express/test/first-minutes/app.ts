@@ -5,7 +5,7 @@ import { exec, execFile } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type AddressInfo, Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PengesaConfig, SecurityEvent } from '@pengesa/core';
@@ -14,6 +14,14 @@ import express, { type Request, type Response } from 'express';
 import { MongoClient } from 'mongodb';
 import { pengesa, pengesaErrors } from '../../src/index.ts';
 import { openDoors } from './doors.ts';
+
+// The metadata address answers on a machine in a cloud, such as the ones of the
+// CI. Put in place before pengesa, which still sees every connection.
+const { connect } = Socket.prototype;
+Socket.prototype.connect = function (this: Socket, ...args: unknown[]) {
+  if (JSON.stringify(args).includes('"169.254.')) return this.destroy(new Error('no route'));
+  return Reflect.apply(connect, this, args);
+} as typeof connect;
 
 const events: SecurityEvent[] = [];
 const config = JSON.parse(process.argv[2] as string) as PengesaConfig;

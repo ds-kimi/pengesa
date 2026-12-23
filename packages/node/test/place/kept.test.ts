@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { rolldown } from 'rolldown';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sourceOf } from '../../src/sinks/place/source.ts';
@@ -9,8 +10,8 @@ import { sourceOf } from '../../src/sinks/place/source.ts';
 // What an event may cost, and an application that has pengesa in its own bundle.
 
 const INSTALL = join(import.meta.dirname, '..', '..', 'src', 'index.ts');
-const HEAD = `import { execSync } from 'node:child_process';
-import { guardJob, install, untrusted } from ${JSON.stringify(INSTALL)};
+const headOf = (from: string) => `import { execSync } from 'node:child_process';
+import { guardJob, install, untrusted } from ${JSON.stringify(from)};
 `;
 const SETUP = `
 const seen = [];
@@ -47,7 +48,7 @@ describe('what is known of a place is kept', () => {
     writeFileSync(join(app, 'broken.js.map'), '{"version":3,"sour');
     writeFileSync(
       join(app, 'broken.js'),
-      `${HEAD}${SETUP}
+      `${headOf(pathToFileURL(INSTALL).href)}${SETUP}
 guardJob('nightly', () => {
   for (let i = 0; i < 5; i++) execSync(\`echo \${untrusted('x; echo ' + i)}\`);
 })();
@@ -69,14 +70,15 @@ it.each([
   writeFileSync(`${file}.map`, JSON.stringify({ ...map, mappings: 'AAAA', sourceRoot }));
   const found = sourceOf({ file, line: 1, column: 1 }, new Map());
   if (typeof found !== 'object') throw new Error('no source');
-  expect(found.file.startsWith(app) ? found.file.slice(app.length + 1) : undefined).toBe(name);
+  const inApp = found.file.startsWith(app) ? found.file.slice(app.length + 1) : undefined;
+  expect(inApp?.replaceAll('\\', '/')).toBe(name);
 });
 
 describe('an application with pengesa in its bundle and no map', () => {
   it('names no line, and not that of the file that loads the bundle', async () => {
     writeFileSync(
       join(app, 'entry.js'),
-      `${HEAD}${SETUP}
+      `${headOf(INSTALL)}${SETUP}
 export const list = guardJob('list', (name) => execSync(\`echo \${untrusted(name)}\`));
 export { seen };
 `,

@@ -1,7 +1,6 @@
-import { pathToFileURL } from 'node:url';
 import { cli, json, project } from '../../support/project.ts';
 
-const CORE = pathToFileURL(new URL('../../../../core/src/index.ts', import.meta.url).pathname).href;
+const CORE = new URL('../../../../core/src/index.ts', import.meta.url).href;
 
 /** `pengesa` as an application has it installed, standing for the sources of this repository. */
 export const PENGESA: Record<string, string> = {
