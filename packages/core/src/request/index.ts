@@ -8,4 +8,5 @@ export {
   compilePathPattern,
 } from './paths.ts';
 export { pathReadings } from './readings/readings.ts';
+export { sentValues } from './sent.ts';
 export type { NormalizedRequest, RequestLike } from './types.ts';

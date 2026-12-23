@@ -7,6 +7,7 @@ import {
   type NormalizedRequest,
   normalizeRequest,
   pathSegments,
+  sentValues,
   sniffText,
   type UserValue,
 } from '@pengesa/core';
@@ -51,6 +52,11 @@ function besides(context: RequestContext, { rawPath, headers }: NormalizedReques
   return [...segments, ...credentials, ...(context.inherited ?? []), ...messages];
 }
 
+/** The texts of `sentValues`, which are looked for as they are. */
+function undecoded(request: NormalizedRequest): Candidate[] {
+  return sentValues(request).map(({ value, ...at }) => ({ ...at, text: value, original: value }));
+}
+
 /** The request alone: its head, the body captured so far, hidden header lines. */
 export function requestPart(context: RequestContext, hidden: number): RequestPart {
   const { body, incoming } = context;
@@ -69,7 +75,7 @@ export function requestPart(context: RequestContext, hidden: number): RequestPar
     request,
     values,
     get candidates() {
-      built ??= buildCandidates(values);
+      built ??= [...buildCandidates(values), ...undecoded(request)];
       return built;
     },
     get incomplete() {
