@@ -23,8 +23,14 @@ import { type NextServer, startNext } from './support/server.ts';
 // a platform where it cannot be: there only the wrappers and the
 // proxy/middleware see requests.
 
-const VARIANTS: Array<{ name: string; options: BuildOptions }> = [
-  { name: 'Next 16, cacheComponents off', options: { env: { FIXTURE_CACHE: 'off' } } },
+// Turbopack writes a map beside each file it builds, and webpack, which Next 15
+// uses, does not: without one an event names no line.
+const VARIANTS: Array<{ name: string; options: BuildOptions; at?: string }> = [
+  {
+    name: 'Next 16, cacheComponents off',
+    options: { env: { FIXTURE_CACHE: 'off' } },
+    at: 'lib/db.ts:22',
+  },
   { name: 'Next 15, Edge middleware', options: { overlay: 'next15', without: ['proxy.ts'] } },
 ];
 
@@ -84,6 +90,8 @@ for (const variant of VARIANTS) {
           'block',
           'block',
         ]);
+        const found = server.sinkEvents().flatMap((event) => event.findings as { at?: string }[]);
+        expect(found.map(({ at }) => at)).toEqual(Array(4).fill(variant.at));
       });
     });
 

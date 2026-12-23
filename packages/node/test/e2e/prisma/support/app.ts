@@ -11,6 +11,8 @@ export interface PrismaApp {
   plain: Client;
   /** Rules reported since it was last emptied. */
   reported: string[];
+  /** The lines of the application those reports named. */
+  lines: string[];
   /** SQL texts the application's detectors were shown. */
   shown: string[];
   /** Raw SQL texts that Prisma says it sent. */
@@ -45,6 +47,7 @@ export async function startPrismaApp(
     [],
     [],
   ];
+  const lines: string[] = [];
   const why = 'keeps the text of each query';
   const check = ({ call }: { call: { text: string } }) => void shown.push(call.text);
   const keeps = defineDetector({ id: 'app.keeps', on: 'sql', why, check });
@@ -53,7 +56,15 @@ export async function startPrismaApp(
     log: false,
     detectors: [keeps],
     onError: (error) => errors.push(error),
-    sinks: [{ name: 'test', write: (e) => void reported.push(...e.findings.map((f) => f.ruleId)) }],
+    sinks: [
+      {
+        name: 'test',
+        write: ({ findings }) => {
+          reported.push(...findings.map((f) => f.ruleId));
+          lines.push(...findings.flatMap(({ at }) => at ?? []));
+        },
+      },
+    ],
   });
   const plain = installed.connect(url);
   const guarded = guard(installed.connect(url));
@@ -68,5 +79,5 @@ export async function startPrismaApp(
     await server.close();
     for (const client of [plain, guarded]) await client.$disconnect();
   };
-  return { server, guarded, plain, reported, shown, sent, errors, next, close };
+  return { server, guarded, plain, reported, lines, shown, sent, errors, next, close };
 }

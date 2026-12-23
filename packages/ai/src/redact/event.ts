@@ -22,6 +22,9 @@ export interface AiEvent {
     source?: string;
     key?: string;
     value?: string;
+    /** The line of the application that made the call, from the root of the app. */
+    at?: string;
+    via?: string[];
   }[];
   error?: string;
 }
@@ -38,6 +41,8 @@ function finding(f: SecurityEvent['findings'][number], clean: Scrub): AiEvent['f
   if (f.source) out.source = f.source;
   if (f.key) out.key = clean(f.key);
   if (f.value) out.value = clean(f.value);
+  if (f.at) out.at = clean(f.at);
+  if (f.via) out.via = f.via.map(clean);
   return out;
 }
 

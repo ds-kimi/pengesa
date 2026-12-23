@@ -36,7 +36,7 @@ export function reportHit(
   where: string,
 ): Finding | undefined {
   const reason = where ? `${match.reason} (${where})` : match.reason;
-  return reportSinkMatch(runtime, context, rule, { ...match, reason }, unsure);
+  return reportSinkMatch(runtime, context, rule, { ...match, reason }, unsure, where !== '');
 }
 
 /**

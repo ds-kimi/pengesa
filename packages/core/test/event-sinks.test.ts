@@ -199,6 +199,15 @@ describe('chatMessage', () => {
     expect(text).toContain('ʼ&lt;@U123&gt;');
   });
 
+  it('names the line that made the call, as text', () => {
+    const at = 'lib/`<!here>`.ts:14';
+    const [finding] = event().findings;
+    const { text } = chatMessage('slack', [event({ findings: [{ ...finding!, at }] })]) as {
+      text: string;
+    };
+    expect(text).toContain(' at `lib/ʼ&lt;!here&gt;ʼ.ts:14`');
+  });
+
   it('stays under the Discord limit and summarises long batches', () => {
     const many = Array.from({ length: 40 }, () =>
       event({ request: { method: 'GET', path: '/x'.repeat(200) } }),

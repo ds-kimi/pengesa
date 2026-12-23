@@ -26,7 +26,7 @@ An Express or Next.js app on Node, in the order things happen.
 | 10 | The request values are looked for in the call, decoded in the usual ways; a request with more than are kept is compared in full, for a bounded time | `packages/node/src/context/candidates.ts`, `packages/core/src/detect/candidates.ts`, `packages/node/src/context/past/compare.ts` |
 | 11 | A value that is there is judged: does it change the structure of the call? | `packages/core/src/detect/` |
 | 12 | The detectors of the app look at the same call | `packages/node/src/detectors/call.ts` |
-| 13 | A match is reported. In block mode the 403 is written, and the hook throws `PENGESA_BLOCKED` in place of the call | `packages/node/src/sinks/report.ts` |
+| 13 | A match is reported. In block mode the 403 is written, and the hook throws `PENGESA_BLOCKED` in place of the call | `packages/node/src/sinks/report.ts`; the line of the app that made the call: `packages/node/src/sinks/place/caller.ts` |
 | 14 | The event goes to the sinks of the config, in the background | `packages/core/src/events/sink.ts` |
 
 At any step, an error inside pengesa goes to `onError` and the request goes on.

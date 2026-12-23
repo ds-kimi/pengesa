@@ -6,12 +6,34 @@ findings (rule id, level, action, reason, where the value came from, the
 value, truncated and with secrets redacted).
 
 ```json
-{"pengesa":{"schema":1,"type":"block","mode":"block","request":{"method":"GET","path":"/api/search","ip":"127.0.0.1"},"findings":[{"ruleId":"sqli.sink","level":"preview","action":"block","wouldBlock":true,"reason":"SQL injection in a sqlite query (better-sqlite3): value closes a quoted SQL string","source":"query","key":"q","value":"x' OR 1=1 --"}]}}
+{"pengesa":{"schema":1,"type":"block","mode":"block","request":{"method":"GET","path":"/api/search","ip":"127.0.0.1"},"findings":[{"ruleId":"sqli.sink","level":"preview","action":"block","wouldBlock":true,"reason":"SQL injection in a sqlite query (better-sqlite3): value closes a quoted SQL string","source":"query","key":"q","value":"x' OR 1=1 --","at":"lib/search.ts:14","via":["app/api/search/route.ts:9"]}]}}
 ```
 
 `type` is `block` (the request or call was stopped), `flag` (reported
 only) or `error` (pengesa failed open). In monitor mode `wouldBlock` says
 what block mode would have done.
+
+## The line that made the call
+
+`at` is the line of your code that made the dangerous call, and `via` up to
+three lines that led to it, nearest first. There is nothing to turn on. Files
+are named from the folder the app was started in; a path of the machine is
+never in an event.
+
+A line that is not known for sure is left out, since a wrong one costs more
+than none:
+
+| The app | `at` |
+|---|---|
+| Node on the files you wrote, or through a loader such as `tsx` | yes |
+| Next.js built with Turbopack | yes, by the source maps it writes beside each file |
+| Next.js built with webpack | only with `experimental: { serverSourceMaps: true }` in `next.config` |
+| Another bundler or a compiler | with a source map beside each file (`main.js.map`) |
+
+Some calls have no line whatever the app: queries of Prisma, of `postgres` and
+most of Drizzle, which are sent when something awaits them and not where they
+are written; `mysql` through a pool; and `fetch` inside Next.js. A finding
+about the request as a whole, such as a rate limit, has none either.
 
 ## Where events go
 
