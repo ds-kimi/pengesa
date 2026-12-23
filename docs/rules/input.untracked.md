@@ -1,9 +1,13 @@
 # `input.untracked`: a request too large to be compared in full
 
-A request carried more than pengesa keeps: a body over 1 MB, or more than 1,000 values in it,
-for example. Then the app made a dangerous call, such as a query. What was kept was compared
-with the call, and nothing matched. The rest was not compared. The event names the limit that
-was met.
+A request carried more than pengesa could compare: a body over 1 MB, a body in an encoding it
+cannot read, or so many values that the time for them was up. Then the app made a dangerous
+call, such as a query. What was read was compared with the call, and nothing matched. The rest
+was not compared. The event names the limit that was met.
+
+Many values alone are no reason: past the 1,000 that are kept of a body, all of them are still
+compared with a query, a command, a connection or compiled code. Only a check that goes by the
+names of fields (MongoDB, Prisma filters) has the 1,000 and no more.
 
 So the event does not say that something bad was in the request. It says that nobody looked
 at a part of it.
@@ -23,7 +27,7 @@ at a part of it.
    ```
 
 2. Where large bodies are normal, let pengesa read more of them. It costs memory and time. This
-   raises the size only: the number of values is a fixed limit.
+   raises the size only: the number of values and the time to compare them are fixed limits.
 
 ## Change what the rule does
 

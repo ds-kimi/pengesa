@@ -1,4 +1,5 @@
 import {
+  type Candidate,
   classifyHost,
   detectSsrf,
   namedBy,
@@ -6,7 +7,6 @@ import {
   SINK_RULES,
   type SinkMatch,
 } from '@pengesa/core';
-import { candidatesOf } from '../../context/candidates.ts';
 import type { RequestContext } from '../../context/context.ts';
 import { isQuiet } from '../../detectors/quiet.ts';
 import { checkSinkIn } from '../check.ts';
@@ -25,20 +25,28 @@ const SITE_HEADERS = new Set(['host', 'x-forwarded-host', 'origin', 'referer']);
  * port or its address is not this server's; neither does a URL in the query
  * or the body that points back here.
  */
-function isSelfCall(context: RequestContext, target: OutboundTarget): boolean {
+function isSelfCall(
+  context: RequestContext,
+  target: OutboundTarget,
+  candidates: readonly Candidate[],
+): boolean {
   const local = context.local;
   if (!local || local.port === undefined || local.port !== target.port) return false;
   const address = target.address ?? target.host;
   if (address !== local.address && classifyHost(address) !== 'loopback') return false;
-  const others = candidatesOf(context).filter(
+  const others = candidates.filter(
     (candidate) => candidate.source !== 'header' || !SITE_HEADERS.has(candidate.key),
   );
   return namedBy(target.host, others, target.port) === undefined;
 }
 
-function detect(context: RequestContext, target: OutboundTarget): SinkMatch | undefined {
-  const direct = detectSsrf(target, candidatesOf(context));
-  if (direct) return isSelfCall(context, target) ? undefined : direct;
+function detect(
+  context: RequestContext,
+  target: OutboundTarget,
+  candidates: readonly Candidate[],
+): SinkMatch | undefined {
+  const direct = detectSsrf(target, candidates);
+  if (direct) return isSelfCall(context, target, candidates) ? undefined : direct;
   const { redirects, resolved } = outboundOf(context);
   const redirected = detectSsrf(target, redirects);
   if (redirected)
@@ -70,8 +78,9 @@ export function checkOutbound(
     hook: HOOK,
     counted: true,
     what: 'an outbound connection was made (net.connect)',
-    detect(current) {
-      const match = detect(current, target);
+    argument: { text: target.host, how: 'host' },
+    detect(current, candidates) {
+      const match = detect(current, target, candidates);
       decided = match !== undefined;
       return match && { rule: SINK_RULES.ssrf, match };
     },

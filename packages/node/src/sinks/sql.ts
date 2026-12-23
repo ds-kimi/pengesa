@@ -10,6 +10,7 @@ import {
 } from '@pengesa/core';
 import { candidatesOf } from '../context/candidates.ts';
 import { currentContext, type RequestContext } from '../context/context.ts';
+import { compare } from '../context/past/compare.ts';
 import { detectSql } from '../detectors/calls/sql.ts';
 import { countNoContext, markSeen } from '../runtime/hooks.ts';
 import { noteQuery } from '../runtime/routes/calls.ts';
@@ -49,20 +50,19 @@ function inspectSql(
   const runtime = getRuntime();
   if (!runtime || runtime.config.mode === 'off') return undefined;
   const context = currentContext();
-  if (!context) {
-    countNoContext();
-    return undefined;
-  }
+  if (!context) return void countNoContext();
   const dialect = options.dialect ?? 'postgres';
   const sent = options.sent ?? sql;
   const backslash = options.backslashEscapes ?? (dialect === 'mysql' ? true : undefined);
   const against = candidatesOf(context);
   const passed = { sql: sent, dialect, backslash, against };
   if (!hasPassed(context, passed)) {
-    const found = detectSqlInjection(sent, against, options);
+    const { found, looked } = compare(context, { text: sent, how: 'written' }, (candidates) =>
+      detectSqlInjection(sent, candidates, options),
+    );
     const blocked = found
       ? reportMatch(runtime, context, sql, found, hook, dialect)
-      : reportUntracked(runtime, context, `a query ran (${hook})`);
+      : reportUntracked(runtime, context, `a query ran (${hook})`, looked);
     if (blocked) return blocked;
     context.lastPassedSql = passed;
   }

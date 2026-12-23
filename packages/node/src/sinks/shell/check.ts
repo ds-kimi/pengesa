@@ -6,7 +6,6 @@ import {
   SINK_RULES,
   type SinkMatch,
 } from '@pengesa/core';
-import { candidatesOf } from '../../context/candidates.ts';
 import { currentContext } from '../../context/context.ts';
 import { refuseCall } from '../../detectors/call.ts';
 import { checkSink } from '../check.ts';
@@ -18,6 +17,12 @@ const HOOK = 'child_process';
 function shellCall(started: Started): ShellCall {
   if ('line' in started) return { command: started.line, args: [], shell: true };
   return { command: started.file ?? '', args: started.args, shell: false };
+}
+
+/** All that is started, for a first look at which values it may hold. */
+function textOf(started: Started): string {
+  const words = 'line' in started ? [started.line, ...(started.before ?? [])] : started.args;
+  return words.join('\n');
 }
 
 /** The request value that changes what is started, and the kind of attack it is. */
@@ -38,8 +43,9 @@ export function checkStarted(started: Started | undefined): Error | undefined {
   const injected = checkSink({
     hook: HOOK,
     what: 'a command ran (child_process)',
-    detect(context) {
-      const match = injectionIn(started, candidatesOf(context));
+    argument: { text: textOf(started), how: 'written' },
+    detect(_context, candidates) {
+      const match = injectionIn(started, candidates);
       return match && { rule: SINK_RULES.shell, match };
     },
   });

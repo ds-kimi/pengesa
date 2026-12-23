@@ -1,4 +1,4 @@
-import { MAX_FIELDS, type UserValue } from '../types.ts';
+import { isReached, type Limit, MAX_FIELDS, type UserValue } from '../types.ts';
 
 /** Past this length the start of a key path is all that is kept, so nesting cannot make it quadratic. */
 const MAX_PATH = 256;
@@ -47,11 +47,11 @@ function step(frame: Frame, stack: Frame[], out: UserValue[]): void {
  * values too. The walk keeps its own stack: a value is found however deep
  * the client nested it, and only `limit` bounds the work.
  */
-export function flattenJson(root: unknown, out: UserValue[], limit: number = MAX_FIELDS): void {
+export function flattenJson(root: unknown, out: UserValue[], limit: Limit = MAX_FIELDS): void {
   const stack: Frame[] = [];
   if (root && typeof root === 'object') stack.push(frameOf(root, ''));
   else leaf(root, '', out);
-  while (stack.length && out.length < limit) {
+  while (stack.length && !isReached(limit, out.length)) {
     const top = stack[stack.length - 1] as Frame;
     const size = top.keys ? top.keys.length : (top.node as unknown as unknown[]).length;
     if (top.at >= size) stack.pop();

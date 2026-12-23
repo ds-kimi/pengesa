@@ -23,7 +23,7 @@ An Express or Next.js app on Node, in the order things happen.
 | 7 | Detectors on `request` run once the body has arrived | `packages/node/src/detectors/request.ts` |
 | 8 | The app calls `setUser` or `setTenant` | `packages/node/src/user/set-user.ts`, `packages/node/src/tenant/set-tenant.ts` |
 | 9 | **Sink layer.** The app makes a dangerous call, through a function that a hook replaced | `packages/node/src/sinks/sql.ts` for SQL, `packages/node/src/sinks/check.ts` for the others |
-| 10 | The request values are looked for in the call, decoded in the usual ways | `packages/node/src/context/candidates.ts`, `packages/core/src/detect/candidates.ts` |
+| 10 | The request values are looked for in the call, decoded in the usual ways; a request with more than are kept is compared in full, for a bounded time | `packages/node/src/context/candidates.ts`, `packages/core/src/detect/candidates.ts`, `packages/node/src/context/past/compare.ts` |
 | 11 | A value that is there is judged: does it change the structure of the call? | `packages/core/src/detect/` |
 | 12 | The detectors of the app look at the same call | `packages/node/src/detectors/call.ts` |
 | 13 | A match is reported. In block mode the 403 is written, and the hook throws `PENGESA_BLOCKED` in place of the call | `packages/node/src/sinks/report.ts` |

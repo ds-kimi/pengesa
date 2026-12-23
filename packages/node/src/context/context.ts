@@ -4,28 +4,9 @@ import type { Detected } from '../detectors/state.ts';
 import type { Calls } from '../runtime/routes/calls.ts';
 import { contextStore } from '../runtime/runtime.ts';
 import type { Passed, PassedSql } from '../sinks/memory/passed.ts';
+import type { CapturedBody, RequestPart } from './request/types.ts';
 
-/** The request body captured so far. */
-export interface CapturedBody {
-  chunks: Buffer[];
-  bytes: number;
-  truncated: boolean;
-}
-
-/** The values of the request itself, kept until more of it arrives. */
-export interface RequestPart {
-  bytes: number;
-  /** Changes on its own when the body goes on after exactly as many bytes as are kept. */
-  truncated: boolean;
-  /** Header lines beyond `req.headers` when the values were computed. */
-  hidden: number;
-  request: NormalizedRequest;
-  values: readonly UserValue[];
-  candidates: readonly Candidate[];
-  incomplete: boolean;
-  /** True when the body is in an encoding that could not be read. */
-  unread: boolean;
-}
+export type { CapturedBody, PastRead, RequestPart } from './request/types.ts';
 
 /** The tenant check of one query, with what it answered. */
 export interface TenantChecked {
@@ -53,6 +34,8 @@ export interface RequestContext {
   readonly job?: string;
   /** For a job started while a request goes on, or by such a job: the values of the request. */
   readonly inherited?: readonly UserValue[];
+  /** That request, for the values past those kept. */
+  readonly inheritedPart?: RequestPart;
   /** For the same job: what that request and the jobs before marked, newest first; at most 1,000. */
   readonly markedBefore?: readonly UserValue[];
   /** For a WebSocket message: its handshake, where the user of the socket is kept. */
@@ -78,7 +61,7 @@ export interface RequestContext {
     values: readonly UserValue[];
     request: NormalizedRequest;
     candidates: readonly Candidate[];
-    /** True when the request holds input that is in none of the candidates. */
+    /** True when the request holds input that nothing here can read. */
     incomplete: boolean;
   };
   /** Set once the request was reported for carrying untracked input. */

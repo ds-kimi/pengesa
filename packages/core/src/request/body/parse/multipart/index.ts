@@ -1,7 +1,7 @@
 import { web } from '../../../../web.ts';
 import { bytesOf, textsOf } from '../../text/bytes.ts';
 import { charsetForms } from '../../text/charset.ts';
-import { MAX_FIELDS } from '../../types.ts';
+import { isReached, type Limit, MAX_FIELDS } from '../../types.ts';
 import { type PartHead, readHead } from './head.ts';
 import { partsOf } from './parts.ts';
 
@@ -54,10 +54,14 @@ export function parseMultipart(
  * value. `body` is made by `byteText`: a part names its own charset, and
  * busboy reads the names in latin1 unless told otherwise.
  */
-export function multipartForms(body: string, contentType: string): Pairs {
+export function multipartForms(
+  body: string,
+  contentType: string,
+  limit: Limit = MAX_FIELDS,
+): Pairs {
   const out: Pairs = [];
   for (const { head, content } of partsOf(body, contentType)) {
-    if (out.length >= MAX_FIELDS) break;
+    if (isReached(limit, out.length)) break;
     const read = readHead(head);
     const names = new Set(read.names.flatMap(textsOf));
     const name = [...names][0] ?? '';

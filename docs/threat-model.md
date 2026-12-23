@@ -130,7 +130,7 @@ Against A09 (logging and alerting failures) pengesa helps directly: every decisi
 
 Each of these is a test class in the corpus and an entry in the public bypass log.
 
-1. **Padding past an inspection cap.** How React2Shell exploits got past cloud WAFs. CVE rules scan the whole body as a stream. Where that is impossible, the rule's over-cap policy applies: block when the installed version is vulnerable, flag otherwise.
+1. **Padding past an inspection cap.** How React2Shell exploits got past cloud WAFs. CVE rules scan the whole body as a stream. Where that is impossible, the rule's over-cap policy applies: block when the installed version is vulnerable, flag otherwise. At a sink, a request with more values than are kept is compared in full with the call, for a bounded time; what is past the size cap or that time is reported as `input.untracked`.
 2. **Skipping the middleware.** See the class above. The request layer is not in middleware on Node.
 3. **Transformed input.** The sink check looks for a request value inside the sink argument. If the app decodes, re-encodes, lowercases, splits or concatenates on the way, the match can be missed. The sink layer also matches the common transforms of each value (URL-decoded, base64-decoded, JSON-unwrapped, case-folded, trimmed). Beyond those it is a documented limit with examples.
 4. **Split payloads.** Two parameters that are harmless alone and join into an injection. The token comparison is run per value and for the values together when more than one appears in the same sink argument.

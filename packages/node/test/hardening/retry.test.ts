@@ -23,6 +23,7 @@ const thrice =
   (run: (value: string) => unknown): Handler =>
   async (req, res) => {
     const outcomes: string[] = [];
+    for await (const _ of req);
     for (let i = 0; i < 3; i++) {
       try {
         await run(param(req.url, 'v'));
@@ -64,22 +65,26 @@ afterAll(async () => {
   fs.rmSync(root, { recursive: true });
 });
 
-const forms = Array.from({ length: 1_500 }, (_, i) => `&${i}=V${i}`).join('');
+const UNREAD: RequestInit = {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'content-encoding': 'compress' },
+  body: Uint8Array.of(0, 1, 2, 255, 254),
+};
 
 it.each([
   ['/fetch', () => innerUrl, 'ssrf.sink'],
   ['/file', () => '../secret.txt', 'path.sink'],
   ['/file-promise', () => '../secret.txt', 'path.sink'],
   ['/unlisted', () => '', 'outbound.deny'],
-  // More forms than are kept.
-  ['/untracked', () => 'x', 'input.untracked', forms],
-] as [string, () => string, string, string?][])(
+  // A body in an encoding that cannot be read.
+  ['/untracked', () => 'x', 'input.untracked', UNREAD],
+] as [string, () => string, string, RequestInit?][])(
   '%s refuses every attempt and reports one',
-  async (path, value, rule, more = '') => {
+  async (path, value, rule, init = {}) => {
     seen.length = 0;
     app.events.length = 0;
     connections = 0;
-    await app.get(`${path}?v=${encodeURIComponent(value())}${more}`);
+    await fetch(`${app.server.url}${path}?v=${encodeURIComponent(value())}`, init);
     await expect.poll(() => seen).toEqual([['refused', 'refused', 'refused']]);
     expect(connections).toBe(0);
     expect(app.events.flatMap((event) => event.findings.map((f) => f.ruleId))).toEqual([rule]);

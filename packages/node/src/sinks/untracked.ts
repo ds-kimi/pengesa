@@ -7,6 +7,7 @@ import {
 } from '@pengesa/core';
 import { isIncomplete } from '../context/candidates.ts';
 import type { RequestContext } from '../context/context.ts';
+import type { Looked } from '../context/past/compare.ts';
 import type { Runtime } from '../runtime/runtime.ts';
 import { reportSinkMatch } from './report.ts';
 
@@ -22,12 +23,14 @@ function fullest(context: RequestContext): [source: string, count: number] {
 }
 
 /** Which limit was met, and what raises it. Never a value of the request. */
-function limitMet(runtime: Runtime, context: RequestContext): string {
+function limitMet(runtime: Runtime, context: RequestContext, looked: Looked): string {
   const base = context.cache?.base;
   if (context.messages && base?.truncated) return 'a WebSocket message could not be read whole';
   if (base?.request.bodyTruncated || base?.truncated)
     return `the body is longer than the ${runtime.config.maxBodyBytes} bytes read (option body.maxBytes)`;
   if (base?.unread) return 'the body is in an encoding that could not be read';
+  if (looked === 'some')
+    return 'it has more values than could be compared in the time there is (a fixed limit)';
   const [source, count] = fullest(context);
   if (count >= keptOf(source))
     return `${count} values in the ${source}, where ${keptOf(source)} are kept (a fixed limit)`;
@@ -40,20 +43,21 @@ function limitMet(runtime: Runtime, context: RequestContext): string {
 
 /**
  * Reports, once per request, a dangerous call made while part of the
- * request was out of sight. The call was compared with what was captured
- * and nothing matched; what was not captured could not be compared.
+ * request was out of sight. The call was compared with what was captured,
+ * as far as `looked` says, and nothing matched; the rest was not compared.
  * `what` says which call, for the event: "a query ran (pg)".
  */
 export function reportUntracked(
   runtime: Runtime,
   context: RequestContext,
   what: string,
+  looked: Looked,
 ): Finding | undefined {
   // A refusal is given again, or a second try would go through.
   if (context.untrackedReported) return context.untrackedReported.refused;
-  if (!isIncomplete(context)) return undefined;
+  if (looked === 'all' && !isIncomplete(context)) return undefined;
   const refused = reportSinkMatch(runtime, context, SINK_RULES.untracked, {
-    reason: `${what} for a request with more input than is tracked: ${limitMet(runtime, context)}`,
+    reason: `${what} for a request with more input than is tracked: ${limitMet(runtime, context, looked)}`,
     source: 'body',
     key: '',
     value: '',

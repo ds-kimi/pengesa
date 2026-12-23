@@ -1,4 +1,4 @@
-import { MAX_FIELDS } from '../types.ts';
+import { isReached, type Limit, MAX_FIELDS } from '../types.ts';
 
 /** Parts the packets of one engine.io payload, and ends each SignalR message. */
 const BREAK = '\u001e';
@@ -8,11 +8,11 @@ const LENGTH = /^\d{1,9}:/;
 const SOCKET_IO = /^\d{1,2}(?:\d*-)?(?:\/[^,]*,)?\d*(?=[[{"])/;
 
 /** The packets of a long-polling payload, or the text itself. */
-function packetsOf(text: string): string[] {
-  if (text.includes(BREAK)) return text.split(BREAK, MAX_FIELDS);
+function packetsOf(text: string, limit: Limit): string[] {
+  if (text.includes(BREAK)) return text.split(BREAK, typeof limit === 'number' ? limit : undefined);
   const packets: string[] = [];
   let at = 0;
-  while (at < text.length && packets.length < MAX_FIELDS) {
+  while (at < text.length && !isReached(limit, packets.length)) {
     const [length] = LENGTH.exec(text.slice(at, at + 10)) ?? [];
     if (!length) break;
     const start = at + length.length;
@@ -37,6 +37,6 @@ function insideOf(packet: string): string | undefined {
  * ever found in a query, and every handler of such an application would go
  * unchecked.
  */
-export function packetTexts(text: string): string[] {
-  return packetsOf(text).flatMap((packet) => insideOf(packet) ?? []);
+export function packetTexts(text: string, limit: Limit = MAX_FIELDS): string[] {
+  return packetsOf(text, limit).flatMap((packet) => insideOf(packet) ?? []);
 }

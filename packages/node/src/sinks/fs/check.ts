@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blockedError, detectPathTraversal, SINK_RULES } from '@pengesa/core';
 import { currentContext, type RequestContext } from '../../context/context.ts';
+import { compare, isOver } from '../../context/past/compare.ts';
 import { refuseCall } from '../../detectors/call.ts';
 import { isQuiet } from '../../detectors/quiet.ts';
 import { markSeen } from '../../runtime/hooks.ts';
@@ -9,7 +10,7 @@ import { getRuntime } from '../../runtime/runtime.ts';
 import { passedFor } from '../memory/passed.ts';
 import { reportSinkMatch } from '../report.ts';
 import { opOf } from './methods.ts';
-import { pathValuesOf } from './precheck.ts';
+import { movingPaths, pathValuesOf } from './precheck.ts';
 
 const HOOK = 'fs';
 
@@ -31,7 +32,7 @@ function textOf(path: unknown): string | undefined {
 
 function inspect(context: RequestContext, path: string): Error | undefined {
   const values = pathValuesOf(context);
-  if (!values.length) return undefined;
+  if (!values.length && !isOver(context)) return undefined;
   context.pathsChecked ??= new Map();
   const checked = context.pathsChecked;
   if (checked.has(path)) return checked.get(path);
@@ -39,7 +40,11 @@ function inspect(context: RequestContext, path: string): Error | undefined {
   const passed = context.pathsPassed.keys;
   if (passed.has(path)) return undefined;
   const runtime = getRuntime();
-  const match = runtime && detectPathTraversal(path, values);
+  const { found: match } = runtime
+    ? compare(context, { text: path, how: 'names' }, (candidates) =>
+        detectPathTraversal(path, movingPaths(candidates)),
+      )
+    : {};
   if (!runtime || !match) {
     if (passed.size < MAX_REMEMBERED) passed.add(path);
     return undefined;
