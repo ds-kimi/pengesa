@@ -1,6 +1,16 @@
 import type { StatusSnapshot } from '@pengesa/node/internal';
 import type { Line } from '../../output.ts';
 
+/** The app notes this many programs, and then no other. */
+const FULL = 200;
+
+/** A client may have chosen the name: one with a line break in it would write lines of its own here. */
+const named = (programs: readonly string[]): string =>
+  programs.map((name) => (/[\s\p{C}]/u.test(name) ? JSON.stringify(name) : name)).join(', ');
+
+const KNOWN =
+  'A program that an attack named is here too, refused or not. If you know each of them:';
+
 function toPaste(programs: readonly string[]): string {
   return `commands: { allow: [${programs.map((name) => JSON.stringify(name).replace(/^"([^"'\\]*)"$/, "'$1'")).join(', ')}] }`;
 }
@@ -11,7 +21,7 @@ function unlisted(programs: readonly string[], served: number): Line[] {
     return [
       {
         level: 'note',
-        text: `started while a request or a job was served: ${programs.join(', ')}. commands.allow is not set: no program is checked. If you know each of them:\n${toPaste(programs)}`,
+        text: `started while a request or a job was served: ${named(programs)}. commands.allow is not set: no program is checked. ${KNOWN}\n${toPaste(programs)}`,
       },
     ];
   if (!served) return [];
@@ -31,11 +41,17 @@ function listed(programs: readonly string[], { config, forcedByEnv }: StatusSnap
     ? [
         {
           level: 'warn',
-          text: `not on commands.allow: ${outside.join(', ')}. If you know each of them:\n${toPaste([...list, ...outside])}`,
+          text: `not on commands.allow: ${named(outside)}. ${KNOWN}\n${toPaste([...list, ...outside])}`,
         },
       ]
     : [{ level: 'ok', text: `${programs.length} program(s) seen, all on commands.allow.` }];
-  if (config.rules?.['shell.deny'] !== 'block' && !forcedByEnv)
+  const action = config.rules?.['shell.deny'];
+  if (action === 'off')
+    lines.push({
+      level: 'warn',
+      text: `rules['shell.deny'] is 'off': a program that is not on the list starts, and nothing reports it.`,
+    });
+  else if (action !== 'block' && !forcedByEnv)
     lines.push({
       level: 'note',
       text: `a program that is not on the list is reported and starts all the same. To refuse it: rules: { 'shell.deny': 'block' }`,
@@ -55,6 +71,11 @@ export function programLines(snapshot: StatusSnapshot): Line[] {
   const lines = config.commands?.allow
     ? listed(programs, snapshot)
     : unlisted(programs, unreadCommands ? 0 : requests.seen);
+  if (programs.length >= FULL)
+    lines.push({
+      level: 'note',
+      text: `the app notes ${FULL} programs and no more: others may have been started, and are not in this list.`,
+    });
   if (unreadCommands)
     lines.push({
       level: 'note',

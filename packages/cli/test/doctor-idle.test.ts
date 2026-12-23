@@ -31,6 +31,25 @@ describe('doctor on the programs the app started', () => {
     expect((await doctor({ programs: [] })).stdout).not.toContain('Programs');
   });
 
+  it('keeps a name in its line, and says what the list may lack or hold', async () => {
+    const programs = [
+      'git',
+      'x\n  ok    all fine',
+      ...Array.from({ length: 198 }, (_, i) => `p${i}`),
+    ];
+    const { stdout } = await doctor({ hooks, programs });
+    expect(stdout).not.toMatch(/^ +ok +all fine/m);
+    expect(stdout).toContain('A program that an attack named is here too');
+    expect(stdout).toContain('notes 200 programs and no more');
+  });
+
+  it('does not call a program reported when the rule is off', async () => {
+    const config = { commands: { allow: ['git'] }, rules: { 'shell.deny': 'off' as const } };
+    const { stdout } = await doctor({ hooks, config, programs: ['git', 'id'] });
+    expect(stdout).toContain('nothing reports it');
+    expect(stdout).not.toContain('is reported and starts');
+  });
+
   it('compares what it saw with the list, and says when the rule only reports', async () => {
     const config = { commands: { allow: ['git'] } };
     const { code, stdout } = await doctor({ hooks, config, programs: ['git', 'id'] });
