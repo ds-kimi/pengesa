@@ -90,7 +90,7 @@ The same three applications and scripts on 2026-12-23, with `commands: { allow: 
 | Umami 3.5.1 | 606 | none | 0 |
 | Payload 4.0.0-beta.15 | 242 | `git`, once, on the first request after a start | 0 of the 242; the request before them, which waits for the server to be up, was refused |
 
-So the list of Payload is `['git']`, and an application like it needs a look at `doctor` before the rule blocks. Not shown: applications that convert files or send mail with a program, which are the ones that need a list.
+So the list of Payload is `['git']`, and an application like it needs a look at `doctor` before the rule blocks. Run once more that day with `['git']` as the list of all three, and the client of Umami in `guard()`: nothing refused, and no answer different from `off`. Not shown: applications that convert files or send mail with a program, which are the ones that need a list.
 
 ## What does it cost?
 
