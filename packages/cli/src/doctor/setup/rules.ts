@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { StatusSnapshot } from '@pengesa/node/internal';
 import { findDetectors } from '../../forge/check/load/find.ts';
 import type { Line } from '../../output.ts';
@@ -35,19 +37,34 @@ export function allowLines({ config }: StatusSnapshot): Line[] {
   );
 }
 
+/** The ids a file of detectors writes down. One that builds them in another way names none. */
+function idsIn(root: string, file: string): string[] {
+  const text = readFileSync(join(root, file), 'utf8');
+  return [...text.matchAll(/['"`](app\.[\w.-]{1,100})['"`]/g)].map(([, id]) => id as string);
+}
+
 /** Detectors written for the app that the running app was never given. */
 export function unwiredLines(snapshot: StatusSnapshot, project: Project): Line[] {
-  if (snapshot.mode === 'off' || snapshot.detectors?.length) return [];
+  if (snapshot.mode === 'off') return [];
+  const rules = snapshot.config.rules ?? {};
   // One that is set to `off` is not in the snapshot either, and that is a choice.
-  const isOff = Object.entries(snapshot.config.rules ?? {}).some(
-    ([id, to]) => id.startsWith('app.') && to === 'off',
-  );
-  const files = isOff ? [] : findDetectors(project.root).map(({ file }) => file);
+  const off = Object.keys(rules).filter((id) => id.startsWith('app.') && rules[id] === 'off');
+  const running = (snapshot.detectors ?? []).map(({ id }) => id);
+  const known = new Set([...running, ...off]);
+  const files = findDetectors(project.root)
+    .map(({ file }) => file)
+    .filter((file) => {
+      const ids = idsIn(project.root, file);
+      return ids.length ? !ids.some((id) => known.has(id)) : !known.size;
+    });
   if (!files.length) return [];
+  const [subject, them] = running.length
+    ? [`${files.join(', ')}: not among the detectors that run.`, files.length > 1 ? 'them' : 'it']
+    : [`none runs, although the project has ${files.join(', ')}.`, 'them'];
   return [
     {
       level: 'warn',
-      text: `none runs, although the project has ${files.join(', ')}. Pass them where pengesa is installed, in the second argument: { detectors: [...] }.`,
+      text: `${subject} Pass ${them} where pengesa is installed, in the second argument: { detectors: [...] }.`,
     },
   ];
 }
