@@ -16,6 +16,15 @@ describe('pengesa/fetch guard', () => {
     expect(events[0]).toMatchObject({ type: 'block' });
   });
 
+  it('lets blockResponse choose its headers, in any case, as on Node', async () => {
+    const headers = { 'Cache-Control': 'private', 'Content-Type': 'text/css' };
+    const blockResponse = () => ({ status: 403, body: 'no', contentType: 'text/plain', headers });
+    const guard = pengesa(BLOCK, { sinks: [], blockResponse });
+    const answer = await guard.check(new Request(`${ORIGIN}/.env`));
+    expect(answer?.headers.get('cache-control')).toBe('private');
+    expect(answer?.headers.get('content-type')).toBe('text/css');
+  });
+
   it.each([204, 205, 304])('answers a status that has no body: %i', async (status) => {
     const blockResponse = () => ({ status, body: 'no', contentType: 'text/plain' });
     const guard = pengesa(BLOCK, { sinks: [], blockResponse });
