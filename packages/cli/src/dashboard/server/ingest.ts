@@ -12,12 +12,12 @@ function readBody(req: IncomingMessage): Promise<string | undefined> {
     let size = 0;
     req.on('data', (chunk: Buffer) => {
       size += chunk.length;
-      if (size > MAX_BODY) {
-        done(undefined);
-        req.destroy();
-      } else chunks.push(chunk);
+      // Read to its end and thrown away: a connection cut here would leave the
+      // sender with a reset where the answer says what is wrong.
+      if (size > MAX_BODY) chunks.length = 0;
+      else chunks.push(chunk);
     });
-    req.on('end', () => done(Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => done(size > MAX_BODY ? undefined : Buffer.concat(chunks).toString('utf8')));
     req.on('error', fail);
   });
 }

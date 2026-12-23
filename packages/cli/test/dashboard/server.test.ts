@@ -114,8 +114,9 @@ describe('dashboard ingest', () => {
       method: 'POST',
       headers,
       body: 'x'.repeat(1024 * 1024 + 1),
-    }).catch(() => ({ status: 413 }));
+    });
     expect(big.status).toBe(413);
+    expect(big.body).toContain('body over');
     const odd = await call(`${dashboard.url}/ingest`, {
       method: 'POST',
       headers,
