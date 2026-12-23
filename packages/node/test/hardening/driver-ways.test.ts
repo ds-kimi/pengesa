@@ -57,9 +57,11 @@ const SQL: Record<string, (v: string) => PromiseLike<unknown>> = {
   },
   '/raw-mysql2': (v) => filled(pool as never, mysql2.raw(quoted(v))),
   '/own-format': ownFormat,
-  '/tag-store': async (v) => tags.createTagStore().all([unsafe(v)] as never),
   '/raw-mysql': (v) => filled(classic(), mysql.raw(quoted(v))),
 };
+// Node 22 has no tag store.
+if (typeof tags.createTagStore === 'function')
+  SQL['/tag-store'] = async (v) => tags.createTagStore().all([unsafe(v)] as never);
 
 const set = { $set: { seen: true } };
 const MONGO: Record<string, (v: unknown) => unknown> = {
