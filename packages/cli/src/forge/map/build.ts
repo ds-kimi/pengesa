@@ -11,9 +11,10 @@ import { jobWays } from './ways/jobs.ts';
 import { nextWays } from './ways/next/next.ts';
 import { nextProxy } from './ways/next/proxy.ts';
 import { patternOf } from './ways/pattern.ts';
+import { toolWays } from './ways/tools/tools.ts';
 import { nodeAt, type Way } from './ways/way.ts';
 
-const ORDER = ['route', 'action', 'page', 'job'];
+const ORDER = ['route', 'action', 'page', 'job', 'tool'];
 
 /** A way in with the digests that tell whether it still does the same; see `signatureOf`. */
 export interface Signed {
@@ -46,6 +47,7 @@ function waysOf(app: App, http: readonly Way[]): Way[] {
     ...nextWays(app, module),
     ...actionWays(app, module),
     ...jobWays(app, module),
+    ...toolWays(app, module),
   ]);
   return [...found, ...http].sort(
     (a, b) =>

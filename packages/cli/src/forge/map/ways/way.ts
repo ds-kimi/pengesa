@@ -2,12 +2,12 @@ import type { Module } from '../modules/load.ts';
 import type { Node } from '../reach/signature.ts';
 import type { Span } from '../read/expression.ts';
 
-/** One way into the app: something a client, a visitor or a timer can start. */
+/** One way into the app: something a client, a visitor, a timer or a model can start. */
 export interface Way {
-  kind: 'route' | 'action' | 'page' | 'job';
-  /** `GET`, `ANY`; absent for a job and an action. */
+  kind: 'route' | 'action' | 'page' | 'job' | 'tool';
+  /** `GET`, `ANY`; absent for a job, a tool and an action. */
   method?: string;
-  /** The path with `:name` and `*`, or the name of the action or job. */
+  /** The path with `:name` and `*`, or the name of the action, job or tool. */
   path: string;
   file: string;
   line: number;

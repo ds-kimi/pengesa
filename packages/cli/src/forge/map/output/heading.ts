@@ -12,6 +12,7 @@ export function heading({ app, read, ways }: ForgeMap): string {
     ...count('action', 'server action'),
     ...count('page', 'page'),
     ...count('job', 'job'),
+    ...count('tool', 'tool'),
   ];
   const reaching = ways.filter(({ calls }) => calls.length);
   const title = [app.name, ...app.frameworks, `${plural(read.files, 'file')} read`].join(' · ');

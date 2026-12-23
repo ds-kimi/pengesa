@@ -12,9 +12,10 @@ export interface Watched extends Change {
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
-/** `/users/:id` as a request would have it, and `schedule mail` as the job `/mail`. */
+/** `/users/:id` as a request would have it, and `schedule mail` as the job `/mail`; `guardTool` runs a tool as a job. */
 function pathOf({ kind, path }: MapWay): string {
   if (kind === 'job') return `/${encodeURIComponent(path.slice(path.indexOf(' ') + 1))}`;
+  if (kind === 'tool') return `/${encodeURIComponent(path)}`;
   // Two segments for the rest of a path: a detector on `/files/*` does not watch all of `/files/a/b`.
   return path.replace(/\/\*[^/]*$/, '/x/x').replace(/:[^/]+|\*/g, 'x');
 }
@@ -35,7 +36,7 @@ export function watches(detector: Detector, way: MapWay): boolean {
     onError: () => {},
   });
   const matches = compiled?.get(detector.on)?.[0]?.matches;
-  const isJob = way.kind === 'job';
+  const isJob = way.kind === 'job' || way.kind === 'tool';
   const methods = isJob ? ['JOB'] : way.method === 'ANY' ? METHODS : [way.method ?? 'GET'];
   return methods.some((method) => matches?.(method, pathOf(way), isJob) !== undefined);
 }

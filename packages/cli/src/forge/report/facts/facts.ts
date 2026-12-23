@@ -31,6 +31,7 @@ const KINDS: ReadonlyArray<[MapWay['kind'], string]> = [
   ['action', 'Server actions'],
   ['page', 'Pages'],
   ['job', 'Jobs'],
+  ['tool', 'Tools'],
 ];
 
 function table({ ways }: ForgeMap): Pick<Facts, 'columns' | 'kinds'> {

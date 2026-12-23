@@ -19,7 +19,7 @@ export const MAP_HELP: string = `Usage: pengesa forge map [--all] [--json | --ma
        pengesa forge map --none <way in> --reason <text>
 
 Reads the code of the app in this folder and lists its ways in (routes,
-server actions, pages, jobs) with the dangerous calls each one may reach:
+server actions, pages, jobs, tools of a model) with the dangerous calls each one may reach:
 SQL, MongoDB, commands, files, other servers. It runs nothing, sends nothing
 and needs no AI and no set-up.
 
