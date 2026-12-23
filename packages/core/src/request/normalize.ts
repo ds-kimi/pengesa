@@ -20,7 +20,18 @@ import type { NormalizedRequest, RequestLike } from './types.ts';
 const SKIP_HEADERS = new Set(['cookie', 'authorization', 'proxy-authorization']);
 
 /** Headers a framework cuts before the application sees them: `req.ip`, `req.hostname`. */
-const CUT_HEADERS = /^(?:host|forwarded|x-forwarded-.*)$/;
+const CUT_HEADERS = /^(?::authority|host|forwarded|x-forwarded-.*)$/;
+
+/**
+ * What an application that serves each customer on a name of its own takes out
+ * of a host: one label (`req.subdomains`), all but the last, or all but `www`.
+ */
+function hostParts(host: string): string[] {
+  const labels = host.split('.');
+  const most = Math.min(labels.length, 4);
+  const starts = Array.from({ length: most }, (_, cut) => labels.slice(0, -cut - 1).join('.'));
+  return [...labels, ...starts, host.replace(/^www\./i, '')];
+}
 
 /**
  * The parts of such a header: Express takes one entry of the list, and the
@@ -30,7 +41,8 @@ const CUT_HEADERS = /^(?:host|forwarded|x-forwarded-.*)$/;
 function headerParts(key: string, value: string): string[] {
   if (!CUT_HEADERS.test(key) || /^[\w.:,[\] -]*$/.test(value)) return [];
   const entries = value.split(',').map((entry) => entry.trim());
-  const parts = [...entries, ...entries.map((entry) => entry.split(':', 1)[0] as string)];
+  const hosts = entries.map((entry) => entry.split(':', 1)[0] as string);
+  const parts = [...entries, ...hosts, ...hosts.flatMap(hostParts)];
   return [...new Set(parts)].filter((part) => part !== value && /[^\w.:[\]-]/.test(part));
 }
 
