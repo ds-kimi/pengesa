@@ -25,7 +25,8 @@ function isAlive(pid: number): boolean {
  * of another schema or one that does not parse is treated as absent.
  */
 export function readStatus(root: string, file?: string): Status {
-  const path = resolve(root, file ?? process.env.PENGESA_STATUS_FILE ?? statusFileFor(root));
+  // `||`: the app takes an empty PENGESA_STATUS_FILE for none, and writes the default file.
+  const path = resolve(root, file || process.env.PENGESA_STATUS_FILE || statusFileFor(root));
   if (!existsSync(path)) return { file: path, snapshot: undefined, alive: false };
   try {
     const snapshot = JSON.parse(readFileSync(path, 'utf8')) as StatusSnapshot;

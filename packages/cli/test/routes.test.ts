@@ -1,7 +1,8 @@
-import { writeFileSync } from 'node:fs';
+import { copyFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RouteRecord } from '@pengesa/node/internal';
-import { describe, expect, it } from 'vitest';
+import { statusFileFor } from '@pengesa/node/internal';
+import { describe, expect, it, vi } from 'vitest';
 import { routesPanel } from '../src/dashboard/view/running/routes.ts';
 import { cli, json, project } from './support/project.ts';
 
@@ -58,6 +59,17 @@ describe('pengesa routes', () => {
     expect(stdout).toContain('  runs:   select * from users where id = ?\n          select ?\n');
     expect(stdout).toContain('queries not listed');
     expect(stdout).toContain('hosts:  api.stripe.com:443, (chosen by the request)');
+  });
+
+  it('takes an empty PENGESA_STATUS_FILE for none, as the app does', async () => {
+    const { root, file } = withStatus(ROUTES);
+    vi.stubEnv('PENGESA_STATUS_FILE', '');
+    copyFileSync(file, statusFileFor(root));
+    const { code, stdout } = await cli(root, 'routes');
+    vi.unstubAllEnvs();
+    rmSync(statusFileFor(root));
+    expect(code).toBe(0);
+    expect(stdout).toContain('GET /health');
   });
 
   it('prints JSON with --json', async () => {
