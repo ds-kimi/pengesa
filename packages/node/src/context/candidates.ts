@@ -20,7 +20,7 @@ export function candidatesOf(context: RequestContext): readonly Candidate[] {
   return refresh(context).candidates;
 }
 
-/** True when the request holds input that no sink check can see. */
+/** True when the request holds input that no sink check can read, whatever the time. */
 export function isIncomplete(context: RequestContext): boolean {
   return refresh(context).incomplete;
 }

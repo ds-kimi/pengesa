@@ -2,13 +2,13 @@ import { buildCandidates, type Candidate, type UserValue } from '@pengesa/core';
 import type { RequestContext } from './context.ts';
 
 /**
- * The forms of each marked value, computed once. A job that marks rows one
+ * The forms of each value looked at apart from its request, computed once. A job that marks rows one
  * by one changes the marks before every query, and deriving every form of
  * a thousand values each time would cost more than the query.
  */
 const forms = new WeakMap<UserValue, readonly Candidate[]>();
 
-function formsOf(value: UserValue): readonly Candidate[] {
+export function formsOf(value: UserValue): readonly Candidate[] {
   let found = forms.get(value);
   if (!found) {
     found = buildCandidates([value]);

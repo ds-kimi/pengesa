@@ -25,18 +25,24 @@ function isWholePath({ source, original }: Candidate): boolean {
 }
 
 /**
- * The values of the request that could move a file path, computed once per
- * request. `fs` is the busiest module of a server, and almost every request
- * has none: the hook then returns after reading the length of this list.
+ * Those of `all` that could move a path, worked out once for each list. With
+ * a `..` among them, a plain name says which file beside the folder.
  */
-export function pathValuesOf(context: RequestContext): readonly Candidate[] {
-  const all = candidatesOf(context);
+export function movingPaths(all: readonly Candidate[]): readonly Candidate[] {
   let values = byCandidates.get(all);
   if (!values) {
-    // With a `..` among them, a plain name says which file beside the folder.
     const withNames = all.some(isStep);
     values = all.filter((one) => couldMovePath(one) || (withNames && !isWholePath(one)));
     byCandidates.set(all, values);
   }
   return values;
+}
+
+/**
+ * The values of the request that could move a file path, computed once per
+ * request. `fs` is the busiest module of a server, and almost every request
+ * has none: the hook then returns after reading the length of this list.
+ */
+export function pathValuesOf(context: RequestContext): readonly Candidate[] {
+  return movingPaths(candidatesOf(context));
 }

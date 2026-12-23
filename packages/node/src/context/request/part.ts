@@ -31,15 +31,16 @@ function readBoth(context: RequestContext, max: number) {
   const encoding = (head.headers as Record<string, unknown> | undefined)?.['content-encoding'];
   const read = raw && inflateBody(raw, encoding, max);
   const inflated = normalizeRequest({ ...head, body: read, bodyTruncated: body.truncated });
-  if (!raw || read === raw) return { request: inflated, plain: [], unread: false };
+  if (!raw || read === raw)
+    return { request: inflated, plain: [], readings: [inflated], unread: false };
   const asSent = normalizeRequest({ ...head, body: raw, bodyTruncated: body.truncated });
   // Not what the header says it is, so a handler that ignores the header is
   // the only one that reads it. Detectors look at `request.body`: it is this one.
   if (read === undefined && sniffText(raw) !== undefined)
-    return { request: asSent, plain: [], unread: false };
+    return { request: asSent, plain: [], readings: [asSent], unread: false };
   const plain = asSent.values.filter((value) => value.source === 'body');
   // Bytes that are not text were not what the handler parsed either.
-  return { request: inflated, plain, unread: read === undefined };
+  return { request: inflated, plain, readings: [inflated, asSent], unread: read === undefined };
 }
 
 /** The values that are in neither the head nor the body of the request. */
@@ -57,10 +58,10 @@ function besides(context: RequestContext, { rawPath, headers }: NormalizedReques
 export function requestPart(context: RequestContext, hidden: number): RequestPart {
   const { body, incoming } = context;
   const max = getRuntime()?.config.maxBodyBytes ?? body.bytes;
-  const { request, plain, unread } = readBoth(context, max);
+  const { request, plain, readings, unread } = readBoth(context, max);
   const more = incoming && hidden > 0 ? hiddenValues(incoming) : [];
   const values = [...request.values, ...plain, ...more, ...besides(context, request)];
-  const lost = unread || request.bodyTruncated || isFull(request);
+  const full = isFull(request);
   // Most of the cost of a request, and one that reaches no sink needs none:
   // a detector or a report asks for the request alone.
   let built: readonly Candidate[] | undefined;
@@ -74,9 +75,11 @@ export function requestPart(context: RequestContext, hidden: number): RequestPar
       built ??= [...buildCandidates(values), ...undecoded(request, context.head.url)];
       return built;
     },
-    get incomplete() {
-      return lost || this.candidates.length >= MAX_CANDIDATES;
+    incomplete: unread || request.bodyTruncated,
+    get over() {
+      return full || this.candidates.length >= MAX_CANDIDATES;
     },
+    readings,
     unread,
   };
 }

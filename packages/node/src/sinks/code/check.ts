@@ -1,5 +1,4 @@
 import { detectCodeInjection, SINK_RULES } from '@pengesa/core';
-import { candidatesOf } from '../../context/candidates.ts';
 import { currentContext } from '../../context/context.ts';
 import { markSeen } from '../../runtime/hooks.ts';
 import { checkSinkIn } from '../check.ts';
@@ -19,8 +18,9 @@ export function checkCode(hook: string, code: string): Error | undefined {
     hook,
     counted: true,
     what: `code was compiled (${hook})`,
-    detect(current) {
-      const match = detectCodeInjection(code, candidatesOf(current));
+    argument: { text: code, how: 'written' },
+    detect(_current, candidates) {
+      const match = detectCodeInjection(code, candidates);
       if (!match) return undefined;
       return {
         rule: SINK_RULES.code,

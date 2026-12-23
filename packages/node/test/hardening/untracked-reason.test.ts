@@ -1,4 +1,6 @@
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { MongoClient } from 'mongodb';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { guard } from '../../src/index.ts';
 import { startApp, type TestApp } from '../support/app.ts';
 import { readBody } from '../support/server.ts';
 import { post, type Users, users } from './support.ts';
@@ -6,6 +8,9 @@ import { post, type Users, users } from './support.ts';
 // "More input than is tracked" sent a tester looking for the wrong limit:
 // the event names the one that was met, and what raises it.
 
+const client = guard(
+  new MongoClient('mongodb://127.0.0.1:1/app', { serverSelectionTimeoutMS: 100 }),
+);
 let app: TestApp;
 let db: Users;
 
@@ -14,6 +19,12 @@ beforeAll(async () => {
   app = await startApp(
     { mode: 'monitor', body: { maxBytes: 200_000 } },
     {
+      '/find': async (req, res) => {
+        await readBody(req);
+        const found = client.db().collection('users').findOne({ name: 'ann' });
+        await found.catch(() => {});
+        res.end('ok');
+      },
       '/hook': async (req, res) => {
         await readBody(req);
         db.find('ann');
@@ -23,7 +34,10 @@ beforeAll(async () => {
   );
 });
 
-afterAll(() => app.server.close());
+afterAll(async () => {
+  await app.server.close();
+  await client.close();
+});
 
 /** A push event as GitHub sends it: many commits, each with the same dozen fields. */
 const push = (commits: number) => ({
@@ -38,9 +52,9 @@ const push = (commits: number) => ({
   })),
 });
 
-const reasons = async (body: string, headers?: Record<string, string>) => {
+const reasons = async (body: string, headers?: Record<string, string>, path = '/hook') => {
   app.events.length = 0;
-  const res = await post(`${app.server.url}/hook`, body, headers);
+  const res = await post(`${app.server.url}${path}`, body, headers);
   expect([res.status, await res.text()]).toEqual([200, 'ok']);
   return app.events.flatMap((event) => event.findings.map((f) => `${f.ruleId} ${f.reason}`));
 };
@@ -49,8 +63,14 @@ it('says nothing about a webhook of an ordinary size', async () => {
   expect(await reasons(JSON.stringify(push(20)))).toEqual([]);
 });
 
-it('says how many values are kept, for a webhook with more', async () => {
-  const [reason, ...others] = await reasons(JSON.stringify(push(300)));
+it('says nothing about a webhook with more values than are kept: all are compared', async () => {
+  vi.spyOn(performance, 'now').mockReturnValue(1);
+  expect(await reasons(JSON.stringify(push(300)))).toEqual([]);
+  vi.restoreAllMocks();
+});
+
+it('says how many values are kept, for a call that is compared by name', async () => {
+  const [reason, ...others] = await reasons(JSON.stringify(push(300)), {}, '/find');
   expect(others).toEqual([]);
   expect(reason).toMatch(/^input\.untracked .*: \d+ values in the body, where 1000 are kept/);
   expect(reason).not.toMatch(/commit-|example\.com/);
