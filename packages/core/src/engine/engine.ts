@@ -84,7 +84,7 @@ function buildInspector(
     restrict: compileRestrict(config.restrict),
     denyUsers: new Set(config.denyUsers),
     limits: compileRateLimits(config.rateLimits, onError),
-    store: options.store ? patientStore(options.store) : new MemoryStore(),
+    store: options.store ? patientStore(options.store, onError) : new MemoryStore(),
     waves: new WaveTracker(),
     now,
     onError,

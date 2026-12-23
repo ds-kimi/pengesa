@@ -85,6 +85,6 @@ interface RateLimitStore {
 
 `times` is how many hits to add, one when it is left out. It is more than one for a
 tRPC [batch](configuration.md#path-patterns), which is several tries in one request: a
-store that ignores it counts the batch as one.
+store that ignores it counts the batch as one, and `onError` is told once.
 
 See `packages/core/src/stores` for the three above.
