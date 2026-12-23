@@ -153,7 +153,10 @@ describe('a path the application or its platform reads in its own way', () => {
     expect(detectPathTraversal('/srv/a/b/c/d.txt', values)).toBeDefined();
     // `:version` is a value too, and its steps must not use up those of the file.
     const twice = '/api/x%2f../files/all/..%2fa/b/c/d.txt';
-    const all = buildCandidates([{ source: 'path', key: '', value: twice }, ...pathSegments(twice)]);
+    const all = buildCandidates([
+      { source: 'path', key: '', value: twice },
+      ...pathSegments(twice),
+    ]);
     expect(detectPathTraversal('/srv/a/b/c/d.txt', all)).toBeDefined();
     expect(pathSegments('/api/v1/files/a.txt').map(({ value }) => value)).toEqual([
       'api',
