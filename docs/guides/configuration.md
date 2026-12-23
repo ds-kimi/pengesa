@@ -85,6 +85,21 @@ Used by `allow[].path`, `restrict[].path` and `rateLimits[].path`:
 Matching ignores case and runs on the decoded, normalised path, so
 `/LOGIN` and `/a/../login` count as `/login`.
 
+**tRPC.** A client of tRPC joins its calls in one address,
+`/api/trpc/user.me,auth.login?batch=1`. With `batch=1`, each name is read as a
+path of its own, so what you set on `/api/trpc/auth.login` holds in a batch too:
+
+```js
+restrict: [{ path: '/api/trpc/admin.users', ips: ['10.0.0.0/8'] }],
+rateLimits: [{ id: 'login', path: '/api/trpc/auth.login', limit: 5, window: '1m' }],
+```
+
+- One restricted call refuses the whole batch: it is one request.
+- A rate limit with a `path` counts every call the path is for. Twenty times
+  `auth.login` in one address is twenty tries, and a page that makes ten calls
+  counts ten under `/api/trpc/**`. A limit without a `path` counts requests.
+- An `allow` entry opens a batch only when it matches every call.
+
 ### The client address
 
 pengesa never guesses it ([D6](../design.md)). By default it is the address

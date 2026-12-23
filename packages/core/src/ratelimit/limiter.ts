@@ -1,5 +1,6 @@
 import type { ResolvedRateLimit } from '../config/types.ts';
 import { compilePathPattern } from '../request/paths.ts';
+import { batchOf } from '../request/readings/batch.ts';
 import { pathReadings } from '../request/readings/readings.ts';
 import type { NormalizedRequest } from '../request/types.ts';
 import { keyFor, keyTeller, type RateLimitWho } from './key.ts';
@@ -16,7 +17,8 @@ export interface RateLimitHit {
 }
 
 export interface CompiledRateLimit extends ResolvedRateLimit {
-  matches(request: NormalizedRequest): boolean;
+  /** How often this request counts: 0 when the limit is not for it, more than 1 for a tRPC batch. */
+  timesFor(request: NormalizedRequest): number;
   /** Reports, once, that the key function gives nothing to count under. */
   tellKey(problem: string): void;
 }
@@ -33,9 +35,11 @@ export function compileRateLimits(
     return {
       ...limit,
       tellKey: keyTeller(limit.id, onError),
-      matches: (request) =>
-        (!methods || methods.includes(request.method)) &&
-        (!path || pathReadings(request.rawPath).some(path)),
+      timesFor: (request) => {
+        if (methods && !methods.includes(request.method)) return 0;
+        if (!path) return 1;
+        return batchOf(request).count(path) || Number(pathReadings(request.rawPath).some(path));
+      },
     };
   });
 }
@@ -53,9 +57,10 @@ export async function checkRateLimits(
   now: number,
 ): Promise<RateLimitHit | undefined> {
   for (const limit of limits) {
-    const key = limit.matches(request) ? keyFor(limit, request, who) : undefined;
+    const times = limit.timesFor(request);
+    const key = times ? keyFor(limit, request, who) : undefined;
     if (key === undefined) continue;
-    const hit = await probe(limit, store, `${limit.id}|${key}`, now);
+    const hit = await probe(limit, store, { key: `${limit.id}|${key}`, times }, now);
     if (hit) return hit;
   }
   return undefined;
@@ -69,13 +74,13 @@ export async function checkRateLimits(
 async function probe(
   limit: CompiledRateLimit,
   store: RateLimitStore,
-  key: string,
+  { key, times }: { key: string; times: number },
   now: number,
 ): Promise<RateLimitHit | undefined> {
   const failures = limit.count === 'failures';
   const answer = failures
     ? store.peek(key, limit.windowMs, now)
-    : store.hit(key, limit.windowMs, now);
+    : store.hit(key, limit.windowMs, now, times);
   const counts = await answer;
   const count = slidingCount(counts, limit.windowMs, now);
   if (failures ? count < limit.limit : count <= limit.limit) return undefined;
@@ -93,8 +98,8 @@ export async function countFailures(
   now: number,
 ): Promise<void> {
   for (const limit of limits) {
-    if (limit.count !== 'failures' || !limit.matches(request)) continue;
-    const key = keyFor(limit, request, who);
-    if (key !== undefined) await store.hit(`${limit.id}|${key}`, limit.windowMs, now);
+    const times = limit.count === 'failures' ? limit.timesFor(request) : 0;
+    const key = times ? keyFor(limit, request, who) : undefined;
+    if (key !== undefined) await store.hit(`${limit.id}|${key}`, limit.windowMs, now, times);
   }
 }

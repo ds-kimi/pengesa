@@ -50,11 +50,13 @@ describe('actionFor', () => {
 });
 
 describe('allow list', () => {
-  const allow = compileAllow([
+  const skipsOf = compileAllow([
     { path: '/health' },
     { path: '/api/**', rules: ['x'] },
     { ip: '10.0.0.0/8', path: '/admin/*', rules: ['y'] },
   ]);
+  const allow = (url: string, ip: ReturnType<typeof parseIp>) =>
+    skipsOf(normalizeRequest({ method: 'GET', url }), ip);
 
   it('skips every rule or listed rules', () => {
     expect(allow('/health', null)).toBe('all');

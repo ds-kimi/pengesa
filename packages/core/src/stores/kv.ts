@@ -33,9 +33,9 @@ export class KvStore implements RateLimitStore {
     this.#prefix = options.prefix ?? DEFAULT_PREFIX;
   }
 
-  async hit(key: string, windowMs: number, now: number): Promise<WindowCounts> {
+  async hit(key: string, windowMs: number, now: number, times = 1): Promise<WindowCounts> {
     const rolled = await this.peek(key, windowMs, now);
-    const counts = { ...rolled, current: rolled.current + 1 };
+    const counts = { ...rolled, current: rolled.current + times };
     const expirationTtl = Math.max(MIN_TTL_S, Math.ceil(ttlOf(windowMs) / 1000));
     await this.#kv.put(this.#prefix + key, JSON.stringify(counts), { expirationTtl });
     return counts;

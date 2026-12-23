@@ -34,7 +34,7 @@ export function createReporter(
   const allow = compileAllow(config.allow);
   return (request, rule, match) => {
     const ip = clientIp(request, config.trustProxy);
-    const skips = allow(request.rawPath, ip === undefined ? null : parseIp(ip));
+    const skips = allow(request, ip === undefined ? null : parseIp(ip));
     if (isSkipped(skips, rule.id)) return undefined;
     const finding = toFinding(config, rule, match);
     if (!finding) return undefined;

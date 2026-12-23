@@ -13,8 +13,16 @@ export interface WindowCounts {
  * Methods may return promises.
  */
 export interface RateLimitStore {
-  /** Counts one hit for `key` at `now` and returns the counts after it. */
-  hit(key: string, windowMs: number, now: number): WindowCounts | Promise<WindowCounts>;
+  /**
+   * Counts `times` hits (one when left out) for `key` at `now` and returns the
+   * counts after them. A tRPC batch is several tries in one request.
+   */
+  hit(
+    key: string,
+    windowMs: number,
+    now: number,
+    times?: number,
+  ): WindowCounts | Promise<WindowCounts>;
   /** Returns the counts without adding a hit. */
   peek(key: string, windowMs: number, now: number): WindowCounts | Promise<WindowCounts>;
   /** Forgets a key. */

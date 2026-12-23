@@ -15,13 +15,13 @@ export class UpstashStore implements RateLimitStore {
     this.#options = options;
   }
 
-  async hit(key: string, windowMs: number, now: number): Promise<WindowCounts> {
+  async hit(key: string, windowMs: number, now: number, times = 1): Promise<WindowCounts> {
     const name = (this.#options.prefix ?? DEFAULT_PREFIX) + key;
     const f = windowFields(now, windowMs);
     // Renewing the expiry and dropping the stale field on every hit costs
     // nothing here: the pipeline is one request whatever its length.
     const [current, previous] = await pipeline(this.#options, [
-      ['HINCRBY', name, f.current, 1],
+      ['HINCRBY', name, f.current, times],
       ['HGET', name, f.previous],
       ['PEXPIRE', name, ttlOf(windowMs)],
       ['HDEL', name, f.stale],

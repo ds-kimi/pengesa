@@ -151,9 +151,9 @@ All of it runs in your process. What needs a setting is off until you write it.
 - **[Request rules](docs/reference/rules.md)**: Scanner probes, protocol abuse and values that look like an attack are reported before your code runs.
 - **[Known vulnerabilities](docs/cve/README.md)**: Requests with the shape of a known Next.js or React exploit are reported, until you update.
 - **[Monitor, then block](docs/guides/configuration.md)**: Nothing blocks until you say so, one rule at a time, and `PENGESA_MODE` turns it all off without a deploy.
-- **[Rate limits](docs/guides/configuration.md#rate-limit-answer)**: Counted by address, by user or by your own function, for every request or only the failed ones, and answered with 429 and `Retry-After`.
+- **[Rate limits](docs/guides/configuration.md#rate-limit-answer)**: Counted by address, by user or by your own function, for every request or only the failed ones, each call of a tRPC batch included, and answered with 429 and `Retry-After`.
 - **[Shared counters](docs/guides/rate-limit-stores.md)**: Rate limits count in memory, or in Redis, Upstash or Workers KV when you run several instances.
-- **[Lists you write](docs/rules/lists.md)**: Refuse addresses, users (`setUser`) and user agents, crawlers by group included, or keep a path for the addresses you name.
+- **[Lists you write](docs/rules/lists.md)**: Refuse addresses, users (`setUser`) and user agents, crawlers by group included, or keep a path, a tRPC procedure in a batch included, for the addresses you name.
 - **[Outbound allow list](docs/guides/configuration.md#outbound-allow-list)**: With `outbound.allow`, a connection to a host that is not listed is reported or refused.
 - **[Tenant isolation](docs/guides/configuration.md#tenant-isolation)**: Once `setTenant` names the tenant, a SQL query on its tables that does not filter on it is reported.
 - **[Attack waves](docs/guides/events-and-dashboard.md#attack-waves)**: Many probes from one address become one event, and `waves.block` refuses that address for a while.
