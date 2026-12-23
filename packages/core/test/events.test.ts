@@ -54,6 +54,14 @@ describe('redaction', () => {
     expect(redactValue(undefined, undefined, query)).toBe(masked);
   });
 
+  it('tells a column in brackets, as SQL Server writes it, from a form field in brackets', () => {
+    const shape = 'select [id] from [posts] where [author] = ? and [token] in (?) and [auth] = (?)';
+    expect(redactValue(undefined, undefined, shape)).toBe(shape);
+    const sent = 'user[password]=?hunter2&user%5btoken%5d=(?)x&q=1';
+    const masked = `user[password]=${MASK}&user%5btoken%5d=${MASK}&q=1`;
+    expect(redactValue(undefined, undefined, sent)).toBe(masked);
+  });
+
   it('truncates long values', () => {
     expect(truncate('x'.repeat(250))).toBe(`${'x'.repeat(200)}…[+50]`);
     expect(truncate('short')).toBe('short');
