@@ -46,7 +46,7 @@ export function rulesInUse(
 export function blocksNothing(mode: string, rules: readonly RuleInUse[]): string | undefined {
   if (mode !== 'block' || !rules.length || rules.some(({ action }) => action === 'block')) return;
   const names = rules.map(({ id, hooks }) => `${id} (${hooks.join(', ')})`).join(', ');
-  return `mode block, but no detection rule blocks: ${names} only report or are off. The mode alone turns on rate limits, deny lists and cross-site checks; each detection rule is set to 'block' by name in rules`;
+  return `mode block, but no detection rule blocks: ${names} only report or are off. The mode alone turns on rate limits, deny lists and the cross-site check of guardAction and guardRoute (Next.js); each detection rule is set to 'block' by name in rules`;
 }
 
 /** One line that says what is on, in the words `doctor` uses. */

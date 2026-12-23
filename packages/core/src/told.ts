@@ -24,7 +24,7 @@ function requestRulesIdle(config: ResolvedConfig, rules: readonly Rule[]): strin
   if (config.mode !== 'block' || !asked.length) return undefined;
   if (asked.some(({ id, level }) => actionFor(config, id, level).action === 'block'))
     return undefined;
-  return "mode block, but no request rule blocks: they only report until each is set to 'block' by name in rules, such as 'probe.dotenv'. The mode alone turns on rate limits, deny lists and cross-site checks. Queries, commands and files are not checked here";
+  return "mode block, but no request rule blocks: they only report until each is set to 'block' by name in rules, such as 'probe.dotenv'. The mode alone turns on rate limits, deny lists and the cross-site check of guardAction and guardRoute (Next.js). Queries, commands and files are not checked here";
 }
 
 /** The warning for settings that only the hooks of Node apply, or undefined. */

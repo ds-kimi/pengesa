@@ -37,10 +37,7 @@ export interface StatusSnapshot {
   store: string;
   hooks: HookRecord[];
   callsWithoutContext: number;
-  /**
-   * Requests seen at dispatch, how many carried `X-Forwarded-For`, and in how
-   * many the request rules ran out of `timeBudgetMs`.
-   */
+  /** Requests seen, those with `X-Forwarded-For`, those that ran out of `timeBudgetMs`. */
   requests: { seen: number; forwarded: number; cut?: number };
   /** Calls of `setUser` and `setTenant` that named somebody in a request. */
   named?: { users: number; tenants: number };
@@ -109,7 +106,11 @@ function startStatus(runtime: Runtime, fixed: Fixed, file: string): void {
       replaceFile(file, body);
     } catch (error) {
       clearInterval(timer);
-      runtime.onError(new Error(`status file ${file}: ${String(error)}`));
+      runtime.onError(
+        new Error(
+          `the file that pengesa doctor reads cannot be written, and nothing else changes: ${String(error)}`,
+        ),
+      );
     }
   }
   write();

@@ -46,7 +46,7 @@ export function unaskedLines(snapshot: StatusSnapshot, project: Project): Line[]
   const lines = blocked
     .filter((id) => DRIVERS[id] && !asked.has(id))
     .map((id) => note(`${id} is set to 'block', but ${DRIVERS[id]} was found: nothing asks it.`));
-  const next = blocked.filter((id) => /^cve\.|^protocol\.internal-header$/.test(id));
+  const next = blocked.filter((id) => /^cve\.|^protocol\.internal-header$|^csrf\.origin$/.test(id));
   if (next.length && project.framework !== 'next')
     lines.push(note(`${next.join(', ')}: for Next.js only, and not loaded in this app.`));
   if (blocked.includes('code.sink') && !hooks.some(({ name }) => name === 'eval'))
