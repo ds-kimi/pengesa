@@ -37,3 +37,11 @@ export function isBuilt(module: Module, { call, name }: Step): boolean {
   // `$queryRawUnsafe(query)`: nothing here says it is a fixed text.
   return /Unsafe$|^unsafe$/.test(name) && inside[0]?.k !== 's' && inside[0]?.v !== '`';
 }
+
+const ROWS = /^(?:then|catch|finally|map|filter|find|forEach)$/;
+
+/** The last call that builds the query: what follows takes the rows. */
+export function lastOf(steps: readonly Step[]): number | undefined {
+  const end = steps.findIndex(({ name }, i) => i > 0 && ROWS.test(name));
+  return steps.slice(0, end < 0 ? undefined : end).findLast(({ call }) => call !== undefined)?.call;
+}

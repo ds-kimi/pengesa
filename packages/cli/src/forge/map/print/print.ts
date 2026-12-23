@@ -23,12 +23,18 @@ function textOf({ module, from, to }: Value): string {
  * A short digest of what a call is given, the local values it names
  * included. The same after the code is moved or formatted; another one when
  * the query, or where one of its values comes from, is not what it was.
+ * `last` is the call that ends it: `where` in `update(users).set(…).where(…)`.
  */
-export function printOf(app: App, module: Module, { call }: Step): string {
-  if (call === undefined) return digestOf('named');
+export function printOf(
+  app: App,
+  module: Module,
+  { call }: Step,
+  last: number | undefined = call,
+): string {
+  if (call === undefined || last === undefined) return digestOf('named');
   const { match } = module.source;
   const from = call;
-  const spans: Value[] = [{ module, from, to: Math.max(from, match[from] ?? from) }];
+  const spans: Value[] = [{ module, from, to: Math.max(from, match[last] ?? last) }];
   const seen = new Set([`${module.source.path}:${from}`]);
   for (const span of spans) {
     for (const value of valuesNamed(app, span)) {

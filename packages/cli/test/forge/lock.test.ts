@@ -189,6 +189,37 @@ export async function GET(request: Request) {
     }
   });
 
+  it('sees every step of a query builder, and what is set on a filter line by line', async () => {
+    const route = `import { db } from '../../../../lib/db';
+import { OPEN } from '../../../../lib/filters';
+export async function GET(request: Request) {
+  const where: any = { id: 1 };
+  where.owner = request.headers.get('x-user');
+  Object.assign(where, { live: true });
+  await db.update(invoices).set({ seen: true }).where(eq(invoices.owner, 1));
+  return Response.json(await db.invoice.findMany({ where, and: OPEN }));
+}
+`;
+    const files = {
+      [ROUTE]: route,
+      'lib/db.ts':
+        "import { drizzle } from 'drizzle-orm/node-postgres';\nexport const db = drizzle('x');\n",
+      'lib/filters.ts': 'export const OPEN = { open: true, mine: true };\n',
+    };
+    const root = await locked(files);
+    for (const [file, gone] of [
+      [ROUTE, "  where.owner = request.headers.get('x-user');\n"],
+      [ROUTE, '  Object.assign(where, { live: true });\n'],
+      [ROUTE, '.where(eq(invoices.owner, 1))'],
+      ['lib/filters.ts', ', mine: true'],
+    ] as const) {
+      edit(root, file, files[file].replace(gone, ''));
+      expect(await changed(root), gone).toMatchObject([{ kind: 'changed' }]);
+      edit(root, file, files[file]);
+    }
+    expect(await changed(root)).toEqual([]);
+  });
+
   it('does not take every edit of a handler for a change of what wraps it', async () => {
     const lib = `import { pool } from './db';
 export const signedIn = (run: () => unknown) => async () => {
