@@ -18,14 +18,6 @@ export const MAX_CANDIDATES = 4_000;
  */
 export const MAX_SENT = 8_000;
 
-/** The segments of a raw path, as values of their own. */
-export function pathSegments(rawPath: string): UserValue[] {
-  return rawPath
-    .split('/')
-    .filter((segment) => segment.length > 1)
-    .map((segment) => ({ source: 'path', key: '', value: segment }));
-}
-
 /**
  * Turns the values of a request into the candidates a sink matches: every
  * transform of every value, without duplicates. The first value to produce a

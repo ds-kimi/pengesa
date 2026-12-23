@@ -1,4 +1,4 @@
-import { buildCandidates, type Candidate, pathSegments } from '../detect/candidates.ts';
+import { buildCandidates, type Candidate } from '../detect/candidates.ts';
 import { detectCodeInjection } from '../detect/code/inject.ts';
 import { detectJndiLookup } from '../detect/jndi/lookup.ts';
 import { detectNoSqlInjection } from '../detect/nosql/inject.ts';
@@ -11,6 +11,7 @@ import { detectSsrf } from '../detect/ssrf/detect.ts';
 import { detectTemplateInjection } from '../detect/template/inject.ts';
 import { checkTenantSql } from '../detect/tenant/check.ts';
 import { detectReflectedXss } from '../detect/xss/reflect.ts';
+import { pathSegments } from '../request/segments.ts';
 import type { NormalizedRequest } from '../request/types.ts';
 import type { SinkCall } from './types.ts';
 

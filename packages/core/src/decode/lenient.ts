@@ -7,6 +7,12 @@ const STRAY = /%(?![0-9a-fA-F]{2})/;
 /** An escape that is not one ASCII character, the only kind decoders can disagree on. */
 const DOUBTFUL = /%(?![0-7][0-9a-fA-F])/;
 
+/** What `new URL()` writes as an escape in a query and in a path. Next to a broken one, it stays one. */
+const BY_URL = {
+  query: /["'<>\x80-\ud7ff\ue000-\uffff]/g,
+  path: /["<>`{}\x80-\ud7ff\ue000-\uffff]/g,
+};
+
 /** A run of escapes as text, or undefined when its bytes are not UTF-8. */
 function decodeRun(run: string): string | undefined {
   const bytes = new Uint8Array(run.length / 3);
@@ -47,5 +53,11 @@ export function lenientForms(input: string, plus = false): string[] {
     return text ?? run;
   });
   if (!broken) return [];
-  return [...new Set([sent, partly, ...(/[\x80-\uffff]/.test(sent) ? [asBytes(sent)] : [])])];
+  // Hono decodes the URL that `Request` gives, not the one that was sent.
+  const url = sent.replace(plus ? BY_URL.query : BY_URL.path, (c) =>
+    c === "'" ? '%27' : encodeURIComponent(c),
+  );
+  const ofUrl = url.replace(RUN, (run) => decodeRun(run) ?? run);
+  const bytes = /[\x80-\uffff]/.test(sent) ? [asBytes(sent)] : [];
+  return [...new Set([sent, partly, ofUrl, ...bytes])];
 }

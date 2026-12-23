@@ -30,7 +30,7 @@ The check looks for each request value as it was sent and in the forms an applic
 - those inside one another, up to three layers and 64 texts: a cursor that is base64 of JSON, `btoa(encodeURIComponent(text))`;
 - Unicode NFC and NFKC, runs of whitespace collapsed to one space;
 - trimmed, lowercased, uppercased;
-- each path segment on its own;
+- each path segment on its own, and its pieces of four characters or more for a route such as `/:id.json` or `/:from-:to` (a fixed part that ends in a letter or a digit, `/v:id`, is not told apart);
 - as `JSON.stringify` writes it, for a value of more than three characters;
 - escaped the usual ways: quotes doubled, quotes and backslashes doubled, a backslash before quotes, a backslash before `%` and `_`.
 

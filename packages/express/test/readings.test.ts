@@ -39,6 +39,10 @@ function routes(make: (typeof versions)[string]): Express {
   });
   app.get('/ip', (req, res) => void res.json(find(String(req.ip))));
   app.get('/host', (req, res) => void res.json(find(String(req.hostname))));
+  app.get(['/export/:id.json', '/between/:from-:to'], (req, res) => {
+    res.json(find(String(req.params.id ?? req.params.to)));
+  });
+  app.get('/of', (req, res) => void res.json(find(String(req.subdomains[0]))));
   app.use(pengesaErrors());
   return app;
 }
@@ -109,5 +113,22 @@ describe.each(Object.entries(versions))('readings: %s', (name, make) => {
   ])('%s from %j', async (path, headers) => {
     expect(await send(path, headers)).toBe(403);
     expect([given, ran]).toEqual([[ATTACK], []]);
+  });
+
+  it.each([
+    [`/export/${encodeURIComponent(ATTACK)}.json`, 403],
+    [`/export/a.b-c.d.${encodeURIComponent(ATTACK)}.json`, 403],
+    [`/between/1-${encodeURIComponent(ATTACK)}`, 403],
+    ['/export/a%20report-2.1.json', 200],
+    ['/between/2026-2027', 200],
+  ])('a parameter that is a part of a segment: %s is %i', async (path, status) => {
+    expect(await send(path, {})).toBe(status);
+    expect(ran).toHaveLength(status === 200 ? 1 : 0);
+  });
+
+  it('one label of the host', async () => {
+    expect(await send('/of', { host: `${ATTACK}.app.test` })).toBe(403);
+    expect(await send('/of', { host: 'acme.app.test' })).toBe(200);
+    expect(ran).toEqual(['acme']);
   });
 });

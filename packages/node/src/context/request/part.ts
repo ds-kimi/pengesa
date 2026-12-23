@@ -49,12 +49,17 @@ function besides(context: RequestContext, { rawPath, headers }: NormalizedReques
   const credentials = credentialValues(headers.get('authorization'));
   // A message has no type: it is read every way an untyped body is.
   const messages = context.messages?.flatMap((text) => bodyValues(text, '')) ?? [];
-  return [...segments, ...credentials, ...(context.inherited ?? []), ...messages];
+  // The segments last: a path can be made to give thousands, and what is past the cap is lost.
+  return [...credentials, ...(context.inherited ?? []), ...messages, ...segments];
 }
 
 /** The texts of `sentValues`, which are looked for as they are. */
-function undecoded(request: NormalizedRequest): Candidate[] {
-  return sentValues(request).map(({ value, ...at }) => ({ ...at, text: value, original: value }));
+function undecoded(request: NormalizedRequest, url: string): Candidate[] {
+  return sentValues(request, url).map(({ value, ...at }) => ({
+    ...at,
+    text: value,
+    original: value,
+  }));
 }
 
 /** The request alone: its head, the body captured so far, hidden header lines. */
@@ -75,7 +80,7 @@ export function requestPart(context: RequestContext, hidden: number): RequestPar
     request,
     values,
     get candidates() {
-      built ??= [...buildCandidates(values), ...undecoded(request)];
+      built ??= [...buildCandidates(values), ...undecoded(request, context.head.url)];
       return built;
     },
     get incomplete() {

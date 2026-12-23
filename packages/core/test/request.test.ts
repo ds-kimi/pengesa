@@ -252,7 +252,7 @@ describe('normalizeRequest', () => {
       url: "/?a=%ff'+x&b=%41",
       headers: { cookie: "c=%ff'" },
     });
-    expect(req.query.map(([, v]) => v)).toEqual(["\ufffd' x", "%ff' x", 'A']);
+    expect(req.query.map(([, v]) => v)).toEqual(["\ufffd' x", "%ff' x", '%ff%27 x', 'A']);
     expect(req.cookies.map(([, v]) => v)).toEqual(["\ufffd'", "%ff'"]);
   });
 });

@@ -43,12 +43,16 @@ export function recorder(): {
  * query string and from a JSON body, and one outbound call steered by the
  * query string, mounted the way the README says.
  */
-export async function startApp(Hono: typeof Hono5, middleware: Middleware): Promise<Running> {
+export async function startApp(
+  Hono: typeof Hono5,
+  middleware: Middleware,
+  more?: (app: Hono5, find: (name: string) => unknown[]) => void,
+): Promise<Running> {
   const ran: string[] = [];
   const crashes: unknown[] = [];
   const db = guard(new Database(':memory:'));
   db.exec("CREATE TABLE users (name TEXT); INSERT INTO users VALUES ('ann'), ('bob')");
-  const find = (name: string) => {
+  const find = (name: string): unknown[] => {
     const sql = `SELECT name FROM users WHERE name = '${name}'`;
     const rows = db.prepare(sql).all();
     ran.push(sql);
@@ -70,6 +74,7 @@ export async function startApp(Hono: typeof Hono5, middleware: Middleware): Prom
     const res = await safeFetch(c)(c.req.query('url') ?? '');
     return c.text(String(res.status));
   });
+  more?.(app, find);
   const server = await new Promise<ReturnType<typeof serve>>((resolve) => {
     const s = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' }, () => resolve(s));
   });

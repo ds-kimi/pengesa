@@ -1,3 +1,4 @@
+import { web } from '../web.ts';
 import type { UserValue } from './body/types.ts';
 import type { NormalizedRequest } from './types.ts';
 
@@ -10,10 +11,28 @@ function sides(part: string): [name: string, value: string] {
   return at === -1 ? [part, ''] : [part.slice(0, at), part.slice(at + 1)];
 }
 
+/**
+ * The target whole, for a log, with what stands after a `#` and before the
+ * path; and its path as `new URL()` writes it, where `"` is `%22`.
+ */
+function ofTarget(url: string): UserValue[] {
+  if (!url.includes("'")) return [];
+  const texts = [url];
+  try {
+    texts.push(new web.URL(url.startsWith('/') ? `http://h${url}` : url).pathname);
+  } catch {
+    // No URL to the application either.
+  }
+  return texts.map((value) => ({ source: 'path', key: '', value }));
+}
+
 /** Names and values of the query that are another text before they are decoded. */
-function ofQuery(rawQuery: string): UserValue[] {
-  if (!/[%+]/.test(rawQuery)) return [];
-  return rawQuery.split('&').flatMap((pair) => {
+function ofQuery(url: string): UserValue[] {
+  if (!/[?#;].*[%+]/s.test(url)) return [];
+  // Cut at the first `?` by hand, at the first of the three by Fastify.
+  const starts = new Set([url.indexOf('?'), url.search(/[?#;]/)]);
+  const pairs = [...starts].flatMap((at) => (at < 0 ? [] : url.slice(at + 1).split('&')));
+  return pairs.flatMap((pair) => {
     const [key, value] = sides(pair);
     const coded = [key, value].filter((text) => /[%+]/.test(text));
     return coded.map((text) => ({ source: 'query' as const, key, value: text }));
@@ -45,12 +64,13 @@ function ofBody(body: string | undefined): UserValue[] {
  * Texts of the request nobody has decoded. Koa hands over a cookie as it was
  * sent, and an access log writes `req.url`: one `%41` next to the quote, and
  * the decoded value is not in the query. They are for the sinks alone, which
- * look for them as they are.
+ * look for them as they are. `url` is the target of the request.
  */
-export function sentValues(request: NormalizedRequest): UserValue[] {
+export function sentValues(request: NormalizedRequest, url: string): UserValue[] {
   const names = [...request.headers.keys()].filter((name) => !PLAIN_NAME.test(name));
   return [
-    ...ofQuery(request.rawQuery),
+    ...ofTarget(url),
+    ...ofQuery(url),
     ...ofCookies(request.headers.get('cookie') ?? ''),
     ...names.map((name) => ({ source: 'header' as const, key: name, value: name })),
     ...[request.body, ...request.bodyOthers].flatMap(ofBody),
