@@ -5,6 +5,8 @@ const SMALL = 1_024;
 const SMALL_TABLE = 32_768;
 /** Characters added to the hash of a gram push out the oldest after this many bits. */
 const BITS_EACH = 5;
+/** Characters of a text looked for before its rarest piece is worked out. */
+const START = 16;
 /** Comparing a text at every place of its rarest gram may read the argument this many times. */
 const READS = 8;
 
@@ -52,6 +54,9 @@ export function finderOf(haystack: string): Finder {
   return (text, from = 0) => {
     if (text.length <= 2 * size) return haystack.indexOf(text, from);
     if (text.length > haystack.length - from) return -1;
+    // Most texts are not there, or are where their start is first.
+    const first = haystack.indexOf(text.slice(0, START), from);
+    if (first < 0 || haystack.startsWith(text, first)) return first;
     counts ??= countGrams(haystack, bits);
     const { at, count } = rarest(text, counts, size);
     if (!count) return -1;
