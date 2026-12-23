@@ -9,7 +9,7 @@ export type ShellTokenKind =
   | 'word'
   /** Content between single quotes: nothing in it is special. */
   | 'single'
-  /** A run inside double quotes without `$`, a backtick or a backslash. */
+  /** A run inside double quotes without `$`, a backtick or a backslash that escapes. */
   | 'double'
   /** The text of a comment, up to the end of its line. */
   | 'comment'

@@ -18,8 +18,23 @@ export function isWordChar(c: string): boolean {
 }
 
 /** True for a character that is plain text inside double quotes. */
-export function isDoubleChar(c: string): boolean {
+function isDoubleChar(c: string): boolean {
   return !'"\\$`'.includes(c);
+}
+
+/**
+ * End of the plain text from `i` inside double quotes. A backslash there is text
+ * too, in front of anything but the four characters above and a line break:
+ * `"C:\app"` and `"\d+"` hold no syntax.
+ */
+export function doubleEnd(command: string, i: number): number {
+  let end = i;
+  for (; end < command.length; end++) {
+    if (isDoubleChar(command[end] as string)) continue;
+    const next = command[end + 1];
+    if (command[end] !== '\\' || !next || next === '\n' || !isDoubleChar(next)) break;
+  }
+  return end;
 }
 
 /**

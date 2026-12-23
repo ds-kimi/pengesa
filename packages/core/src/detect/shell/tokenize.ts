@@ -1,5 +1,5 @@
 import { nest, push, type Reader, type ShellToken } from './reader.ts';
-import { expansionLength, isDoubleChar, isSpace, isWordChar, runEnd } from './scan.ts';
+import { doubleEnd, expansionLength, isSpace, isWordChar, runEnd } from './scan.ts';
 
 /** Reads the syntax at `i` that every level shares, or returns `i`. */
 function sharedAt(reader: Reader, command: string, i: number): number {
@@ -74,13 +74,15 @@ export function tokenizeShell(command: string): ShellToken[] {
   const reader: Reader = { tokens: [], levels: ['command'], backticks: 0, closed: -1 };
   let i = 0;
   while (i < command.length) {
-    const shared = sharedAt(reader, command, i);
+    const text = reader.levels.at(-1) === 'double' ? doubleEnd(command, i) : i;
+    const shared = text > i ? push(reader, 'double', i, text) : sharedAt(reader, command, i);
     if (shared > i) i = shared;
     else if (reader.levels.at(-1) !== 'double') i = commandAt(reader, command, i);
-    else if (command[i] === '`') {
+    else {
+      // Only a backtick is left.
       nest(reader, '`', i);
       i = push(reader, 'syntax', i, i + 1);
-    } else i = push(reader, 'double', i, runEnd(command, i, isDoubleChar));
+    }
   }
   return reader.tokens;
 }

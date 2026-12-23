@@ -112,6 +112,8 @@ describe('what the application wrote around the value', () => {
 
   it('leaves a value whose first character was escaped or quoted for the shell', () => {
     expect(check('echo \\$5', '$5')).toBeUndefined();
+    for (const value of ['C:\\app\\x.txt', '\\d+ (a|b)', '\\'])
+      expect(check(`grep "${value} "`, value)).toBeUndefined();
     expect(check('echo \\@bob', '@bob')).toBeUndefined();
     expect(check("echo ''\\''tis so'", "'tis so")).toBeUndefined();
     expect(check(`echo ''"'"'tis so'`, "'tis so")).toBeUndefined();
