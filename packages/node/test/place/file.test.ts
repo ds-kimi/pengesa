@@ -2,7 +2,8 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { isLibrary, isOwn, isPlausible, nameInApp } from '../../src/sinks/place/file.ts';
+import { isPlausible, nameInApp } from '../../src/sinks/place/file.ts';
+import { isLibrary, isOwn, isPengesa } from '../../src/sinks/place/whose.ts';
 
 const dir = realpathSync(mkdtempSync(join(tmpdir(), 'pengesa-file-')));
 const file = join(dir, 'db.ts');
@@ -24,6 +25,13 @@ describe('whose code a file is', () => {
     expect(isOwn('/repo/packages/core/src/events/event.ts', source)).toBe(true);
     expect(isOwn('/repo/packages/node/test/a.ts', source)).toBe(false);
     expect(isOwn('/repo/examples/demo/lib/a.ts', source)).toBe(false);
+  });
+
+  it('knows pengesa where it is a file of its own', () => {
+    expect(isPengesa('/app/node_modules/pengesa/dist/node-1.js')).toBe(true);
+    expect(isPengesa('C:\\work\\pengesa\\dist\\node-1.js')).toBe(true);
+    expect(isPengesa('/repo/packages/node/src/sinks/place/stack.ts')).toBe(true);
+    expect(isPengesa('/app/dist/server.js')).toBe(false);
   });
 
   it('names a file from the root of the app only', () => {

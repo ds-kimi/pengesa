@@ -2,7 +2,7 @@ import { JOB_METHOD, MAX_FIELDS } from '@pengesa/core';
 import { refresh } from '../../context/cache.ts';
 import { currentContext, type RequestContext } from '../../context/context.ts';
 
-type Handed = Pick<RequestContext, 'inherited' | 'inheritedPart' | 'markedBefore'>;
+type Handed = Pick<RequestContext, 'inherited' | 'inheritedPart' | 'markedBefore' | 'storedFull'>;
 
 /**
  * What a job takes over from the request, the socket message or the job it
@@ -19,8 +19,14 @@ function handedOver(): Handed {
   if (!parent || ended) return {};
   const own = [...(parent.stored?.values() ?? [])].reverse();
   const marked = [...own, ...(parent.markedBefore ?? [])].slice(0, MAX_FIELDS);
-  const part = parent.job === undefined ? refresh(parent).base : parent.inheritedPart;
-  return { ...(part && { inherited: part.values, inheritedPart: part }), markedBefore: marked };
+  const isRequest = parent.job === undefined;
+  const part = isRequest ? refresh(parent).base : parent.inheritedPart;
+  return {
+    ...(part && { inherited: part.values, inheritedPart: part }),
+    markedBefore: marked,
+    // Not from job to job: in a chain of them every one would be reported for the first.
+    ...(isRequest && parent.storedFull && { storedFull: true }),
+  };
 }
 
 /** True for a promise that is nothing more, so that another one can take its place. */

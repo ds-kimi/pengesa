@@ -3,7 +3,7 @@ import { isMultipart, mediaTypes, startsJson } from './content-type.ts';
 import { graphqlValues, isGraphqlField } from './parse/graphql.ts';
 import { flattenJson } from './parse/json.ts';
 import { multipartForms } from './parse/multipart/index.ts';
-import { packetTexts } from './parse/packets.ts';
+import { documentsIn } from './parse/packets.ts';
 import { nameParts, parseUrlEncoded } from './parse/urlencoded.ts';
 import { xmlValues } from './parse/xml/index.ts';
 import { byteText } from './text/bytes.ts';
@@ -73,15 +73,17 @@ function json(body: string, out: UserValue[], limit: Limit): boolean {
  */
 function untyped(body: string, out: UserValue[], limit: Limit): void {
   out.push({ source: 'body', key: '', value: body });
-  if (startsJson(body)) {
-    if (json(body, out, limit)) return;
-    // One document a line, as in `application/x-ndjson`.
-    for (const line of body.split('\n', typeof limit === 'number' ? limit : undefined)) {
-      if (typeof limit !== 'number' && isReached(limit, out.length)) break;
-      if (startsJson(line)) json(line, out, limit);
+  if (startsJson(body) && json(body, out, limit)) return;
+  let pieces = 0;
+  for (const text of documentsIn(body)) {
+    if (isReached(limit, Math.max(out.length, pieces++))) {
+      // Full, as `limit` empty packets hide the next one: whoever counts the values has to see it.
+      while (typeof limit === 'number' && out.length < limit)
+        out.push({ source: 'body', key: '', value: '' });
+      break;
     }
+    if (text) json(text, out, limit);
   }
-  for (const text of packetTexts(body, limit)) json(text, out, limit);
   if (GRAPHQL.test(body)) append(out, graphqlValues(body, 'body', limit));
   if (body.includes('<')) append(out, xmlValues(body, limit));
   if (body.includes('=')) pairs(parseUrlEncoded(body, limit), out, limit);

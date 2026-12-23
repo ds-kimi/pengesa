@@ -44,24 +44,30 @@ function readBoth(context: RequestContext, max: number) {
 }
 
 /** The values that are in neither the head nor the body of the request. */
-function besides(context: RequestContext, { rawPath, headers }: NormalizedRequest): UserValue[] {
+function besides(
+  context: RequestContext,
+  { rawPath, headers }: NormalizedRequest,
+  messages: readonly UserValue[],
+  hidden: number,
+): UserValue[] {
+  const { incoming } = context;
+  const lines = incoming && hidden > 0 ? hiddenValues(incoming) : [];
   // A job's path is its name, which the application chose.
   const segments = context.job === undefined ? pathSegments(rawPath) : [];
   const credentials = credentialValues(headers.get('authorization'));
-  // A message has no type: it is read every way an untyped body is.
-  const messages = context.messages?.flatMap((text) => bodyValues(text, '')) ?? [];
   // The segments last: a path can be made to give thousands, and what is past the cap is lost.
-  return [...credentials, ...(context.inherited ?? []), ...messages, ...segments];
+  return [...lines, ...credentials, ...(context.inherited ?? []), ...messages, ...segments];
 }
 
 /** The request alone: its head, the body captured so far, hidden header lines. */
 export function requestPart(context: RequestContext, hidden: number): RequestPart {
-  const { body, incoming } = context;
+  const { body, messages = [] } = context;
   const max = getRuntime()?.config.maxBodyBytes ?? body.bytes;
   const { request, plain, readings, unread } = readBoth(context, max);
-  const more = incoming && hidden > 0 ? hiddenValues(incoming) : [];
-  const values = [...request.values, ...plain, ...more, ...besides(context, request)];
-  const full = isFull(request);
+  // A message has no type: it is read every way an untyped body is.
+  const said = messages.flatMap((text) => bodyValues(text, ''));
+  const values = [...request.values, ...plain, ...besides(context, request, said, hidden)];
+  const full = readings.some((reading) => isFull(reading, said));
   // Most of the cost of a request, and one that reaches no sink needs none:
   // a detector or a report asks for the request alone.
   let built: readonly Candidate[] | undefined;
@@ -80,6 +86,7 @@ export function requestPart(context: RequestContext, hidden: number): RequestPar
       return full || this.candidates.length >= MAX_CANDIDATES;
     },
     readings,
+    messages,
     unread,
   };
 }

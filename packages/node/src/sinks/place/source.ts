@@ -42,10 +42,12 @@ function sectionAt(map: Payload, line: number, column: number): Section {
 }
 
 /** Where the source is on this disk. Webpack names it from the root of the app. */
-function pathOf(source: string, map: string, sourceRoot = ''): string {
+function pathOf(source: string, map: string, root: string | null | undefined): string {
+  const sourceRoot = root ?? '';
   const [, inApp] = /^webpack:\/\/[^/]*\/([^?]+)/.exec(source) ?? [];
   if (inApp) return resolve(process.cwd(), inApp);
-  if (/^[a-z-]{2,}:/i.test(source)) return source;
+  // The address of a repository, say: no file of this disk.
+  if ([source, sourceRoot].some((text) => /^[a-z-]{2,}:/i.test(text))) return source;
   return resolve(
     dirname(map),
     sourceRoot,

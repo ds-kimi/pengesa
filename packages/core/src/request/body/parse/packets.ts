@@ -1,4 +1,4 @@
-import { isReached, type Limit, MAX_FIELDS } from '../types.ts';
+import { startsJson } from '../content-type.ts';
 
 /** Parts the packets of one engine.io payload, and ends each SignalR message. */
 const BREAK = '\u001e';
@@ -7,19 +7,28 @@ const LENGTH = /^\d{1,9}:/;
 // Types, attachments, namespace and id: `451-/chat,7["event",{}]`. A namespace can hold a bracket.
 const SOCKET_IO = /^\d{1,2}(?:\d*-)?(?:\/[^,]*,)?\d*(?=[[{"])/;
 
+/** The pieces of `text` between two `mark`s, cut as they are asked for: there can be a million. */
+function* cutAt(text: string, mark: string): Generator<string> {
+  let from = 0;
+  for (let at = text.indexOf(mark); at >= 0; at = text.indexOf(mark, from)) {
+    yield text.slice(from, at);
+    from = at + mark.length;
+  }
+  yield text.slice(from);
+}
+
 /** The packets of a long-polling payload, or the text itself. */
-function packetsOf(text: string, limit: Limit): string[] {
-  if (text.includes(BREAK)) return text.split(BREAK, typeof limit === 'number' ? limit : undefined);
-  const packets: string[] = [];
+function* packetsOf(text: string): Generator<string> {
+  if (text.includes(BREAK)) return yield* cutAt(text, BREAK);
   let at = 0;
-  while (at < text.length && !isReached(limit, packets.length)) {
+  while (at < text.length) {
     const [length] = LENGTH.exec(text.slice(at, at + 10)) ?? [];
     if (!length) break;
     const start = at + length.length;
     at = start + Number.parseInt(length, 10);
-    packets.push(text.slice(start, at));
+    yield text.slice(start, at);
   }
-  return packets.length ? packets : [text];
+  if (!at) yield text;
 }
 
 /** What follows the front of a packet, up to the last bracket; a STOMP frame ends in a zero. */
@@ -32,11 +41,13 @@ function insideOf(packet: string): string | undefined {
 }
 
 /**
- * The texts that may be JSON inside a message that is not JSON as a whole.
- * Socket.IO writes `42["event",{...}]`: read as one value, nothing in it is
- * ever found in a query, and every handler of such an application would go
- * unchecked.
+ * The texts that may be JSON inside a body that is not JSON as a whole: its
+ * lines, as in `application/x-ndjson`, and its packets. Socket.IO writes
+ * `42["event",{...}]`: read as one value, nothing in it is ever found in a
+ * query, and every handler of such an application would go unchecked. A piece
+ * that holds none is an empty text, so that whoever stops can count them all.
  */
-export function packetTexts(text: string, limit: Limit = MAX_FIELDS): string[] {
-  return packetsOf(text, limit).flatMap((packet) => insideOf(packet) ?? []);
+export function* documentsIn(body: string): Generator<string> {
+  if (startsJson(body)) for (const line of cutAt(body, '\n')) yield startsJson(line) ? line : '';
+  for (const packet of packetsOf(body)) yield insideOf(packet) ?? '';
 }

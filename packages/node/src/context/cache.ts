@@ -35,7 +35,8 @@ export function refresh(context: RequestContext): Cache {
       return all;
     },
     get incomplete() {
-      return full || base.incomplete;
+      // A job knows of its request only what was read of it.
+      return full || base.incomplete || context.inheritedPart?.incomplete === true;
     },
   };
   return context.cache;

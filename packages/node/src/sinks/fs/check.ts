@@ -31,6 +31,7 @@ function textOf(path: unknown): string | undefined {
   return Buffer.from(path.buffer, path.byteOffset, path.byteLength).toString('utf8');
 }
 
+/** A path for which time ran out is not remembered as passed: the next call may have some. */
 function inspect(context: RequestContext, path: string): Error | undefined {
   const values = movingPaths(context, candidatesOf(context));
   if (!values.length && !isOver(context)) return undefined;
@@ -41,13 +42,13 @@ function inspect(context: RequestContext, path: string): Error | undefined {
   const passed = context.pathsPassed.keys;
   if (passed.has(path)) return undefined;
   const runtime = getRuntime();
-  const { found: match } = runtime
+  const { found: match, looked } = runtime
     ? compare(context, { text: path, how: 'names' }, (candidates) =>
         detectPathTraversal(path, movingPaths(context, candidates)),
       )
     : {};
   if (!runtime || !match) {
-    if (passed.size < MAX_REMEMBERED) passed.add(path);
+    if (looked === 'all' && passed.size < MAX_REMEMBERED) passed.add(path);
     return undefined;
   }
   const { candidate } = match;

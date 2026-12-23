@@ -53,6 +53,15 @@ beforeAll(async () => {
       '/job': route((name) => guardJob('digest', () => db.find(name))()),
       '/shell': route((name) => spawnSync(`echo ${name}`, { shell: true })),
       '/file': route((name) => fs.readFileSync(join(root, 'public', name))),
+      '/file-late': route((name) => {
+        fs.readdirSync(join(root, 'public'));
+        let now = 1;
+        vi.spyOn(performance, 'now').mockImplementation(() => (now += 5));
+        const read = () => fs.readFileSync(join(root, 'public', name));
+        read();
+        holdClock();
+        read();
+      }),
       '/code': route((name) => vm.runInNewContext(`"${name}"`)),
       '/fetch': route((name) => fetch(name)),
       '/twenty': route(() => Array.from({ length: 20 }, (_, i) => db.byId(String(i)))),
@@ -127,6 +136,12 @@ it.each([
   await (await post(`${app.server.url}${path}`, padded(value()))).text();
   expect(reached).toEqual([]);
   expect(rules()).toEqual([rule]);
+});
+
+it('does not take a path for checked when time ran out', async () => {
+  await (await post(`${app.server.url}/file-late`, padded('../keys.json'))).text();
+  expect(reached).toEqual([]);
+  expect(rules()).toEqual(['path.sink']);
 });
 
 it('says nothing about an import of 5,000 rows', async () => {

@@ -111,6 +111,18 @@ describe('the values past those kept', () => {
   });
 });
 
+// A megabyte of dots held the process for a minute: each was read to the end of the text.
+it.each([' .', '/.', '@.', '\\.', '.', ':', ':a', '0x', '\u3002'])(
+  'a host is looked for in a long run of %j in no time',
+  (unit) => {
+    const text = unit.repeat(500_000 / unit.length);
+    const start = performance.now();
+    hostPattern('db.internal').test(text);
+    hostPattern('10.0.0.1').test(text);
+    expect(performance.now() - start).toBeLessThan(1_000);
+  },
+);
+
 describe('reading them', () => {
   it('gives one text the same mark in both ways', () => {
     const out: Glance = { mark: 0, flags: 0 };
@@ -161,6 +173,21 @@ describe('reading them', () => {
     const seen = seenIn(body, type);
     for (const { value } of bodyValues(body, type))
       if (value) expect(seen, value).toContain(lowered(value));
+  });
+
+  // 1,000 of these in front of a document left it unread, and nothing said that there was more.
+  it.each([
+    ['empty packets', '\u001e'.repeat(1_000)],
+    ['answers to a ping', '3\u001e'.repeat(1_000)],
+    ['packets with a length', '1:3'.repeat(1_000)],
+    ['packets that are not JSON', '4[\u001e'.repeat(1_000)],
+    ['empty lines', `[1]${'\n'.repeat(1_000)}`],
+    ['lines that are not JSON', '[\n'.repeat(1_000)],
+  ])('counts the pieces of a body without a value: %s', (_name, front) => {
+    const document = JSON.stringify(['find', { q: "it's; here" }]);
+    const last = front.startsWith('1:') ? `${document.length}:${document}` : document;
+    expect(bodyValues(front + last, 'text/plain').length).toBeGreaterThanOrEqual(1_000);
+    expect(seenIn(front + last, 'text/plain')).toContain("it's; here");
   });
 
   it('says where a value stands', () => {

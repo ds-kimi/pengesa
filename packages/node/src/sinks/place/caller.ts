@@ -1,7 +1,8 @@
-import { state } from '../../runtime/runtime.ts';
-import { isLibrary, isOwn, isPlausible, nameInApp } from './file.ts';
+import { getRuntime, state } from '../../runtime/runtime.ts';
+import { isPlausible, nameInApp } from './file.ts';
 import { type Maps, type Source, sourceOf } from './source.ts';
 import { type Frame, frameOf, stackText } from './stack.ts';
+import { isLibrary, isOwn, isPengesa } from './whose.ts';
 
 /** The lines of the application that made a call, as `lib/search.ts:14`. */
 export interface Caller {
@@ -32,11 +33,22 @@ function read(frame: Frame, own: string | undefined, maps: Maps): Known {
   const mapped = sourceOf(frame, maps);
   if (mapped === undefined) return 'unknown';
   const source: Source = mapped === 'none' ? frame : mapped;
-  if (own === undefined) return { own: source.file };
+  // Bundled with the app and without a map: which frames are its own cannot be told.
+  if (own === undefined) return isPengesa(source.file) ? { own: source.file } : 'unknown';
   if (isLibrary(source.file) || isOwn(source.file, own)) return 'library';
   if (mapped === 'none' && isBuilt(frame)) return 'unknown';
   const name = nameInApp(source.file);
   return name && isPlausible(source) ? { name: `${name}:${source.line}` } : 'unknown';
+}
+
+/** `read`, and `unknown` for a file or a map that cannot be read: kept, so it is told once. */
+function tryRead(frame: Frame, own: string | undefined, maps: Maps): Known {
+  try {
+    return read(frame, own, maps);
+  } catch (error) {
+    getRuntime()?.onError(error);
+    return 'unknown';
+  }
 }
 
 /** What is known of each place, kept: a map takes milliseconds to read. */
@@ -48,7 +60,9 @@ function known(text: string, own: string | undefined, maps: Maps): Known {
   if (!place) {
     const frame = frameOf(text);
     if (frame === 'builtin') return 'library';
-    place = frame ? read(frame, own, maps) : 'unknown';
+    // Not kept: code made by `eval` has a new place each time, and would push out the others.
+    if (!frame) return 'unknown';
+    place = tryRead(frame, own, maps);
     if (places.size >= MAX_PLACES) places.delete(places.keys().next().value);
     places.set(text, place);
   }
