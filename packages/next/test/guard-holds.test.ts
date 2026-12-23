@@ -81,6 +81,13 @@ describe('the body a schema reads', () => {
     expect(await status(post('{"name":"ada"}', 'Application/JSON'))).toBe(200);
   });
 
+  it('is the query when a GET has a JSON type and no body', async () => {
+    const get = (path: string) =>
+      new Request(`http://app.test${path}`, { headers: { 'content-type': 'application/json' } });
+    expect(await status(get('/r?name=ada'))).toBe(200);
+    expect(await status(get('/r'))).toBe(400);
+  });
+
   it('is refused with 400 when it is broken, not with a crash', async () => {
     expect(await status(post('{"name":', 'application/json'))).toBe(400);
     expect(await status(post('x', 'multipart/form-data; boundary=b'))).toBe(400);

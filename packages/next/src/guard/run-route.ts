@@ -15,8 +15,10 @@ const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** What the schema reads: the body from a clone, so the handler can still read it. */
 async function inputOf(request: Request): Promise<unknown> {
-  // A type is written in any case, and `request.json()` reads it all the same.
-  const type = (request.headers.get('content-type') ?? '').toLowerCase();
+  // Many API clients put a JSON type on every call, a GET included: without a
+  // body there is only the query. A type is written in any case, and
+  // `request.json()` reads it all the same.
+  const type = request.body ? (request.headers.get('content-type') ?? '').toLowerCase() : '';
   try {
     if (type.includes('json')) return await request.clone().json();
     if (type.includes('form')) return await request.clone().formData();

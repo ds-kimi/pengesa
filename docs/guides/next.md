@@ -82,8 +82,8 @@ under `csrf.origin`; add hosts with `allowedOrigins`), rate limit, `auth`,
 then the schema. Any [Standard Schema](https://standardschema.dev) works:
 zod, valibot, arktype.
 
-The schema of `guardRoute` reads a JSON or form body, or the query when the
-`content-type` is neither. Use `input`, the third argument: a body your
+The schema of `guardRoute` reads a JSON or form body, or the query when there is
+no body or the `content-type` is neither. Use `input`, the third argument: a body your
 handler reads itself under another type was not validated.
 
 A refused action throws an error with a `code`: `PENGESA_BLOCKED`,
