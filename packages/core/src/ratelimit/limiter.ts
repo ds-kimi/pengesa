@@ -1,6 +1,6 @@
 import type { ResolvedRateLimit } from '../config/types.ts';
 import { compilePathPattern } from '../request/paths.ts';
-import { batchOf } from '../request/readings/batch.ts';
+import { callsOf } from '../request/readings/guarded.ts';
 import { pathReadings } from '../request/readings/readings.ts';
 import type { NormalizedRequest } from '../request/types.ts';
 import { keyFor, keyTeller, type RateLimitWho } from './key.ts';
@@ -38,7 +38,7 @@ export function compileRateLimits(
       timesFor: (request) => {
         if (methods && !methods.includes(request.method)) return 0;
         if (!path) return 1;
-        return batchOf(request).count(path) || Number(pathReadings(request.rawPath).some(path));
+        return callsOf(request).count(path) || Number(pathReadings(request.rawPath).some(path));
       },
     };
   });

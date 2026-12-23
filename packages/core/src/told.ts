@@ -28,7 +28,13 @@ function requestRulesIdle(config: ResolvedConfig, rules: readonly Rule[]): strin
 }
 
 /** The warning for settings that only the hooks of Node apply, or undefined. */
-function nodeOnly({ rules, tenant, denyUsers, rateLimits }: ResolvedConfig): string | undefined {
+function nodeOnly({
+  rules,
+  tenant,
+  commandsAllow,
+  denyUsers,
+  rateLimits,
+}: ResolvedConfig): string | undefined {
   // `ssrf.sink` works here too, in the `fetch` this entry gives.
   const sinks = Object.keys(rules).filter(
     (id) => id.endsWith('.sink') && id !== 'ssrf.sink' && rules[id] === 'block',
@@ -36,6 +42,7 @@ function nodeOnly({ rules, tenant, denyUsers, rateLimits }: ResolvedConfig): str
   const idle = [
     ...sinks,
     ...(tenant ? ['tenant'] : []),
+    ...(commandsAllow ? ['commands.allow'] : []),
     ...(denyUsers.length ? ['deny.users'] : []),
     ...(rateLimits.some(({ key }) => key === 'user') ? ["rateLimits with key 'user'"] : []),
   ];

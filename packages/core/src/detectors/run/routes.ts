@@ -1,6 +1,6 @@
 import { JOB_METHOD } from '../../events/event.ts';
 import { compilePathPattern } from '../../request/paths.ts';
-import { batchOf } from '../../request/readings/batch.ts';
+import { callsOf } from '../../request/readings/guarded.ts';
 import { INNER_SLASH, literalPath, pathReadings } from '../../request/readings/readings.ts';
 import type { NormalizedRequest } from '../../request/types.ts';
 import type { Detector } from '../types.ts';
@@ -73,7 +73,7 @@ export function routerPaths(request: NormalizedRequest): readonly string[] {
   const { rawPath } = request;
   const all = pathReadings(rawPath);
   const literal = all.length > 1 ? literalPath(rawPath) : '';
-  const calls = batchOf(request).paths;
+  const calls = callsOf(request).paths;
   const paths = [...(UP.test(literal) ? [literal] : []), ...all, ...calls];
   readings.set(request, paths);
   return paths;

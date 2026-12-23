@@ -21,7 +21,7 @@ export function stdoutSink(write?: (line: string) => void): EventSink {
   const print = write ?? ((line: string) => web.console.log(line));
   return {
     name: 'stdout',
-    onStdout: !write,
+    onStdout: !write || write === web.console.log,
     write: (event) => print(JSON.stringify({ pengesa: event }).replace(ACTS, escaped)),
   };
 }

@@ -87,8 +87,8 @@ Matching ignores case and runs on the decoded, normalised path, so
 `/LOGIN` and `/a/../login` count as `/login`.
 
 **tRPC.** A client of tRPC joins its calls in one address,
-`/api/trpc/user.me,auth.login?batch=1`. With `batch=1`, each name is read as a
-path of its own, so what you set on `/api/trpc/auth.login` holds in a batch too:
+`/api/trpc/user.me,auth.login?batch=1`. With `batch` in the query, each name is read
+as a path of its own, so what you set on `/api/trpc/auth.login` holds in a batch too:
 
 ```js
 restrict: [{ path: '/api/trpc/admin.users', ips: ['10.0.0.0/8'] }],
@@ -100,6 +100,10 @@ rateLimits: [{ id: 'login', path: '/api/trpc/auth.login', limit: 5, window: '1m'
   `auth.login` in one address is twenty tries, and a page that makes ten calls
   counts ten under `/api/trpc/**`. A limit without a `path` counts requests.
 - An `allow` entry opens a batch only when it matches every call.
+- The standalone server with a `basePath`, and `fetchRequestHandler` with no router
+  in front, also run `auth.login` for an address of the same length, such as
+  `/zzz/zzzz/auth.login`. Answer 404 to it yourself: see
+  [the limits](../limits.md#per-route-address-restriction).
 
 ### The client address
 

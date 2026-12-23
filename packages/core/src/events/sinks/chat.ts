@@ -27,7 +27,9 @@ function describe(event: SecurityEvent): string {
           : 'flagged';
   const at = first?.at ? ` at ${code(first.at)}` : '';
   const { method, path, ip } = event.request;
-  const what = first ? `${code(first.ruleId)} ${first.reason}` : (event.error ?? '');
+  // It can name a program a client chose: no line of its own, no `[text](url)` that hides a link.
+  const reason = (first?.reason ?? event.error ?? '').replace(/\s+/g, ' ').replace(/\]\(/g, '] (');
+  const what = first ? `${code(first.ruleId)} ${reason}` : reason;
   const value = first?.value ? ` value ${code(first.value)}` : '';
   return `${verdict}: ${method} ${code(path)}${ip ? ` from ${ip}` : ''}: ${what}${value}${at}`;
 }

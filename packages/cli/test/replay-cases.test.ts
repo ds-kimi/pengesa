@@ -35,6 +35,35 @@ describe('a recorded request', () => {
   });
 });
 
+describe('a call of Prisma', () => {
+  const where = { email: { contains: '' } };
+  const argument = { where, model: 'User', models: { User: { email: 'String' } } };
+  const request = {
+    method: 'POST',
+    url: '/login',
+    headers: { 'content-type': 'application/json' },
+    body: json(where),
+  };
+
+  it('gets the verdict of the hook', async () => {
+    const prisma = { request, sink: { kind: 'prisma', argument } };
+    const config = "exports.config = { rules: { 'nosqli.sink': 'block' } };";
+    const root = project({ 'c.json': json(prisma), 'p.cjs': config });
+    const { stdout, stderr } = await cli(root, 'replay', 'c.json', '--config', 'p.cjs', '--json');
+    expect(stderr).toBe('');
+    expect(JSON.parse(stdout)).toMatchObject({ sink: 'block', sinkRule: 'nosqli.sink' });
+  });
+
+  it('is not a crash when its argument is not one', async () => {
+    for (const odd of ['x', 5, {}, { where }, { where, model: 'X', models: {} }]) {
+      const broken = { request, sink: { kind: 'prisma', argument: odd } };
+      const root = project({ 'c.json': json(broken) });
+      const { stderr } = await cli(root, 'replay', 'c.json');
+      expect([odd, stderr]).toEqual([odd, expect.not.stringContaining('TypeError')]);
+    }
+  });
+});
+
 describe('the reason of a verdict', () => {
   it('is that of the layer named beside it', async () => {
     const request = { url: '/.env?q=%27%20OR%201%3D1--' };
