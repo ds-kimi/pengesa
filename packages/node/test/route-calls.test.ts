@@ -54,6 +54,25 @@ beforeAll(async () => {
         db.prepare(`SELECT name AS ${req.headers['x-label'] ?? 'label'} FROM users`).all();
         res.end();
       },
+      '/bare': (req, res) => {
+        db.prepare(`SELECT name AS ${v(req.url)} FROM users`).all();
+        res.end();
+      },
+      '/brackets': (req, res) => {
+        db.prepare(`SELECT name AS [by ${v(req.url)}] FROM users`).all();
+        res.end();
+      },
+      '/encoded': (req, res) => {
+        const label = decodeURIComponent(String(req.headers['x-label']));
+        db.prepare(`SELECT name AS "${label}" FROM users`).all();
+        res.end();
+      },
+      '/key': async (req, res) => {
+        let body = '';
+        for await (const chunk of req) body += chunk;
+        db.prepare(`SELECT name AS "${Object.keys(JSON.parse(body))[0]}" FROM users`).all();
+        res.end();
+      },
       '/startup': (_req, res) => {
         atStartup.all('sekrit');
         res.end();
@@ -136,6 +155,31 @@ describe('queries and hosts per route', () => {
   ])('knows the name in %s however it was sent', async (path, values) => {
     const route = await seen(path, ...values);
     expect([route.shapes ?? [], route.moreShapes]).toEqual([[], true]);
+  });
+
+  it.each([
+    ['/bare', ['zoésekrit', '[sekrit-two]', '"sekrit three"']],
+    ['/brackets', ['sekrit-two', 'zoé']],
+  ])('knows letters beyond ASCII and the brackets of SQLite in %s', async (path, values) => {
+    const route = await seen(path, ...values);
+    expect([route.shapes ?? [], route.moreShapes]).toEqual([[], true]);
+  });
+
+  it.each([
+    ['/encoded', { headers: { 'x-label': 'zo%C3%A9%20sekrit' } }],
+    [
+      '/key',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{"sekrit@example.com":1}',
+      },
+    ],
+  ])('knows a value the application decoded or took from a key in %s', async (path, init) => {
+    await (await fetch(app.server.url + path, init)).text();
+    const route = () => routeList().find((r) => r.path === path);
+    await expect.poll(() => route()?.hits).toBe(1);
+    expect([route()?.shapes ?? [], route()?.moreShapes]).toEqual([[], true]);
   });
 
   it('knows a name from a header of the application, not the words every browser sends', async () => {
