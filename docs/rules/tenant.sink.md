@@ -71,6 +71,7 @@ rules: { 'tenant.sink': 'monitor' },
 
 - Requests that never call `setTenant`.
 - An `UPDATE` that moves a row to another account.
-- In SQLite, the value of a parameter: the statement is read before its values are known.
+- In `better-sqlite3` and `node:sqlite`, the value of a parameter: the statement is read before
+  its values are known.
 
 The details are in [limits](../limits.md#tenant-isolation).
