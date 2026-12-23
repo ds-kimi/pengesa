@@ -3,11 +3,22 @@ import { basename, extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { PengesaConfig } from '@pengesa/core';
 import type { Status } from '../doctor/status.ts';
+import { parseJson } from './cases/case.ts';
 
 export interface LoadedConfig {
   config: PengesaConfig;
   /** Where it came from, for the report. */
   source: string;
+}
+
+interface Exports {
+  default?: Exports;
+  config?: unknown;
+}
+
+/** What a CommonJS file exports arrives whole as `default`, its own `default` and `config` inside. */
+function exported({ default: main, config }: Exports): unknown {
+  return main?.default ?? main?.config ?? main ?? config;
 }
 
 /**
@@ -17,15 +28,18 @@ export interface LoadedConfig {
  */
 async function fromFile(file: string): Promise<PengesaConfig> {
   const path = resolve(file);
-  if (extname(path) === '.json') return JSON.parse(readFileSync(path, 'utf8')) as PengesaConfig;
-  const module = (await import(pathToFileURL(path).href)) as {
-    default?: PengesaConfig;
-    config?: PengesaConfig;
-  };
-  const config = module.default ?? module.config;
-  if (!config || typeof config !== 'object')
-    throw new Error(`${file} has no default or \`config\` export holding a pengesa config`);
-  return config;
+  const isJson = extname(path) === '.json';
+  const config = isJson
+    ? parseJson(readFileSync(path, 'utf8'), basename(path))
+    : exported((await import(pathToFileURL(path).href)) as Exports);
+  // Anything else would be replayed as the defaults, without a word.
+  if (!config || typeof config !== 'object' || Array.isArray(config))
+    throw new Error(
+      isJson
+        ? `${file} holds no pengesa config: it must be a JSON object`
+        : `${file} has no default or \`config\` export holding a pengesa config`,
+    );
+  return config as PengesaConfig;
 }
 
 /**
