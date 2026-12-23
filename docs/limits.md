@@ -30,7 +30,8 @@ The check looks for each request value as it was sent and in the forms an applic
 - those inside one another, up to three layers and 64 texts: a cursor that is base64 of JSON, `btoa(encodeURIComponent(text))`;
 - Unicode NFC and NFKC, runs of whitespace collapsed to one space;
 - trimmed, lowercased, uppercased;
-- each path segment on its own;
+- each path segment on its own, and its pieces of four characters or more for a route such as `/:id.json` or `/:from-:to` (a fixed part that ends in a letter or a digit, `/v:id`, is not told apart);
+- as `JSON.stringify` writes it, in a query or a command;
 - escaped the usual ways: quotes doubled, quotes and backslashes doubled, a backslash before quotes, a backslash before `%` and `_`.
 
 A value the application changes in another way before the query is not found, and the query passes. Known examples, each with a test in `packages/core/test/bypass/transformed.test.ts`:
@@ -39,6 +40,7 @@ A value the application changes in another way before the query is not found, an
 |---|---|
 | truncates the value | `' OR 1=1 -- and padding` cut to 8 characters |
 | splits it and uses one part | `a\|' OR 1=1 --` split on `\|` |
+| takes one parameter out of an address: `utm_source` of the `Referer` | `https://a.test/?utm_source=' OR 1=1 --` |
 | decodes hex | `27204f5220313d31202d2d` |
 | reverses it | `-- 1=1 RO '` |
 | removes text from the middle and joins the rest | a filter that deletes `--` from `' O--R 1=1` |
@@ -76,7 +78,7 @@ JSON inside a message or a body that is not JSON as a whole is read as well: the
 
 ## How a body is read
 
-A client picks the headers, so they are not trusted to say what the body is. A body is read as its content type says, and when it does not parse as that, or the type says nothing (`text/plain`, `application/octet-stream`, an image type, none), it is read every way an application could: as one value, as JSON, as a form, as XML (element text and attributes, character references resolved), and as GraphQL (arguments written in the query text). JSON under a form type is read as both, since `request.json()` does not look at the type. A body with a `Content-Encoding` is read inflated and as sent. Every type and every charset a header lists counts. Text is decoded from UTF-8, UTF-16, UTF-32 (in both byte orders when the name gives none) and UTF-7; when the charset is not an ASCII one the bytes are read as UTF-8 too, as `request.json()` and `request.text()` do. A header sent twice gives every value it was sent with, and trailers count as headers. `Host` and the `X-Forwarded-*` headers also give their parts, since a framework hands over one entry of the list (`req.ip`) or the host without its port. A percent escape that is broken is read the way each lenient decoder reads it, next to the raw text. Escapes in a form are bytes of the charset it names. A part of a multipart body is read in its own charset and, when it says so, out of base64; a part that one parser takes for a file and another for a field counts as both. A query that starts at `#` or `;` is read too, since Fastify's router does (`;` before version 5).
+A client picks the headers, so they are not trusted to say what the body is. A body is read as its content type says, and when it does not parse as that, or the type says nothing (`text/plain`, `application/octet-stream`, an image type, none), it is read every way an application could: as one value, as JSON, as a form, as XML (element text and attributes, character references resolved), and as GraphQL (arguments written in the query text). JSON under a form type is read as both, since `request.json()` does not look at the type. A body with a `Content-Encoding` is read inflated and as sent. Every type and every charset a header lists counts. Text is decoded from UTF-8, UTF-16, UTF-32 (in both byte orders when the name gives none) and UTF-7; when the charset is not an ASCII one the bytes are read as UTF-8 too, as `request.json()` and `request.text()` do. A header sent twice gives every value it was sent with, and trailers count as headers. `Host` and the `X-Forwarded-*` headers also give their parts, since a framework hands over one entry of the list (`req.ip`), the host without its port, or one label of it (`req.subdomains`). The sinks also look for what nobody decoded: a parameter, a cookie or a whole body as it was sent, since Koa hands over the raw cookie and a log keeps `req.url`; and for the names of cookies and headers that are more than a name. A percent escape that is broken is read the way each lenient decoder reads it, next to the raw text. Escapes in a form are bytes of the charset it names. A part of a multipart body is read in its own charset and, when it says so, out of base64; a part that one parser takes for a file and another for a field counts as both. A query that starts at `#` or `;` is read too, since Fastify's router does (`;` before version 5).
 
 - **A form parsed by hand from a body sent as JSON.** `new URLSearchParams(await request.text())` also accepts a body that is valid JSON and holds `&name=value` inside a text. It is read as JSON, so the value is seen only inside that longer text. `request.formData()` refuses such a body.
 - **A binary type over a binary start.** Under a type such as `image/png`, a body with a zero or a broken byte is read only when it starts like JSON, XML or a form. An application that parses such a body by hand without looking at the type, and skips what comes first, is not covered.
@@ -263,7 +265,7 @@ These rules look at the request alone. All of them are `preview`.
 
 ## Rate limits and path patterns
 
-- **A path pattern ignores case.** Express routes `/LOGIN` to the handler of `/login`, so a limit or an allow-list entry that told them apart could be walked around. On a router that does tell them apart, the two spellings share one count and one rule.
+- **A path pattern ignores case.** Express routes `/LOGIN` to the handler of `/login`, so a limit or an allow-list entry that told them apart could be walked around. On a router that does tell them apart (Fastify, Hono, Next.js), the two spellings share one count and one rule, and an `allow` entry for `/health` also covers `/HEALTH`, which `/:slug` may answer there. Give an entry the `rules` it is for.
 - **An IPv6 client is counted by its /64.** A subscriber is handed at least that much and can send every request from a new address inside it. Clients behind one /64 (a mobile carrier's gateway, an office) share a count, as clients behind one IPv4 address do. A client with a /48 or a /56 has 65,536 or 256 times the limit.
 - **The limit follows the address pengesa was told to trust** (D6 in [`design.md`](design.md)): forged `X-Forwarded-For`, `X-Real-IP`, `Forwarded`, `CF-Connecting-IP` and `True-Client-IP` headers change nothing unless `trustProxy` says a proxy writes them, and then only the entries the trusted proxies added count.
 
@@ -274,7 +276,7 @@ These rules look at the request alone. All of them are `preview`.
 
 - **`restrict` checks the address pengesa was told to trust.** With `trustProxy` off behind a proxy every client has the proxy's address: a list that holds it lets everyone in, one that does not refuses everyone. pengesa warns at startup and in `doctor`.
 - **A request without a known address is not refused** by `restrict`: nothing proves it comes from outside. A TCP connection always has one; it can be missing on Edge without `clientIp`, and it is behind a proxy that connects over a Unix socket while `trustProxy` is off. Rate limits count nothing for such a request either.
-- **A path is matched in every reading a router may take**: decoded with `..` resolved, split before it is decoded (`/admin/a%2Fb` is two segments to Express), and cut at `;`. `restrict` and rate limits apply when one reading matches, an `allow` entry only when all do. A second address the framework gives the same page is not known: add it to the list.
+- **A path is matched in every reading a router may take**: decoded with `..` resolved, split before it is decoded (`/admin/a%2Fb` is two segments to Express), and cut at `;`. `restrict` and rate limits apply when one reading matches, an `allow` entry only when all do. An entry does not open its path written with needless escapes or a doubled slash (`/%68ealth`, `//health`), which a router can give to another route. A second address the framework gives the same page is not known: add it to the list.
 - **It is a request-layer check.** It does not replace authentication on the restricted routes.
 
 ## User-agent deny list
@@ -401,7 +403,7 @@ Where each build has been run:
 
 ## Shared rate-limit stores
 
-- **A store that fails leaves the request uncounted** (the deny lists and the rules still apply) and reports the error (`PENGESA_STORE` for Upstash, the client's own error for Redis). A store that does not answer holds each counted request for 2.5 seconds at most (`UpstashStore` for 2), then the request goes on uncounted. ioredis and node-redis queue commands while they reconnect, so during an outage every counted request waits that long; for less, set a command timeout on the client.
+- **A store that fails leaves the request uncounted** (the deny lists and the rules still apply) and reports the error (`PENGESA_STORE` for Upstash, the client's own error for Redis). A store that does not answer holds each counted request for 2.5 seconds at most (`UpstashStore` for 2), then the request goes on uncounted. ioredis and node-redis queue commands while they reconnect, so the first requests of an outage wait that long. After three slow failures in a row the store is left alone for 5 seconds and requests go on uncounted at once, then one request asks again; requests that were already waiting still wait. For less, set a command timeout on the client.
 - **`KvStore` is best effort.** Two hits read at the same moment count as one, and a count written in one location takes up to a minute to reach the others. It slows a client down; it is not an exact limit.
 - **Redis and Upstash** were tested against a stand-in server that speaks the Redis protocol and the Upstash REST format, with the real ioredis 6.2 and node-redis 6.4 clients. The two clients also ran once against Redis 7 in Docker, answering, paused and killed; no kept test does that. KV was tested against Miniflare's namespace.
 

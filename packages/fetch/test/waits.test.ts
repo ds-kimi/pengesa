@@ -33,6 +33,32 @@ describe('something that never answers', () => {
     expect(errors).toMatchObject([{ code: 'PENGESA_STORE' }]);
   });
 
+  it('a store is left alone for a while, then asked again', async () => {
+    let answers = false;
+    const counts = { current: 9, previous: 0, windowStart: Date.now() };
+    const hit = vi.fn(() => (answers ? Promise.resolve(counts) : never()));
+    const store: RateLimitStore = { hit, peek: never, reset: never, close: never };
+    const errors: unknown[] = [];
+    const engine = createEngine(
+      { mode: 'block', rateLimits: [LIMIT] },
+      { env: {}, sinks: [], store, onError: (error) => void errors.push(error) },
+    );
+    const waited = async () => {
+      const decision = engine.inspect(request);
+      await vi.advanceTimersByTimeAsync(2_500);
+      return { action: (await decision).action, asked: hit.mock.calls.length };
+    };
+    for (let i = 1; i <= 3; i++) expect(await waited()).toMatchObject({ asked: i });
+    // No timer is turned here: the answer must not wait for the store.
+    expect((await engine.inspect(request)).action).toBe('allow');
+    expect(hit).toHaveBeenCalledTimes(3);
+    expect(errors).toHaveLength(4);
+    answers = true;
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect((await engine.inspect(request)).action).toBe('block');
+    expect((await engine.inspect(request)).action).toBe('block');
+  });
+
   it('a sink lets the flagged request go on', async () => {
     const config = { deny: { ips: [request.socketIp] } };
     const { decision, errors } = await decisionOf(config, {

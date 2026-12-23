@@ -8,7 +8,6 @@ import {
   normalizeRequest,
   type PengesaConfig,
   parseIp,
-  pathReadings,
   type Rule,
   SINK_RULES,
   type SinkCall,
@@ -56,10 +55,7 @@ function judgeSink(engine: Engine, entry: ReplayCase, ip: string | undefined): P
   if (!reason) return { sink: 'allow' };
   const rule = SINK_RULE_OF[entry.sink.kind];
   if (!rule) return { sink: 'flag', sinkRule: `${entry.sink.kind} (no hook)`, reason };
-  const skips = compileAllow(engine.config.allow)(
-    pathReadings(request.rawPath),
-    ip ? parseIp(ip) : null,
-  );
+  const skips = compileAllow(engine.config.allow)(request.rawPath, ip ? parseIp(ip) : null);
   if (isSkipped(skips, rule.id)) return { sink: 'allow' };
   const { action } = actionFor(engine.config, rule.id, rule.level);
   return { sink: action === 'off' ? 'allow' : action, sinkRule: rule.id, reason };

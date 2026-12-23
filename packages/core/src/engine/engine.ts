@@ -17,6 +17,7 @@ import type { Decision } from '../rules/decision.ts';
 import { unknownIds } from '../rules/ids/index.ts';
 import { checkRule, type Phase, type Rule } from '../rules/rule.ts';
 import { runtimeProblems } from '../rules/startup.ts';
+import { patientStore } from '../stores/patient/store.ts';
 import { WaveTracker } from '../waves/tracker.ts';
 import { web } from '../web.ts';
 import { type Inspector, inspectRequest, inspectUser, recordFailure } from './inspect.ts';
@@ -82,8 +83,8 @@ function buildInspector(
     deny: new IpList(config.denyIps),
     restrict: compileRestrict(config.restrict),
     denyUsers: new Set(config.denyUsers),
-    limits: compileRateLimits(config.rateLimits),
-    store: options.store ?? new MemoryStore(),
+    limits: compileRateLimits(config.rateLimits, onError),
+    store: options.store ? patientStore(options.store) : new MemoryStore(),
     waves: new WaveTracker(),
     now,
     onError,

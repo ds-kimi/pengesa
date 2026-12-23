@@ -1,9 +1,11 @@
 import {
+  clientKey,
   ENGINE_RULES,
   MemoryStore,
   msUntilFree,
   PengesaError,
   parseDuration,
+  patientStore,
   type RateLimitRetry,
   type RateLimitStore,
   slidingCount,
@@ -50,7 +52,7 @@ async function check(spec: Spec, session: GuardSession): Promise<RateLimitRetry 
   // them could lock out the rest: nothing is counted.
   if (session.ip === undefined) return undefined;
   const now = Date.now();
-  const key = `guard:${spec.id}|${session.ip}`;
+  const key = `guard:${spec.id}|${clientKey(session.ip)}`;
   const counts = spec.failures
     ? await spec.store.peek(key, spec.windowMs, now)
     : await spec.store.hit(key, spec.windowMs, now);
@@ -73,7 +75,7 @@ async function check(spec: Spec, session: GuardSession): Promise<RateLimitRetry 
 /** Runs the call; counts a failure for a failures limit. */
 async function watch<T>(spec: Spec, session: GuardSession, run: () => Promise<T>): Promise<T> {
   if (!spec.failures || session.ip === undefined) return run();
-  const key = `guard:${spec.id}|${session.ip}`;
+  const key = `guard:${spec.id}|${clientKey(session.ip)}`;
   let failed = false;
   try {
     const out = await run();
@@ -107,7 +109,7 @@ export function rateLimiter(
     id,
     limit,
     windowMs,
-    store: options.store ?? new MemoryStore(),
+    store: options.store ? patientStore(options.store) : new MemoryStore(),
     failures: count === 'failures',
   };
   return {

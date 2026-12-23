@@ -1,6 +1,6 @@
 export { base64Texts } from './base64/text.ts';
 export { jsonLeaves } from './base64/unpack.ts';
-export { buildCandidates, type Candidate, MAX_CANDIDATES, pathSegments } from './candidates.ts';
+export { buildCandidates, type Candidate, MAX_CANDIDATES } from './candidates.ts';
 export * from './code/index.ts';
 export * from './jndi/index.ts';
 export { firstMatch, isInert, type SinkMatch } from './match.ts';

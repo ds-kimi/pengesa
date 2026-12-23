@@ -17,8 +17,8 @@ const SECRET_SHAPES: readonly RegExp[] = [
   /\bAKIA[0-9A-Z]{16}\b/g,
 ];
 
-/** A named field inside a text: a form, JSON, a cookie, a line of a log. */
-const FIELD = /([\w-]{1,64})(["']?\s{0,8}[:=]\s{0,8})("(?:[^"\\]|\\.)*"?|[^\s&;,}]+)/g;
+/** A named field inside a text: a form (`user[password]=` too), JSON, a cookie, a line of a log. */
+const FIELD = /([\w-]{1,64})((?:\]|%5D)?["']?\s{0,8}[:=]\s{0,8})("(?:[^"\\]|\\.)*"?|[^\s&;,}]+)/gi;
 /** Masks run on this much of a value: far more than an event shows. */
 const MAX_MASKED = 4_096;
 

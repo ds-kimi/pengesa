@@ -2,6 +2,7 @@ import type { AllowEntry } from '../config/types.ts';
 import { IpList } from '../ip/cidr.ts';
 import type { ParsedIp } from '../ip/parse.ts';
 import { compilePathPattern } from '../request/paths.ts';
+import { openingReadings } from '../request/readings/readings.ts';
 
 /** Rules skipped for one request: every rule, or a set of ids. */
 export type Skips = 'all' | ReadonlySet<string>;
@@ -22,16 +23,16 @@ function compileEntry(entry: AllowEntry): CompiledEntry {
 
 /**
  * Compiles the allow list into a function that says which rules a request
- * skips. Every reading of the path must match (see `pathReadings`), so an
- * encoded `..` cannot reach an allowed prefix from outside.
+ * skips. It takes the path as it was sent: every reading of it must match, so
+ * neither an encoded `..` nor an encoded letter opens another route.
  */
 export function compileAllow(
   entries: readonly AllowEntry[],
-): (path: string | readonly string[], ip: ParsedIp | null) => Skips {
+): (rawPath: string, ip: ParsedIp | null) => Skips {
   const compiled = entries.map(compileEntry);
-  return (path, ip) => {
+  return (rawPath, ip) => {
     const skipped = new Set<string>();
-    const paths = typeof path === 'string' ? [path] : path;
+    const paths = compiled.length ? openingReadings(rawPath) : [];
     for (const entry of compiled) {
       if (entry.path && !paths.every(entry.path)) continue;
       if (entry.ip && !entry.ip.has(ip)) continue;

@@ -122,6 +122,20 @@ describe('what the application wrote around the value', () => {
   });
 });
 
+describe('a value in the JSON an application writes again', () => {
+  const post = (value: string) => `curl -d '${JSON.stringify({ a: value })}' http://internal/hook`;
+
+  it.each([`say "a"'; id; '`, `a\n'; id; '`, `a\\'; id; '`])('is found: %j', (value) => {
+    expect(check(post(value), value)).toBeTruthy();
+  });
+
+  it('is left alone where it stays text', () => {
+    const value = 'say "hi"\nand go; now | then';
+    expect(check(post(value), value)).toBeUndefined();
+    expect(check(`printf %s "${value.replaceAll('"', '\\"')}"`, value)).toBeUndefined();
+  });
+});
+
 describe('arguments of a program started without a shell', () => {
   const found = (args: string[], value: string) =>
     detectArgumentInjection(args, buildCandidates([{ source: 'query', key: 'v', value }]))?.reason;

@@ -13,26 +13,12 @@ import {
 } from './body/index.ts';
 import { MAX_HEAD_FIELDS, type UserValue } from './body/types.ts';
 import { collectHeaders, parseCookies, splitTarget } from './headers.ts';
+import { headerParts } from './parts/host.ts';
 import { canonicalPath } from './paths.ts';
 import type { NormalizedRequest, RequestLike } from './types.ts';
 
 /** Headers whose value is a credential; never treated as matching input. */
 const SKIP_HEADERS = new Set(['cookie', 'authorization', 'proxy-authorization']);
-
-/** Headers a framework cuts before the application sees them: `req.ip`, `req.hostname`. */
-const CUT_HEADERS = /^(?:host|forwarded|x-forwarded-.*)$/;
-
-/**
- * The parts of such a header: Express takes one entry of the list, and the
- * host without its port. Plain names and addresses are left out, since no
- * check needs them and a host alone would claim every port of it.
- */
-function headerParts(key: string, value: string): string[] {
-  if (!CUT_HEADERS.test(key) || /^[\w.:,[\] -]*$/.test(value)) return [];
-  const entries = value.split(',').map((entry) => entry.trim());
-  const parts = [...entries, ...entries.map((entry) => entry.split(':', 1)[0] as string)];
-  return [...new Set(parts)].filter((part) => part !== value && /[^\w.:[\]-]/.test(part));
-}
 
 /**
  * The body as text, and whether it is text that could not be read. A type
