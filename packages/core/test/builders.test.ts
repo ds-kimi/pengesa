@@ -379,6 +379,16 @@ describe('sequence', () => {
       true,
     ]);
     expect(pay('SAVE11')).toBe(false);
+    const written = ['SAVE1\u0660', 'SAVE\u0be7\u0be6', 'SA\u05b0VE10', '\u{1d5e6}AVE10'];
+    expect(written.map(pay)).toEqual([true, true, true, true]);
+    expect(['smørrebrød', 'SMORREBROD', 'straße', 'STRASSE'].map(pay)).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ]);
+    // A code in a script of its own is a code, and two of them are two.
+    expect(['скидка', 'скидки', '割引'].map(pay)).toEqual([false, false, false]);
   });
 
   it('counts over everyone when asked to', () => {
