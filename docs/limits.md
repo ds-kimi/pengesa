@@ -261,7 +261,7 @@ These rules look at the request alone. All of them are `preview`.
 
 ## Rate limits and path patterns
 
-- **A path pattern ignores case.** Express routes `/LOGIN` to the handler of `/login`, so a limit or an allow-list entry that told them apart could be walked around. On a router that does tell them apart, the two spellings share one count and one rule.
+- **A path pattern ignores case.** Express routes `/LOGIN` to the handler of `/login`, so a limit or an allow-list entry that told them apart could be walked around. On a router that does tell them apart (Fastify, Hono, Next.js), the two spellings share one count and one rule, and an `allow` entry for `/health` also covers `/HEALTH`, which `/:slug` may answer there. Give an entry the `rules` it is for.
 - **An IPv6 client is counted by its /64.** A subscriber is handed at least that much and can send every request from a new address inside it. Clients behind one /64 (a mobile carrier's gateway, an office) share a count, as clients behind one IPv4 address do. A client with a /48 or a /56 has 65,536 or 256 times the limit.
 - **The limit follows the address pengesa was told to trust** (D6 in [`design.md`](design.md)): forged `X-Forwarded-For`, `X-Real-IP`, `Forwarded`, `CF-Connecting-IP` and `True-Client-IP` headers change nothing unless `trustProxy` says a proxy writes them, and then only the entries the trusted proxies added count.
 
@@ -272,7 +272,7 @@ These rules look at the request alone. All of them are `preview`.
 
 - **`restrict` checks the address pengesa was told to trust.** With `trustProxy` off behind a proxy every client has the proxy's address: a list that holds it lets everyone in, one that does not refuses everyone. pengesa warns at startup and in `doctor`.
 - **A request without a known address is not refused** by `restrict`: nothing proves it comes from outside. A TCP connection always has one; it can be missing on Edge without `clientIp`.
-- **A path is matched in every reading a router may take**: decoded with `..` resolved, split before it is decoded (`/admin/a%2Fb` is two segments to Express), and cut at `;`. `restrict` and rate limits apply when one reading matches, an `allow` entry only when all do. A second address the framework gives the same page is not known: add it to the list.
+- **A path is matched in every reading a router may take**: decoded with `..` resolved, split before it is decoded (`/admin/a%2Fb` is two segments to Express), and cut at `;`. `restrict` and rate limits apply when one reading matches, an `allow` entry only when all do. An entry does not open its path written with needless escapes or a doubled slash (`/%68ealth`, `//health`), which a router can give to another route. A second address the framework gives the same page is not known: add it to the list.
 - **It is a request-layer check.** It does not replace authentication on the restricted routes.
 
 ## User-agent deny list

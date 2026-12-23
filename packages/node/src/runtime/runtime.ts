@@ -25,7 +25,7 @@ export interface Runtime {
   readonly inspectsRequests: boolean;
   /** True when a `count: 'failures'` limit needs finished responses counted. */
   readonly countsFailures: boolean;
-  allow(paths: readonly string[], ip: string | undefined): Skips;
+  allow(rawPath: string, ip: string | undefined): Skips;
   /** Chooses the answer to a blocked request; the default is used without it. */
   readonly blockResponse: BlockResponder | undefined;
   onError(error: unknown): void;

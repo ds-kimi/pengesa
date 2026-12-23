@@ -19,7 +19,7 @@ export interface Inspector extends EngineChecks {
   rules: readonly Rule[];
   detectors: Detectors | undefined;
   waves: WaveTracker;
-  allow(paths: readonly string[], ip: ParsedIpOrNull): Skips;
+  allow(rawPath: string, ip: ParsedIpOrNull): Skips;
 }
 
 type ParsedIpOrNull = ReturnType<typeof parseIp>;
@@ -74,7 +74,7 @@ export async function inspectRequest(
   const ip = clientIp(request, inspector.config.trustProxy);
   const parsed = ip === undefined ? null : parseIp(ip);
   const paths = pathReadings(request.rawPath);
-  const skips = inspector.allow(paths, parsed);
+  const skips = inspector.allow(request.rawPath, parsed);
   const denied =
     addressFinding(inspector, paths, parsed, ip, skips) ?? waveBlockFinding(inspector, ip, skips);
   const findings = denied ? [denied] : [];
@@ -109,8 +109,7 @@ export async function inspectUser(
 ): Promise<Decision> {
   const ip = clientIp(request, inspector.config.trustProxy);
   const parsed = ip === undefined ? null : parseIp(ip);
-  const paths = pathReadings(request.rawPath);
-  const skips = inspector.allow(paths, parsed);
+  const skips = inspector.allow(request.rawPath, parsed);
   const findings: Finding[] = [];
   const denied = userDenyFinding(inspector, user, skips);
   if (denied) findings.push(denied);

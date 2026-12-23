@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEngine, normalizeRequest, pathReadings } from '../src/index.ts';
+import { compileAllow, createEngine, normalizeRequest, pathReadings } from '../src/index.ts';
 
 // Addresses under which a framework answers with another page than the path says.
 
@@ -51,3 +51,21 @@ it.each(['/_next/data/b1/admin/x.json', 'http://h?/admin/x'])(
     expect((await asked('10.0.0.1')).action).toBe('allow');
   },
 );
+
+it.each([
+  ['/health', true],
+  ['/health/', true],
+  ['/%68ealth', false],
+  ['/%2568ealth', false],
+  ['//health', false],
+  ['/health//', false],
+  ['/caf%C3%A9', true],
+  ['/a%20b', true],
+  ['/100%25', true],
+  ['/hooks/%7Eann/x%2Fy', true],
+])('the entry of a route opens %s: %s', (path, open) => {
+  const allow = ['/health', '/café', '/a b', '/100%', '/hooks/**'].map((entry) => ({
+    path: entry,
+  }));
+  expect(compileAllow(allow)(path, null) === 'all').toBe(open);
+});
