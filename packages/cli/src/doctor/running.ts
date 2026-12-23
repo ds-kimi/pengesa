@@ -3,6 +3,7 @@ import type { Line } from '../output.ts';
 import { commandsOf } from '../project/commands.ts';
 import type { Project } from '../project/detect.ts';
 import { detectorLines, hookLines, outboundLines } from './hooks.ts';
+import { programLines } from './settings/programs.ts';
 import { settingLines } from './settings/settings.ts';
 import { clientLines, unaskedLines, unnamedLines } from './setup/idle.ts';
 import { notLoadedLines } from './setup/loaded.ts';
@@ -60,6 +61,7 @@ export function runtimeSections(status: Status, project: Project): Section[] {
     [`Running app (pengesa ${snapshot.version}, ${age})`, appLines(status, snapshot, project)],
     ['Hooks', [...hookLines(snapshot, project), ...clientLines(project, snapshot)]],
     ['Outbound hosts', outboundLines(snapshot)],
+    ['Programs', programLines(snapshot)],
     ['Detectors', [...detectorLines(snapshot), ...unwiredLines(snapshot, project)]],
   ];
   return sections.filter(([, lines]) => lines.length > 0);
