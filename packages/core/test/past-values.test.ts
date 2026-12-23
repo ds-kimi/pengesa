@@ -111,6 +111,18 @@ describe('the values past those kept', () => {
   });
 });
 
+// A megabyte of dots held the process for a minute: each was read to the end of the text.
+it.each([' .', '/.', '@.', '\\.', '.', ':', ':a', '0x', '\u3002'])(
+  'a host is looked for in a long run of %j in no time',
+  (unit) => {
+    const text = unit.repeat(500_000 / unit.length);
+    const start = performance.now();
+    hostPattern('db.internal').test(text);
+    hostPattern('10.0.0.1').test(text);
+    expect(performance.now() - start).toBeLessThan(1_000);
+  },
+);
+
 describe('reading them', () => {
   it('gives one text the same mark in both ways', () => {
     const out: Glance = { mark: 0, flags: 0 };
