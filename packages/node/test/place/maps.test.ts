@@ -80,6 +80,16 @@ describe('the line that made the call, in a built application', () => {
     expect(run(file)).toEqual(RIGHT);
   });
 
+  it('shows the files read to find it to no detector', async () => {
+    const watch = `, detectors: [{ id: 'app.files', on: 'file', jobs: true, why: 'x', check: ({ call }) => void console.error('READ', call.path) }]`;
+    writeFileSync(join(app, 'src', 'main.js'), MAIN.replace(', sinks', `${watch}, sinks`));
+    const { stderr } = spawnSync(process.execPath, [await build(true)], {
+      cwd: app,
+      encoding: 'utf8',
+    });
+    expect(stderr).not.toContain('READ');
+  });
+
   it('is not told without a map', async () => {
     expect(run(await build(false))).toEqual({});
   });

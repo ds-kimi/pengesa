@@ -10,6 +10,7 @@ import {
 } from '@pengesa/core';
 import { requestOf } from '../context/candidates.ts';
 import type { RequestContext } from '../context/context.ts';
+import { quietStore } from '../detectors/quiet.ts';
 import { respondBlocked } from '../dispatch/respond.ts';
 import type { Runtime } from '../runtime/runtime.ts';
 import { callerOf } from './place/caller.ts';
@@ -17,7 +18,8 @@ import { callerOf } from './place/caller.ts';
 /** The finding with the line that made the call, when that can be told. */
 function placed(runtime: Runtime, finding: Finding): Finding {
   try {
-    return { ...finding, ...callerOf() };
+    // The maps and files it reads are not calls of the application.
+    return { ...finding, ...quietStore().run(true, callerOf) };
   } catch (error) {
     runtime.onError(error);
     return finding;
