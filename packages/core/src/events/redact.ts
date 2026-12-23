@@ -22,9 +22,12 @@ const FIELD = /([\w-]{1,64})(["']?\s{0,8}[:=]\s{0,8})("(?:[^"\\]|\\.)*"?|[^\s&;,
 /** Masks run on this much of a value: far more than an event shows. */
 const MAX_MASKED = 4_096;
 
+/** The shape of a query holds `?` for its data, and is pasted into `onlyQueries` from an event. */
+const PLACEHOLDER = /^[(?)]+$/;
+
 function maskFields(text: string): string {
-  return text.replace(FIELD, (all, name: string, between: string) =>
-    isSensitiveKey(name) ? `${name}${between}${MASK}` : all,
+  return text.replace(FIELD, (all, name: string, between: string, value: string) =>
+    isSensitiveKey(name) && !PLACEHOLDER.test(value) ? `${name}${between}${MASK}` : all,
   );
 }
 

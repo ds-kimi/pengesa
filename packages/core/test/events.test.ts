@@ -38,6 +38,14 @@ describe('redaction', () => {
     expect(maskSecrets("' OR 1=1 --")).toBe("' OR 1=1 --");
   });
 
+  it('leaves the shape of a query as it is, to be pasted into a detector', () => {
+    const shape = 'select "id" from "posts" where "author" = ? and token in (?) and (auth = ?)';
+    expect(redactValue(undefined, undefined, shape)).toBe(shape);
+    const query = `where author = 'ann' and token = 'x?' and session=?a`;
+    const masked = `where author = ${MASK} and token = ${MASK} and session=${MASK}`;
+    expect(redactValue(undefined, undefined, query)).toBe(masked);
+  });
+
   it('truncates long values', () => {
     expect(truncate('x'.repeat(250))).toBe(`${'x'.repeat(200)}…[+50]`);
     expect(truncate('short')).toBe('short');
