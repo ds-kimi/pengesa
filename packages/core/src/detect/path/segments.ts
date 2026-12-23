@@ -1,8 +1,17 @@
-import { stripped } from '../stripped.ts';
-
 /** A path cut at `/` and `\`; Windows takes both, and so do many decoders. */
-export function segmentsOf(path: string): string[] {
-  return path.split(/[\\/]/);
+const EITHER = /[\\/]/;
+
+/**
+ * The ways a value can be cut into names. Outside Windows `\` is a letter:
+ * `a\b\c/../../key` is one name and two steps up there, and climbs, where
+ * three names and two steps would not.
+ */
+export function separatorsOf(value: string): ReadonlyArray<string | RegExp> {
+  return value.includes('\\') && value.includes('/') ? [EITHER, '/'] : [EITHER];
+}
+
+export function segmentsOf(path: string, separator: string | RegExp = EITHER): string[] {
+  return path.split(separator);
 }
 
 /**
@@ -10,10 +19,10 @@ export function segmentsOf(path: string): string[] {
  * it climbs above the directory it starts in; undefined when it never does.
  * `../../etc/passwd` gives `etc/passwd`, `a/../b` gives undefined.
  */
-export function escapedTail(value: string): string[] | undefined {
+export function escapedTail(value: string, separator?: string | RegExp): string[] | undefined {
   const kept: string[] = [];
   let escaped = false;
-  for (const segment of segmentsOf(value)) {
+  for (const segment of segmentsOf(value, separator)) {
     if (segment === '' || segment === '.') continue;
     if (segment !== '..') kept.push(segment);
     else if (kept.length) kept.pop();
@@ -27,23 +36,26 @@ export function escapedTail(value: string): string[] | undefined {
  * `\`: `/etc//passwd`, `/etc/./passwd` and `/x/../etc/passwd` are all
  * `/etc/passwd`. A slash at the end is kept, since it says "a directory".
  */
-export function normalForm(path: string): string {
+export function normalForm(path: string, separator?: string | RegExp): string {
   const kept: string[] = [];
-  for (const segment of segmentsOf(path)) {
+  for (const segment of segmentsOf(path, separator)) {
     if (segment === '..') kept.pop();
     else if (segment !== '' && segment !== '.') kept.push(segment);
   }
   return `/${kept.join('/')}${kept.length && /[\\/]$/.test(path) ? '/' : ''}`;
 }
 
-const ABSOLUTE = /^(?:[\\/]|[A-Za-z]:[\\/])/;
-
-/** True for a `file:` URL, in any spelling the URL parser takes. */
-export function isFileUrl(value: string): boolean {
-  return /^file:/i.test(stripped(value));
-}
-
-/** True when the value names a place from the root: `/x`, `C:\x`, `\\host`, `file:`. */
-export function isAbsolute(value: string): boolean {
-  return ABSOLUTE.test(value) || isFileUrl(value);
+/**
+ * How many directories a value climbs above the one it starts in. A name
+ * that a later `..` takes back counts for nothing: `x/../../..` is `../..`.
+ */
+export function levelsUp(value: string, separator: string | RegExp): number {
+  let depth = 0;
+  let lowest = 0;
+  for (const segment of segmentsOf(value, separator)) {
+    if (segment === '' || segment === '.') continue;
+    depth += segment === '..' ? -1 : 1;
+    lowest = Math.min(lowest, depth);
+  }
+  return -lowest;
 }

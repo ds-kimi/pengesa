@@ -1,4 +1,4 @@
-import { type Candidate, isAbsolute, isStep, secretName } from '@pengesa/core';
+import { type Candidate, isAbsolute, isStep, pathInUrl, secretName } from '@pengesa/core';
 import { candidatesOf } from '../../context/candidates.ts';
 import type { RequestContext } from '../../context/context.ts';
 
@@ -11,8 +11,13 @@ const byCandidates = new WeakMap<readonly Candidate[], readonly Candidate[]>();
  * is: `/files/%2Fetc%2Fpasswd` gives a route parameter `/etc/passwd`.
  */
 function couldMovePath(candidate: Candidate): boolean {
-  if (candidate.text.includes('..') || secretName(candidate.text)) return true;
-  return !isWholePath(candidate) && isAbsolute(candidate.text);
+  const { text } = candidate;
+  return moves(text, candidate) || moves(pathInUrl(text) ?? '', candidate);
+}
+
+function moves(text: string, candidate: Candidate): boolean {
+  if (text.includes('..') || secretName(text)) return true;
+  return !isWholePath(candidate) && isAbsolute(text);
 }
 
 function isWholePath({ source, original }: Candidate): boolean {

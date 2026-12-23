@@ -1,4 +1,4 @@
-import { escapedTail, segmentsOf } from '../segments.ts';
+import { escapedTail, levelsUp, segmentsOf, separatorsOf } from '../segments.ts';
 
 // `path.join(base, value, 'file')` applies the climb and then adds the
 // application's own names, so what the climb left is no longer at the end.
@@ -6,7 +6,7 @@ import { escapedTail, segmentsOf } from '../segments.ts';
 // let a short tail match a directory far up the path by chance.
 const MAX_SUFFIX = 2;
 
-// A value made only of `..` leaves nothing to find in the path. One level
+// A value that climbs and names nothing there leaves nothing to find in the path. One level
 // is too common as a stray query value (`?q=..`) to block on its own.
 const MIN_PURE_CLIMB = 2;
 
@@ -32,15 +32,20 @@ function holdsTail(segments: readonly string[], tail: readonly string[]): boolea
   return false;
 }
 
-/**
- * A value of two or more `..` and nothing else, with a path that holds no
- * `..`: `join` or `resolve` applied the climb, so the call went where the
- * value moved it.
- */
-function pureClimb(segments: readonly string[], value: string): boolean {
-  const steps = segmentsOf(value).filter((segment) => segment !== '' && segment !== '.');
-  if (steps.length < MIN_PURE_CLIMB || steps.some((segment) => segment !== '..')) return false;
-  return !segments.includes('..');
+function climbsCutAt(path: string, value: string, separator: string | RegExp): string | undefined {
+  const tail = escapedTail(value, separator);
+  if (!tail) return undefined;
+  if (path.includes(value)) return 'value holds ".." segments that leave its directory';
+  const segments = segmentsOf(path, separator).filter((segment) => segment !== '');
+  if (tail.length) {
+    return holdsTail(segments, tail)
+      ? 'path is where the ".." segments of a value lead'
+      : undefined;
+  }
+  // `join` or `resolve` applied the climb: the call went where the value moved it.
+  return levelsUp(value, separator) >= MIN_PURE_CLIMB && !segments.includes('..')
+    ? 'path was moved up by a value made of ".." segments'
+    : undefined;
 }
 
 /**
@@ -50,16 +55,9 @@ function pureClimb(segments: readonly string[], value: string): boolean {
  * possibly followed by a name the application added.
  */
 export function climbs(path: string, value: string): string | undefined {
-  const tail = escapedTail(value);
-  if (!tail) return undefined;
-  if (path.includes(value)) return 'value holds ".." segments that leave its directory';
-  const segments = segmentsOf(path).filter((segment) => segment !== '');
-  if (tail.length) {
-    return holdsTail(segments, tail)
-      ? 'path is where the ".." segments of a value lead'
-      : undefined;
+  for (const separator of separatorsOf(value)) {
+    const reason = climbsCutAt(path, value, separator);
+    if (reason) return reason;
   }
-  return pureClimb(segments, value)
-    ? 'path was moved up by a value made of ".." segments'
-    : undefined;
+  return undefined;
 }

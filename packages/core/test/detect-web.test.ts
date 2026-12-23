@@ -13,6 +13,7 @@ import {
   looksLikeJndiLookup,
   looksLikeSsrf,
   looksLikeTemplateInjection,
+  pathSegments,
   targetOf,
   tokenizeHtml,
   type UserValue,
@@ -101,6 +102,57 @@ describe('path traversal', () => {
       detectPathTraversal('C:\\app\\secret.txt', candidates('C:\\app\\secret.txt')),
     ).toBeDefined();
     expect(detectPathTraversal('C:\\app\\public\\x.txt', candidates('C:\\app'))).toBeUndefined();
+  });
+});
+
+describe('a path the application or its platform reads in its own way', () => {
+  const found = (path: string, value: string) => detectPathTraversal(path, candidates(value));
+
+  it('reads a value the way `new URL(value, base)` does', () => {
+    const base = 'file:///srv/app/files/';
+    for (const value of [
+      '../../key#',
+      '../../key?x',
+      '.\t./.\n./key',
+      '../../a%3f/../%6bey#',
+      '../../.env#',
+      '/etc/key#x',
+      '/etc\t/key',
+    ])
+      expect(found(new URL(value, base).href, value), JSON.stringify(value)).toBeDefined();
+    expect(found('/srv/app/files/a.txt', 'a.txt?x=../..')).toBeUndefined();
+  });
+
+  it('takes a backslash for a letter too, as every system but Windows does', () => {
+    const value = 'x\\x\\x\\x/../../../etc/key';
+    expect(found('/srv/etc/key', value)).toBeDefined();
+    expect(found(`/srv/app/files/${value}`, value)).toBeDefined();
+    expect(found('/etc/key', '/x\\x/../etc/key')).toBeDefined();
+    expect(found('/srv/app/files/a\\b/c', 'a\\b/c')).toBeUndefined();
+  });
+
+  it('counts the steps of a climb, whatever names they take back', () => {
+    expect(found('/srv/app/config.json', 'x/../../..')).toBeDefined();
+    expect(found('/srv/app', '../b/../..')).toBeDefined();
+    expect(found('/srv/app/files', 'x/../..')).toBeUndefined();
+    expect(found('/srv/app/files/a', 'x/y/../..')).toBeUndefined();
+  });
+
+  it('knows an absolute directory with a slash after it', () => {
+    expect(found('/etc/ssl/', '/etc/ssl')).toBeDefined();
+    expect(found('/etc/ssl/x', '/etc/ssl')).toBeUndefined();
+  });
+
+  it('finds the climb in the rest of an address, past the names in front', () => {
+    const url = '/api/v1/files/..%2f..%2fa/b/c/d.txt';
+    const values = buildCandidates([{ source: 'path', key: '', value: url }, ...pathSegments(url)]);
+    expect(detectPathTraversal('/srv/a/b/c/d.txt', values)).toBeDefined();
+    expect(pathSegments('/api/v1/files/a.txt').map(({ value }) => value)).toEqual([
+      'api',
+      'v1',
+      'files',
+      'a.txt',
+    ]);
   });
 });
 

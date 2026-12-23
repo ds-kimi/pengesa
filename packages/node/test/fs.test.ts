@@ -2,6 +2,7 @@ import fs, { readFileSync as importedReadFileSync } from 'node:fs';
 import { readFile as importedReadFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { hookReport, isBlockedError } from '../src/index.ts';
 import { param, startApp, type TestApp } from './support/app.ts';
@@ -50,6 +51,14 @@ const routes: Record<string, Handler> = {
     const name = decodeURIComponent((req.url ?? '').slice('/param/'.length));
     res.end(fs.readFileSync(name));
   },
+  '/api/': (req, res) => {
+    const name = decodeURIComponent((req.url ?? '').slice('/api/v1/files/'.length));
+    res.end(fs.readFileSync(join(pub, name)));
+  },
+  '/beside': text((f) => fs.readFileSync(new URL(`./public/${f}`, pathToFileURL(`${root}/`)))),
+  '/beside-path': text((f) =>
+    fs.readFileSync(fileURLToPath(new URL(`./public/${f}`, pathToFileURL(`${root}/`)))),
+  ),
   '/absolute': text((f) => fs.readFileSync(f)),
   '/url': text((f) => fs.readFileSync(new URL(f))),
   '/write': text((f) => fs.writeFileSync(join(pub, f), 'written')),
@@ -107,6 +116,26 @@ describe('fs: path traversal', () => {
     expect(app.events).toHaveLength(1);
     expect(JSON.stringify(app.events[0])).toContain('path.sink');
   });
+
+  it.each(['/beside', '/beside-path'])('blocks %s for what `new URL` reads', async (route) => {
+    for (const value of ['../secret.txt#', '../secret.txt?x', '.\t./secret.txt'])
+      expect((await get(route, value)).status, JSON.stringify(value)).toBe(403);
+    expect(await (await get(route, 'notes.txt#x')).text()).toBe('notes');
+  });
+
+  it('blocks a climb with encoded slashes under a route that takes the rest', async () => {
+    fs.mkdirSync(join(root, 'a/b/c'), { recursive: true });
+    fs.writeFileSync(join(root, 'a/b/c/d.txt'), 'SECRET');
+    expect((await app.get('/api/v1/files/..%2fa/b/c/d.txt')).status).toBe(403);
+    expect(await (await app.get('/api/v1/files/notes.txt')).text()).toBe('notes');
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'blocks a climb behind a name with backslashes',
+    async () => {
+      expect((await get('/sync', 'x\\x\\x/../../secret.txt')).status).toBe(403);
+    },
+  );
 
   it.each(READS)('reads through %s for a file name', async (route) => {
     const res = await get(route, 'notes.txt');
