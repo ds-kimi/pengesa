@@ -16,11 +16,14 @@ const log = join(dir, 'events.log');
 const events: SecurityEvent[] = [];
 const errors: unknown[] = [];
 const queries: string[] = [];
+const writes: Promise<void>[] = [];
 const file = {
   name: 'file',
-  write: async (event: SecurityEvent) => {
+  write: (event: SecurityEvent) => {
     events.push(event);
-    await fs.promises.appendFile(log, `${JSON.stringify(event)}\n`);
+    const written = fs.promises.appendFile(log, `${JSON.stringify(event)}\n`);
+    writes.push(written);
+    return written;
   },
 };
 install(
@@ -84,8 +87,11 @@ beforeEach(() => {
   events.length = 0;
   errors.length = 0;
 });
-// The sink may still be writing the last events.
-afterAll(() => fs.rmSync(dir, { recursive: true, maxRetries: 10, retryDelay: 50 }));
+// The sink may still be writing the last events, and would make the file again.
+afterAll(async () => {
+  await Promise.allSettled(writes);
+  fs.rmSync(dir, { recursive: true });
+});
 
 describe('detectors with jobs: true', () => {
   it('see the calls made at startup, outside any request', () => {
