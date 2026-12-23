@@ -90,10 +90,10 @@ the check had to say the same.
 
 | | Postgres 17 | MySQL 8.4 | SQLite |
 |---|---|---|---|
-| Cases | 954,404 | 911,043 | 737,545 |
+| Cases | 954,382 | 911,022 | 737,511 |
 | Changed by more than one token, and not reported | 0 | 0 | 0 |
-| Changed by a single token, and not reported | 535 | 327 | 371 |
-| Reported where the app had escaped correctly | 0 of 216,910 | 0 of 216,915 | 0 of 130,155 |
+| Changed by a single token, and not reported | 530 | 314 | 367 |
+| Reported where the app had escaped correctly | 0 of 216,905 | 0 of 216,910 | 0 of 130,149 |
 
 The last row is the one for O'Brien. The third row is a real gap: one bare word, where the app
 wrote no quotes, can still name another column. [The limits](/docs/limits#one-token-is-allowed)
