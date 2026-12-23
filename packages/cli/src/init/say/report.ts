@@ -1,7 +1,8 @@
-import { commandsOf } from '../project/commands.ts';
-import type { Project } from '../project/detect.ts';
-import type { Outcome } from './apply.ts';
-import type { EntryFile } from './files.ts';
+import { commandsOf } from '../../project/commands.ts';
+import type { Project } from '../../project/detect.ts';
+import type { Outcome } from '../apply.ts';
+import type { EntryFile } from '../files.ts';
+import { loadSteps } from './load.ts';
 
 const LABELS: Record<string, string> = {
   next: 'Next.js',
@@ -37,38 +38,15 @@ export function describeOutcome(outcome: Outcome, entry: EntryFile): string {
   }
 }
 
-/**
- * How to load the preload file. When the start script is a plain `node`
- * call, the exact new script is printed; anything else gets the flag, and
- * one that loads pengesa already gets nothing.
- */
-function preloadStep(project: Project, file: string): string | undefined {
-  const start = project.manifest.scripts?.start;
-  if (start?.includes('pengesa')) return undefined;
-  if (start?.startsWith('node '))
-    return `Load pengesa first. In package.json:\n       "start": ${JSON.stringify(`node --import ./${file} ${start.slice(5)}`)}`;
-  return `Start the app with node --import ./${file} <your entry file>`;
-}
-
-/** The other script, which the next step tells to run: without the flag it runs unprotected. */
-function devStep({ manifest }: Project, file: string): string | undefined {
-  const dev = manifest.scripts?.dev;
-  if (!dev || dev.includes('pengesa')) return undefined;
-  return `The script "dev" starts the app too: give its node the same --import ./${file}, or it runs without pengesa.`;
-}
-
 /** The steps after `init`, numbered, in the project's package manager. */
 export function nextSteps(project: Project, outcomes: readonly Outcome[]): string {
   const commands = commandsOf(project.packageManager);
   const dev = project.manifest.scripts?.dev ? commands.run('dev') : commands.run('start');
   // The file may be there under another name, and Node stops on one that is not.
   const file = outcomes[0]?.path ?? 'pengesa.mjs';
-  const preload = project.framework === 'next' ? undefined : preloadStep(project, file);
-  const other = project.framework === 'next' ? undefined : devStep(project, file);
   const steps = [
     ...(project.hasPengesa ? [] : [commands.add]),
-    ...(preload ? [preload] : []),
-    ...(other ? [other] : []),
+    ...loadSteps(project, file),
     `Run the app (${dev}) and use it. Attacks are reported on stdout as JSON lines.`,
     `${commands.exec} doctor: what is hooked, and what has seen a real call.`,
     `${commands.exec} replay <recorded requests>, then turn blocking on: set mode: 'block' and name each detection rule in rules. The mode alone blocks no injection; doctor prints the lines to paste.`,
