@@ -5,6 +5,8 @@ import {
   compileDetectors,
   createEngine,
   type EngineOptions,
+  type EventSink,
+  type Mode,
   notTold,
   type PengesaConfig,
   parseIp,
@@ -87,6 +89,11 @@ function installHooks(runtime: Runtime, options: InstallOptions): void {
   }
 }
 
+/** With `mode: 'off'` there is a start-up line, and no event. */
+function usesStdout(mode: Mode, log: InstallOptions['log'], sinks: readonly EventSink[]): boolean {
+  return log === undefined || (mode !== 'off' && sinks.some(({ onStdout }) => onStdout));
+}
+
 function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime {
   const { now = Date.now } = options;
   const onError = safely(options.onError ?? ((error) => console.error('[pengesa]', error)));
@@ -104,7 +111,7 @@ function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime 
     config: withWarnings(engine.config, options),
     requestRules: options.rules?.length ?? 0,
     sinks,
-    writesStdout: options.log === undefined || given.some(({ onStdout }) => onStdout),
+    writesStdout: usesStdout(engine.config.mode, options.log, given),
     detectors: compileDetectors(detectors, { config: engine.config, now, onError }),
     // A failures limit keyed by user still needs dispatch to watch the response.
     inspectsRequests: Boolean(
