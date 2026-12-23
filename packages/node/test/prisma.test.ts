@@ -21,6 +21,9 @@ class Prisma {
     readonly _activeProvider: string,
     readonly send: (call: Call) => unknown = () => [],
   ) {}
+  readonly _runtimeDataModel = {
+    models: { User: { fields: [{ name: 'name', type: 'String' }] } },
+  };
   $transaction() {}
   async _request(call: Call) {
     this.calls.push(call);
@@ -30,6 +33,10 @@ class Prisma {
   }
   $queryRawUnsafe(...args: unknown[]) {
     return this._request({ action: 'queryRaw', clientMethod: '$queryRawUnsafe', args });
+  }
+  findMany(where: unknown) {
+    const call = { model: 'User', action: 'findMany', clientMethod: 'user.findMany' };
+    return this._request({ ...call, args: { where } });
   }
   $runCommandRaw(args: unknown) {
     return this._request({ action: 'runCommandRaw', clientMethod: '$runCommandRaw', args });
@@ -61,7 +68,18 @@ const routes: Record<string, Handler> = {
     const filter = JSON.parse(await readBody(req));
     res.end(JSON.stringify(await mongo.$runCommandRaw({ find: 'users', filter })));
   },
+  '/search': async (req, res) => {
+    const { filter } = JSON.parse(await readBody(req));
+    res.end(JSON.stringify(await mongo.findMany(filter)));
+  },
 };
+
+const post = (path: string, body: unknown) =>
+  fetch(`${app.server.url}${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 
 const reasons = (events: readonly SecurityEvent[]) =>
   events.flatMap(({ findings }) => findings.map(({ ruleId, reason }) => `${ruleId} ${reason}`));
@@ -85,16 +103,18 @@ describe('guard() on a Prisma client', () => {
   });
 
   it('checks the raw commands of MongoDB for operators', async () => {
-    const send = (filter: unknown) =>
-      fetch(`${app.server.url}/mongo`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(filter),
-      });
-    expect((await send({ name: 'ada' })).status).toBe(200);
-    expect((await send({ name: { $ne: '' } })).status).toBe(403);
+    expect((await post('/mongo', { name: 'ada' })).status).toBe(200);
+    expect((await post('/mongo', { name: { $ne: '' } })).status).toBe(403);
     expect(reasons(app.events)).toEqual([expect.stringMatching(/^nosqli\.sink .*\$ne/)]);
     expect(mongo.calls).toHaveLength(1);
+  });
+
+  it('reports a filter that clients may write, and never blocks it', async () => {
+    expect((await post('/search', { filter: { name: { contains: 'a' } } })).status).toBe(200);
+    expect(reasons(app.events)).toEqual([
+      expect.stringMatching(/^nosqli\.sink .*contains on name.*allow this path/),
+    ]);
+    expect(app.events[0]?.findings[0]).toMatchObject({ action: 'flag', wouldBlock: false });
   });
 
   it('wraps a client once, and the one that `$extends` builds on', () => {
@@ -109,12 +129,13 @@ describe('guard() on a Prisma client', () => {
   });
 
   it.each([
-    ['a database with no dialect here', new Prisma('sqlserver'), /Prisma on sqlserver/],
+    ['the SQL of a database with no dialect here', new Prisma('sqlserver'), /raw .* on sqlserver/],
     ['a version without `_request`', { $transaction() {}, _activeProvider: 'mysql' }, /not known/],
   ])('says that %s is not checked', (_, client, message) => {
-    const before = hookReport().hooks.length;
+    const named = () => hookReport().hooks.map(({ name }) => name);
+    const before = named();
     expect(guard(client)).toBe(client);
     expect(String(app.errors[0])).toMatch(message);
-    expect(hookReport().hooks).toHaveLength(before);
+    expect(named()).toEqual(before);
   });
 });

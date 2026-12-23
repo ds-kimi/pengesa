@@ -10,6 +10,8 @@ import { reportUntracked } from './untracked.ts';
 export interface SinkVerdict {
   rule: { id: string; level: Level };
   match: SinkMatch;
+  /** Reported and never blocked: the check cannot tell it from what the application does. */
+  unsure?: boolean;
 }
 
 export interface SinkCheck {
@@ -35,12 +37,9 @@ function inspect(check: SinkCheck, context: RequestContext | undefined): Finding
   const found = check.detect(context);
   if (!found) return reportUntracked(runtime, context, check.what);
   const { reason, candidate } = found.match;
-  return reportSinkMatch(runtime, context, found.rule, {
-    reason: `${reason} (${check.hook})`,
-    source: candidate.source,
-    key: candidate.key,
-    value: candidate.original,
-  });
+  const { source, key, original: value } = candidate;
+  const match = { reason: `${reason} (${check.hook})`, source, key, value };
+  return reportSinkMatch(runtime, context, found.rule, match, found.unsure);
 }
 
 /**

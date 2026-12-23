@@ -3,16 +3,17 @@ import { hookReport } from './runtime/hooks.ts';
 import type { Runtime } from './runtime/runtime.ts';
 
 // Every other hook that is not listed here is a SQL driver.
-const RULE_OF: Readonly<Record<string, { id: string } | undefined>> = {
-  'http.dispatch': undefined,
-  mongodb: SINK_RULES.nosqli,
-  'prisma-mongodb': SINK_RULES.nosqli,
-  child_process: SINK_RULES.shell,
-  fs: SINK_RULES.path,
-  'net.connect': SINK_RULES.ssrf,
-  Function: SINK_RULES.code,
-  vm: SINK_RULES.code,
-  eval: SINK_RULES.code,
+const RULE_OF: Readonly<Record<string, readonly { id: string }[]>> = {
+  'http.dispatch': [],
+  mongodb: [SINK_RULES.nosqli],
+  prisma: [SINK_RULES.sqli, SINK_RULES.nosqli],
+  'prisma-filters': [SINK_RULES.nosqli],
+  child_process: [SINK_RULES.shell],
+  fs: [SINK_RULES.path],
+  'net.connect': [SINK_RULES.ssrf],
+  Function: [SINK_RULES.code],
+  vm: [SINK_RULES.code],
+  eval: [SINK_RULES.code],
 };
 
 /** A detection rule with the hooks in place that ask it, and what a match leads to. */
@@ -33,12 +34,14 @@ export function rulesInUse(
   const rules = new Map<string, RuleInUse>();
   for (const { name, status } of hooks) {
     const key = name.replace(/^guard:/, '');
-    const id = (Object.hasOwn(RULE_OF, key) ? RULE_OF[key] : SINK_RULES.sqli)?.id;
-    if (!id || status === 'not-on-disk') continue;
-    const { action } = actionFor(config, id, 'preview');
-    const rule = rules.get(id) ?? { id, hooks: [], action };
-    rule.hooks.push(name);
-    rules.set(id, rule);
+    if (status === 'not-on-disk') continue;
+    const asked = Object.hasOwn(RULE_OF, key) ? RULE_OF[key] : [SINK_RULES.sqli];
+    for (const { id } of asked ?? []) {
+      const { action } = actionFor(config, id, 'preview');
+      const rule = rules.get(id) ?? { id, hooks: [], action };
+      rule.hooks.push(name);
+      rules.set(id, rule);
+    }
   }
   return [...rules.values()];
 }
