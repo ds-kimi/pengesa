@@ -23,8 +23,8 @@ function isFragment(value: unknown): value is QueryLike {
 function helperText(first: unknown, depth: number): string {
   const rows: unknown[] = Array.isArray(first) ? first : [first];
   const values = rows.flatMap((row) => (row && typeof row === 'object' ? Object.values(row) : []));
-  const parts = values.filter((value) => isFragment(value) || isFragment(value?.[0]));
-  return ['$0', ...parts.map((part) => partText(part, depth))].join(', ');
+  const texts = values.map((value) => partText(value, depth)).filter((text) => text !== '$0');
+  return ['$0', ...texts].join(', ');
 }
 
 /** What the driver writes for one `${...}`: a list of fragments is joined with spaces. */

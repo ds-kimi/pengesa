@@ -43,6 +43,8 @@ const SQL: Record<string, (v: string) => PromiseLike<unknown>> = {
   '/list': (v) => sql`SELECT 1 WHERE ${[sql`true`, sql.unsafe(`AND name = '${v}'`)]}`,
   '/list-v3': (v) => old`SELECT 1 WHERE ${[old`true`, old.unsafe(`AND name = '${v}'`)]}`,
   '/helper-v3': (v) => old`INSERT INTO users ${old({ name: old.unsafe(quoted(v)) } as never)}`,
+  '/nested-helper-v3': (v) =>
+    old`INSERT INTO users ${old({ name: old({ first: old.unsafe(quoted(v)) } as never) } as never)}`,
   '/folded-v3': (v) => {
     const all = Array.from({ length: 50 }, () => old`true`);
     const where = all.reduce(

@@ -3,6 +3,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startApp, type TestApp } from '../support/app.ts';
 import { type Handler, readBody } from '../support/server.ts';
@@ -17,6 +18,7 @@ const internal = http.createServer((req, res) => {
   seen.push(req.url ?? '');
   res.end('INTERNAL');
 });
+const db = new DatabaseSync(':memory:');
 const root = fs.mkdtempSync(join(tmpdir(), 'pengesa-late-'));
 const file = join(root, 'settings.json');
 let base = '';
@@ -43,7 +45,15 @@ const routes: Record<string, Handler> = {
     fs.readFileSync(file);
     res.end(fs.readFileSync(await target(req)));
   },
+  '/query': async (req, res) => {
+    db.prepare(`SELECT ${PAYLOAD}`).all();
+    db.prepare(`SELECT ${await target(req)}`).all();
+    res.end('done');
+  },
 };
+
+/** The payload, already in a query of the application when the body names it. */
+const PAYLOAD = '1 OR 1=1';
 
 /** Sends `body` once the handler had time for its own calls. */
 function sendLate(path: string, body: string): Promise<number | undefined> {
@@ -84,6 +94,12 @@ it.each([
   expect(await sendLate(path, JSON.stringify({ v }))).toBe(403);
   expect(seen).not.toContain('/admin');
   expect(app.events.map((event) => event.findings[0]?.ruleId)).toEqual([rule]);
+});
+
+it('looks again at a query it found clean before the body', async () => {
+  app.events.length = 0;
+  expect(await sendLate('/query', JSON.stringify({ v: PAYLOAD }))).toBe(403);
+  expect(app.events.map((event) => event.findings[0]?.ruleId)).toEqual(['sqli.sink']);
 });
 
 it('says nothing about the calls of the application itself', async () => {
