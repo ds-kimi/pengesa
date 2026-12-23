@@ -175,6 +175,8 @@ describe('guardTool() as a function', () => {
     expect(marked({ signal, sessionId: 's' })).toBe(0);
     expect(marked({ mcpReq: { signal, id: 1 }, sessionId: 's' })).toBe(0);
     expect(marked({ signal: 'x', mcpReq: { signal: 'y' } })).toBeGreaterThan(0);
+    // A loop written by hand, with its own signal beside what the model sent.
+    expect(marked({ query: 'x', signal })).toBe(3);
     expect([marked(), marked(null), marked('text')]).toEqual([0, 0, 1]);
   });
 

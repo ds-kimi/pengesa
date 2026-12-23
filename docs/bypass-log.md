@@ -636,3 +636,14 @@ tRPC runs several calls sent as one, `/api/trpc/user.me,auth.login?batch=1`, and
 | zsh | `ffmpeg <->&id`: `<->` is a pattern for a number, `&` ends the command. It was read as two redirections | Fixed |
 | bash, zsh | `$'a\'; id; \''`, `${x:-$(id)}`, `PATH=/tmp ffmpeg`, a here-document, a function named `ffmpeg` | Not let through: the line is not claimed to be read |
 | cmd.exe | `ffmpeg 'a & calc'`, `ffmpeg # & calc`: quotes and comments for `sh`, not for it | Not let through. By its documentation, not tried on Windows |
+
+## Tools given to a model, read again (2026-12-23)
+
+`guardTool` was tried with what a tool can return and with what can stand in its first argument. It was in no published version; `guardJob` had the first gap in 0.4.0.
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/node/test/tools.test.ts` | a tool that is a `function*`, not an `async function*`: its code runs after the context is gone | Fixed |
+| the same file | a second tool called from one that answers in parts, with a text of the first | Fixed: the first was taken for over |
+| the same file | `{ query, signal }`, an app that gives its own signal beside what the model sent: taken for the state of the MCP SDK, and nothing was looked for | Fixed |
+| none | a tool that returns a `ReadableStream`, a `Response` or an iterator of its own, whose code runs when it is read | Open: see `limits.md` |
