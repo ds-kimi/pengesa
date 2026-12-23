@@ -357,7 +357,7 @@ behind a proxy needs `trustProxy`, as for every address rule.
 - **A `check` that throws lets the call through.** One that a client can make throw is a hole for that request. One that worked at least once stays on for the others; one that failed its first twenty times is switched off and tried again once a minute.
 - **A shape is not the whole query.** `onlyQueries` does not see a longer list of values, more rows in an insert, an added comment, or an attack that writes the rest of the query again and comments out the original. Ten of 572 blocked bypass attempts keep the shape of the query they attack; `sqli.sink` stops those when their value is in the request. A changed value is not seen either: that is what `ownedBy` is for.
 - **`ownedBy` reads what the tenant check reads**, and shares [its limits](#tenant-isolation): an update that gives a row to somebody else passes, and a subquery is only reported. It needs the column on the table itself.
-- **Values the driver does not pass along.** After `prepare` of `mysql2`, and after `.bind()` of `better-sqlite3`, `call.values` is undefined: `ownedBy` accepts a parameter on the column without comparing it.
+- **Values the driver does not pass along.** After `prepare` of `mysql2`, `call.values` is undefined: `ownedBy` accepts a parameter on the column without comparing it.
 - **`ownedBy` and `onlyQueries` read SQL only.** A call to MongoDB on the same route passes them without a word.
 - **MongoDB calls without a filter** (`insertOne`, `insertMany`) are not shown to detectors.
 - **Fields named inside another language.** `neverFromClient` and `trap` read JSON, forms, and JSON held in a field of either. They do not read the arguments written in the text of a GraphQL query (its `variables` are read).

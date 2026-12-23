@@ -2,10 +2,10 @@ import { blockedError, type QueryValues } from '@pengesa/core';
 import { detectSql } from '../../../detectors/calls/sql.ts';
 import { isRecording, noteQuery } from '../../../runtime/routes/calls.ts';
 import { getRuntime } from '../../../runtime/runtime.ts';
-import { NO_VALUES } from '../../../tenant/values.ts';
 import { wasHandedOn } from '../../memory/handed.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
 import { hooksOf, type Proto, patchMethod } from '../classes.ts';
+import { valuesOf, wrapBind } from './values.ts';
 
 const RUNS = ['run', 'get', 'all', 'iterate'];
 
@@ -13,24 +13,6 @@ const RUNS = ['run', 'get', 'all', 'iterate'];
 interface Statement {
   source?: unknown;
   sourceSQL?: unknown;
-  /** better-sqlite3: `bind()` fixed the values earlier, out of sight. */
-  bound?: unknown;
-}
-
-const isNames = (arg: unknown): arg is Record<string, unknown> =>
-  typeof arg === 'object' && arg !== null && !Array.isArray(arg) && !ArrayBuffer.isView(arg);
-
-/**
- * The values given to `run(...)`: one list, one object of names, or each on
- * its own. An object next to other values names some of them, and the others
- * are numbered from 1.
- */
-function valuesOf(statement: Statement, args: readonly unknown[]): QueryValues {
-  if (!args.length) return statement.bound === true ? undefined : NO_VALUES;
-  const list = args.filter((arg) => !isNames(arg)).flat();
-  const names = args.filter(isNames);
-  if (!names.length) return list;
-  return Object.assign({}, ...list.map((value, i) => ({ [i + 1]: value })), ...names);
 }
 
 function wrapRun(original: AnyMethod, hook: string): AnyMethod {
@@ -71,5 +53,6 @@ export function watchStatement(statement: unknown, database: unknown): void {
     return;
   const [hook = 'sqlite'] = hooksOf(database);
   const proto = Object.getPrototypeOf(statement) as Proto;
+  patchMethod(proto, 'bind', wrapBind);
   for (const method of RUNS) patchMethod(proto, method, (m) => wrapRun(m, hook));
 }

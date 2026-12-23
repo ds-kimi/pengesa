@@ -104,3 +104,16 @@ it('forgets a query that the ORM threw on', async () => {
   );
   expect(shown).toBe(2);
 });
+
+it('shows a detector the values that `bind()` fixed', async () => {
+  const seen: unknown[] = [];
+  const keeps = asks(({ call }) => void seen.push(call.values));
+  await serve(
+    () => [
+      attempt(() => sqlite.prepare(BY).bind(7).all()),
+      attempt(() => sqlite.prepare(BY).all(8)),
+    ],
+    [keeps],
+  );
+  expect(seen).toEqual([[7], [8]]);
+});
