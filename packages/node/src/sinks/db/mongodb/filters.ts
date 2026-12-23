@@ -43,6 +43,20 @@ export const CURSOR_METHODS: ReadonlySet<string> = new Set([
   'runCursorCommand',
 ]);
 
+/**
+ * One write of a bulk without the document it stores, in the shape of a
+ * collection (`{ insertOne: { document } }`) or of a client (`{ name, document }`).
+ * `insertMany` hands its documents to `bulkWrite` too.
+ */
+export function withoutDocument(write: unknown): unknown {
+  if (!write || typeof write !== 'object') return write;
+  const { insertOne, document, replacement, replaceOne, ...rest } = write as Record<
+    string,
+    unknown
+  >;
+  return replaceOne ? { ...rest, replaceOne: withoutDocument(replaceOne) } : rest;
+}
+
 /** Everything in `args` that can hold an operator, `arrayFilters` of the options included. */
 export function filtersIn(args: readonly unknown[], positions: readonly number[]): unknown[] {
   const options = args[positions.length] as { arrayFilters?: unknown } | null | undefined;

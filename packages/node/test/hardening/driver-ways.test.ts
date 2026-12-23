@@ -21,6 +21,8 @@ const pool = mysql2.createPool({ uri: `mysql://u:pw@${DEAD}/app`, connectTimeout
 const client = new MongoClient(`mongodb://${DEAD}/app`, { serverSelectionTimeoutMS: 100 });
 const users = client.db().collection('users');
 let app: TestApp;
+/** What came back to the application, also when pengesa answered the client. */
+let told = '';
 
 const filled = (on: { query: mysql.QueryFunction }, raw: unknown) =>
   new Promise((resolve, reject) => {
@@ -42,11 +44,24 @@ const SQL: Record<string, (v: string) => PromiseLike<unknown>> = {
   '/batch': (v) => sql.batch([sql`SELECT 1`, sql.unsafe(unsafe(v))]),
   '/list': (v) => sql`SELECT 1 WHERE ${[sql`true`, sql.unsafe(`AND name = '${v}'`)]}`,
   '/list-v3': (v) => old`SELECT 1 WHERE ${[old`true`, old.unsafe(`AND name = '${v}'`)]}`,
+  '/helper-v3': (v) => old`INSERT INTO users ${old({ name: old.unsafe(quoted(v)) } as never)}`,
+  '/nested-helper-v3': (v) =>
+    old`INSERT INTO users ${old({ name: old({ first: old.unsafe(quoted(v)) } as never) } as never)}`,
+  '/folded-v3': (v) => {
+    const all = Array.from({ length: 50 }, () => old`true`);
+    const where = all.reduce(
+      (left, right) => old`${left} AND ${right}`,
+      old.unsafe(`'${v}' <> ''`),
+    );
+    return old`SELECT 1 WHERE ${where}`;
+  },
   '/raw-mysql2': (v) => filled(pool as never, mysql2.raw(quoted(v))),
   '/own-format': ownFormat,
-  '/tag-store': async (v) => tags.createTagStore().all([unsafe(v)] as never),
   '/raw-mysql': (v) => filled(classic(), mysql.raw(quoted(v))),
 };
+// Node 22 has no tag store.
+if (typeof tags.createTagStore === 'function')
+  SQL['/tag-store'] = async (v) => tags.createTagStore().all([unsafe(v)] as never);
 
 const set = { $set: { seen: true } };
 const MONGO: Record<string, (v: unknown) => unknown> = {
@@ -56,6 +71,11 @@ const MONGO: Record<string, (v: unknown) => unknown> = {
   '/bulk-find': (v) => {
     const bulk = users.initializeOrderedBulkOp();
     bulk.find({ name: v }).delete();
+    return bulk.execute();
+  },
+  '/bulk-update': (v) => {
+    const bulk = users.initializeOrderedBulkOp();
+    bulk.find({}).updateOne([{ $match: v }] as never);
     return bulk.execute();
   },
   '/bulk-raw': (v) => {
@@ -90,6 +110,7 @@ const attempt =
         () => 'ran',
         (error: Error) => error.message,
       );
+    told = passed;
     if (!res.headersSent) res.end(passed);
   };
 
@@ -114,6 +135,7 @@ afterAll(async () => {
 describe('another way to send a query', () => {
   it.each(Object.keys(SQL))('%s is checked', async (path) => {
     await expectBlocked(app, path, 'sqli.sink');
+    expect(told).toContain('sqli.sink');
     const passed = await send(app, path, 'ada');
     expect([passed.status, app.events.length]).toEqual([200, 1]);
   });
@@ -122,6 +144,7 @@ describe('another way to send a query', () => {
     app.events.length = 0;
     expect((await send(app, path, '{"$ne":null}')).status).toBe(403);
     expect(app.events.map((e) => e.findings[0]?.ruleId)).toEqual(['nosqli.sink']);
+    expect(told).toContain('nosqli.sink');
     expect((await send(app, path, JSON.stringify(ATTACK))).status).toBe(200);
     expect(app.events).toHaveLength(1);
   });

@@ -105,6 +105,23 @@ describe('guard()', () => {
     app.errors.length = before;
   });
 
+  it('says that an object of another library is checked in part', async () => {
+    const query = async () => [];
+    // The methods of a `mariadb` pool, of PGlite, and of a client of `pg`.
+    const mariadb = { query, execute: query, batch: query, getConnection: query, escapeId: query };
+    const pglite = { query, exec: query, transaction: query };
+    for (const [db, told] of [
+      [Object.create(mariadb), 1],
+      [Object.create(pglite), 1],
+      [Object.create({ query, connect: query }), 0],
+    ] as const) {
+      app.errors.length = 0;
+      guard(db);
+      expect(app.errors.map(String)).toHaveLength(told);
+    }
+    app.errors.length = 0;
+  });
+
   it('adds its own hook to a class the automatic hook already patched', async () => {
     guard(pool);
     guard(sql);

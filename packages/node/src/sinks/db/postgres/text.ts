@@ -4,7 +4,8 @@ interface QueryLike {
   text?: unknown;
 }
 
-const MAX_DEPTH = 8;
+// A query folded from a list of conditions is one fragment deeper for each.
+const MAX_DEPTH = 1_000;
 
 /** True for the query object a fragment such as `sql.unsafe(text)` is. */
 function isFragment(value: unknown): value is QueryLike {
@@ -14,10 +15,24 @@ function isFragment(value: unknown): value is QueryLike {
   );
 }
 
+/**
+ * What `sql({ total: sql.unsafe(text) })` writes besides parameters: the
+ * fragments among the values of its rows. They follow the placeholder of the
+ * helper, whose columns are not known here.
+ */
+function helperText(first: unknown, depth: number): string {
+  const rows: unknown[] = Array.isArray(first) ? first : [first];
+  const values = rows.flatMap((row) => (row && typeof row === 'object' ? Object.values(row) : []));
+  const texts = values.map((value) => partText(value, depth)).filter((text) => text !== '$0');
+  return ['$0', ...texts].join(', ');
+}
+
 /** What the driver writes for one `${...}`: a list of fragments is joined with spaces. */
 function partText(arg: unknown, depth: number): string {
   if (depth > MAX_DEPTH) return '$0';
   if (isFragment(arg)) return fromTemplate(arg, depth);
+  const { build, first } = (arg ?? {}) as { build?: unknown; first?: unknown };
+  if (typeof build === 'function') return helperText(first, depth + 1);
   if (!Array.isArray(arg) || !isFragment(arg[0])) return '$0';
   return arg.map((one) => ` ${partText(one, depth)}`).join('');
 }

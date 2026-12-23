@@ -1,5 +1,6 @@
 import { type AnyMethod, standIn } from '../../../patched.ts';
 import { type Proto, patchMethod } from '../../classes.ts';
+import { withoutDocument } from '../filters.ts';
 import { patchSteps, wrapStep } from './cursors.ts';
 
 /** What `bulk.find(...)` returns takes the update later. */
@@ -26,7 +27,7 @@ function wrapFind(find: AnyMethod, hook: string): AnyMethod {
 }
 
 function wrapRaw(raw: AnyMethod, hook: string): AnyMethod {
-  const checked = wrapStep(raw, 'raw', hook);
+  const checked = wrapStep(raw, 'raw', hook, withoutDocument);
   return standIn(function add(this: unknown, operation: unknown) {
     const known = looked.delete(operation as object);
     return (known ? raw : checked).call(this, operation);
