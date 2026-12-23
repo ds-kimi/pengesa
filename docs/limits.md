@@ -89,6 +89,8 @@ A client picks the headers, so they are not trusted to say what the body is. A b
 
 To bound the work per request, pengesa keeps at most 1,000 values of the body, 8,192 fields of the query and as many cookies (more than fit in the 16 kB Node takes for the head of a request), 4,000 forms in total, and the first `maxBodyBytes` of the body (1 MB by default). Values longer than 8 kB are looked for as sent and trimmed, without the other transformed forms, unless blanks alone made them that long. Of a value that is itself JSON, every field is looked for as it is and the first 64 also transformed.
 
+A connection that the application opens during a request and keeps in a pool holds what pengesa knows of that request, its body included, in memory until it closes. Node ties the two together, and work that goes on after the answer still needs those values. It is at most one request for each connection of the pool.
+
 Every value is kept as it was sent before any transformed form is, so padding the query or the cookies cannot push an untouched payload out. **Padding the body can**: in a JSON body, a list of 1,000 numbers before the payload is enough, and the query then runs. What can also be lost is a transformed form (a double-encoded payload after 4,000 other forms), and anything past the body cap.
 
 A request that went over one of these limits and then runs a query is reported under the rule `input.untracked`. It is `preview`, so it only logs unless the configuration sets it to `block`. Setting it to `block` closes the gap at the price of refusing large legitimate uploads on routes that query the database.
