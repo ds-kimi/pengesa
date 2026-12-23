@@ -1,3 +1,4 @@
+import { PengesaError } from '../errors.ts';
 import { formatIp } from '../ip/format.ts';
 import { parseIp } from '../ip/parse.ts';
 import type { NormalizedRequest } from '../request/types.ts';
@@ -39,9 +40,18 @@ export function shortKey(text: string): string {
   return `${text.slice(0, MAX_KEY)}#${text.length}.${hash}`;
 }
 
-/** What to say of a key function that gives nothing to count under. */
-export function keyProblem(id: string, problem: string): string {
-  return `the key function of rate limit "${id}" ${problem}. Such a request is not counted. This is said once.`;
+/** Reports, the first time, a key function that gives nothing to count under. */
+export function keyTeller(
+  id: string,
+  onError: (error: unknown) => void,
+): (problem: string) => void {
+  let told = false;
+  return (problem) => {
+    if (told) return;
+    told = true;
+    const text = `the key function of rate limit "${id}" ${problem}. Such a request is not counted. This is said once.`;
+    onError(new PengesaError('PENGESA_CONFIG', text));
+  };
 }
 
 /** Who is counting: the request layer (address and function keys) or `setUser` (user keys). */
