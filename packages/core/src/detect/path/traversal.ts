@@ -55,7 +55,7 @@ export function detectPathTraversal(
   const target = withoutFileScheme(path);
   for (const candidate of candidates) {
     const value = withoutFileScheme(candidate.text);
-    const reason = decides(target, value) ?? decides(target, pathInUrl(value));
+    const reason = decides(target, value) ?? decides(target, pathInUrl(candidate.text));
     if (reason) return { reason, candidate };
   }
   const candidate = besideFolder(target, candidates);

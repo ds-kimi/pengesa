@@ -118,6 +118,10 @@ describe('a path the application or its platform reads in its own way', () => {
       '../../.env#',
       '/etc/key#x',
       '/etc\t/key',
+      'file:../../key',
+      'FILE:..\\..\\key',
+      '\x01../../key',
+      '\x01/etc/key',
     ])
       expect(found(new URL(value, base).href, value), JSON.stringify(value)).toBeDefined();
     expect(found('/srv/app/files/a.txt', 'a.txt?x=../..')).toBeUndefined();
@@ -147,6 +151,10 @@ describe('a path the application or its platform reads in its own way', () => {
     const url = '/api/v1/files/..%2f..%2fa/b/c/d.txt';
     const values = buildCandidates([{ source: 'path', key: '', value: url }, ...pathSegments(url)]);
     expect(detectPathTraversal('/srv/a/b/c/d.txt', values)).toBeDefined();
+    // `:version` is a value too, and its steps must not use up those of the file.
+    const twice = '/api/x%2f../files/all/..%2fa/b/c/d.txt';
+    const all = buildCandidates([{ source: 'path', key: '', value: twice }, ...pathSegments(twice)]);
+    expect(detectPathTraversal('/srv/a/b/c/d.txt', all)).toBeDefined();
     expect(pathSegments('/api/v1/files/a.txt').map(({ value }) => value)).toEqual([
       'api',
       'v1',
