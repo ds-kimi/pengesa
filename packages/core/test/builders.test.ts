@@ -232,6 +232,25 @@ describe('onlyFiles', () => {
     expect(windows({}, { path: 'c:\\Srv\\public\\a.txt', op: 'read' })).toBeUndefined();
     expect(windows({}, { path: 'C:\\srv\\secret.txt', op: 'read' })).toBeDefined();
   });
+
+  it.each(['/srv/Public', '/srv/Public/', 'D:/srv/Public', '\\srv\\Public'])(
+    'holds a path of Windows to %s, written with other slashes or without a drive',
+    (folder) => {
+      const windows = on(onlyFiles({ id: 'app.files', read: [folder] }));
+      const read = (path: string) => windows({}, { path, op: 'read' });
+      expect(read('D:\\srv\\public\\a.txt')).toBeUndefined();
+      expect(read('D:\\srv\\public')).toBeUndefined();
+      expect(read('D:\\srv\\public-keys\\a')).toBeDefined();
+      expect(read('D:\\srv\\secret.txt')).toBeDefined();
+      expect(read('D:\\x\\srv\\public\\a.txt')).toBeDefined();
+    },
+  );
+
+  it('tells one drive from another, and the case of a path that has none', () => {
+    const drive = on(onlyFiles({ id: 'app.files', read: ['D:/srv/public'] }));
+    expect(drive({}, { path: 'C:\\srv\\public\\a.txt', op: 'read' })).toBeDefined();
+    expect(check({}, { path: '/srv/PUBLIC/a.txt', op: 'read' })).toBeDefined();
+  });
 });
 
 describe('neverFromClient', () => {

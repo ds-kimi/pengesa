@@ -12,16 +12,24 @@ export interface OnlyFilesOptions extends BuilderOptions {
 const ABSOLUTE = /^(?:[\\/]|[a-z]:[\\/])/i;
 const MODULE = /[\\/]node_modules[\\/]/;
 
+const DRIVE = /^[a-z]:[\\/]/i;
+/** Windows does not tell `C:` from `c:`, nor any other letter, nor `/` from `\`. */
+const asWindows = (path: string) => path.toLowerCase().replaceAll('\\', '/');
+
 /** Tests whether a path is `folder` or inside it. */
 function inside(folder: string): (path: string) => boolean {
-  // Windows does not tell `C:` from `c:`, nor any other letter.
-  const same = /^[a-z]:/i.test(folder) ? (s: string) => s.toLowerCase() : (s: string) => s;
   // `/data//files/./` is `/data/files`, which is how a path arrives.
   const plain = folder.replace(/(?<=[^\\/])([\\/])(?:\.?[\\/])+/g, '$1');
-  const root = same(plain).replace(/[\\/]\.?$/, '');
+  const root = plain.replace(/[\\/]\.?$/, '');
+  const onWindows = asWindows(root);
   return (path) => {
-    const next = path[root.length];
-    return same(path).startsWith(root) && (next === undefined || next === '/' || next === '\\');
+    const isWindows = DRIVE.test(path);
+    const own = isWindows ? onWindows : root;
+    const full = isWindows ? asWindows(path) : path;
+    // `/data` is a folder of whatever drive the app runs on, which cannot be known here.
+    const at = isWindows && own[1] !== ':' ? full.slice(2) : full;
+    const next = at[own.length];
+    return at.startsWith(own) && (next === undefined || next === '/' || next === '\\');
   };
 }
 
