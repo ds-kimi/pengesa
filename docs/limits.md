@@ -270,7 +270,7 @@ These rules look at the request alone. All of them are `preview`.
 
 - **`restrict` checks the address pengesa was told to trust.** With `trustProxy` off behind a proxy every client has the proxy's address: a list that holds it lets everyone in, one that does not refuses everyone. pengesa warns at startup and in `doctor`.
 - **A request without a known address is not refused** by `restrict`: nothing proves it comes from outside. A TCP connection always has one; it can be missing on Edge without `clientIp`.
-- **A path is matched in every reading a router may take**: decoded with `..` resolved, split before it is decoded (`/admin/a%2Fb` is two segments to Express), and cut at `;`. `restrict` and rate limits apply when one reading matches, an `allow` entry only when all do. A second address the framework gives the same page is not known: add it to the list.
+- **A path is matched in every reading a router may take**: decoded with `..` resolved, split before it is decoded (`/admin/a%2Fb` is two segments to Express), and cut at `;`. `restrict` and rate limits apply when one reading matches, an `allow` entry only when all do. A second address the framework gives the same page is not known: add it to the list. With `i18n` in `next.config`, `/admin` is also served at `/en/admin`, the default language included: `restrict` needs `/admin` and `/*/admin`.
 - **It is a request-layer check.** It does not replace authentication on the restricted routes.
 
 ## User-agent deny list
