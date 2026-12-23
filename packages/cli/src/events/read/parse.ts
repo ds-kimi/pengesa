@@ -35,7 +35,10 @@ export function asEvent(value: unknown): SecurityEvent | undefined {
 function isFinding(value: unknown): boolean {
   if (!isRecord(value) || typeof value.ruleId !== 'string' || typeof value.reason !== 'string')
     return false;
-  return texts(value, 'level', 'action', 'source', 'key', 'value');
+  const { via } = value;
+  if (via !== undefined && !(Array.isArray(via) && via.every((line) => typeof line === 'string')))
+    return false;
+  return texts(value, 'level', 'action', 'source', 'key', 'value', 'at');
 }
 
 /**

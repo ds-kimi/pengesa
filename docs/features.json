@@ -184,7 +184,7 @@
   {
     "id": "lines",
     "name": "The line to fix",
-    "text": "An event names the line of your code that made the dangerous call, in a Next.js production build too, and none when it is not sure.",
+    "text": "An event names the line of your code that made the dangerous call, in a Next.js production build too, and none when it is not sure. The dashboard and the report list the lines to fix.",
     "since": "next",
     "guide": "docs/guides/events-and-dashboard.md#the-line-that-made-the-call"
   },

@@ -8,8 +8,9 @@ const flat = (text: string): string => terminalSafe(text.replace(/\s+/g, ' '));
 
 function oneLine(event: SecurityEvent): string {
   const rules = [...new Set(event.findings.map((f) => f.ruleId))].join(', ');
+  const at = event.findings.find((f) => f.at)?.at;
   return flat(
-    `${event.time.slice(0, 19).replace('T', ' ')} ${event.request.method} ${event.request.path} ${rules}`,
+    `${event.time.slice(0, 19).replace('T', ' ')} ${event.request.method} ${event.request.path} ${rules}${at ? ` at ${at}` : ''}`,
   );
 }
 

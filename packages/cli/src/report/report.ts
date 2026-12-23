@@ -7,12 +7,13 @@ import { parseTime, within } from '../events/summary/period.ts';
 import { summarize } from '../events/summary/stats.ts';
 import { type Io, terminalSafe } from '../output.ts';
 import { boundsOf, writeInside } from '../project/inside.ts';
+import { linesSection } from './lines.ts';
 import { allowSection, counts, notable, totals } from './sections.ts';
 
 export const REPORT_HELP: string = `Usage: pengesa report [files...] [--since 7d] [--until <time>] [--out <file>]
 
-Writes a Markdown summary of the events in a period: outcomes, top rules,
-client addresses and paths, the latest blocks, and allow entries to copy
+Writes a Markdown summary of the events in a period: outcomes, the lines of your
+code to fix, top rules, client addresses and paths, the latest blocks, and allow entries to copy
 for false positives. Reads JSON Lines written by fileSink(), or a saved
 stdout log (other lines are skipped). Rotated files are included.
 
@@ -37,6 +38,7 @@ export function renderReport(events: SecurityEvent[], period: string, sources: s
   const parts = [
     head,
     `${totals(stats)}\n`,
+    linesSection(events),
     counts('Top rules', 'Rule', stats.rules),
     counts('Top client addresses', 'Address', stats.sources),
     counts('Top paths', 'Path', stats.paths),

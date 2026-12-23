@@ -1,7 +1,7 @@
 import type { SecurityEvent } from '@pengesa/core';
-import type { Count, Stats } from '../../events/summary/stats.ts';
-import { type Filter, linkTo } from './filter.ts';
-import { type Html, html } from './html.ts';
+import type { Count, Stats } from '../../../events/summary/stats.ts';
+import { type Filter, linkTo } from '../filter.ts';
+import { type Html, html } from '../html.ts';
 
 const BUCKETS = 48;
 

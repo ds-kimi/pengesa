@@ -6,6 +6,8 @@ export type Outcome = 'block' | 'would' | 'flag' | 'error';
 export interface Filter {
   rule?: string;
   ip?: string;
+  /** The line that made the call: `lib/search.ts:14`. */
+  line?: string;
   outcome?: Outcome;
 }
 
@@ -21,9 +23,11 @@ export function parseFilter(query: URLSearchParams): Filter {
   const filter: Filter = {};
   const rule = query.get('rule');
   const ip = query.get('ip');
+  const line = query.get('line');
   const outcome = query.get('outcome');
   if (rule) filter.rule = rule;
   if (ip) filter.ip = ip;
+  if (line) filter.line = line;
   if (outcome && OUTCOMES.has(outcome)) filter.outcome = outcome as Outcome;
   return filter;
 }
@@ -31,6 +35,7 @@ export function parseFilter(query: URLSearchParams): Filter {
 export function applyFilter(events: readonly StoredEvent[], filter: Filter): StoredEvent[] {
   return events.filter(({ event }) => {
     if (filter.rule && !event.findings.some((f) => f.ruleId === filter.rule)) return false;
+    if (filter.line && !event.findings.some((f) => f.at === filter.line)) return false;
     if (filter.ip && (event.request.ip ?? 'unknown') !== filter.ip) return false;
     return !filter.outcome || outcomeOf(event) === filter.outcome;
   });
