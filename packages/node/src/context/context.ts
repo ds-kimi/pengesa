@@ -51,8 +51,10 @@ export interface RequestContext {
   readonly ended?: () => boolean;
   /** Set for a context started by `guardJob()`: its name, and no HTTP request. */
   readonly job?: string;
-  /** For a job started by a request or a job still going on: the values of that one. */
+  /** For a job started while a request goes on, or by such a job: the values of the request. */
   readonly inherited?: readonly UserValue[];
+  /** For the same job: what that request and the jobs before marked, newest first; at most 1,000. */
+  readonly markedBefore?: readonly UserValue[];
   /** For a WebSocket message: its handshake, where the user of the socket is kept. */
   readonly handshake?: RequestContext;
   /** The WebSocket messages completed by the read whose listeners run in this context. */

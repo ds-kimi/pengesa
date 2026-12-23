@@ -1,16 +1,26 @@
-import { JOB_METHOD, type UserValue } from '@pengesa/core';
-import { valuesOf } from '../../context/candidates.ts';
+import { JOB_METHOD, MAX_FIELDS } from '@pengesa/core';
+import { refresh } from '../../context/cache.ts';
 import { currentContext, type RequestContext } from '../../context/context.ts';
 
+type Handed = Pick<RequestContext, 'inherited' | 'markedBefore'>;
+
 /**
- * The values of the request, the socket message or the job this job was
- * started from, while that one goes on. Past its end, a timer or a queue
+ * What a job takes over from the request, the socket message or the job it
+ * was started from, while that one goes on. Past its end, a timer or a queue
  * loop it started is no longer about that client.
+ *
+ * A queue consumer may start the next job before the one at hand is over,
+ * without end. So the marks of the jobs before are bounded, newest first, and
+ * apart from the values of the request, of which there is only one.
  */
-function liveValues(): readonly UserValue[] {
+function handedOver(): Handed {
   const parent = currentContext();
   const ended = parent?.ended ? parent.ended() : (parent?.res?.writableEnded ?? true);
-  return parent && !ended ? valuesOf(parent) : [];
+  if (!parent || ended) return {};
+  const own = [...(parent.stored?.values() ?? [])].reverse();
+  const marked = [...own, ...(parent.markedBefore ?? [])].slice(0, MAX_FIELDS);
+  const inherited = parent.job === undefined ? refresh(parent).base.values : parent.inherited;
+  return { ...(inherited && { inherited }), markedBefore: marked };
 }
 
 /** True for a promise that is nothing more, so that another one can take its place. */
@@ -48,6 +58,6 @@ export function jobContext(name: string, ended: () => boolean): RequestContext {
     body: { chunks: [], bytes: 0, truncated: false },
     job: name,
     ended,
-    inherited: liveValues(),
+    ...handedOver(),
   };
 }

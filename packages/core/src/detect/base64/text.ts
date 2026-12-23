@@ -54,7 +54,9 @@ export function base64Texts(value: string): Base64Texts {
   const { binary, strays } = read;
   const readable = strays ? /[ -~]{8}/ : /[ -~]{3}/;
   // Before anything that costs more: a body can hold a megabyte of prose.
-  if (binary.length > SHORT && !readable.test(binary)) return { texts: [], asIs: [] };
+  // Control characters are the same before and after the decoder, which costs most here.
+  if ((binary.length > SHORT || isBinary(binary)) && !readable.test(binary))
+    return { texts: [], asIs: [] };
   const ascii = !/[\x80-\xff]/.test(binary);
   const text = ascii ? binary : utf8.decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
   // `atob` and `toString('latin1')` give the bytes, `toString()` the text.

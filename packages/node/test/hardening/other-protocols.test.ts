@@ -11,7 +11,7 @@ import {
   VERSION,
 } from '@pengesa/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { guardJob, setUser, untrusted } from '../../src/index.ts';
+import { currentContext, guardJob, setUser, untrusted } from '../../src/index.ts';
 import { startApp, type TestApp } from '../support/app.ts';
 import { ATTACK, BLOCK, onBody, settle, users } from './support.ts';
 
@@ -281,6 +281,49 @@ describe('a job started by a job', () => {
       return inner(name);
     });
     await expect(outer(ATTACK)).rejects.toMatchObject({ code: 'PENGESA_BLOCKED' });
+  });
+
+  it('keeps a bounded number of marks when each job starts the next before it ends', async () => {
+    app = await startApp(BLOCK, {});
+    const kept: number[] = [];
+    const last = new Promise<void>((resolve) => {
+      const run = (round: number) =>
+        guardJob('consumer', async () => {
+          untrusted(Array.from({ length: 100 }, (_, i) => `row ${round}-${i}`));
+          const context = currentContext();
+          kept.push((context?.markedBefore?.length ?? 0) + (context?.inherited?.length ?? 0));
+          if (round < 30) void run(round + 1);
+          else resolve();
+          await settle(5);
+          // What the job before marked is still looked for, whatever came before that.
+          if (round === 30) expect(context?.markedBefore?.[0]?.value).toBe('row 29-99');
+        })();
+      void run(1);
+    });
+    await last;
+    expect(Math.max(...kept)).toBe(1000);
+  });
+
+  it('checks the values of the request it all began with, three jobs down', async () => {
+    const down = (left: number, name: string): Promise<unknown> =>
+      guardJob('step', async () => {
+        untrusted(`step ${left}`);
+        await settle(1);
+        return left ? down(left - 1, name) : db.find(name);
+      })();
+    let outcome: Promise<unknown> | undefined;
+    app = await startApp(BLOCK, {
+      '/start': (req, res) => {
+        const name = new URL(req.url ?? '', 'http://x').searchParams.get('name') ?? '';
+        outcome = down(2, name).then(
+          () => 'ran',
+          (error) => error.code,
+        );
+        void outcome.then(() => res.writableEnded || res.end());
+      },
+    });
+    await app.get(`/start?name=${encodeURIComponent(ATTACK)}`);
+    await expect(outcome).resolves.toBe('PENGESA_BLOCKED');
   });
 
   it('and not after it, as a queue that starts its next run does', async () => {
