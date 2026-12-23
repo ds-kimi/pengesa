@@ -79,6 +79,19 @@ describe('pengesa init on Next.js', () => {
     const { stdout } = await cli(root, 'init', '--edge');
     expect(snapshotFiles(root)['proxy.ts']).toBeUndefined();
     expect(stdout).toContain('exists     middleware.ts: not edited.');
+    // Next runs the export named after the file, and no other.
+    expect(stdout).toContain('export const middleware = withPengesa(yourFunction');
+  });
+
+  it('writes middleware.ts on Next 15 beside a proxy.ts, which that version does not read', async () => {
+    const root = project(nextApp('15.5.31', { 'proxy.ts': 'export const target = 1;\n' }));
+    await cli(root, 'init', '--edge');
+    expect(snapshotFiles(root)['middleware.ts']).toContain('export const middleware');
+  });
+
+  it('adds no second file beside an instrumentation.tsx', async () => {
+    const root = project(nextApp('16.5.3', { 'instrumentation.tsx': '' }));
+    expect((await cli(root, 'init')).stdout).toContain('exists     instrumentation.tsx');
   });
 
   it('writes nothing with --dry-run', async () => {

@@ -1,4 +1,5 @@
-import { posix } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, posix } from 'node:path';
 import type { Project } from '../project/detect.ts';
 import {
   NEXT_INSTRUMENTATION,
@@ -22,7 +23,7 @@ export interface EntryFile {
   purpose: string;
 }
 
-const SCRIPT_EXTENSIONS = ['ts', 'js', 'mjs', 'mts', 'cjs', 'cts'];
+const SCRIPT_EXTENSIONS = ['ts', 'js', 'mjs', 'mts', 'cjs', 'cts', 'tsx', 'jsx'];
 
 function variants(dir: string, base: string): string[] {
   return SCRIPT_EXTENSIONS.map((ext) => posix.join(dir, `${base}.${ext}`));
@@ -37,16 +38,18 @@ function major(version: string | undefined): number | undefined {
 /**
  * The proxy file for the installed Next: `proxy.ts` from 16 on, where
  * `middleware.ts` is deprecated; `middleware.ts` on 15. An app on 16 that
- * still has a `middleware` file keeps it, since Next refuses both.
+ * still has a `middleware` file keeps it, since Next refuses both. The export
+ * is named after the file: Next runs no `proxy` out of a `middleware.ts`, and
+ * version 15 reads no `proxy.ts` at all.
  */
 function proxyFile(project: Project, ext: string): EntryFile {
-  const { dir } = project;
-  const legacy = (major(project.frameworkVersion) ?? 16) < 16;
-  const both = [...variants(dir, 'proxy'), ...variants(dir, 'middleware')];
+  const { dir, root } = project;
+  const kept = variants(dir, 'middleware').some((file) => existsSync(join(root, file)));
+  const legacy = kept || (major(project.frameworkVersion) ?? 16) < 16;
   const name = legacy ? 'middleware' : 'proxy';
   return {
     path: posix.join(dir, `${name}.${ext}`),
-    aliases: both,
+    aliases: variants(dir, name),
     content: NEXT_PROXY.replace('__NAME__', name),
     lines: NEXT_PROXY_LINES.replace('__NAME__', name),
     purpose: 'request layer in front of the app on Edge and function hosts',
