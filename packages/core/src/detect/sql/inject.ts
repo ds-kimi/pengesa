@@ -3,7 +3,8 @@ import { newBudget } from '../occurrences/offsets.ts';
 import { tokenizeMysql } from './mysql/tokenize.ts';
 import { tokenizePostgres } from './postgres/tokenize.ts';
 import { tokenizeSqlite } from './sqlite/tokenize.ts';
-import { betweenStrings } from './structure/between.ts';
+import { betweenStrings } from './structure/moved/between.ts';
+import { swallowedClause } from './structure/moved/swallowed.ts';
 import { prepare, presentIn } from './structure/present.ts';
 import type { Token, TokenizeOptions } from './token.ts';
 import { checkValue } from './value.ts';
@@ -77,8 +78,11 @@ export function detectSqlInjection(
       const reason = checkValue(sql, tokens, forms, budget);
       if (reason) return { reason, candidate };
     }
-    const candidate = moved ? betweenStrings(sql, tokens, candidates) : undefined;
-    if (candidate) return { reason: 'value stands between two SQL strings', candidate };
+    if (!moved) continue;
+    const between = betweenStrings(sql, tokens, candidates);
+    if (between) return { reason: 'value stands between two SQL strings', candidate: between };
+    const swallowed = swallowedClause(sql, tokens, candidates);
+    if (swallowed) return { reason: 'value makes an SQL string of a clause', candidate: swallowed };
   }
   return undefined;
 }
