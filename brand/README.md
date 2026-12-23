@@ -2,6 +2,8 @@
 
 The pengesa logo and the files to use it. Everything here is rebuilt by
 `pnpm media brand` from `scripts/media/brand/`; edit the scripts, not the files.
+`pnpm media brand 03-social` rebuilds one folder. A new size is one line in
+`scripts/media/brand/formats/`.
 
 ## Which file
 
@@ -17,7 +19,24 @@ The pengesa logo and the files to use it. Everything here is rebuilt by
 | The icon of an Android app | `02-icons/android-maskable-*.png`, `android-monochrome-512.png` |
 | An icon where nothing rounds the corners for you | `02-icons/app-icon-rounded-*.png` |
 | A profile picture | `02-icons/profile-red-1080.png`; also on ink and on paper |
+| The head of a profile | `03-social/`, in the folder of the platform: `header`, `cover` or `banner` |
+| A picture for a post, a link or a story | `03-social/`, the same folder: `post`, `square`, `portrait`, `story`, `cover` |
+| The preview of a repository or of a page | `03-social/github/`, `03-social/open-graph/` |
+| An ad | `04-ads/`, by name and size |
+| Slides | `05-slides/`: ready ones, and `-empty` ones to write on |
+| A picture at the head of an article | `06-pictures/`: eight of them, 3840x2160 |
+| A wallpaper | `07-wallpapers/`: 4K, 5K, iPhone, Android |
+| Something to print | `08-print/`: the PDF |
+| The rules, with an example of each | `guidelines.html`; the same as `.pdf` and `.png` |
 | The colours, type, spaces and motion, for a script | `tokens.json`, or `tokens.css` for a page |
+
+From `03-social/` to `07-wallpapers/` every picture is there twice: the PNG is
+the one to post, the SVG the one to change. Words stay out of what each
+platform covers with a profile picture, a caption or its buttons. The sizes
+and zones, with the page and the day they were read, are in
+`scripts/media/brand/formats/surfaces/`. Two could not be read from the
+platform itself and come from other sites: the header of X, and the zones of
+TikTok.
 
 A file of `01-logo/` says its form, its colour and, for a PNG, its width:
 `pengesa-horizontal-on-dark-1024.png`. The widths are 512, 1024, 2048 and
@@ -74,6 +93,29 @@ colours, the ones of the site, are in `tokens.json` with their use.
 Both are under the [SIL Open Font Licence 1.1](https://openfontlicense.org)
 and come from the `@fontsource` packages, which are development
 dependencies only.
+
+## The pictures
+
+| File | What it says |
+|---|---|
+| `breaks` | Rows of values that are still one piece, and one that came apart |
+| `query` | The same query twice: with a name, and with an attack |
+| `gates` | The four calls: query, command, file, connection. One gate is shut |
+| `threshold` | An open gate at night, and one value on its way through |
+| `horizon` | The wall, its gate lit, over water |
+| `kilim` | A wall of weaving with one gate in it |
+| `rug` | One whole rug |
+| `loom` | A cloth being woven; the value is the shuttle |
+
+Red is the mark, or a value that broke out. It has no third meaning.
+
+## Print
+
+Every page of `08-print/` has 3 mm of bleed on each side, already counted in
+the size of the PDF, and no crop marks. The PDFs are **RGB**: ask the printer
+to convert them, and look at a proof of the red. On `stickers-a4.pdf` the thin
+yellow line is where to cut; the ground of each sticker goes 2 mm past it.
+None of them has been through a press yet.
 
 ## The first names
 

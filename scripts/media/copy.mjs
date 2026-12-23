@@ -31,5 +31,3 @@ export const THREE_SENTENCES = [
   'It watches the calls an attack needs (SQL and NoSQL queries, shell commands, file paths, outbound requests) and blocks one only when a value from the request changes what the call does.',
   'It sets up with one command for Next.js, Express, Fastify and Hono, starts in monitor mode, and is open source under Apache-2.0.',
 ].join(' ');
-
-export const FRAMEWORKS = ['Next.js', 'Express', 'Fastify', 'Hono'];

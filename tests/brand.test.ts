@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript script without types
 import { DRAWINGS } from '../scripts/media/brand/drawings.mjs';
@@ -14,13 +14,15 @@ import { COLOURS } from '../scripts/media/brand/tokens/data.mjs';
 // @ts-expect-error plain JavaScript script without types
 import { LINES, SLOGAN } from '../scripts/media/copy.mjs';
 
-type Format = { file: string; width: number; height: number; draw: string };
+type Format = { file: string; width: number; height: number; draw: string; most?: number };
 type Icon = { icon: { share: number }; round?: boolean; safe: number };
 
 const root = join(import.meta.dirname, '..');
 const brand = join(root, 'brand');
 const formats = FORMATS as Format[];
 const ending = (end: string) => formats.filter(({ file }) => file.endsWith(end));
+const drawn = formats.filter(({ file }) => /\.(svg|css|json|html)$/.test(file));
+const folders = [...new Set(drawn.map(({ file }) => dirname(file)))];
 const files = readdirSync(brand, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile() && entry.name !== '.DS_Store')
   .map((entry) => join(entry.parentPath, entry.name).slice(brand.length + 1));
@@ -30,13 +32,17 @@ describe('brand kit', () => {
     expect(files.sort()).toEqual([...formats.map(({ file }) => file), 'README.md'].sort());
   });
 
-  it('commits the text files the scripts draw, with every word outlined', () => {
-    for (const format of formats.filter(({ file }) => /\.(svg|css|json)$/.test(file))) {
-      const text = readFileSync(join(brand, format.file), 'utf8');
-      expect(text === DRAWINGS.get(format.draw)(format), format.file).toBe(true);
-      if (format.file.endsWith('.svg')) expect(text).not.toMatch(/<text|font-family/);
-    }
-  });
+  // Folder by folder: drawn in one case, the whole kit nears the time a case may take.
+  it.each(folders)(
+    'commits the text files the scripts draw, with every word outlined: %s',
+    (of) => {
+      for (const format of drawn.filter(({ file }) => dirname(file) === of)) {
+        const text = readFileSync(join(brand, format.file), 'utf8');
+        expect(text === DRAWINGS.get(format.draw)(format), format.file).toBe(true);
+        if (format.file.endsWith('.svg')) expect(text).not.toMatch(/<text|font-family/);
+      }
+    },
+  );
 
   it('has each picture at the size the list says', () => {
     for (const { file, width, height } of ending('.png')) {
@@ -50,6 +56,12 @@ describe('brand kit', () => {
       // A PDF counts 72 points to the inch, the list 96 pixels.
       expect(Math.abs(Number(box?.[1]) - width * 0.75), file).toBeLessThan(1);
       expect(Math.abs(Number(box?.[2]) - height * 0.75), file).toBeLessThan(1);
+    }
+  });
+
+  it('keeps each picture as light as its platform asks', () => {
+    for (const { file, most } of ending('.png').filter((format) => format.most)) {
+      expect(readFileSync(join(brand, file)).length / 1000, file).toBeLessThan(most ?? 0);
     }
   });
 

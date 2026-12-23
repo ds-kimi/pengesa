@@ -5,10 +5,10 @@ async function png(page, { width, height, transparent }) {
   return page.screenshot({ omitBackground: transparent === true });
 }
 
-/** One page, in CSS pixels: 96 to the inch. */
-function pdf(page, { width, height }) {
+/** One page unless `pages` says more, in CSS pixels: 96 to the inch. */
+function pdf(page, { width, height, pages = 1 }) {
   const size = { width: `${width}px`, height: `${height}px` };
-  return page.pdf({ ...size, printBackground: true, pageRanges: '1' });
+  return page.pdf({ ...size, printBackground: true, pageRanges: `1-${pages}` });
 }
 
 /** `render` and `pdf`, both taking HTML and an exact size. */

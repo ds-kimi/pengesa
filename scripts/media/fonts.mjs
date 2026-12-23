@@ -14,15 +14,15 @@ const FACES = [
   { family: 'Mono', pkg: 'jetbrains-mono', weight: 700 },
 ];
 
-/** Path of one face's WOFF file. */
-export function fontFile(pkg, weight) {
-  return require.resolve(`@fontsource/${pkg}/files/${pkg}-latin-${weight}-normal.woff`);
+/** Path of one face's file: WOFF for the outlines, which are read without a browser, WOFF2 for a page. */
+export function fontFile(pkg, weight, ending = 'woff') {
+  return require.resolve(`@fontsource/${pkg}/files/${pkg}-latin-${weight}-normal.${ending}`);
 }
 
 /** @font-face rules with the data inlined; a page set from a string cannot load file URLs. */
 export function fontCss() {
   return FACES.map(({ family, pkg, weight }) => {
-    const data = readFileSync(fontFile(pkg, weight)).toString('base64');
-    return `@font-face{font-family:${family};font-weight:${weight};src:url(data:font/woff;base64,${data})}`;
+    const data = readFileSync(fontFile(pkg, weight, 'woff2')).toString('base64');
+    return `@font-face{font-family:${family};font-weight:${weight};src:url(data:font/woff2;base64,${data})}`;
   }).join('');
 }

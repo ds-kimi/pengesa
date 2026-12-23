@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
 import { DRAWINGS } from './drawings.mjs';
 import { FORMATS } from './formats/index.mjs';
+import { withImages } from './guide/images.mjs';
 import { icoFromPngs } from './output/ico.mjs';
 import { unsignPdf } from './output/pdf.mjs';
 import { shrinkPng } from './output/png.mjs';
@@ -24,14 +25,14 @@ async function ico(browser, page, { sizes }) {
 
 const WRITERS = new Map([
   ['.png', async (browser, page, f) => shrinkPng(await browser.render(page, f.width, f.height, f))],
-  ['.pdf', async (browser, page, f) => unsignPdf(await browser.pdf(page, f.width, f.height))],
+  ['.pdf', async (browser, page, f) => unsignPdf(await browser.pdf(page, f.width, f.height, f))],
   ['.ico', ico],
 ]);
 
 async function build(browser, dir, format) {
   const drawing = DRAWINGS.get(format.draw)(format);
   const write = WRITERS.get(extname(format.file));
-  const data = write ? await write(browser, asPage(drawing), format) : drawing;
+  const data = write ? await write(browser, asPage(withImages(drawing)), format) : drawing;
   const path = join(dir, format.file);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, data);
