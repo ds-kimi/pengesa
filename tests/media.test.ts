@@ -34,9 +34,10 @@ describe('brand and media', () => {
 
   it('carries no tool or encoder strings in the media files', () => {
     for (const dir of ['brand', 'docs/media']) {
-      for (const file of readdirSync(join(root, dir))) {
-        const bytes = read(`${dir}/${file}`).toString('latin1');
-        expect(bytes, file).not.toMatch(/x264|Lavf|Lavc|Playwright|HeadlessChrome/i);
+      for (const entry of readdirSync(join(root, dir), { recursive: true, withFileTypes: true })) {
+        if (!entry.isFile()) continue;
+        const bytes = readFileSync(join(entry.parentPath, entry.name)).toString('latin1');
+        expect(bytes, entry.name).not.toMatch(/x264|Lavf|Lavc|Playwright|HeadlessChrome|Skia/i);
       }
     }
   });

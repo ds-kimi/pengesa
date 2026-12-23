@@ -1,12 +1,13 @@
 // The mark and the palette. The mark is a stepped lozenge from Albanian
 // kilim weaving, drawn on a 64-unit grid so every edge lands on a pixel at
-// 16, 32 and 64 px, with an arched gate through the middle: a woven motif
+// 32 and 64 px, with an arched gate through the middle: a woven motif
 // that also reads as a wall with a door in it. Pengesa means "the barrier".
+import { COLOURS } from './tokens/data.mjs';
 
 /** Flag red, kept dark enough for white text on it (contrast 5.9:1; 3.1:1 against the ink, enough for a shape but not for text). */
-export const RED = '#C8161D';
-export const INK = '#141414';
-export const PAPER = '#FAFAF7';
+export const RED = COLOURS.red.hex;
+export const INK = COLOURS.ink.hex;
+export const PAPER = COLOURS.paper.hex;
 
 const STEPS = 'M26 4h12v8h8v8h8v8h8v8h-8v8h-8v8h-8v8H26v-8h-8v-8h-8v-8H2v-8h8v-8h8v-8h8z';
 const GATE = 'M28 46V25a4 4 0 0 1 8 0v21z';

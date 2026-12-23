@@ -24,8 +24,8 @@ test('a link to code goes to the release, and to another document to main', () =
   );
   assert.equal(resolveLink('../bypass-log.md', forge), `${github}/blob/main/docs/bypass-log.md`);
   assert.equal(
-    resolveLink('../../README.md#safe-by-default', forge),
-    `${github}/blob/main/README.md#safe-by-default`,
+    resolveLink('../../README.md#what-it-does-not-do', forge),
+    `${github}/blob/main/README.md#what-it-does-not-do`,
   );
 });
 

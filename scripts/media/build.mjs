@@ -3,7 +3,8 @@
 // shop and of the app in docs/guides/forge.md. Needs the demo built
 // (`pnpm demo` does it, or this script runs its prepare step when .next is
 // missing), ffmpeg and curl on the PATH, and a Chrome or the Playwright
-// Chromium.
+// Chromium. `pnpm media brand` rebuilds brand/ alone and needs only the
+// browser; `pnpm media brand 02-icons` one folder of it.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -53,10 +54,12 @@ async function filmForge(browser, fonts) {
 }
 
 async function main() {
+  const [part, only] = process.argv.slice(2);
   mkdirSync(media, { recursive: true });
   const browser = await openBrowser();
   try {
-    console.log('brand:', (await buildBrand(browser, join(repo, 'brand'))).length, 'files');
+    console.log('brand:', (await buildBrand(browser, join(repo, 'brand'), only)).length, 'files');
+    if (part === 'brand') return;
     const run = await record();
     const views = {
       wide: LAYOUTS.wide.dashboard,
