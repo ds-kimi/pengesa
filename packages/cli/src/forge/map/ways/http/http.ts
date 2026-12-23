@@ -1,9 +1,11 @@
 import type { App, Module } from '../../modules/load.ts';
 import type { Node } from '../../reach/signature.ts';
-import { joinPath, nodeAt, type Way } from '../way.ts';
+import { joinPath, lineAt, nodeAt, type Way } from '../way.ts';
 import { keyIn, readBase } from './bases.ts';
 import { type Guard, handedOver, type Mount, placedBy } from './mounts.ts';
+import { untold } from './router/unmounted.ts';
 import { type OwnRoute, routesIn } from './routes/routes.ts';
+import { addsUnread } from './routes/unread.ts';
 
 interface Placed extends OwnRoute {
   /** The file that adds it, which may not hold its code. */
@@ -19,6 +21,8 @@ interface Tree {
   /** Hono's `basePath('/api')` and Koa's `prefix`, by router. */
   bases: Map<string, string>;
   middleware: Node[];
+  /** Where a route is added that no text spells out. */
+  unread: Array<{ router: string; place: string }>;
 }
 
 const FRAMEWORKS =
@@ -29,7 +33,9 @@ const MAX_PLACES = 100;
 
 /** Everything the app puts on its routers, file by file. */
 function readTree(app: App): Tree {
-  const tree: Tree = { routes: [], mounts: [], guards: [], bases: new Map(), middleware: [] };
+  const tree: Tree = {
+    ...{ routes: [], mounts: [], guards: [], bases: new Map(), middleware: [], unread: [] },
+  };
   // Asked of the whole repository: a workspace may declare its framework at the
   // root, and a `package.json` with only a `type` may sit next to the code.
   if (!app.packages.some(({ uses }) => Object.keys(uses).some((name) => FRAMEWORKS.test(name))))
@@ -43,9 +49,12 @@ function readTree(app: App): Tree {
       tree.middleware.push(...middleware.map((span) => nodeAt(module, 'middleware', span)));
       readBase(app, module, chain, tree);
       const own = routesIn(app, module, chain);
-      const router = own.length ? keyIn(app, module, chain) : undefined;
-      if (router)
-        for (const route of own) tree.routes.push({ ...route, from: module, router, at: chain.at });
+      const isUnread = !own.length && addsUnread(app, module, chain);
+      const router = own.length || isUnread ? keyIn(app, module, chain) : undefined;
+      if (!router) continue;
+      const place = `${module.source.path}:${lineAt(module, chain.at)}`;
+      if (isUnread) tree.unread.push({ router, place });
+      for (const route of own) tree.routes.push({ ...route, from: module, router, at: chain.at });
     }
   }
   return tree;
@@ -94,6 +103,10 @@ export interface HttpWays {
   middleware: Node[];
   /** Routes with more paths than are listed. */
   cut: Way[];
+  /** Where routes are added that are not listed. */
+  unread: string[];
+  /** Where a router gets a route while nothing that was read mounts it. */
+  unmounted: string[];
 }
 
 /** The routes of Express, Fastify, Hono and Koa routers, with the prefixes they are mounted under. */
@@ -125,5 +138,5 @@ export function httpWays(app: App): HttpWays {
   // `use('/x', r.routes(), r.allowedMethods())` places one router twice.
   const idOf = ({ method, path, file, line }: Way) => `${method} ${path} ${file}:${line}`;
   const ways = [...new Map(found.map((way) => [idOf(way), way])).values()];
-  return { ways, middleware: tree.middleware, cut };
+  return { ways, middleware: tree.middleware, cut, ...untold(app, tree) };
 }

@@ -74,12 +74,13 @@ export function buildSigned(root: string, name: string): Built {
   const signed = waysOf(app, http.ways).map((way) => describe(app, way, known));
   const ways = signed.map(({ way }) => way);
   const modules = [...app.modules.values()];
-  const proxies = modules.flatMap((module) => {
+  const before = modules.flatMap((module) => {
     const proxy = nextProxy(app, module);
     if (!proxy) return [];
     const whole = nodeAt(module, 'proxy', { from: 0, to: module.source.toks.length - 1 });
-    return [{ ...proxy, checks: reachOf(app, [whole], known).checks }];
+    return [{ whole, proxy: { ...proxy, checks: reachOf(app, [whole], known).checks } }];
   });
+  http.middleware.push(...before.map(({ whole }) => whole));
   const shared = sharedFiles(ways);
   const lines = modules.reduce((sum, { source }) => sum + source.text.split('\n').length, 0);
   const spots = [...unlisted(app, http, known), ...handedOver(ways), ...blindSpots(app)];
@@ -88,7 +89,7 @@ export function buildSigned(root: string, name: string): Built {
     app: { name, frameworks: frameworksOf(app) },
     read: { files: modules.length, lines, tooLarge: app.tooLarge, stopped: app.stopped },
     ways,
-    proxies,
+    proxies: before.map(({ proxy }) => proxy),
     shared,
     units: unitsOf(app, ways, shared),
     blind: spots.map(({ line }) => line),

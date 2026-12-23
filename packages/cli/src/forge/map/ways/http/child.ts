@@ -1,12 +1,15 @@
 import { type App, chainsIn, type Module } from '../../modules/load.ts';
 import { placeOf } from '../../reach/follow.ts';
+import { startOf } from '../../reach/inside/field.ts';
 import { argumentsOf, type Span } from '../../read/expression.ts';
 import { returned } from './router/made.ts';
-import { parameterKey, routerKey } from './router/router.ts';
+import { parameterKey } from './router/parameters.ts';
+import { routerKey } from './router/router.ts';
 
 /** True for a function written in place, or in a wrapper: `async (scope) => {}`, `fp(async (scope) => {})`. */
 export function isInline({ source: { toks } }: Module, { from }: Span): boolean {
-  return toks[from]?.v === '(' || /^(async|function)$/.test(toks[from]?.v ?? '');
+  const isAwaited = toks[from + 1]?.v === 'await';
+  return (toks[from]?.v === '(' && !isAwaited) || /^(async|function)$/.test(toks[from]?.v ?? '');
 }
 
 /** The router, or the plugin function taking one, that the argument `span` names. */
@@ -14,7 +17,7 @@ export function childAt(app: App, module: Module, span: Span): string | undefine
   const { source } = module;
   if (isInline(module, span)) return parameterKey(module, span);
   const chain = chainsIn(module, span)[0];
-  if (!chain || chain.at > span.from + 1) return undefined;
+  if (!chain || chain.at > Math.max(span.from + 1, startOf(module, span))) return undefined;
   const key = routerKey(app, module, chain);
   if (key && chain.to >= span.to) return key;
   const place = placeOf(app, module, chain);
@@ -26,8 +29,9 @@ export function childAt(app: App, module: Module, span: Span): string | undefine
   }
   if (!place) return undefined;
   const isImport = /^(require|import)$/.test(chain.root.name) && !chain.steps.length;
-  // `use('/x', make())` and `use('/x', require('./x')(db))` give the router, `register(plugin)` the function.
-  const isRun = chain.to < span.to || (last.call !== undefined && !isImport);
+  // `use('/x', make())`, `use('/x', require('./x')(db))` and `get router()` give the router, `register(plugin)` the function.
+  const isGetter = place.module.source.toks[place.span.from - 1]?.v === 'get';
+  const isRun = isGetter || chain.to < span.to || (last.call !== undefined && !isImport);
   const { decl, value } = place;
   const init = value ?? (decl.init === undefined ? undefined : decl);
   if (isRun) return returned(app, place);

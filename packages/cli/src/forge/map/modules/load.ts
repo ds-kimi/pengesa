@@ -5,6 +5,7 @@ import { readSource, type Source } from '../read/lex/tokens.ts';
 import { addExportedValues } from './exported.ts';
 import { aliasesOf } from './find/aliases.ts';
 import { type Locator, locate } from './find/locate.ts';
+import { type NextConfigs, readConfigs } from './find/next-config.ts';
 import { type Package, packageOf, packagesOf } from './find/packages.ts';
 import { sort } from './find/walk/entry.ts';
 import { findFiles, readText } from './find/walk/walk.ts';
@@ -23,18 +24,16 @@ export interface Module extends Links {
 }
 
 /** The whole app, read. */
-export interface App {
+export interface App extends NextConfigs {
   root: string;
   modules: Map<string, Module>;
   packages: Package[];
   locator: Locator;
   tooLarge: string[];
-  /** Folders with a `next.config`. */
-  nextRoots: string[];
-  /** Those whose config names `pageExtensions`: `users.page.tsx` answers `/users`. */
-  longEndings: string[];
   skipped: string[];
   stopped: boolean;
+  /** Files left out by their name that nothing imports. */
+  aside: ReadonlySet<string>;
 }
 
 export function readModule(path: string, text: string): Module {
@@ -75,15 +74,12 @@ export function loadApp(root: string): App {
       if (files.at(-1) === more) locator.files.add(more);
     }
   }
-  const longEndings = nextConfigs.filter((path) => readText(root, path).includes('pageExtensions'));
   return {
     ...{ root, modules, packages, locator, tooLarge, skipped, stopped: found.stopped },
-    nextRoots: nextConfigs.map(folderOf),
-    longEndings: longEndings.map(folderOf),
+    ...readConfigs(root, nextConfigs),
+    aside: aside.files,
   };
 }
-
-const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
 
 /** The files of `aside` that `module` imports. */
 function importedFrom(module: Module, read: Locator, aside: Locator): Set<string> {

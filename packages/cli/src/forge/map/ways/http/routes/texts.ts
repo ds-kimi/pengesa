@@ -20,6 +20,11 @@ function joined({ source: { toks } }: Module, { from, to }: Span): string[] {
   return [text];
 }
 
+/** The texts of a member: `url: '/x'`, or `url` written short. */
+export function memberTexts(module: Module, { from, to }: Span): string[] {
+  return textsOf(module, { from: from === to ? from : from + 2, to });
+}
+
 /** The paths an argument gives: a text, a list of texts, a pattern, or a name in parentheses. */
 export function textsOf(module: Module, span: Span, names = true): string[] {
   const { source } = module;

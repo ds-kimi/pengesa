@@ -4,9 +4,11 @@ import { placeOf } from '../../reach/follow.ts';
 import type { Chain, Step } from '../../read/chains.ts';
 import { argumentsOf, type Span } from '../../read/expression.ts';
 import { joinPath } from '../way.ts';
+import { keyIn } from './bases.ts';
 import { childAt, isInline } from './child.ts';
-import { mountedBy, prefixesOf } from './prefix.ts';
-import { parameterKey, routerKey } from './router/router.ts';
+import { mountedBy, prefixesOf, takenBy } from './prefix.ts';
+import { parameterKey } from './router/parameters.ts';
+import { routerKey } from './router/router.ts';
 
 /** One router placed under another, or handed to a function that fills it. */
 export interface Mount {
@@ -32,7 +34,7 @@ export interface Guard {
 const ANSWERS = /^(use|addHook|setNotFoundHandler|setErrorHandler|notFound|onError)$/;
 
 function fromStep(app: App, module: Module, router: string, step: Step, at: number): Placed {
-  const args = argumentsOf(module.source, step.call as number);
+  const args = takenBy(module, step);
   const { path: file } = module.source;
   const mounts: Mount[] = [];
   const names: string[] = [];
@@ -42,7 +44,7 @@ function fromStep(app: App, module: Module, router: string, step: Step, at: numb
   // written in place checks is for its own routes.
   const checks =
     /^(use|addHook)$/.test(step.name) || (isRegister && args[0] && !isInline(module, args[0]));
-  const prefixes = prefixesOf(module, step, args);
+  const prefixes = prefixesOf(app, module, step, args);
   for (const arg of isRegister ? args.slice(0, 1) : args) {
     const inner = isRegister ? undefined : mountedBy(app, module, arg);
     const child = childAt(app, module, inner?.router ?? arg);
@@ -76,7 +78,7 @@ export function placedBy(app: App, module: Module, chain: Chain): Placed {
     ({ name, call }) =>
       call !== undefined && (ANSWERS.test(name) || /^(register|route|mount)$/.test(name)),
   );
-  const router = takes.length ? routerKey(app, module, chain) : undefined;
+  const router = takes.length ? keyIn(app, module, chain) : undefined;
   for (const step of router ? takes : []) {
     const placed = fromStep(app, module, router as string, step, chain.at);
     found.mounts.push(...placed.mounts);

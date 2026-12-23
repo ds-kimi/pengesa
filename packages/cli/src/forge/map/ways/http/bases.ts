@@ -44,7 +44,10 @@ export function readBase(app: App, module: Module, chain: Chain, { mounts, bases
   );
   const made = [chain.root, ...chain.steps].find(({ call }) => call !== undefined);
   const inOptions =
-    chain.made && made?.call && prefixIn(module, argumentsOf(module.source, made.call)[0]);
+    // `Router({ prefix })` works without `new` too.
+    (chain.made || made === chain.root) &&
+    made?.call &&
+    prefixIn(app, module, argumentsOf(module.source, made.call)[0]);
   if (!base && !prefix && !inOptions) return;
   const key = routerKey(app, module, chain);
   if (!key) return;

@@ -4,6 +4,7 @@ import { exported } from '../../reach/resolve.ts';
 import type { Node } from '../../reach/signature.ts';
 import { lineAt, nodeAt, type Way } from '../way.ts';
 import { answers } from './address.ts';
+import { inCommonJs } from './commonjs.ts';
 import { insideNext } from './root.ts';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
@@ -16,7 +17,10 @@ interface Entry {
 /** What the file exports as `name`: code written in the app, or a handler a package gives. */
 function entryOf(app: App, module: Module, name: string): Entry | undefined {
   const target = exported(app, module, name);
-  if (!target) return undefined;
+  if (!target) {
+    const node = inCommonJs(app, module, name);
+    return node && { node };
+  }
   if ('package' in target) {
     // Handed over by a package: there is no code of the app to read.
     return { node: nodeAt(module, name, { from: 0, to: -1 }), answeredBy: target.package };
