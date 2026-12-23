@@ -3,6 +3,7 @@ import { detectSql } from '../../../detectors/calls/sql.ts';
 import { isRecording, noteQuery } from '../../../runtime/routes/calls.ts';
 import { getRuntime } from '../../../runtime/runtime.ts';
 import { NO_VALUES } from '../../../tenant/values.ts';
+import { wasHandedOn } from '../../memory/handed.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
 import { hooksOf, type Proto, patchMethod } from '../classes.ts';
 
@@ -46,6 +47,7 @@ function wrapRun(original: AnyMethod, hook: string): AnyMethod {
 
 function checkRun(text: string, hook: string, values: QueryValues): Error | undefined {
   try {
+    if (wasHandedOn(text, values)) return undefined;
     const found = detectSql(text, hook, { dialect: 'sqlite' }, values);
     if (found) return blockedError(found.ruleId, found.reason);
     noteQuery(text, { dialect: 'sqlite' });

@@ -6,6 +6,7 @@ import type { Runtime } from './runtime/runtime.ts';
 const RULE_OF: Readonly<Record<string, { id: string } | undefined>> = {
   'http.dispatch': undefined,
   mongodb: SINK_RULES.nosqli,
+  'prisma-mongodb': SINK_RULES.nosqli,
   child_process: SINK_RULES.shell,
   fs: SINK_RULES.path,
   'net.connect': SINK_RULES.ssrf,

@@ -15,6 +15,7 @@ import { countNoContext, markSeen } from '../runtime/hooks.ts';
 import { noteQuery } from '../runtime/routes/calls.ts';
 import { getRuntime, type Runtime } from '../runtime/runtime.ts';
 import { checkTenantQuery } from '../tenant/sql.ts';
+import { wasHandedOn } from './memory/handed.ts';
 import type { PassedSql } from './memory/passed.ts';
 import { reportSinkMatch } from './report.ts';
 import { reportUntracked } from './untracked.ts';
@@ -102,6 +103,10 @@ export function checkSql(
 ): Error | undefined {
   let blocked: Finding | undefined;
   try {
+    if (wasHandedOn(sql, runsLater ? undefined : values)) {
+      markSeen(hook);
+      return undefined;
+    }
     blocked = inspectSql(sql, hook, options, values);
     if (!runsLater) blocked ??= detectSql(sql, hook, options, values);
     if (!runsLater && !blocked) noteQuery(sql, options);
