@@ -19,8 +19,11 @@ afterEach(async () => {
   db.ran.length = 0;
 });
 
+/** The types of `ws` do not name this one yet. */
+type Options = ServerOptions & { allowSynchronousEvents?: boolean };
+
 /** Serves `onMessage`, and connects a client to it. */
-async function connect(options: ServerOptions, onMessage: (data: Buffer, binary: boolean) => void) {
+async function connect(options: Options, onMessage: (data: Buffer, binary: boolean) => void) {
   app = await startApp(BLOCK, {});
   server = http.createServer();
   const sockets = new WebSocketServer({ ...options, server });

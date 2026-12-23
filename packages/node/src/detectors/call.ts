@@ -14,7 +14,7 @@ import { getRuntime, type Runtime } from '../runtime/runtime.ts';
 import { reportSinkMatch } from '../sinks/report.ts';
 import { tenantOf } from '../tenant/set-tenant.ts';
 import { isQuiet } from './quiet.ts';
-import { detectedOf, outside } from './state.ts';
+import { answersOf, detectedOf, outside } from './state.ts';
 
 /** Who a context belongs to, as detectors are told. */
 export function subjectOf(runtime: Runtime, context: RequestContext): Subject {
@@ -63,7 +63,7 @@ export function detectCall<K extends DetectorKind>(
 
 /**
  * `detectCall` for a hook that raises an error. The same `key` is looked at
- * once per request and gets the same answer again. Never throws.
+ * once per request, user and tenant, and gets the same answer again. Never throws.
  */
 export function refuseCall<K extends DetectorKind>(
   context: RequestContext | undefined,
@@ -75,7 +75,7 @@ export function refuseCall<K extends DetectorKind>(
   const runtime = getRuntime();
   if (!runtime?.detectors) return undefined;
   try {
-    const seen = context && key !== undefined ? detectedOf(context).calls : undefined;
+    const seen = context && key !== undefined ? answersOf(context).calls : undefined;
     const name = `${kind} ${key}`;
     if (seen?.has(name)) return seen.get(name);
     const found = detectCall(context, kind, hook, callOf);
