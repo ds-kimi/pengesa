@@ -10,17 +10,23 @@ import { ownerOf, watchOwners } from './owner.ts';
 /** The request object undici publishes; `origin` is `scheme://host:port`. */
 interface UndiciRequest {
   origin?: unknown;
+  path?: unknown;
 }
 
-function targetOf(request: UndiciRequest): { host: string; port: number | undefined } | undefined {
-  const origin = namedIn(String(request.origin ?? ''));
-  return origin && { host: origin.host, port: origin.port };
+function targetOf(url: unknown): { host: string; port: number | undefined } | undefined {
+  const named = namedIn(String(url ?? ''));
+  return named && { host: named.host, port: named.port };
+}
+
+/** The URL whose answer this is: a forward proxy is the origin, and gets the whole URL as path. */
+function askedOf({ origin, path }: UndiciRequest): string {
+  return typeof path === 'string' && /^https?:/i.test(path) ? path : String(origin);
 }
 
 /** Published before the first byte of the request is written. */
 function onSendHeaders({ request, socket }: { request: UndiciRequest; socket: Socket }): void {
   const context = ownerOf(request);
-  const target = targetOf(request);
+  const target = targetOf(request.origin);
   if (!context || !target || !socket.remoteAddress) return;
   const blocked =
     detectOutbound(context, target.host, target.port) ??
@@ -52,14 +58,15 @@ export function watchUndici(): void {
       request: UndiciRequest;
       response: { statusCode?: number; headers?: unknown };
     };
-    const target = targetOf(request);
+    const base = askedOf(request);
+    const target = targetOf(base);
     if (!target) return;
     const location = locationIn(response.headers);
     const reply = {
       ...target,
       status: response.statusCode,
       location,
-      base: String(request.origin),
+      base,
     };
     noteRedirect(ownerOf(request), reply);
   });

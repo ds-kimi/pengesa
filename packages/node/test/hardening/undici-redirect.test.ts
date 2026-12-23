@@ -59,3 +59,17 @@ it('gives a request to the one that makes it, while the response of another ends
   publish('client:sendHeaders', { request: first, headers: '', socket });
   expect(app.events.map((event) => event.findings[0]?.value)).toEqual(['http://localhost']);
 });
+
+it('follows a redirect answered through a forward proxy, which gets the whole URL as path', async () => {
+  app.events.length = 0;
+  later = undefined;
+  await (await app.get('/?v=http%3A%2F%2Ffiles.example.com')).text();
+  Object.assign(first, { origin: 'http://proxy.test:3128', path: 'http://files.example.com/go' });
+  const headers = [Buffer.from('Location'), Buffer.from('http://localhost/')];
+  publish('request:headers', { request: first, response: { statusCode: 302, headers } });
+  publish('request:trailers', { request: first, trailers: [] });
+  const second = { origin: 'http://localhost', path: '/' };
+  publish('request:create', { request: second });
+  publish('client:sendHeaders', { request: second, headers: '', socket });
+  expect(app.events.map((event) => event.findings[0]?.ruleId)).toEqual(['ssrf.sink']);
+});
