@@ -3,7 +3,9 @@ import type { Duplex } from 'node:stream';
 import { sniffText } from '@pengesa/core';
 import { contextStore } from '../../../runtime/runtime.ts';
 import { type RequestContext, runWithContext } from '../../context.ts';
+import { type Attachments, nextAttachments } from './attachments.ts';
 import { type FrameOutput, feedFrames, frameState } from './frames.ts';
+import { followReceiver } from './receiver.ts';
 
 type Emit = (this: unknown, event: string | symbol, ...args: unknown[]) => boolean;
 
@@ -13,19 +15,31 @@ export function isWebSocket(req: IncomingMessage): boolean {
   return typeof upgrade === 'string' && upgrade.trim().toLowerCase() === 'websocket';
 }
 
+/** The texts of the messages of a socket, read by read. */
+function textReader(): (out: FrameOutput) => string[] {
+  let waiting: Attachments | undefined;
+  return ({ messages }) =>
+    messages.flatMap((message) => {
+      const { data, binary } = message;
+      const text = binary ? sniffText(data) : data.toString('utf8');
+      const event = binary && waiting ? [waiting.text] : [];
+      waiting = nextAttachments(waiting, message, text);
+      return text ? [...event, text] : event;
+    });
+}
+
 /**
  * The context a handler of these messages runs in: the handshake's values
  * and each message's text. A binary message counts when it is text, since
  * `JSON.parse(String(data))` reads it the same.
  */
-function messageContext(handshake: RequestContext, out: FrameOutput): RequestContext {
-  const messages: string[] = [];
-  for (const { data, binary } of out.messages) {
-    const text = binary ? sniffText(data) : data.toString('utf8');
-    if (text) messages.push(text);
-  }
+function messageContext(
+  handshake: RequestContext,
+  messages: readonly string[],
+  truncated: boolean,
+): RequestContext {
   const { head, local, incoming, ended, user, tenant, userChecked, userDenied } = handshake;
-  const body = { chunks: [], bytes: 0, truncated: out.incomplete };
+  const body = { chunks: [], bytes: 0, truncated };
   return {
     head,
     res: undefined,
@@ -52,6 +66,10 @@ function messageContext(handshake: RequestContext, out: FrameOutput): RequestCon
  */
 export function tapWebSocket(socket: Duplex, handshake: RequestContext, max: number): void {
   const state = frameState();
+  const textsOf = textReader();
+  // By chunk: `ws` may come back to one after the next was read.
+  const contexts = new WeakMap<object, RequestContext>();
+  let followed = false;
   const store = contextStore();
   const emit = socket.emit as Emit;
   socket.emit = function tapped(this: unknown, event: string | symbol, ...args: unknown[]) {
@@ -60,7 +78,10 @@ export function tapWebSocket(socket: Duplex, handshake: RequestContext, max: num
     if (event === 'data' && Buffer.isBuffer(chunk)) {
       try {
         const out = feedFrames(state, chunk, max);
-        if (out.messages.length || out.incomplete) context = messageContext(handshake, out);
+        if (out.messages.length || out.incomplete)
+          context = messageContext(handshake, textsOf(out), out.incomplete);
+        contexts.set(chunk, context);
+        if (!followed) followed = followReceiver(socket, contexts);
       } catch {
         // Reading frames must never break the socket.
       }

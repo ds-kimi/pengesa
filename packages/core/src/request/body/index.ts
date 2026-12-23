@@ -3,6 +3,7 @@ import { isMultipart, mediaTypes, startsJson } from './content-type.ts';
 import { graphqlValues, isGraphqlField } from './parse/graphql.ts';
 import { flattenJson } from './parse/json.ts';
 import { multipartForms } from './parse/multipart/index.ts';
+import { packetTexts } from './parse/packets.ts';
 import { nameParts, parseUrlEncoded } from './parse/urlencoded.ts';
 import { xmlValues } from './parse/xml/index.ts';
 import { byteText } from './text/bytes.ts';
@@ -69,6 +70,7 @@ function untyped(body: string, out: UserValue[]): void {
     // One document a line, as in `application/x-ndjson`.
     for (const line of body.split('\n', MAX_FIELDS)) if (startsJson(line)) json(line, out);
   }
+  for (const text of packetTexts(body)) json(text, out);
   if (GRAPHQL.test(body)) out.push(...graphqlValues(body, 'body'));
   if (body.includes('<')) out.push(...xmlValues(body));
   if (body.includes('=')) pairs(parseUrlEncoded(body), out);
