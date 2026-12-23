@@ -1,7 +1,11 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { type BatchedSink, webhookSink } from '@pengesa/core';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { fileSink } from '../../src/index.ts';
 import { param, startApp, type TestApp } from '../support/app.ts';
 import { ATTACK, BLOCK, settle, users } from './support.ts';
 
@@ -14,6 +18,8 @@ const hook = http.createServer((req, res) => {
   req.on('data', (chunk: Buffer) => received.push(chunk.toString()));
   req.on('end', () => res.end());
 });
+const dir = mkdtempSync(join(tmpdir(), 'pengesa-own-delivery-'));
+const log = join(dir, 'events.jsonl');
 const db = users();
 let url: string;
 let app: TestApp;
@@ -40,12 +46,13 @@ beforeAll(async () => {
         res.end();
       },
     },
-    { sinks: [sink] },
+    { sinks: [sink, fileSink({ path: log, flushMs: 10 })] },
   );
 });
 afterAll(() => {
   app.server.close();
   hook.close();
+  rmSync(dir, { recursive: true });
 });
 beforeEach(() => void received.splice(0));
 
@@ -57,6 +64,15 @@ it.each(['/find', '/flush'])('sends the event of %s to a host the client named',
   expect(received.join()).toContain('sqli.sink');
   expect(received.join()).not.toContain('ssrf.sink');
   expect(received.join()).not.toContain('outbound.deny');
+});
+
+it('writes the event to a file the client named', async () => {
+  const before = existsSync(log) ? readFileSync(log, 'utf8').length : 0;
+  await app.get(`/find?${query({ name: ATTACK, file: log })}`);
+  await settle(100);
+  const written = readFileSync(log, 'utf8').slice(before);
+  expect(written).toContain('sqli.sink');
+  expect(written).not.toContain('path.sink');
 });
 
 it('still refuses the application the same host', async () => {

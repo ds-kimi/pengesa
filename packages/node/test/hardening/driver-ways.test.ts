@@ -21,6 +21,8 @@ const pool = mysql2.createPool({ uri: `mysql://u:pw@${DEAD}/app`, connectTimeout
 const client = new MongoClient(`mongodb://${DEAD}/app`, { serverSelectionTimeoutMS: 100 });
 const users = client.db().collection('users');
 let app: TestApp;
+/** What came back to the application, also when pengesa answered the client. */
+let told = '';
 
 const filled = (on: { query: mysql.QueryFunction }, raw: unknown) =>
   new Promise((resolve, reject) => {
@@ -69,6 +71,11 @@ const MONGO: Record<string, (v: unknown) => unknown> = {
     bulk.find({ name: v }).delete();
     return bulk.execute();
   },
+  '/bulk-update': (v) => {
+    const bulk = users.initializeOrderedBulkOp();
+    bulk.find({}).updateOne([{ $match: v }] as never);
+    return bulk.execute();
+  },
   '/bulk-raw': (v) => {
     const bulk = users.initializeOrderedBulkOp();
     bulk.raw({ deleteOne: { filter: { name: v } } } as never);
@@ -101,6 +108,7 @@ const attempt =
         () => 'ran',
         (error: Error) => error.message,
       );
+    told = passed;
     if (!res.headersSent) res.end(passed);
   };
 
@@ -125,6 +133,7 @@ afterAll(async () => {
 describe('another way to send a query', () => {
   it.each(Object.keys(SQL))('%s is checked', async (path) => {
     await expectBlocked(app, path, 'sqli.sink');
+    expect(told).toContain('sqli.sink');
     const passed = await send(app, path, 'ada');
     expect([passed.status, app.events.length]).toEqual([200, 1]);
   });
@@ -133,6 +142,7 @@ describe('another way to send a query', () => {
     app.events.length = 0;
     expect((await send(app, path, '{"$ne":null}')).status).toBe(403);
     expect(app.events.map((e) => e.findings[0]?.ruleId)).toEqual(['nosqli.sink']);
+    expect(told).toContain('nosqli.sink');
     expect((await send(app, path, JSON.stringify(ATTACK))).status).toBe(200);
     expect(app.events).toHaveLength(1);
   });

@@ -20,9 +20,9 @@ function connected(port: number): http.Agent {
   return made;
 }
 
-const text = (url: string, through: http.Agent) =>
+const text = (url: string, through: http.Agent, headers = {}) =>
   new Promise<string>((resolve, reject) => {
-    const request = http.get(url, { agent: through }, (res) => {
+    const request = http.get(url, { agent: through, headers }, (res) => {
       res.setEncoding('utf8').once('data', resolve).resume();
     });
     request.on('error', reject);
@@ -34,6 +34,8 @@ beforeAll(async () => {
   agent = connected(port);
   app = await startApp(BLOCK, {
     '/named': async (req, res) => void res.end(await text(`http://${param(req.url, 'v')}/`, agent)),
+    '/odd': async (req, res) =>
+      void res.end(await text(`http://${param(req.url, 'v')}/`, agent, { host: 'app:99999' })),
     // The application resolved the name itself and dials the address.
     '/pinned': async (req, res) =>
       void res.end(await text(`http://${param(req.url, 'v')}:${port}/`, agent)),
@@ -51,6 +53,11 @@ it('lets a public host through a proxy at a private address, on a new and a kept
     expect([res.status, await res.text()]).toEqual([200, 'proxied']);
   }
   expect(app.events).toEqual([]);
+});
+
+it('leaves alone a request whose `Host` is no host', async () => {
+  expect((await app.get('/odd?v=example.com')).status).toBe(200);
+  expect(app.errors).toEqual([]);
 });
 
 it('still refuses a public name dialled at a private address on its own port', async () => {
