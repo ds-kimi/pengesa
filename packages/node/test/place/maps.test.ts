@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, parse } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { rolldown } from 'rolldown';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -109,7 +109,7 @@ describe('the line that made the call, in a built application', () => {
 
   it('holds no path of the machine, wherever the process was started', async () => {
     const file = await build(true);
-    expect(run(file, '/')).toEqual(RIGHT);
+    expect(run(file, parse(app).root)).toEqual(RIGHT);
     expect(run(file, join(app, 'dist'))).toEqual({});
   });
 });

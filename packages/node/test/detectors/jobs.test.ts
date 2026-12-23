@@ -90,7 +90,7 @@ beforeEach(() => {
 // The sink may still be writing the last events, and would make the file again.
 afterAll(async () => {
   await Promise.allSettled(writes);
-  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 describe('detectors with jobs: true', () => {

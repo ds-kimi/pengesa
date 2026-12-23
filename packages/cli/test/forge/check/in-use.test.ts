@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cases, check, OWNER, reads } from './app.ts';
 
@@ -37,7 +37,7 @@ export default [a, trap({ id: 'app.trap', paths: ['/x'] })];`;
     const found = await check({ ...GOOD, 'index.ts': index, [file]: named });
     expect(found.code).toBe(1);
     expect(found.reasons).toContain('`defineDetector` makes a detector here');
-    expect(found.json.detectors[1]).toMatchObject({ file: join('pengesa/detectors', file) });
+    expect(found.json.detectors[1]).toMatchObject({ file: posix.join('pengesa/detectors', file) });
   });
 
   it('one that index.ts takes from a list in a folder below', async () => {
