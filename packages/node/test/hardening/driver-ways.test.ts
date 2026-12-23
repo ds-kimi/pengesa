@@ -44,7 +44,10 @@ const SQL: Record<string, (v: string) => PromiseLike<unknown>> = {
   '/list-v3': (v) => old`SELECT 1 WHERE ${[old`true`, old.unsafe(`AND name = '${v}'`)]}`,
   '/raw-mysql2': (v) => filled(pool as never, mysql2.raw(quoted(v))),
   '/own-format': ownFormat,
-  '/tag-store': async (v) => tags.createTagStore().all([unsafe(v)] as never),
+  // Not in Node 22.
+  ...('createTagStore' in tags && {
+    '/tag-store': async (v: string) => tags.createTagStore().all([unsafe(v)] as never),
+  }),
   '/raw-mysql': (v) => filled(classic(), mysql.raw(quoted(v))),
 };
 

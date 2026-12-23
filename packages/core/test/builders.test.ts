@@ -27,6 +27,8 @@ interface Sent {
   url?: string;
   headers?: Record<string, string>;
   json?: unknown;
+  /** JSON already written: `JSON.stringify` of Node 22 has no room for a very deep one. */
+  text?: string;
   form?: string;
   ip?: string;
   user?: string;
@@ -38,13 +40,13 @@ function on<K extends DetectorKind>(detector: Detector<K>, now = () => 0) {
   const onError = (error: unknown) => errors.push(error);
   const compiled = compileDetectors([detector], { config: { rules: {} }, now, onError });
   return (sent: Sent = {}, call?: DetectorCalls[K]): DetectorHit | undefined => {
-    const { json, form, ip = '203.0.113.1' } = sent;
+    const { json, text, form, ip = '203.0.113.1' } = sent;
     const type = form === undefined ? 'application/json' : 'application/x-www-form-urlencoded';
     const request = normalizeRequest({
       method: sent.method ?? 'POST',
       url: sent.url ?? '/',
       headers: { 'content-type': type, ...sent.headers },
-      body: form ?? (json === undefined ? undefined : JSON.stringify(json)),
+      body: form ?? text ?? (json === undefined ? undefined : JSON.stringify(json)),
     });
     const subject = { request, ip: ip || undefined, user: sent.user, tenant: undefined };
     const hit = runDetectors<K, DetectorHit>(
@@ -236,7 +238,7 @@ describe('neverFromClient', () => {
   const fields = ['price', 'isAdmin'];
   const check = on(neverFromClient({ id: 'app.f', routes: ['/order'], fields }));
   const at = (sent: Sent) => check({ url: '/order', ...sent });
-  const deep = JSON.parse(`${'{"a":'.repeat(5000)}{"price":1}${'}'.repeat(5000)}`);
+  const deep = `${'{"a":'.repeat(5000)}{"price":1}${'}'.repeat(5000)}`;
 
   it.each([
     ['a field', { json: { item: 1, price: 0 } }],
@@ -247,7 +249,7 @@ describe('neverFromClient', () => {
     ['the query', { url: '/order?price=1' }],
     ['an object', { json: { price: { $gt: 0 } } }],
     ['JSON sent as text', { json: { price: 1 }, headers: { 'content-type': 'text/plain' } }],
-    ['any depth', { json: deep }],
+    ['any depth', { text: deep }],
     ['JSON in a field of a form', { form: `data=${encodeURIComponent('{"price":0}')}` }],
     ['JSON in a parameter', { url: `/order?filter=${encodeURIComponent('[{"price":0}]')}` }],
   ] as [string, Sent][])('finds %s', (_, sent) => {
