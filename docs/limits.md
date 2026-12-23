@@ -31,7 +31,7 @@ The check looks for each request value as it was sent and in the forms an applic
 - Unicode NFC and NFKC, runs of whitespace collapsed to one space;
 - trimmed, lowercased, uppercased;
 - each path segment on its own, and its pieces of four characters or more for a route such as `/:id.json` or `/:from-:to` (a fixed part that ends in a letter or a digit, `/v:id`, is not told apart);
-- as `JSON.stringify` writes it, for a value of more than three characters;
+- as `JSON.stringify` writes it, in a query or a command;
 - escaped the usual ways: quotes doubled, quotes and backslashes doubled, a backslash before quotes, a backslash before `%` and `_`.
 
 A value the application changes in another way before the query is not found, and the query passes. Known examples, each with a test in `packages/core/test/bypass/transformed.test.ts`:
@@ -176,7 +176,7 @@ A command line is reported when a request value is found in it and is more than 
 Code about to be compiled (`Function`, `vm`, and `eval` when opted in) is reported when a request value is found in it and is more than data there: it leaves the string, template text, comment or regular expression it was put in, or adds tokens of its own. A value inside one string, or a number, signed or not, passes. Node only.
 
 - **One plain word is allowed.** `return ${name}` with `name=process` compiles a reference to `process`; one identifier is one token, and is not found (`code-a-042`). Do not build code from request values; pass them as arguments of the compiled function.
-- **A value the application rewrote** in another way than those [listed above](#the-value-has-to-be-found): the text in the code is no longer the value sent, and it is not found.
+- **A value the application rewrote.** Escaping quotes without escaping backslashes turns `\'` into `\\'`, which closes the string; the text in the code is no longer the value sent, and it is not found (`code-x-001`).
 - **Direct `eval` cannot be hooked.** `eval(code)` written in the application is a direct eval only when `eval` is the original function; replacing it changes what every direct eval sees (its local scope, `eval('require')` in CommonJS). So `eval` is left alone unless `install(config, { hooks: { eval: true } })`, which makes every `eval` call indirect and checks it.
 - **What is hooked:** `Function` (also reached as `fn.constructor`, through `Function.prototype.constructor`), `vm.Script`, `vm.createScript`, `vm.runInContext`, `vm.runInNewContext`, `vm.runInThisContext` and `vm.compileFunction`, and the constructors of async and generator functions. Not hooked: `vm.SourceTextModule`, `import()` of a `data:` URL, `setTimeout` with a string, worker threads given code with `eval: true`.
 - **The tokenizer reads ECMAScript, not every dialect.** A `/` after `}` is read as the start of a regular expression, and one after the `)` of `if (...)` as a division; HTML-like comments (`<!--`) and JSX are not modelled. A misread moves where a literal ends, so a value next to such syntax may be reported or missed.

@@ -1,6 +1,6 @@
-import { lenientForms } from '../decode/lenient.ts';
-import { percentDecode } from '../decode/percent.ts';
-import type { UserValue } from './body/types.ts';
+import { lenientForms } from '../../decode/lenient.ts';
+import { percentDecode } from '../../decode/percent.ts';
+import type { UserValue } from '../body/types.ts';
 
 /** Escapes that `decodeURI` leaves, of `#$&+,/:;=?@`. `c.req.path` of Hono is made so, and leaves `%25` too. */
 const LEFT = [/%(?=2[346bcf]|3[abdf]|40)/gi, /%(?=2[3-6bcf]|3[abdf]|40)/gi];

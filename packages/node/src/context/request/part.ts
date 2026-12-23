@@ -7,7 +7,6 @@ import {
   type NormalizedRequest,
   normalizeRequest,
   pathSegments,
-  sentValues,
   sniffText,
   type UserValue,
 } from '@pengesa/core';
@@ -16,6 +15,7 @@ import { inflateBody } from '../capture/inflate.ts';
 import { hiddenValues } from '../capture/repeated.ts';
 import type { RequestContext, RequestPart } from '../context.ts';
 import { isFull } from './full.ts';
+import { undecoded } from './undecoded.ts';
 
 /**
  * The request with its body read both ways when it says it is encoded.
@@ -51,15 +51,6 @@ function besides(context: RequestContext, { rawPath, headers }: NormalizedReques
   const messages = context.messages?.flatMap((text) => bodyValues(text, '')) ?? [];
   // The segments last: a path can be made to give thousands, and what is past the cap is lost.
   return [...credentials, ...(context.inherited ?? []), ...messages, ...segments];
-}
-
-/** The texts of `sentValues`, which are looked for as they are. */
-function undecoded(request: NormalizedRequest, url: string): Candidate[] {
-  return sentValues(request, url).map(({ value, ...at }) => ({
-    ...at,
-    text: value,
-    original: value,
-  }));
 }
 
 /** The request alone: its head, the body captured so far, hidden header lines. */

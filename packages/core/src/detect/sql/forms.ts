@@ -5,18 +5,26 @@
 // of string is a way out of another (`\'` leaves a standard string, `''`
 // after a backslash leaves an E string).
 
-const NEEDS_ESCAPING = /['"`\\%_]/;
+// The class at the end is control characters and halves of a surrogate pair, for JSON.
+const NEEDS_ESCAPING = /['"`\\%_]|[^ -\ud7ff\ue000-\uffff]/;
 const LIKE_SPECIAL = /[%_\\]/g;
 
 const doubled = (text: string, quote: string) => text.replaceAll(quote, quote + quote);
 const backslashesDoubled = (text: string) => text.replaceAll('\\', '\\\\');
 
 /**
+ * The value as it stands in the JSON an application writes again, as in
+ * `'${JSON.stringify(req.body)}'`: a `"` or a line break next to the payload
+ * changes the text.
+ */
+export const inJson = (text: string): string => JSON.stringify(text).slice(1, -1);
+
+/**
  * The texts a query may hold for the value `text`: the value itself first,
  * then with quotes doubled (single, double, and the backtick of a MySQL or
  * SQLite name), with quotes and backslashes doubled (what `pg`
  * `escapeLiteral` writes), with a backslash before quotes and backslashes,
- * and with a backslash before the LIKE wildcards. The last one matters when
+ * as JSON holds it, and with a backslash before the LIKE wildcards. The last one matters when
  * a search escapes `%` and `_` and nothing else: without it, one `%` in the
  * payload would be enough to hide the rest of it from the check. Only forms
  * that differ from the value are added.
@@ -30,6 +38,7 @@ export function writtenForms(text: string): string[] {
     doubled(slashed, "'"),
     slashed.replaceAll("'", "\\'"),
     slashed.replaceAll("'", "\\'").replaceAll('"', '\\"'),
+    inJson(text),
     doubled(text, '"'),
     doubled(text, '`'),
     text.replace(LIKE_SPECIAL, '\\$&'),
@@ -45,7 +54,7 @@ export function writtenForms(text: string): string[] {
  */
 export function untouchedRun(text: string): string {
   let longest = '';
-  for (const run of text.split(/['"`\\%_]/)) {
+  for (const run of text.split(NEEDS_ESCAPING)) {
     if (run.length > longest.length) longest = run;
   }
   return longest;

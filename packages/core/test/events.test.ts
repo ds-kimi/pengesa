@@ -29,6 +29,14 @@ describe('redaction', () => {
     expect(redactValue('query', 'q', 'shoes')).toBe('shoes');
   });
 
+  it.each([
+    'user[password]=hunter2&q=1',
+    "/login?user%5Bpassword%5D=hunter2&q='",
+    '{"password":"hunter2"}',
+  ])('masks a field inside a text that is logged whole: %s', (text) =>
+    expect(redactValue('body', '', text)).not.toContain('hunter2'),
+  );
+
   it('masks token shapes inside values', () => {
     const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig_value';
     expect(maskSecrets(`a ${jwt} b`)).toBe(`a ${MASK} b`);

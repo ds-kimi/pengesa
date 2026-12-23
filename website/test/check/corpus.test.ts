@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkSinkCall } from '../../../packages/core/src/replay/sink.ts';
 import { normalizeRequest } from '../../../packages/core/src/request/normalize.ts';
-import { pathSegments } from '../../../packages/core/src/request/segments.ts';
+import { pathSegments } from '../../../packages/core/src/request/parts/segments.ts';
 import { loadCorpus } from '../../../tests/support/corpus.ts';
 import { judge } from '../../lib/check/judge.ts';
 

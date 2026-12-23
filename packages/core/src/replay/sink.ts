@@ -11,7 +11,7 @@ import { detectSsrf } from '../detect/ssrf/detect.ts';
 import { detectTemplateInjection } from '../detect/template/inject.ts';
 import { checkTenantSql } from '../detect/tenant/check.ts';
 import { detectReflectedXss } from '../detect/xss/reflect.ts';
-import { pathSegments } from '../request/segments.ts';
+import { pathSegments } from '../request/parts/segments.ts';
 import type { NormalizedRequest } from '../request/types.ts';
 import type { SinkCall } from './types.ts';
 
