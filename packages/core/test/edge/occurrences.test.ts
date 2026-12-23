@@ -68,6 +68,16 @@ describe('a value that occurs thousands of times', () => {
     expect(performance.now() - start).toBeLessThan(1000);
   });
 
+  it('does not hold the search for thousands of texts of one character', () => {
+    const texts = Array.from({ length: 4_000 }, (_, i) => `${'-'.repeat(1 + (i % 60))}${i}`);
+    const sql = `INSERT INTO posts VALUES (${texts.map((text) => `'${text}'`).join(',')})`;
+    const values = texts.map(candidate);
+    const start = performance.now();
+    expect(detectSqlInjection(sql, values, { dialect: 'mysql' })).toBeUndefined();
+    // Each was searched for four times from one end to the other: 5 s, now some 150 ms.
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+
   it('is found by its rarest piece where indexOf finds it', () => {
     const below = numbers(11);
     for (let round = 0; round < 300; round++) {
@@ -79,8 +89,15 @@ describe('a value that occurs thousands of times', () => {
       const text = below(3)
         ? haystack.slice(at, at + 1 + below(400))
         : unit.repeat(1 + below(90)) + mixed(1);
-      const from = below(2) * below(haystack.length);
-      expect(finderOf(haystack)(text, from)).toBe(haystack.indexOf(text, from));
+      let from = below(2) * below(haystack.length);
+      const find = finderOf(haystack);
+      // The first texts are searched for one by one, the others with the places of the pieces.
+      if (below(2)) for (let i = 0; i < 130; i++) find('absent');
+      for (let i = 0; i < 5 && from >= 0; i++) {
+        const at = haystack.indexOf(text, from);
+        expect(find(text, from)).toBe(at);
+        from = at < 0 ? -1 : at + 1;
+      }
     }
   });
 
