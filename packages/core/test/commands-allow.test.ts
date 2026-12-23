@@ -64,6 +64,8 @@ describe('the programs of a line', () => {
     'ffmpeg "a',
     "ffmpeg 'a",
     'ffmpeg >; id',
+    'ffmpeg a\n>&-id',
+    'ffmpeg <->&id',
     'ffmpeg a\r; id',
     'ffmpeg() { id; }; ffmpeg',
     'sh -c "$X"',

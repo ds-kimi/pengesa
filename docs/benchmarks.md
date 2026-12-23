@@ -80,6 +80,18 @@ The demo shop's own check is part of `pnpm demo`: five ordinary visits in each m
 
 What this does not show: the three applications parameterise their queries, so the remark above holds here too. The scripts speak HTTP; no browser ran the client-side code. One machine, one run each. The sink counts come from the status file each server writes every few seconds, so Umami's stop a little short of its last requests.
 
+### How many programs an ordinary application starts
+
+The same three applications and scripts on 2026-12-23, with `commands: { allow: [] }` and `shell.deny` on `block` added, so that any program started while a request is served is refused. The bar was written down first: two entries on the list at most, or the feature does not ship.
+
+| Application | Requests | Programs started in a request | Answers that differ from `off` |
+|---|---|---|---|
+| hackathon-starter | 363 | none | 0 |
+| Umami 3.5.1 | 606 | none | 0 |
+| Payload 4.0.0-beta.15 | 242 | `git`, once, on the first request after a start | 0 of the 242; the request before them, which waits for the server to be up, was refused with a 403 |
+
+So the list of Payload is `['git']`, and an application like it needs a look at `doctor` before the rule blocks. Not shown: applications that convert files or send mail with a program, which are the ones that need a list.
+
 ## What does it cost?
 
 **Per query**, in isolation (`pnpm bench --reporter=verbose` prints the tables, `packages/core/bench/sql.bench.ts`):

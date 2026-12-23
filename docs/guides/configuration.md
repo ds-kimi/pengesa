@@ -225,7 +225,8 @@ request value in its command. One that is missing is reported under
 
 To write the list, run the app without it, use it, then run `pengesa doctor`: it
 prints the list to paste, from up to 200 programs. Read it first: what an
-attacker started is on it too. What the app starts outside a request, at
+attacker started is on it too. Do this before the rule blocks: a framework can
+start a program of its own on the first request, as Payload does with `git`. What the app starts outside a request, at
 start-up or by a timer, is neither listed nor refused.
 
 ## Tenant isolation
