@@ -569,3 +569,4 @@ And of the first ten minutes ([`first-attacks.md`](first-attacks.md)):
 | the same files, `path-x-204` | `/api/v1/files/..%2f..%2fa/b/c/d.txt` under a route that takes the rest of the address: a segment alone did not lead there, and the whole address does not climb | Fixed |
 | `packages/core/test/detect-shell.test.ts`, `shell-x-200` | a value after `$(date)#` was taken for a comment; so was the line after a comment that follows a continued line, the other way round | Fixed |
 | `packages/core/test/ip.test.ts` | `X-Forwarded-For` with an address of the client's choice, `trustProxy: 1` and a proxy that connects over a Unix socket: the socket has no address, and the count went one entry too far | Fixed |
+| `packages/rules/test/cve.test.ts` | CVE-2025-55182 on the canaries of React 19.3 and the experimental versions, which carry a date instead of a number: taken for fixed | Fixed |
