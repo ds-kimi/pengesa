@@ -29,13 +29,21 @@ const text = (url: string, through: http.Agent, headers = {}) =>
   });
 
 beforeAll(async () => {
-  proxy = await startServer((_, res) => void res.end('proxied'));
+  proxy = await startServer((req, res) => {
+    if (req.url === '/go') res.writeHead(302, { location: proxy.url });
+    res.end('proxied');
+  });
   const port = Number(new URL(proxy.url).port);
   agent = connected(port);
   app = await startApp(BLOCK, {
     '/named': async (req, res) => void res.end(await text(`http://${param(req.url, 'v')}/`, agent)),
     '/odd': async (req, res) =>
       void res.end(await text(`http://${param(req.url, 'v')}/`, agent, { host: 'app:99999' })),
+    // As with `NO_PROXY` for the hosts inside: only the first request goes through the proxy.
+    '/follow': async (req, res) => {
+      await text(param(req.url, 'v'), agent);
+      res.end(await text(proxy.url, new http.Agent()));
+    },
     // The application resolved the name itself and dials the address.
     '/pinned': async (req, res) =>
       void res.end(await text(`http://${param(req.url, 'v')}:${port}/`, agent)),
@@ -58,6 +66,14 @@ it('lets a public host through a proxy at a private address, on a new and a kept
 it('leaves alone a request whose `Host` is no host', async () => {
   expect((await app.get('/odd?v=example.com')).status).toBe(200);
   expect(app.errors).toEqual([]);
+});
+
+it('follows a redirect answered through the proxy to a host dialled without it', async () => {
+  app.events.length = 0;
+  const url = encodeURIComponent('http://example.com/go');
+  expect((await app.get(`/follow?v=${url}`)).status).toBe(403);
+  expect(app.events[0]?.findings[0]?.reason).toContain('through a redirect');
+  app.events.length = 0;
 });
 
 it('still refuses a public name dialled at a private address on its own port', async () => {

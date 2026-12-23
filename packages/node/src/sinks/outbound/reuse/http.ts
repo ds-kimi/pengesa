@@ -5,7 +5,7 @@ import { currentContext, type RequestContext } from '../../../context/context.ts
 import { detectOutbound } from '../../../detectors/calls/outbound.ts';
 import { checkOutbound } from '../check.ts';
 import { noteRedirect } from '../redirect.ts';
-import { originOf, portOf, throughProxy } from './dialled.ts';
+import { originOf, portOf, proxyOf, throughProxy } from './dialled.ts';
 
 const contexts = new WeakMap<ClientRequest, RequestContext>();
 
@@ -41,9 +41,11 @@ function onStart({ request }: { request: ClientRequest }): void {
 
 function onResponse(message: { request: ClientRequest; response: IncomingMessage }): void {
   const { request, response } = message;
+  const { host, socket } = request;
+  const port = portOf(request);
   noteRedirect(contexts.get(request), {
-    host: request.host,
-    port: request.socket?.remotePort,
+    host,
+    port: socket && proxyOf(socket, host, port) ? port : socket?.remotePort,
     status: response.statusCode,
     location: response.headers.location,
     base: originOf(request),
