@@ -1,13 +1,12 @@
 import { type App, chainsIn, type Module } from '../../modules/load.ts';
 import { type Place, placeOf } from '../../reach/follow.ts';
 import type { Chain } from '../../read/chains.ts';
-import type { Decl } from '../../read/declare.ts';
 import { expressionEnd, type Span } from '../../read/expression.ts';
 import { QUERY_METHODS } from '../tables.ts';
 import { databasePackage, declaresDatabase, type Family } from './declared.ts';
 
 const MAX_DEPTH = 5;
-const known = new WeakMap<Decl, Family | null>();
+const known = new WeakMap<Span, Family | null>();
 
 /** True when the chain sends a query: what comes out is rows, not a handle. */
 function queries({ root, steps }: Chain): boolean {
@@ -45,11 +44,11 @@ function familyIn(app: App, module: Module, spans: Span[], depth: number): Famil
 }
 
 /**
- * The kind of database `decl` holds a connection to, through the clients,
+ * The kind of database the code at `decl` holds a connection to, through the clients,
  * wrappers and `getDb()` functions it is made of. Undefined for the rest,
  * and for the result of a query.
  */
-function handleOf(app: App, module: Module, decl: Decl, depth: number): Family | undefined {
+function handleOf(app: App, module: Module, decl: Span, depth: number): Family | undefined {
   const cached = known.get(decl);
   if (cached !== undefined) return cached ?? undefined;
   if (depth > MAX_DEPTH) return undefined;
@@ -66,11 +65,14 @@ function handleOf(app: App, module: Module, decl: Decl, depth: number): Family |
 export function databaseOf(app: App, place: Place | undefined, depth = 0): Family | undefined {
   if (!place) return undefined;
   if ('package' in place) return databasePackage(place.package);
-  const { module, decl, span, value } = place;
+  const { module, decl, span, value, rest } = place;
   // `this.db = createPool()`: a field holds what the call gives.
   const [made] = value ? chainsIn(module, { from: value.from, to: value.from + 1 }) : [];
   if (value && made && made.to >= value.to && depth <= MAX_DEPTH)
     return familyIn(app, module, [value], depth);
+  // `Database.getInstance().query(…)`: the method gives the handle.
+  const isMethod = span !== decl && value?.from === span.from;
+  if (isMethod && rest.length) return handleOf(app, module, span, depth);
   // A class or a method that queries is the app's own code: it is followed, not named.
   if (decl.kind === 'class' || span !== decl) return undefined;
   return handleOf(app, module, decl, depth);

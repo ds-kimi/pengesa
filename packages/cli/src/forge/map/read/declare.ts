@@ -1,6 +1,7 @@
 import { bodyAfter, expressionEnd, type Span, startsStatement } from './expression.ts';
+import { afterTypeArguments } from './lex/generics.ts';
 import type { Source } from './lex/tokens.ts';
-import { afterTypeArguments, membersOf } from './members.ts';
+import { membersOf } from './members.ts';
 import { pastAssigned } from './refers.ts';
 
 /** A name the file gives to a function, a class or a value. */
@@ -20,6 +21,9 @@ export interface Decl extends Span {
 
 /** No type or head of a class is longer; without a bound, a file of broken code is read once for each word. */
 const MAX_HEAD = 2000;
+
+// After the name and the type of a declaration.
+const ENDS_NAME = new Set(['=', ';', ')', 'of', 'in']);
 
 const NO_MEMBERS: ReadonlyMap<string, Span> = new Map();
 
@@ -80,15 +84,13 @@ function values(source: Source, i: number): Decl[] {
   const found: Decl[] = [];
   let at = i + 1;
   while (at < toks.length) {
+    // `let limit, orderBy = []`: the first has no value.
+    while (toks[at + 1]?.v === ',') at += 2;
     const pattern = toks[at]?.v === '{' ? destructured(source, at) : undefined;
     let eq = pattern ? (match[at] as number) + 1 : at + 1;
     // `let user: User` has no value: the next line, or the `;`, ends it.
     const last = eq + MAX_HEAD;
-    while (
-      eq < last &&
-      !/^[=;)]$|^(of|in)$/.test(toks[eq]?.v ?? ';') &&
-      !startsStatement(source, eq)
-    )
+    while (eq < last && !ENDS_NAME.has(toks[eq]?.v ?? ';') && !startsStatement(source, eq))
       eq = Math.max(eq, match[eq] as number) + 1;
     if (toks[eq]?.v !== '=') break;
     const init = pastAssigned(source, eq + 1);
@@ -110,7 +112,8 @@ export function declarationsOf(source: Source): Map<string, Decl[]> {
     if (k !== 'w' || source.toks[i - 1]?.v === '.') return;
     let made: Decl[] = [];
     if (v === 'function' || v === 'class') made = [named(source, i)].filter((d) => d !== undefined);
-    else if (v === 'const' || v === 'let' || v === 'var') made = values(source, i);
+    else if (/^(?:const|let|var)$/.test(v) || (v === 'using' && source.toks[i + 2]?.v === '='))
+      made = values(source, i);
     for (const decl of made) {
       const list = found.get(decl.name) ?? [];
       found.set(decl.name, list);

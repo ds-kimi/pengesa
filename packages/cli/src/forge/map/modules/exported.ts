@@ -13,6 +13,9 @@ function valueAt(source: Source, name: string, init: number): Decl {
 
 /** The name given by `exports.x =`, `module.exports.x =` or `module.exports =` at `i`, and where its value starts. */
 function assigned({ toks }: Source, i: number): { name: string; init: number } | undefined {
+  // TypeScript's `export = router`.
+  if (toks[i]?.v === 'export')
+    return toks[i + 1]?.v === '=' ? { name: 'default', init: i + 2 } : undefined;
   const words = toks.slice(i, i + 6).map((tok) => tok.v);
   const at = words[0] === 'module' && words[1] === '.' && words[2] === 'exports' ? 3 : 1;
   if (at === 1 && words[0] !== 'exports') return undefined;
@@ -40,7 +43,7 @@ export function addExportedValues(source: Source, decls: Map<string, Decl[]>, li
   }
   toks.forEach(({ k, v }, i) => {
     if (k !== 'w' || toks[i - 1]?.v === '.') return;
-    if (v === 'module' || v === 'exports') {
+    if (v === 'module' || v === 'exports' || v === 'export') {
       const found = assigned(source, i);
       if (found) add(found.name, `exports.${found.name}`, found.init);
     }
