@@ -234,6 +234,33 @@ describe('a handshake', () => {
     expect(got.upgrades).toBe(0);
   });
 
+  // Recent versions of Node give the listener a request whose body can be read.
+  it('the body of a handshake is read in its request', async () => {
+    app = await startApp(BLOCK, {});
+    let read = 0;
+    const server = http.createServer();
+    server.on('upgrade', (req, socket) => {
+      req.on('data', (chunk) => {
+        read++;
+        db.attempt(String(chunk));
+      });
+      socket.on('error', () => {});
+      setTimeout(() => socket.destroy(), 60);
+    });
+    const client = net.connect(await listen(server), '127.0.0.1');
+    client.on('error', () => {});
+    client.resume();
+    client.write(
+      'POST / HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: other\r\n' +
+        `Content-Length: ${ATTACK.length}\r\n\r\n`,
+    );
+    await settle();
+    client.write(ATTACK);
+    await once(client, 'close');
+    expect(db.ran).toEqual([]);
+    expect(app.events).toHaveLength(read ? 1 : 0);
+  });
+
   it('a job started by a message checks that message', async () => {
     app = await startApp(BLOCK, {});
     const job = guardJob('message', (data: Buffer) => db.attempt(data.subarray(6).toString()));

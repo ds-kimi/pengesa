@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Duplex } from 'node:stream';
 import { bindEvents } from '../../context/bind.ts';
+import { tapBody } from '../../context/capture/body.ts';
 import { isWebSocket, tapWebSocket } from '../../context/capture/websocket/tap.ts';
 import { createContext, type RequestContext } from '../../context/context.ts';
 import { getRuntime } from '../../runtime/runtime.ts';
@@ -10,8 +11,10 @@ import type { BlockCause } from '../respond.ts';
 import { inspectThenEmit } from './inspect.ts';
 import { handOver, refuseSocket } from './socket/refuse.ts';
 
-/** Binds what comes on the socket after the handshake. */
+/** Binds what comes on the socket after the handshake, and a body, which recent versions of Node read. */
 function followSocket(req: IncomingMessage, socket: Duplex, context: RequestContext, max: number) {
+  tapBody(req, context.body, max);
+  bindEvents(req, context);
   if (isWebSocket(req)) tapWebSocket(socket, context, max);
   else bindEvents(socket, context);
 }
