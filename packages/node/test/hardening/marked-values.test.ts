@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import { createClient } from '@libsql/client';
 import Database from 'better-sqlite3';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { currentContext, guard, guardJob, untrusted } from '../../src/index.ts';
@@ -103,6 +105,40 @@ describe('round 7: marked values at table size', () => {
     expect(kept).toHaveLength(1_000);
     expect(kept.at(-1)).toBe('value 4999');
     expect(app.events.map((e) => e.findings[0]?.ruleId)).toEqual(['input.untracked']);
+  });
+});
+
+describe('what a driver returns, given whole', () => {
+  const marks = (value: unknown) => {
+    let marked: string[] = [];
+    guardJob('rows', () => {
+      untrusted(value);
+      marked = [...(currentContext()?.stored?.values() ?? [])].map((v) => v.value);
+    })();
+    return marked;
+  };
+
+  it('reads the rows of `mysql`, which are of a class of its own', () => {
+    // What `query` gives its callback: the driver makes one of these for each row.
+    const Row = createRequire(import.meta.url)('mysql/lib/protocol/packets/RowDataPacket');
+    expect(marks([Object.assign(new Row(), { name: ATTACK })])).toEqual(['name', ATTACK]);
+  });
+
+  it('reads the rows of a libSQL result', async () => {
+    const client = createClient({ url: ':memory:' });
+    expect(marks(await client.execute(`SELECT 'ann' AS name`))).toEqual(['name', 'ann']);
+    client.close();
+  });
+
+  it('says once that it read nothing in an entity', () => {
+    class User {
+      name = ATTACK;
+    }
+    app.errors.length = 0;
+    expect([marks([]), marks(new Date()), marks({})]).toEqual([[], [], []]);
+    expect(app.errors).toEqual([]);
+    expect([marks([new User()]), marks(new User())]).toEqual([[], []]);
+    expect(app.errors.map(String)).toEqual([expect.stringContaining('an instance of User')]);
   });
 });
 

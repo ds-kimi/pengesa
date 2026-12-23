@@ -3,6 +3,8 @@ import type { UserValue } from '@pengesa/core';
 /** Past this length a key path stops growing, so nesting cannot make it quadratic. */
 const MAX_PATH = 256;
 
+const ROWS: ReadonlySet<unknown> = new Set(['RowDataPacket', 'TextRow', 'BinaryRow']);
+
 /** A container being walked: its keys, the next one to take, and its path. */
 interface Frame {
   node: Record<string | number, unknown>;
@@ -17,12 +19,14 @@ interface Frame {
  * application or a library built, not text a client stored, and walking it
  * would mark that state as client input.
  */
-function isContainer(value: unknown): value is object {
+export function isContainer(value: unknown): value is object {
   if (!value || typeof value !== 'object') return false;
   if (Array.isArray(value)) return true;
   const proto = Object.getPrototypeOf(value);
   // Another realm's Object.prototype also has a null prototype.
-  return proto === null || Object.getPrototypeOf(proto) === null;
+  if (proto === null || Object.getPrototypeOf(proto) === null) return true;
+  // A row of `mysql` and of mysql2 1: a class, and nothing but the columns in it.
+  return ROWS.has(proto.constructor?.name);
 }
 
 function frameOf(node: object, path: string): Frame {
