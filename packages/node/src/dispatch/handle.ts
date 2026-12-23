@@ -21,6 +21,14 @@ function sharedContext(req: IncomingMessage, res: ServerResponse): RequestContex
   return known?.res === res ? known : compatContext(req, res);
 }
 
+function openContext(req: IncomingMessage, res: ServerResponse): RequestContext {
+  const context = createContext(req, res);
+  served.set(req, context);
+  noteRequest(req.headers);
+  watchRoute(context);
+  return context;
+}
+
 /**
  * Called for every `request` event of a Node HTTP server, before the
  * framework. Starts the request context, captures the body as it is read,
@@ -37,15 +45,13 @@ export function handleRequest(
   let context: RequestContext | undefined;
   let shared: RequestContext | undefined;
   const runtime = getRuntime();
+  const looks = runtime !== undefined && runtime.config.mode !== 'off';
   const respond = (cause: BlockCause | undefined) =>
     context !== undefined && respondBlocked(context, cause);
   try {
-    shared = runtime && runtime.config.mode !== 'off' ? sharedContext(req, res) : undefined;
-    if (runtime && runtime.config.mode !== 'off' && !shared) {
-      context = createContext(req, res);
-      served.set(req, context);
-      noteRequest(req.headers);
-      watchRoute(context);
+    if (looks) shared = sharedContext(req, res);
+    if (looks && !shared) {
+      context = openContext(req, res);
       captureBody(runtime, context, req, respond, res);
       bindEvents(req, context);
       bindEvents(res, context);
