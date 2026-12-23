@@ -224,6 +224,9 @@ request value in its command. One that is missing is reported under
   parentheses, a here-document, a variable set in front (`PATH=... ffmpeg`).
   Use `execFile` with the arguments as a list, and its `env` option.
 - **`fork()`** counts as `'node'`, or as the `execPath` it is given.
+- **`const run = promisify(execFile)` at the top of a file** that is loaded before pengesa
+  starts is never compared. The [preload file](express.md#or-with-a-preload-file) comes
+  before every file.
 - **What a listed program does is not checked.** With `'node'`, `'sh'`, `'env'`
   or `'find'` on the list, anything can be started through it.
 

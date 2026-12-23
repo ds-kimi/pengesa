@@ -43,6 +43,14 @@ await setUser({ id: user.id });
 Without it, no rule about "their own" rows can be checked. An app without
 accounts does not need it.
 
+**Does it give tools to a model** (an MCP server, the AI SDK)? What the model
+sends is checked only in a tool whose handler is in
+`guardTool('tool-name', handler)`, from the same import. Propose it for each tool
+that `npx pengesa forge map` lists with a command, a query or a file, and not for
+one made to run any command. On a server that talks over stdin and stdout,
+pengesa has to write on stderr: `init` sets that up where it finds the MCP SDK
+and no web framework; read the file to be sure.
+
 ## 3. See it work
 
 Start the app the way the user does in development, open a page that reads the
@@ -95,7 +103,9 @@ pengesa({ mode: 'block', rules: { 'sqli.sink': 'block', 'app.booking-owner': 'bl
 
 If they come back for this step: read the report with them, and for each rule
 decide whether what it reported is an attack or their own traffic. Turn on only
-what reported no normal use. `PENGESA_MODE=monitor` and a restart undo it all.
+what reported no normal use. For the programs the app starts, `npx pengesa doctor`
+prints the `commands.allow` list to propose, which `shell.deny` then holds: read it
+with them, since a program an attack started is on it too. `PENGESA_MODE=monitor` and a restart undo it all.
 
 ## End with
 

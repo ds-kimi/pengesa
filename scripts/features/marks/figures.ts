@@ -12,7 +12,9 @@ interface Source {
   of?: 'sum' | 'min' | 'max';
 }
 
-const APPS = /^\| (?:hackathon-starter|Umami|Payload) [^|]*\|[^|]*\| (\d+) \|/gm;
+// Only the table compared with a run without pengesa, whose rows end in two counts of 0: another has the same names.
+const APPS =
+  /^\| (?:hackathon-starter|Umami|Payload) [^|]*\|[^|]*\| (\d+) \|[^|]*\| \*\*0\*\* \| 0 \|$/gm;
 const EDGE = /^\| `pengesa\/\w+`[^|]*\| [\d.]+ kB \| ([\d.]+) kB \|$/gm;
 const ROUND_5 = 'The record is `corpus/product/round-5.json`';
 const attempts = (group: string) =>

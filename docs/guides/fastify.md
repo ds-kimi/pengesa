@@ -26,6 +26,9 @@ What the plugin adds:
 Register it before your routes. Routes added earlier still block, but
 Fastify logs the block at error level.
 
+A function of Node that a file keeps at its top before that, such as
+`promisify(execFile)`, is not checked: [Express](express.md#in-the-app) says when.
+
 `npx pengesa init` on a Fastify app writes `pengesa.mjs` for
 `node --import ./pengesa.mjs server.js`. Register the plugin as well, for
 the context through body parsing. The file runs no request rule; to have them, let

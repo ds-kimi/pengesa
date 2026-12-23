@@ -21,6 +21,9 @@ every other error.
 The Node build installs the hooks: the request layer at dispatch and the
 sink layer, as with Express. The middleware passes requests on.
 
+A function of Node that a file keeps at its top before that, such as
+`promisify(execFile)`, is not checked: [Express](express.md#in-the-app) says when.
+
 ## On Cloudflare Workers, Bun and Deno
 
 The Edge build runs the request layer only. There is no database driver

@@ -142,3 +142,28 @@ describe('pengesa init on a Node server', () => {
     expect(stderr).toContain('No package.json');
   });
 });
+
+describe('pengesa init on an MCP server', () => {
+  const server = (dependencies: Record<string, string>) =>
+    project({
+      'package.json': json({ name: 'tools', scripts: { start: 'node server.js' }, dependencies }),
+    });
+
+  it('keeps stdout for the protocol, and says that only guarded tools are checked', async () => {
+    for (const sdk of ['@modelcontextprotocol/sdk', '@modelcontextprotocol/server']) {
+      const root = server({ [sdk]: '^1.32.0' });
+      const { stdout } = await cli(root, 'init');
+      const written = snapshotFiles(root)['pengesa.mjs'];
+      expect(written).toContain('log: console.error, sinks: [stdoutSink(console.error)]');
+      expect(stdout).toContain("guardTool('name', handler)");
+      expect(stdout).toContain('Attacks are reported on stderr');
+    }
+  });
+
+  it('leaves an app with a web framework as it was: its tools answer over HTTP', async () => {
+    const root = server({ '@modelcontextprotocol/sdk': '^1.32.0', express: '^5.0.0' });
+    const { stdout } = await cli(root, 'init');
+    expect(snapshotFiles(root)['pengesa.mjs']).not.toContain('console.error');
+    expect(stdout).toContain('Attacks are reported on stdout');
+  });
+});

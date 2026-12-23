@@ -49,6 +49,10 @@ of the feature, stop and ask the user: the feature may have changed the rule.
      on the careful side, and say so at the end. A detector for it is fine as long
      as no real user could do what it reports.
 
+   A new tool for a model (`tool` in the map) goes in `guardTool('name', handler)`
+   first, unless it is made to run any command or query: without it no rule and no
+   detector sees what the model sends.
+
    A server action has no route: answer with `--none`, and name the detector that
    watches its page in the reason.
 

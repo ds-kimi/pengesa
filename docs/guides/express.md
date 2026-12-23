@@ -24,7 +24,10 @@ it before the first query. It puts the request layer in front of the HTTP
 server and hooks the sinks; the middleware itself mostly passes requests
 on. In CommonJS, call it above the `require()` of the rest of the app: a file that did
 `const { readFile } = require('fs')` before keeps the function that nothing checks, and
-the start-up line names it. `pengesaErrors()` is an error middleware: a block at a sink has
+the start-up line names it. In ES modules every `import` runs first, so
+`const run = promisify(execFile)` at the top of any file keeps such a function too, and
+nothing says so: write it inside a function, or use the [preload file](#or-with-a-preload-file).
+`pengesaErrors()` is an error middleware: a block at a sink has
 already written the 403, and without it Express's final handler can cut
 that answer short.
 
