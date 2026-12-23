@@ -27,6 +27,20 @@ function addShaped(forms: Set<string>): void {
   }
 }
 
+/** What `JSON.stringify` writes another way: `"`, `\`, control characters, half a surrogate pair. */
+const ESCAPED_IN_JSON = /[^ !#-[\]-\ud7ff\ue000-\uffff]/;
+
+/**
+ * The value as it stands in the JSON an application writes again, as in
+ * `'${JSON.stringify(req.body)}'`: one `"` next to the payload changes the text.
+ * A quote alone would be `\"`, which commands of the developer hold.
+ */
+function inJson(value: string): string[] {
+  return value.length > 3 && ESCAPED_IN_JSON.test(value)
+    ? [JSON.stringify(value).slice(1, -1)]
+    : [];
+}
+
 /**
  * Forms of a value over the length limit. Blanks are free to add and
  * applications trim them, so a value made long by them alone is looked for
@@ -49,10 +63,10 @@ function longForms(value: string): string[] {
  */
 export function transforms(value: string): string[] {
   const long = value.length > MAX_TRANSFORM_LENGTH ? longForms(value) : [];
-  if (value.length > MAX_UNPACK_LENGTH) return long;
+  if (value.length > MAX_UNPACK_LENGTH) return [...long, ...inJson(value)];
   const { forms, asIs } = unpack(value);
   addShaped(forms);
-  for (const form of [...long, ...asIs]) forms.add(form);
+  for (const form of [...long, ...asIs, ...inJson(value)]) forms.add(form);
   forms.delete('');
   return [...forms];
 }
