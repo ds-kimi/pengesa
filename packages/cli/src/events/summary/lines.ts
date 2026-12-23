@@ -20,7 +20,7 @@ export interface Lines {
 }
 
 /** Something to correct at a line. Of `input.untracked` only the size of the request is known. */
-const isAboutLine = ({ ruleId }: EventFinding) => ruleId !== 'input.untracked';
+export const isAboutLine = ({ ruleId }: EventFinding): boolean => ruleId !== 'input.untracked';
 
 type Counted = LineToFix & { rules: Set<string>; routes: Set<string> };
 
@@ -44,7 +44,7 @@ export function linesToFix(events: readonly SecurityEvent[]): Lines {
   let unknown = 0;
   for (const event of events) {
     add(lines, event);
-    const calls = event.findings.filter(({ ruleId }) => ruleId.endsWith('.sink'));
+    const calls = event.findings.filter(({ ruleId }) => /\.(?:sink|deny)$/.test(ruleId));
     if (calls.length && !calls.some(({ at }) => at)) unknown++;
   }
   const byCount = (a: LineToFix, b: LineToFix) => b.count - a.count || a.at.localeCompare(b.at);
