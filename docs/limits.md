@@ -322,9 +322,9 @@ behind a proxy needs `trustProxy`, as for every address rule.
 - **Code that already runs in the process can get around it.** It can take the hook out, call `process.binding`, build a `ChildProcess` itself, use `process.execve` or load a native add-on. `commands.allow` stops exploits that call `child_process` like everybody else, and not one written for pengesa.
 - **An attack that starts no program is not seen**: one that reads `.env` and sends it away, or writes a file. For the connection, `outbound.allow`.
 - **What a program on the list does is not checked.** `node -e`, `sh script`, `env`, `find -exec`, `xargs`, `git` with an alias: a program that starts others opens the list to them.
-- **A name is found through `PATH`.** A call that sets `env.PATH`, or a file put in a folder of `PATH`, gives a listed name another program. A path is safer than a name.
+- **A name is found through `PATH`.** A call that sets `env.PATH`, or a file put in a folder of `PATH`, gives a listed name another program. A path is safer than a name. The other options are not looked at either: `LD_PRELOAD` or `BASH_ENV` in `env` runs code in a listed program, `cwd` decides what `./convert` is, and with `argv0` a BusyBox program is another of its commands.
 - **A line that cannot be read whole does not pass**, harmless or not: a substitution, parentheses, a here-document, `${x:-y}`, a variable set in front, a program named by a variable or a glob. For `cmd.exe`, PowerShell and `fish`, also one with `'`, `^`, `%`, a backslash, a backquote, `!` or `#`, which they read in another way than `sh`.
-- **Checked within a request or a job.** What starts at start-up, by a timer or by a queue consumer outside `guardJob()` is neither noted nor refused. The workers of `cluster` are started by Node itself.
+- **Checked within a request or a job.** What starts at start-up, by a timer or by a queue consumer outside `guardJob()` is neither noted nor refused. The workers of `cluster` count as `fork()` when that module is loaded after pengesa, and are not seen when it was loaded before.
 - **`doctor` keeps the first 200 programs** per process, and no name longer than 200 characters.
 
 ## Routes inventory
