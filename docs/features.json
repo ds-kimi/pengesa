@@ -8,8 +8,7 @@
     "rules": ["sqli.sink", "nosqli.sink", "shell.sink", "path.sink", "ssrf.sink", "input.untracked"],
     "options": ["body.maxBytes", "hooks.childProcess", "hooks.dispatch", "hooks.fs", "hooks.outbound", "root"],
     "exports": ["guard"],
-    "drivers": ["pg", "postgres", "mysql2", "mysql", "better-sqlite3", "sqlite3", "node:sqlite", "@libsql/client", "@neondatabase/serverless", "mongodb", "@prisma/client"],
-    "next": ["@prisma/client"]
+    "drivers": ["pg", "postgres", "mysql2", "mysql", "better-sqlite3", "sqlite3", "node:sqlite", "@libsql/client", "@neondatabase/serverless", "mongodb", "@prisma/client"]
   },
   {
     "id": "code",
@@ -32,7 +31,7 @@
     "id": "tools",
     "name": "MCP servers and AI tools",
     "text": "`guardTool` checks what a model sends to a tool at every command, query, file and connection the tool reaches, and `forge map` lists your tools.",
-    "since": "next",
+    "since": "0.5.0",
     "guide": "docs/guides/tools.md",
     "exports": ["guardTool"]
   },
@@ -112,7 +111,7 @@
     "id": "programs",
     "name": "Programs allow list",
     "text": "With `commands.allow`, a program that is not listed is reported or refused when a request makes the app start it.",
-    "since": "next",
+    "since": "0.5.0",
     "guide": "docs/guides/configuration.md#programs-the-app-may-start",
     "rules": ["shell.deny"],
     "options": ["commands.allow"]
@@ -149,7 +148,7 @@
     "id": "forge",
     "name": "Forge",
     "text": "Lists the ways into your app and the dangerous calls they may reach, proves the detectors you wrote, and asks about new routes in CI.",
-    "since": "next",
+    "since": "0.5.0",
     "guide": "docs/guides/forge.md",
     "commands": ["forge", "forge map", "forge check", "forge report"],
     "exports": ["defineCases"]
@@ -158,7 +157,7 @@
     "id": "detectors",
     "name": "Detectors of your own",
     "text": "Ready-made ones for who owns a record, fields a client never sends, ids tried in turn and more, or one you write.",
-    "since": "next",
+    "since": "0.5.0",
     "guide": "docs/guides/detectors.md",
     "options": ["detectors"],
     "exports": ["defineDetector", "ownedBy", "onlyQueries", "onlyHosts", "onlyFiles", "neverFromClient", "sequence", "trap", "queryShape"]
@@ -167,7 +166,7 @@
     "id": "skills",
     "name": "Skills for coding agents",
     "text": "Your coding agent sets pengesa up, writes detectors and reads the events, with instructions copied into your project.",
-    "since": "next",
+    "since": "0.5.0",
     "guide": "docs/guides/skills.md",
     "commands": ["skills"]
   },
@@ -202,7 +201,7 @@
     "id": "lines",
     "name": "The line to fix",
     "text": "An event names the line of your code that made the dangerous call, in a Next.js production build too, and none when it is not sure. The dashboard and the report list the lines to fix.",
-    "since": "next",
+    "since": "0.5.0",
     "guide": "docs/guides/events-and-dashboard.md#the-line-that-made-the-call"
   },
   {

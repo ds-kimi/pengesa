@@ -229,10 +229,10 @@ Take another one when you need what pengesa does not have: bot reputation and em
 
 <!-- sync:features -->
 
-- **[Injection checks at the call](docs/guides/monitor-to-block.md)** *(`@prisma/client` in the next release)*: SQL and NoSQL queries, shell commands, file paths and outbound connections are compared with the values of the request, thousands of them in a large body too, and stopped when one changed their structure.
+- **[Injection checks at the call](docs/guides/monitor-to-block.md)**: SQL and NoSQL queries, shell commands, file paths and outbound connections are compared with the values of the request, thousands of them in a large body too, and stopped when one changed their structure.
 - **[Code injection](docs/rules/code.sink.md)**: What `Function` and `vm` compile is checked, and `eval` too when you opt in with `hooks: { eval: true }`.
 - **[Stored values and jobs](docs/guides/monitor-to-block.md#1-check-the-hooks-fired)**: `untrusted` marks a value that comes back from storage, and `guardJob` covers work with no request, such as queues and cron jobs.
-- **[MCP servers and AI tools](docs/guides/tools.md)** *(in the next release)*: `guardTool` checks what a model sends to a tool at every command, query, file and connection the tool reaches, and `forge map` lists your tools.
+- **[MCP servers and AI tools](docs/guides/tools.md)**: `guardTool` checks what a model sends to a tool at every command, query, file and connection the tool reaches, and `forge map` lists your tools.
 - **[Request rules](docs/reference/rules.md)**: Scanner probes, protocol abuse and values that look like an attack are reported before your code runs.
 - **[Known vulnerabilities](docs/cve/README.md)**: Requests with the shape of a known Next.js or React exploit are reported, until you update.
 - **[Monitor, then block](docs/guides/configuration.md)**: Nothing blocks until you say so, one rule at a time, and `PENGESA_MODE` turns it all off without a deploy.
@@ -240,17 +240,17 @@ Take another one when you need what pengesa does not have: bot reputation and em
 - **[Shared counters](docs/guides/rate-limit-stores.md)**: Rate limits count in memory, or in Redis, Upstash or Workers KV when you run several instances.
 - **[Lists you write](docs/rules/lists.md)**: Refuse addresses, users (`setUser`) and user agents, crawlers by group included, or keep a path, a tRPC procedure in a batch included, for the addresses you name.
 - **[Outbound allow list](docs/guides/configuration.md#outbound-allow-list)**: With `outbound.allow`, a connection to a host that is not listed is reported or refused.
-- **[Programs allow list](docs/guides/configuration.md#programs-the-app-may-start)** *(in the next release)*: With `commands.allow`, a program that is not listed is reported or refused when a request makes the app start it.
+- **[Programs allow list](docs/guides/configuration.md#programs-the-app-may-start)**: With `commands.allow`, a program that is not listed is reported or refused when a request makes the app start it.
 - **[Tenant isolation](docs/guides/configuration.md#tenant-isolation)**: Once `setTenant` names the tenant, a SQL query on its tables that does not filter on it is reported.
 - **[Attack waves](docs/guides/events-and-dashboard.md#attack-waves)**: Many probes from one address become one event, and `waves.block` refuses that address for a while.
 - **[Guards for Next.js](docs/guides/next.md#server-actions-and-route-handlers)**: `guardAction` and `guardRoute` add an origin check, a rate limit, your `auth` callback and a schema to one server action or route.
-- **[Forge](docs/guides/forge.md)** *(in the next release)*: Lists the ways into your app and the dangerous calls they may reach, proves the detectors you wrote, and asks about new routes in CI.
-- **[Detectors of your own](docs/guides/detectors.md)** *(in the next release)*: Ready-made ones for who owns a record, fields a client never sends, ids tried in turn and more, or one you write.
-- **[Skills for coding agents](docs/guides/skills.md)** *(in the next release)*: Your coding agent sets pengesa up, writes detectors and reads the events, with instructions copied into your project.
+- **[Forge](docs/guides/forge.md)**: Lists the ways into your app and the dangerous calls they may reach, proves the detectors you wrote, and asks about new routes in CI.
+- **[Detectors of your own](docs/guides/detectors.md)**: Ready-made ones for who owns a record, fields a client never sends, ids tried in turn and more, or one you write.
+- **[Skills for coding agents](docs/guides/skills.md)**: Your coding agent sets pengesa up, writes detectors and reads the events, with instructions copied into your project.
 - **[Setup and health](docs/guides/troubleshooting.md)**: `init` writes the entry file, and `doctor` says which hooks saw a real call and what protects nothing.
 - **[Replay](docs/guides/monitor-to-block.md#4-replay-before-you-switch)**: Shows what recorded requests would have triggered, before you turn blocking on.
 - **[Events where you want them](docs/guides/events-and-dashboard.md#where-events-go)**: Standard output, a file, a webhook, Slack, Discord, any OpenTelemetry collector, or a sink of your own.
-- **[The line to fix](docs/guides/events-and-dashboard.md#the-line-that-made-the-call)** *(in the next release)*: An event names the line of your code that made the dangerous call, in a Next.js production build too, and none when it is not sure. The dashboard and the report list the lines to fix.
+- **[The line to fix](docs/guides/events-and-dashboard.md#the-line-that-made-the-call)**: An event names the line of your code that made the dangerous call, in a Next.js production build too, and none when it is not sure. The dashboard and the report list the lines to fix.
 - **[Dashboard and report](docs/guides/events-and-dashboard.md#dashboard)**: A page on your machine shows events live, and `report` sums up a period in Markdown.
 - **[Routes inventory](docs/guides/events-and-dashboard.md#routes)**: Which routes the app served and which dangerous calls they reach, with the names of parameters and never their values.
 - **[AI tooling](docs/guides/ai.md)**: A model of your choice explains and sorts events after secrets are taken out. Optional, and never in the path of a request.
@@ -271,8 +271,8 @@ Take another one when you need what pengesa does not have: bot reputation and em
 | [`replay`](docs/reference/cli.md#replay) | Replay recorded requests and show what would be blocked |
 | [`dashboard`](docs/reference/cli.md#dashboard) | Watch events live on a local page |
 | [`routes`](docs/reference/cli.md#routes) | List the routes the app served and the sinks they reach |
-| [`forge`](docs/reference/cli.md#forge-map) | Map the ways into this app, and prove the detectors written for it *(in the next release)* |
-| [`skills`](docs/reference/cli.md#skills) | Copy the skills for coding agents into this project *(in the next release)* |
+| [`forge`](docs/reference/cli.md#forge-map) | Map the ways into this app, and prove the detectors written for it |
+| [`skills`](docs/reference/cli.md#skills) | Copy the skills for coding agents into this project |
 | [`report`](docs/reference/cli.md#report) | Write a Markdown summary of a period |
 | [`ai`](docs/reference/cli.md#ai) | Optional model help: explain, triage, suggest, report |
 
