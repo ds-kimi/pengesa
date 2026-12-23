@@ -2,7 +2,7 @@
   {
     "id": "injection",
     "name": "Injection checks at the call",
-    "text": "SQL and NoSQL queries, shell commands, file paths and outbound connections are compared with the values of the request, and stopped when one changed their structure.",
+    "text": "SQL and NoSQL queries, shell commands, file paths and outbound connections are compared with the values of the request, thousands of them in a large body too, and stopped when one changed their structure.",
     "since": "0.2.0",
     "guide": "docs/guides/monitor-to-block.md",
     "rules": ["sqli.sink", "nosqli.sink", "shell.sink", "path.sink", "ssrf.sink", "input.untracked"],
