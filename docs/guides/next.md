@@ -56,6 +56,22 @@ export const db = guard(new Pool());
 `better-sqlite3`, `node:sqlite` and `mongodb`. It returns the same object,
 so types do not change.
 
+### Prisma
+
+Give the client to `guard()` where you make it:
+
+```ts
+import { guard } from 'pengesa/next';
+import { PrismaClient } from '@prisma/client';
+
+export const prisma = guard(new PrismaClient());
+```
+
+This checks what you send with `$queryRaw`, `$queryRawUnsafe`, `$executeRaw`
+and `$executeRawUnsafe`, on Prisma 5, 6 and 7, with or without a driver
+adapter. Transactions and clients made with `$extends` are covered too. A
+second `new PrismaClient()` needs its own `guard()`.
+
 ## Server actions and route handlers
 
 `guardAction` and `guardRoute` add checks that only your code can define:

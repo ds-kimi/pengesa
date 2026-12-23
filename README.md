@@ -145,7 +145,7 @@ All of it runs in your process. What needs a setting is off until you write it.
 
 <!-- sync:features -->
 
-- **[Injection checks at the call](docs/guides/monitor-to-block.md)**: SQL and NoSQL queries, shell commands, file paths and outbound connections are compared with the values of the request, and stopped when one changed their structure.
+- **[Injection checks at the call](docs/guides/monitor-to-block.md)** *(`@prisma/client` in the next release)*: SQL and NoSQL queries, shell commands, file paths and outbound connections are compared with the values of the request, and stopped when one changed their structure.
 - **[Code injection](docs/rules/code.sink.md)**: What `Function` and `vm` compile is checked, and `eval` too when you opt in with `hooks: { eval: true }`.
 - **[Stored values and jobs](docs/guides/monitor-to-block.md#1-check-the-hooks-fired)**: `untrusted` marks a value that comes back from storage, and `guardJob` covers work with no request, such as queues and cron jobs.
 - **[Request rules](docs/reference/rules.md)**: Scanner probes, protocol abuse and values that look like an attack are reported before your code runs.
@@ -207,7 +207,7 @@ The commands, each with its options in the [reference](docs/reference/cli.md):
 
 <!-- /sync -->
 
-"Unverified" means built for and documented, never run there: no deployment was made. Node <!-- sync:node -->22, 24 and 26<!-- /sync -->. Database drivers: <!-- sync:drivers -->`pg`, `postgres`, `mysql2`, `mysql`, `better-sqlite3`, `sqlite3`, `node:sqlite`, `@libsql/client`, `@neondatabase/serverless`, `mongodb`<!-- /sync -->. Rate-limit stores: memory (default), Redis, Upstash, Workers KV.
+"Unverified" means built for and documented, never run there: no deployment was made. Node <!-- sync:node -->22, 24 and 26<!-- /sync -->. Database drivers: <!-- sync:drivers -->`pg`, `postgres`, `mysql2`, `mysql`, `better-sqlite3`, `sqlite3`, `node:sqlite`, `@libsql/client`, `@neondatabase/serverless`, `mongodb`, `@prisma/client`<!-- /sync -->. Rate-limit stores: memory (default), Redis, Upstash, Workers KV.
 
 ## What it does not do
 

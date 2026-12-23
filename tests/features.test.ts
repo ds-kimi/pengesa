@@ -99,7 +99,10 @@ describe('pnpm docs:check', () => {
     const before = features().map((one) => ({ ...one, exports: [] }));
     const [first = ''] = addedProblems(before, readFile);
     expect(first).toContain('guard is new in "injection"');
-    const read = having(LIST, '"exports": ["guard"]', '"exports": ["guard"], "next": ["guard"]');
+    const said = features().map((one) =>
+      one.id === 'injection' ? { ...one, next: ['guard'] } : one,
+    );
+    const read = (path: string) => (path === LIST ? JSON.stringify(said) : readFile(path));
     expect(addedProblems(before, read)).not.toContain(first);
     expect(synced('README.md', read)).toContain(' *(`guard` in the next release)*: SQL and NoSQL');
     expect(listProblems(read, true)).toContainEqual(
