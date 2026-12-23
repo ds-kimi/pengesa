@@ -96,3 +96,19 @@ describe('a path pattern', () => {
     expect(warningsOf({ trustProxy: true })).toEqual([]);
   });
 });
+
+it.each<[string, () => unknown, string]>([
+  ['throws', () => (undefined as unknown as { id: string }).id, 'threw'],
+  ['gives a number', () => 7, 'number'],
+  ['is async', async () => Promise.reject(new Error('late')), 'promise'],
+])('says once that the key function of a limit %s', async (_what, key, said) => {
+  const errors: unknown[] = [];
+  const onError = (error: unknown) => void errors.push(error);
+  const rateLimits = [{ id: 'by-key', limit: 1, window: '1m', key: key as () => string }];
+  const engine = createEngine({ mode: 'block', rateLimits }, { env: {}, sinks: [], onError });
+  for (let i = 0; i < 3; i++)
+    expect((await engine.inspect({ method: 'GET', url: '/' })).action).toBe('allow');
+  expect(errors).toMatchObject([{ code: 'PENGESA_CONFIG' }]);
+  expect(String(errors[0])).toContain('by-key');
+  expect(String(errors[0])).toContain(said);
+});

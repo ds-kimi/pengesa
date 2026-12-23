@@ -39,6 +39,11 @@ export function shortKey(text: string): string {
   return `${text.slice(0, MAX_KEY)}#${text.length}.${hash}`;
 }
 
+/** What to say of a key function that gives nothing to count under. */
+export function keyProblem(id: string, problem: string): string {
+  return `the key function of rate limit "${id}" ${problem}. Such a request is not counted. This is said once.`;
+}
+
 /** Who is counting: the request layer (address and function keys) or `setUser` (user keys). */
 export interface RateLimitWho {
   ip: string | undefined;
@@ -48,7 +53,8 @@ export interface RateLimitWho {
 
 /**
  * The store key of `request` under `limit` for this pass, or undefined when
- * it is not counted here. A key function that throws counts nothing (fail open).
+ * it is not counted here. A key function that throws, or gives something else
+ * than a string, counts nothing (fail open), and is reported once.
  */
 export function keyFor(
   limit: CompiledRateLimit,
@@ -59,9 +65,15 @@ export function keyFor(
   if (limit.key === 'user') return `u:${shortKey(String(who.user))}`;
   if (limit.key === 'ip') return who.ip === undefined ? undefined : clientKey(who.ip);
   try {
-    const key = limit.key(request);
-    return typeof key === 'string' ? `f:${shortKey(key)}` : undefined;
-  } catch {
-    return undefined;
+    const key: unknown = limit.key(request);
+    if (typeof key === 'string') return `f:${shortKey(key)}`;
+    if (key === undefined || key === null) return undefined;
+    const isPromise = typeof (key as { then?: unknown }).then === 'function';
+    limit.tellKey(`gave a ${isPromise ? 'promise' : typeof key}, not a string`);
+    // Nobody waits for it: rejected, it would end the process.
+    if (isPromise) (key as Promise<unknown>).then(undefined, () => {});
+  } catch (error) {
+    limit.tellKey(`threw: ${String((error as Error)?.message ?? error)}`);
   }
+  return undefined;
 }

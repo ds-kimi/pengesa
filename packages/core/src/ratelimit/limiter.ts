@@ -1,8 +1,9 @@
 import type { ResolvedRateLimit } from '../config/types.ts';
+import { PengesaError } from '../errors.ts';
 import { compilePathPattern } from '../request/paths.ts';
 import { pathReadings } from '../request/readings/readings.ts';
 import type { NormalizedRequest } from '../request/types.ts';
-import { keyFor, type RateLimitWho } from './key.ts';
+import { keyFor, keyProblem, type RateLimitWho } from './key.ts';
 import { msUntilFree, type RateLimitStore, slidingCount } from './store.ts';
 
 export interface RateLimitHit {
@@ -17,16 +18,26 @@ export interface RateLimitHit {
 
 export interface CompiledRateLimit extends ResolvedRateLimit {
   matches(request: NormalizedRequest): boolean;
+  /** Reports, once, that the key function gives nothing to count under. */
+  tellKey(problem: string): void;
 }
 
 /** Compiles the path pattern of each limit once. */
-export function compileRateLimits(limits: readonly ResolvedRateLimit[]): CompiledRateLimit[] {
+export function compileRateLimits(
+  limits: readonly ResolvedRateLimit[],
+  onError: (error: unknown) => void = () => {},
+): CompiledRateLimit[] {
   return limits.map((limit) => {
     const path = limit.path === undefined ? undefined : compilePathPattern(limit.path);
     // A HEAD request runs the handler of GET.
     const methods = limit.methods?.includes('GET') ? [...limit.methods, 'HEAD'] : limit.methods;
+    let told = false;
     return {
       ...limit,
+      tellKey: (problem) => {
+        if (!told) onError(new PengesaError('PENGESA_CONFIG', keyProblem(limit.id, problem)));
+        told = true;
+      },
       matches: (request) =>
         (!methods || methods.includes(request.method)) &&
         (!path || pathReadings(request.rawPath).some(path)),

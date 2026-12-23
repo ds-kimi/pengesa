@@ -83,7 +83,7 @@ function buildInspector(
     deny: new IpList(config.denyIps),
     restrict: compileRestrict(config.restrict),
     denyUsers: new Set(config.denyUsers),
-    limits: compileRateLimits(config.rateLimits),
+    limits: compileRateLimits(config.rateLimits, onError),
     store: options.store ? patientStore(options.store) : new MemoryStore(),
     waves: new WaveTracker(),
     now,
