@@ -8,6 +8,19 @@ import { captureBody, inspectThenEmit } from './layer/inspect.ts';
 import { tellLeft } from './layer/leave.ts';
 import { type BlockCause, respondBlocked } from './respond.ts';
 
+/** The requests being served, by what Node made for them. */
+const served = new WeakMap<IncomingMessage, RequestContext>();
+
+/**
+ * The context a request already has. An application hands one on with
+ * `other.emit('request', req, res)`, from `checkContinue` for one: looked at
+ * again, it would count twice against every limit.
+ */
+function sharedContext(req: IncomingMessage, res: ServerResponse): RequestContext | undefined {
+  const known = served.get(req);
+  return known?.res === res ? known : compatContext(req, res);
+}
+
 /**
  * Called for every `request` event of a Node HTTP server, before the
  * framework. Starts the request context, captures the body as it is read,
@@ -27,9 +40,10 @@ export function handleRequest(
   const respond = (cause: BlockCause | undefined) =>
     context !== undefined && respondBlocked(context, cause);
   try {
-    shared = runtime && runtime.config.mode !== 'off' ? compatContext(req, res) : undefined;
+    shared = runtime && runtime.config.mode !== 'off' ? sharedContext(req, res) : undefined;
     if (runtime && runtime.config.mode !== 'off' && !shared) {
       context = createContext(req, res);
+      served.set(req, context);
       noteRequest(req.headers);
       watchRoute(context);
       captureBody(runtime, context, req, respond, res);
