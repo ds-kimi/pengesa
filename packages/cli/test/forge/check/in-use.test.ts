@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cases, check, OWNER, reads } from './app.ts';
 
@@ -22,6 +23,40 @@ export default [a, trap({ id: 'app.trap', paths: ['/x'] })];`;
     expect(found.reasons).toContain('no cases');
   });
 
+  const named = `${OTHER.replace('export default', 'export const b =')}export default b;\n`;
+  it.each([
+    ['by its name', "import { b } from './more/b';\nexport default [a, b];", 'more/b.ts'],
+    [
+      'with all of its file',
+      "import * as b from './more/b';\nexport default [a, ...Object.values(b)];",
+      'more/b.ts',
+    ],
+    ['from outside', "import b from '../b';\nexport default [a, b];", '../b.ts'],
+  ])('one that index.ts takes %s', async (_, rest, file) => {
+    const index = `import a from './a';\n${rest}`;
+    const found = await check({ ...GOOD, 'index.ts': index, [file]: named });
+    expect(found.code).toBe(1);
+    expect(found.reasons).toContain('`defineDetector` makes a detector here');
+    expect(found.json.detectors[1]).toMatchObject({ file: join('pengesa/detectors', file) });
+  });
+
+  it('one that index.ts takes from a list in a folder below', async () => {
+    const index =
+      "import a from './a';\nimport { all } from './more';\nexport default [a, ...all];";
+    const list = "import b from './b';\nexport const all = [b];";
+    const files = { ...GOOD, 'index.ts': index, 'more/index.ts': list, 'more/b.ts': OTHER };
+    expect(await check(files)).toMatchObject({ code: 1 });
+  });
+
+  it('but one in a folder below with its cases is proved, by whatever name it comes', async () => {
+    const index =
+      "import a from './a';\nimport { default as b } from './more/b';\nexport default [a, b];";
+    const bills = (text: string) => text.replaceAll('invoices', 'bills');
+    const files = { 'more/b.ts': bills(OTHER), 'more/b.cases.ts': bills(cases('b')) };
+    const found = await check({ ...GOOD, 'index.ts': index, ...files });
+    expect(found).toMatchObject({ code: 0, verdicts: { 'app.other': 'proved' } });
+  });
+
   it('one with an ending that Node does not run', async () => {
     const index = "import a from './a';\nimport b from './b';\nexport default [a, b];";
     const found = await check({ ...GOOD, 'index.ts': index, 'b.tsx': OTHER });
@@ -34,6 +69,10 @@ export default [a, trap({ id: 'app.trap', paths: ['/x'] })];`;
       "import a from './a';\nimport { on } from './lib/on';\nexport default on ? [a] : [];";
     const found = await check({ ...GOOD, 'index.ts': index, 'lib/on.ts': 'export const on = 1;' });
     expect(found).toMatchObject({ code: 0, ok: true });
+    const own = 'export const on = trap(1);\nfunction trap(a: number) { return a; }';
+    expect(await check({ ...GOOD, 'index.ts': index, 'lib/on.ts': own })).toMatchObject({
+      code: 0,
+    });
   });
 });
 

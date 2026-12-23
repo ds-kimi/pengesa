@@ -1,6 +1,7 @@
-import { existsSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
-import { isIndex, listed } from './listed.ts';
+import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { madeElsewhere } from './index/elsewhere.ts';
+import { isIndex, type Listed, listed } from './index/listed.ts';
 
 export const DETECTORS = 'pengesa/detectors';
 
@@ -31,10 +32,27 @@ function filesOf(folder: string, name: string, wired: boolean): Files {
   };
 }
 
+/** What the index puts in use from where no case can be next to it. */
+function untried(root: string, index: Listed, found: readonly Files[]): Files[] {
+  const folder = join(root, DETECTORS);
+  const own = join(folder, index.name);
+  const tried = found.map(({ file }) => join(root, file));
+  const all = [
+    ...(index.maker ? [[own, index.maker]] : []),
+    ...madeElsewhere(own, index.used, tried),
+  ];
+  return all.map(([path = own, maker]) => ({
+    file: relative(realpathSync(root), realpathSync(path)).split(sep).join('/'),
+    casesFile: undefined,
+    wired: true,
+    refused: `\`${maker}\` makes a detector here, where it has no cases: give it a file of its own in ${DETECTORS}/, as the default export`,
+  }));
+}
+
 /**
  * Every detector in `pengesa/detectors/`: each file but the index, the cases
- * and the types. One that the index takes from a folder below, or makes
- * itself, is in use too: left out, the command would say that all is proved.
+ * and the types. One that the index makes itself, or takes from
+ * somewhere else, is in use too: left out, the command would say that all is proved.
  */
 export function findDetectors(root: string): Files[] {
   const folder = join(root, DETECTORS);
@@ -48,8 +66,5 @@ export function findDetectors(root: string): Files[] {
     .filter((name) => (CODE.test(name) || BUNDLED.test(name)) && !isIndex(name))
     .filter((name) => !/\.(cases|d|test)\.\w+$/.test(name))
     .map((name) => filesOf(folder, name, index?.paths.has(join(folder, name)) ?? true));
-  if (!index?.maker) return found;
-  const refused = `\`${index.maker}\` makes a detector here, where it has no cases: give it a file of its own`;
-  const file = `${DETECTORS}/${index.name}`;
-  return [...found, { file, casesFile: undefined, wired: true, refused }];
+  return index ? [...found, ...untried(root, index, found)] : found;
 }

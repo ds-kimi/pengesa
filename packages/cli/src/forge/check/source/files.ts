@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { modulesNamed, wordsRefused } from './words.ts';
+import { modulesNamed, type Named, takenProblem } from './modules.ts';
+import { wordsRefused } from './words.ts';
 
 const ENDINGS = ['', '.ts', '.mts', '.js', '.mjs', '/index.ts', '/index.js'];
 
@@ -15,7 +16,7 @@ const ADDRESS = /[%?#\\]/;
 const CASES = /\.cases\.\w+$/;
 
 /** The file `spec` names, with links followed as Node does: what it imports starts from there. */
-function fileNamed(from: string, spec: string): string | undefined {
+export function fileNamed(from: string, spec: string): string | undefined {
   if (!/^\.\.?\//.test(spec) || ADDRESS.test(spec)) return undefined;
   const found = spellings(resolve(dirname(from), spec)).find(
     (path) => existsSync(path) && statSync(path).isFile(),
@@ -23,8 +24,14 @@ function fileNamed(from: string, spec: string): string | undefined {
   return found && realpathSync(found);
 }
 
-/** What is wrong with a file of `folder` that imports `next`. */
-function importProblem(folder: string, path: string, next: string | undefined): string | undefined {
+/** What is wrong with a file of `folder` that has the import `named`, which leads to `next`. */
+function importProblem(
+  folder: string,
+  path: string,
+  named: Named,
+  next: string | undefined,
+): string | undefined {
+  if (named.spec === 'pengesa') return takenProblem(named);
   if (!next?.startsWith(join(folder, sep))) return 'only pengesa and files next to it are allowed';
   return CASES.test(next) && !CASES.test(path) ? 'a detector may not read cases' : undefined;
 }
@@ -54,10 +61,10 @@ export function readFiles(root: string, folder: string, file: string): FilesRead
     if (path.endsWith('.json')) continue;
     const { source, problems: found } = wordsRefused(name, readFileSync(path, 'utf8'));
     problems.push(...found);
-    for (const { spec, line } of modulesNamed(source)) {
-      if (spec === 'pengesa') continue;
+    for (const named of modulesNamed(source)) {
+      const { spec, line } = named;
       const next = fileNamed(path, spec);
-      const problem = importProblem(real, path, next);
+      const problem = importProblem(real, path, named, next);
       if (problem) problems.push(`${name}:${line}: imports "${spec}"; ${problem}`);
       else if (next) queue.add(next);
     }

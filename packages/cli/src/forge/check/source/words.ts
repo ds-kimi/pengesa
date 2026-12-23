@@ -26,15 +26,6 @@ function wordProblem(source: Source, i: number): string | undefined {
   return REFUSED.has(v) ? `\`${v}\` reaches outside the check` : undefined;
 }
 
-/** The modules a file names in `import` and `export ... from`. */
-export function modulesNamed({ toks }: Source): Array<{ spec: string; line: number }> {
-  return toks.flatMap(({ k, v, line }, i) => {
-    const before = toks[i - 1];
-    const isSpec = k === 's' && before?.k === 'w' && /^(from|import)$/.test(before.v);
-    return isSpec ? [{ spec: v, line }] : [];
-  });
-}
-
 /**
  * What a detector file may not hold, each with its line: anything async,
  * and every name that reaches the network, the disk, the process, a timer
