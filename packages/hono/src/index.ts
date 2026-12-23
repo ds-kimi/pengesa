@@ -14,6 +14,7 @@ export type { ClientAddress, Fetch } from '@pengesa/fetch';
 export {
   guard,
   guardJob,
+  guardTool,
   hookReport,
   setTenant,
   setUser,
