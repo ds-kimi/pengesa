@@ -246,7 +246,7 @@ npx pengesa forge map
 ```
 
 It reads the code in the current folder and lists the ways in (routes, server
-actions, pages, jobs) with the dangerous calls each one may reach: SQL,
+actions, pages, jobs, [tools of a model](tools.md#find-the-tools-you-have)) with the dangerous calls each one may reach: SQL,
 MongoDB, commands, files, other servers. It runs nothing, sends nothing, and
 needs no AI and no set-up: pengesa does not have to be installed in the app.
 
@@ -335,7 +335,7 @@ served. Read it in this order:
 |---|---|
 | `name` | what happens, in plain words |
 | `request` | `url`, and `method`, `headers`, `body`, `ip` when they matter. A `body` that is not a text is sent as JSON |
-| `job` | the name given to `guardJob`, in place of `request` |
+| `job` | the name given to `guardJob` or `guardTool`, in place of `request` |
 | `user`, `tenant` | the ids given to `setUser` and `setTenant` |
 | `call` | what the detector looks at: `{ text, values, dialect }` for `sql` (`dialect` is `'postgres'`, `'mysql'` or `'sqlite'`; `postgres` when left out), `{ collection, method, filter, update }` for `mongo`, `{ command, args }` for `shell`, `{ path, op }` for `file`, `{ host, port }` for `outbound`. None for `request` |
 | `steps` | several of the above in order, for a detector that counts. `after` is the time since the step before, in milliseconds |

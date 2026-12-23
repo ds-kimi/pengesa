@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blockedError, detectPathTraversal, SINK_RULES } from '@pengesa/core';
+import { candidatesOf } from '../../context/candidates.ts';
 import { currentContext, type RequestContext } from '../../context/context.ts';
 import { compare, isOver } from '../../context/past/compare.ts';
 import { refuseCall } from '../../detectors/call.ts';
@@ -10,7 +11,7 @@ import { getRuntime } from '../../runtime/runtime.ts';
 import { passedFor } from '../memory/passed.ts';
 import { reportSinkMatch } from '../report.ts';
 import { opOf } from './methods.ts';
-import { movingPaths, pathValuesOf } from './precheck.ts';
+import { movingPaths } from './precheck.ts';
 
 const HOOK = 'fs';
 
@@ -31,7 +32,7 @@ function textOf(path: unknown): string | undefined {
 }
 
 function inspect(context: RequestContext, path: string): Error | undefined {
-  const values = pathValuesOf(context);
+  const values = movingPaths(context, candidatesOf(context));
   if (!values.length && !isOver(context)) return undefined;
   context.pathsChecked ??= new Map();
   const checked = context.pathsChecked;
@@ -42,7 +43,7 @@ function inspect(context: RequestContext, path: string): Error | undefined {
   const runtime = getRuntime();
   const { found: match } = runtime
     ? compare(context, { text: path, how: 'names' }, (candidates) =>
-        detectPathTraversal(path, movingPaths(candidates)),
+        detectPathTraversal(path, movingPaths(context, candidates)),
       )
     : {};
   if (!runtime || !match) {

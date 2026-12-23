@@ -90,7 +90,8 @@ function installHooks(runtime: Runtime, options: InstallOptions): void {
 function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime {
   const { now = Date.now } = options;
   const onError = safely(options.onError ?? ((error) => console.error('[pengesa]', error)));
-  const sinks = quietSinks(options.sinks ?? [stdoutSink()]);
+  const given = options.sinks ?? [stdoutSink()];
+  const sinks = quietSinks(given);
   // The hooks run the detectors: at dispatch the engine has no body for them.
   const { detectors, ...rest } = options;
   const engine = createEngine(config, { ...rest, sinks, countsFailures: true });
@@ -103,6 +104,7 @@ function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime 
     config: withWarnings(engine.config, options),
     requestRules: options.rules?.length ?? 0,
     sinks,
+    writesStdout: options.log === undefined || given.some(({ onStdout }) => onStdout),
     detectors: compileDetectors(detectors, { config: engine.config, now, onError }),
     // A failures limit keyed by user still needs dispatch to watch the response.
     inspectsRequests: Boolean(

@@ -7,6 +7,7 @@ import type { Known, Node } from './reach/signature.ts';
 import type { MapWay } from './types.ts';
 import type { HttpWays } from './ways/http/http.ts';
 import { serversIn } from './ways/servers.ts';
+import { unnamedTools } from './ways/tools/tools.ts';
 import { lineAt } from './ways/way.ts';
 
 /** `line` with the places it is about; nothing when there are none. */
@@ -42,6 +43,10 @@ export function unlisted(app: App, http: HttpWays, known: Known): Spot[] {
       cut.map(({ file, line }) => `${file}:${line}`),
     ),
     ...middlewareOf(app, middleware, known),
+    ...spotAt(
+      'Tools for a model with no name written there, or all in one handler, are not listed',
+      unnamedTools(app),
+    ),
     ...spotAt('What a server without a framework answers is not read', serversIn(app)),
   ];
 }

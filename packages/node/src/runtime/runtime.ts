@@ -18,6 +18,8 @@ export interface Runtime {
   readonly engine: Engine;
   readonly config: ResolvedConfig;
   readonly sinks: readonly EventSink[];
+  /** True when the start-up line or an event goes to stdout. */
+  readonly writesStdout: boolean;
   /** The application's own checks; undefined when it has none. */
   readonly detectors: Detectors | undefined;
   /** How many request rules run; none after `install()` alone, without an adapter. */

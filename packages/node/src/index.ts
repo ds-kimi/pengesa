@@ -10,6 +10,7 @@ export {
 export { DEFAULT_EVENTS_FILE, type FileSinkOptions, fileSink } from './events/file.ts';
 export { type InstallOptions, install } from './install.ts';
 export { guardJob } from './jobs/guard-job.ts';
+export { guardTool } from './jobs/tool/guard-tool.ts';
 export { untrusted } from './jobs/untrusted.ts';
 export { describeHook, type HookReport, hookReport } from './runtime/hooks.ts';
 export type { Runtime } from './runtime/runtime.ts';

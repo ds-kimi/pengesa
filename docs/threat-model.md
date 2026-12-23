@@ -121,7 +121,7 @@ Stated here and in `docs/limits.md`, because a security tool that implies more t
 | Stored XSS, output encoding | the fix is in the template |
 | Volumetric DDoS | has to be stopped before the process |
 | Denial of service through framework or decoder bugs | upgrade |
-| Second-order injection, unless marked | the stored value has no request context when it is used; `untrusted()` in a request or a `guardJob()` makes it one, and nothing else does |
+| Second-order injection, unless marked | the stored value has no request context when it is used; `untrusted()` in a request or a `guardJob()` makes it one, and nothing else does. `guardTool()` does both for what a model sends to a tool |
 | Secrets in the repository or the client bundle | not a runtime matter |
 | Anything on a runtime with no sink layer | Edge and Workers have the request layer only |
 

@@ -148,6 +148,7 @@ All of it runs in your process. What needs a setting is off until you write it.
 - **[Injection checks at the call](docs/guides/monitor-to-block.md)** *(`@prisma/client` in the next release)*: SQL and NoSQL queries, shell commands, file paths and outbound connections are compared with the values of the request, thousands of them in a large body too, and stopped when one changed their structure.
 - **[Code injection](docs/rules/code.sink.md)**: What `Function` and `vm` compile is checked, and `eval` too when you opt in with `hooks: { eval: true }`.
 - **[Stored values and jobs](docs/guides/monitor-to-block.md#1-check-the-hooks-fired)**: `untrusted` marks a value that comes back from storage, and `guardJob` covers work with no request, such as queues and cron jobs.
+- **[MCP servers and AI tools](docs/guides/tools.md)** *(in the next release)*: `guardTool` checks what a model sends to a tool at every command, query, file and connection the tool reaches, and `forge map` lists your tools.
 - **[Request rules](docs/reference/rules.md)**: Scanner probes, protocol abuse and values that look like an attack are reported before your code runs.
 - **[Known vulnerabilities](docs/cve/README.md)**: Requests with the shape of a known Next.js or React exploit are reported, until you update.
 - **[Monitor, then block](docs/guides/configuration.md)**: Nothing blocks until you say so, one rule at a time, and `PENGESA_MODE` turns it all off without a deploy.

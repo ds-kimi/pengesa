@@ -32,6 +32,12 @@ const NOT_READ: ReadonlyArray<[string, string]> = [
   ['ws', 'ws'],
 ];
 
+const TOOLS: ReadonlyArray<[string, string]> = [
+  ['@modelcontextprotocol/sdk', 'MCP'],
+  ['@modelcontextprotocol/server', 'MCP'],
+  ['ai', 'AI SDK'],
+];
+
 /** Something the map does not see. */
 export interface Spot {
   line: string;
@@ -90,10 +96,13 @@ export function blindSpots(app: App): Spot[] {
   const unread = declared(app, NOT_READ);
   const always =
     'Code inside packages, functions chosen at run time (handlers[name]()), dependency injection, and callbacks given to a library at start-up (passport strategies, database hooks, Fastify decorators) are not followed.';
+  const tools =
+    'Tools of a model are listed where registerTool(), tool() or guardTool() is called with a name. What other code hands to a server or a model is not.';
   const pages = 'Layouts, templates and error pages are not counted with their pages.';
   return [
     ...(unread.length ? [{ line: `The routes of ${unread.join(', ')} are not read.` }] : []),
     ...(frameworksOf(app).includes('Next.js') ? [{ line: pages }] : []),
+    ...(declared(app, TOOLS).length ? [{ line: tools }] : []),
     ...unreadFiles(app),
     ...(app.stopped ? [{ line: `Stopped after ${MAX_FILES.toLocaleString('en')} files.` }] : []),
     { line: always },

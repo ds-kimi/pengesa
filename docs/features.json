@@ -29,6 +29,14 @@
     "exports": ["guardJob", "untrusted"]
   },
   {
+    "id": "tools",
+    "name": "MCP servers and AI tools",
+    "text": "`guardTool` checks what a model sends to a tool at every command, query, file and connection the tool reaches, and `forge map` lists your tools.",
+    "since": "next",
+    "guide": "docs/guides/tools.md",
+    "exports": ["guardTool"]
+  },
+  {
     "id": "request-rules",
     "name": "Request rules",
     "text": "Scanner probes, protocol abuse and values that look like an attack are reported before your code runs.",

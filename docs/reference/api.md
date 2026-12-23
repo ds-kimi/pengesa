@@ -30,7 +30,7 @@ errors apart by `code`, not by class.
 ## In every adapter
 
 These are exported by `pengesa/node`, `/next`, `/express`, `/fastify`, `/koa` and
-`/hono` with the same meaning. On Edge, `pengesa/next` has `guard`, `guardJob` and
+`/hono` with the same meaning. On Edge, `pengesa/next` has `guard`, `guardJob`, `guardTool` and
 `untrusted`, and `pengesa/hono` has `guard`: they return what they are given and check
 nothing.
 
@@ -41,6 +41,7 @@ nothing.
 | `withoutTenant(fn)` | Runs `fn` without the tenant check, and returns what it returns. Await a lazy query inside it |
 | `guard(db)` | Protects a database client the hooks cannot reach. Returns the same object. Never throws. [Guide](../guides/monitor-to-block.md#1-check-the-hooks-fired) |
 | `guardJob(name, handler)` | Gives work without a request a context, so that calls in it are checked. Returns a function with the same signature |
+| `guardTool(name, handler)` | `guardJob` for a tool that a model calls, with its first argument checked. Returns a function with the same signature. [Guide](../guides/tools.md) |
 | `untrusted(value)` | Marks stored data as client input for this request or job. Returns `value`. The last 1,000 texts are kept |
 | `isBlockedError(error)` | True for a block of any copy of pengesa, also when it is the `cause` of a failed `fetch` |
 | `hookReport()` | Which hooks saw a call, and how many calls had no request. What `doctor` prints |

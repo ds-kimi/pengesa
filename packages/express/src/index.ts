@@ -3,6 +3,7 @@ export { isBlockedError } from '@pengesa/core';
 export {
   guard,
   guardJob,
+  guardTool,
   hookReport,
   type InstallOptions,
   setTenant,

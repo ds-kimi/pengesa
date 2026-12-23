@@ -32,6 +32,8 @@ export interface RequestContext {
   readonly ended?: () => boolean;
   /** Set for a context started by `guardJob()`: its name, and no HTTP request. */
   readonly job?: string;
+  /** For a tool in `guardTool()`: the texts a model gave it, which may name a file from the root. */
+  given?: ReadonlySet<string>;
   /** For a job started while a request goes on, or by such a job: the values of the request. */
   readonly inherited?: readonly UserValue[];
   /** That request, for the values past those kept. */

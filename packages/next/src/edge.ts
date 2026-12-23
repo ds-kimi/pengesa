@@ -37,6 +37,14 @@ export function guardJob<A extends unknown[], R>(
   return handler;
 }
 
+/** On the Edge runtime no sink is hooked, so a tool is only run; see `pengesa/next`. */
+export function guardTool<A extends unknown[], R>(
+  _name: string,
+  handler: (...args: A) => R,
+): (...args: A) => R {
+  return handler;
+}
+
 /** On the Edge runtime no sink is hooked; returns its argument. */
 export function untrusted<T>(value: T): T {
   return value;

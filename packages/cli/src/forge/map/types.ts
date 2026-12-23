@@ -5,9 +5,9 @@ export type MapCall = Dangerous & { via: string[] };
 
 /** One way into the app, with what the code behind it may do. */
 export interface MapWay {
-  /** `GET /api/invoices/:id`, `action createInvoice`, `job schedule mail`. */
+  /** `GET /api/invoices/:id`, `action createInvoice`, `job schedule mail`, `tool get_diff`. */
   id: string;
-  kind: 'route' | 'action' | 'page' | 'job';
+  kind: 'route' | 'action' | 'page' | 'job' | 'tool';
   method?: string;
   path: string;
   /** What `routes` of a detector takes for it. Routes and pages only, when it can be said. */
