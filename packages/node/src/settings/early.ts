@@ -56,15 +56,18 @@ function ranSoFar({ loaded, children }: Loaded, text: string): string {
   return at > 0 ? text.slice(0, at) : '';
 }
 
-/** The hooked functions that `text` takes out of their module by name. */
-export function takenEarly(text: string): string[] {
+/**
+ * The hooked functions that `text` takes out of their module by name. Only
+ * `commands.allow` looks at `fork`: without a list it is as good as not hooked.
+ */
+export function takenEarly(text: string, withFork = false): string[] {
   // Most files ask for none of the three, and the patterns below cost milliseconds on a large one.
   if (!ASKS.test(text)) return [];
   const kept = [...text.matchAll(KEPT)].map(([, name]) => String.raw`\b${name}\b`);
   const names = waysOut([FROM, ...kept].join('|')).flatMap((pattern) =>
     [...text.matchAll(pattern)].flatMap(([, found = '']) => found.match(/\w+/g) ?? []),
   );
-  return [...new Set(names)].filter((name) => HOOKED.has(name));
+  return [...new Set(names)].filter((name) => HOOKED.has(name) || (withFork && name === 'fork'));
 }
 
 /**
@@ -73,7 +76,7 @@ export function takenEarly(text: string): string[] {
  * the original, no check sees it, and nothing else would say so. Files loaded
  * with `import` are not in this list, and need no warning for a named import.
  */
-export function earlyWarnings(root: string): string[] {
+export function earlyWarnings(root: string, withFork: boolean): string[] {
   const cache = (Module as unknown as { _cache?: Record<string, Loaded> })._cache ?? {};
   const own = Object.values(cache).filter(
     ({ filename }) => filename?.startsWith(root + sep) && !filename.includes('node_modules'),
@@ -81,7 +84,7 @@ export function earlyWarnings(root: string): string[] {
   const found = own.slice(0, MAX_FILES).flatMap((file) => {
     const path = file.filename as string;
     if (!/\.c?js$/.test(path) || statSync(path).size > MAX_FILE_BYTES) return [];
-    const names = takenEarly(ranSoFar(file, readFileSync(path, 'utf8')));
+    const names = takenEarly(ranSoFar(file, readFileSync(path, 'utf8')), withFork);
     return names.length ? [`${relative(root, path)} (${names.join(', ')})`] : [];
   });
   if (!found.length) return [];
