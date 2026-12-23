@@ -129,5 +129,22 @@
       "request": "flag",
       "sink": "block"
     }
+  },
+  {
+    "id": "path-x-1300",
+    "source": "own",
+    "note": "new URL(value, base) drops the scheme of a file: value with no slash after it, next to a base that is a file.",
+    "request": {
+      "method": "GET",
+      "url": "/file?name=file%3A..%2F..%2Fetc%2Fkey"
+    },
+    "sink": {
+      "kind": "path",
+      "argument": "/srv/etc/key"
+    },
+    "expect": {
+      "request": "flag",
+      "sink": "block"
+    }
   }
 ]
