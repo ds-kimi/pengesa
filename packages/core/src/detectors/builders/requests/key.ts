@@ -1,5 +1,6 @@
 import type { DetectorRequest } from '../../types.ts';
 import { refuse } from '../options.ts';
+import { oneSpelling } from './text/same.ts';
 
 /** `'params.id'`, `'body.order.coupon'`, or a function that reads the request. */
 export type SequenceKey = string | ((request: DetectorRequest) => unknown);
@@ -49,9 +50,6 @@ const NESTED = 5;
 
 const PLAIN: ReadonlySet<string> = new Set(['string', 'number', 'boolean', 'bigint']);
 
-// Accents and invisible characters: MySQL finds `SAVE10` with `SÁVE10`.
-const IGNORED = /[\u0300-\u036f\p{Cf}\p{Cc}]/gu;
-
 /**
  * Compiles `key` to the values of a request it stands for: several when a
  * list is sent, none for an object. Spelled one way, so that `Sáve10 ` is
@@ -64,5 +62,5 @@ export function valuesAt(id: string, key: SequenceKey): (request: DetectorReques
       // A list in a list with one value is that value to `==` and to a template.
       .flat(NESTED)
       .filter((value) => PLAIN.has(typeof value))
-      .map((value) => String(value).normalize('NFKD').replace(IGNORED, '').trim().toLowerCase());
+      .map((value) => oneSpelling(String(value)));
 }

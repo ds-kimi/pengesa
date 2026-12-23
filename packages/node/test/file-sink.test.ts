@@ -47,6 +47,24 @@ describe('fileSink', () => {
     if (process.platform !== 'win32') expect(statSync(path).mode & 0o777).toBe(0o600);
   });
 
+  it('goes on when the folder was removed, or could not be made at first', async () => {
+    const parent = join(folder(), 'logs');
+    writeFileSync(parent, 'in the way');
+    const errors: unknown[] = [];
+    const path = join(parent, 'events.jsonl');
+    const sink = fileSink({ path, onError: (error) => errors.push(error) });
+    const write = async () => {
+      sink.write(event);
+      await sink.flush();
+      return existsSync(path);
+    };
+    expect([await write(), errors.length]).toEqual([false, 1]);
+    rmSync(parent);
+    expect(await write()).toBe(true);
+    rmSync(parent, { recursive: true });
+    expect([await write(), errors.length]).toEqual([true, 1]);
+  });
+
   it('rotates past maxBytes and keeps `keep` old files', async () => {
     const path = join(folder(), 'events.jsonl');
     const line = `${JSON.stringify({ pengesa: event })}\n`.length;

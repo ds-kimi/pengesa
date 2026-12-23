@@ -187,6 +187,8 @@ dangerous call, such as `sql`.
 
 Memory belongs to one detector and one client: its user, else its address.
 It is bounded, and it keeps digests of the keys and values, not their text.
+Let the client choose the value of `seen`, not its key: one client that fills many keys
+pushes out the counts of others.
 
 **Keep a `check` safe for hostile input.** Everything in `request` comes from
 the client, and may be missing, a list, an object or a million characters

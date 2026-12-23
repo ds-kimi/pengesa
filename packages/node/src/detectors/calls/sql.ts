@@ -2,7 +2,7 @@ import { type Finding, type QueryValues, type SqlCheckOptions, sqlCall } from '@
 import { currentContext } from '../../context/context.ts';
 import { getRuntime } from '../../runtime/runtime.ts';
 import { detectCall } from '../call.ts';
-import { detectedOf, outside } from '../state.ts';
+import { answersOf, outside } from '../state.ts';
 
 function valueList(values: QueryValues): readonly unknown[] {
   return Array.isArray(values) ? values : Object.values(values ?? {});
@@ -22,7 +22,7 @@ export function detectSql(
 ): Finding | undefined {
   if (!getRuntime()?.detectors) return undefined;
   const context = currentContext();
-  const detected = detectedOf(context ?? outside());
+  const detected = answersOf(context ?? outside());
   const list = valueList(values);
   const last = detected.query;
   if (last && last.sql === sql && last.values === values) {

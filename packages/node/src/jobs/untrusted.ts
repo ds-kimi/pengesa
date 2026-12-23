@@ -3,6 +3,7 @@ import { currentContext } from '../context/context.ts';
 import { getRuntime } from '../runtime/runtime.ts';
 import { warnNotInstalled } from './guard-job.ts';
 import { addMarks } from './marks.ts';
+import { tellUnread } from './run/unread.ts';
 import { unwrapResult } from './unwrap.ts';
 import { storedValues } from './walk.ts';
 
@@ -33,7 +34,7 @@ const OUTSIDE =
  * current row checked. A single call that holds more than that keeps its
  * last 1,000 and is reported under `input.untracked` the next time a sink
  * runs. A `pg` result or a mysql2 `[rows, fields]` pair is read as its rows;
- * class instances inside a value are skipped. Without `install()` nothing
+ * class instances are skipped, and one that is all there is gets reported. Without `install()` nothing
  * is marked, and one line on stderr says so.
  */
 export function untrusted<T>(value: T): T {
@@ -47,7 +48,9 @@ export function untrusted<T>(value: T): T {
       return value;
     }
     const leaves: UserValue[] = [];
-    const whole = storedValues(unwrapResult(value), leaves, MAX_WALK);
+    const rows = unwrapResult(value);
+    const whole = storedValues(rows, leaves, MAX_WALK);
+    if (!leaves.length) tellUnread(rows, runtime.onError);
     if (!addMarks(context, leaves) || !whole) context.storedFull = true;
     // A query that passed before these marks has not been compared with them.
     delete context.lastPassedSql;

@@ -106,6 +106,23 @@ describe('HTTP/2', () => {
     }
   });
 
+  it('refuses with the headers `blockResponse` chose, however they are written', async () => {
+    const headers = {
+      'Content-Type': 'text/x-own',
+      'Cache-Control': 'private',
+      Connection: 'close',
+    };
+    const blockResponse = () => ({ status: 451, contentType: 'text/plain', body: 'no', headers });
+    const config: PengesaConfig = { mode: 'block', deny: { ips: ['127.0.0.1'] } };
+    for (const [api, server] of servers(200)) {
+      app = await startApp(config, {}, { blockResponse });
+      expect([api, await ask(server, ['/'])]).toEqual([api, [[451, 'no']]]);
+      expect(app.errors).toEqual([]);
+      sharedState(VERSION).slots.clear();
+      await app.server.close();
+    }
+  });
+
   it('counts them for the user the handler named', async () => {
     app = await startApp({ mode: 'block', rateLimits: [{ ...limit, key: 'user' }] }, {});
     const server = http2.createServer(async (_req, res) => {
@@ -215,6 +232,33 @@ describe('a handshake', () => {
     (got.client as net.Socket).resetAndDestroy();
     await settle(120);
     expect(got.upgrades).toBe(0);
+  });
+
+  // Recent versions of Node give the listener a request whose body can be read.
+  it('the body of a handshake is read in its request', async () => {
+    app = await startApp(BLOCK, {});
+    let read = 0;
+    const server = http.createServer();
+    server.on('upgrade', (req, socket) => {
+      req.on('data', (chunk) => {
+        read++;
+        db.attempt(String(chunk));
+      });
+      socket.on('error', () => {});
+      setTimeout(() => socket.destroy(), 60);
+    });
+    const client = net.connect(await listen(server), '127.0.0.1');
+    client.on('error', () => {});
+    client.resume();
+    client.write(
+      'POST / HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: other\r\n' +
+        `Content-Length: ${ATTACK.length}\r\n\r\n`,
+    );
+    await settle();
+    client.write(ATTACK);
+    await once(client, 'close');
+    expect(db.ran).toEqual([]);
+    expect(app.events).toHaveLength(read ? 1 : 0);
   });
 
   it('a job started by a message checks that message', async () => {

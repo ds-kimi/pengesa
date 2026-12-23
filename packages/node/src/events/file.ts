@@ -25,10 +25,9 @@ export interface FileSinkOptions extends BatchOptions {
 export function fileSink(options: FileSinkOptions = {}): BatchedSink {
   const path = resolve(options.path ?? DEFAULT_EVENTS_FILE);
   const { maxBytes = 10 * 1024 * 1024, keep = 5 } = options;
-  let ready: Promise<unknown> | undefined;
   const send = async (events: SecurityEvent[]): Promise<void> => {
-    ready ??= mkdir(dirname(path), { recursive: true, mode: 0o700 });
-    await ready;
+    // At each batch: a clean-up may remove the folder of a running server.
+    await mkdir(dirname(path), { recursive: true, mode: 0o700 });
     const text = events.map((event) => `${JSON.stringify({ pengesa: event })}\n`).join('');
     await rotate(path, Buffer.byteLength(text), maxBytes, keep);
     await appendFile(path, text, { mode: 0o600 });

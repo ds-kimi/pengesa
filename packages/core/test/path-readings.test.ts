@@ -32,9 +32,24 @@ describe('the readings of a path', () => {
       expect(readings(url)).toEqual(['/', '/admin/x']);
     },
   );
+
+  it.each([
+    ['/api//../admin/x', '/api/admin/x'],
+    ['/api//%2E./admin/x', '/api/admin/x'],
+    ['/api/a//..\\..\\admin/x', '/api/admin/x'],
+    ['//../api/admin/x', '/api/admin/x'],
+  ])('%s is %s to a handler that reads it with `new URL()`', (url, path) => {
+    expect(new URL(`http://h${url}`).pathname).toBe(path);
+    expect(readings(url)).toContain(path);
+  });
+
+  it('`*admin/x` is `/admin/x` to Fastify 4', () => {
+    expect(readings('*admin/x')).toEqual(expect.arrayContaining(['/*admin/x', '/admin/x']));
+    expect(readings('*')).toEqual(['/*']);
+  });
 });
 
-it.each(['/_next/data/b1/admin/x.json', 'http://h?/admin/x'])(
+it.each(['/_next/data/b1/admin/x.json', 'http://h?/admin/x', '*admin/x', '/a/..//../admin/x'])(
   'applies `restrict` to %s, and no `allow` of the page',
   async (url) => {
     const engine = createEngine(

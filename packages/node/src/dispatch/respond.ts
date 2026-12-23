@@ -26,10 +26,13 @@ export function answerFor(
   { ruleId, retry }: BlockCause = { ruleId: undefined },
 ): BlockedResponse {
   const path = (context.head.url.split('?')[0] ?? '/').replace(/^[a-z]+:\/\/[^/]*/i, '') || '/';
-  return blockedResponse(
+  const answer = blockedResponse(
     { path, headers: { get: (name) => headerOf(context, name) }, ruleId, retry },
     getRuntime()?.blockResponse,
   );
+  // HTTP/2 throws on `Content-Type` next to `content-type`, and the request would go on.
+  const own = Object.entries(answer.headers ?? {});
+  return { ...answer, headers: Object.fromEntries(own.map(([k, v]) => [k.toLowerCase(), v])) };
 }
 
 /**
@@ -70,10 +73,10 @@ export function respondStreamBlocked(
   const own = Object.entries(answer.headers ?? {}).filter(([name]) => !HOP.test(name));
   context.refused = true;
   stream.respond({
-    ...Object.fromEntries(own),
-    ':status': answer.status,
     'content-type': answer.contentType,
     'cache-control': 'no-store',
+    ...Object.fromEntries(own),
+    ':status': answer.status,
   });
   stream.end(answer.body);
   makeStreamInert(stream);

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,16 +31,19 @@ const refuseBad: Rule = {
 const role = neverFromClient({ id: 'app.role', routes: ['/**'], fields: ['role'] });
 const HELD = { mode: 'block', rules: { 'app.role': 'block' } } as const;
 
-/** Sends `text` as it is, leaves after `ms`, and returns what came back. */
-async function raw(text: string, ms = 120): Promise<string> {
+const seen = () => sharedState(VERSION).counters.get('request.seen') ?? 0;
+
+/** Sends `text` as it is, leaves once `until` holds, and returns what came back. */
+async function raw(text: string, until = (answer: string) => answer !== ''): Promise<string> {
   const socket = net.connect(Number(new URL(app.server.url).port), '127.0.0.1');
   let answer = '';
   socket.on('data', (chunk) => (answer += String(chunk)));
   socket.on('error', () => {});
   socket.write(text);
-  await settle(ms);
-  socket.destroy();
+  await expect.poll(() => until(answer), { timeout: 4_000 }).toBe(true);
+  // Time for what must not come: a second answer, or the rest of this one.
   await settle();
+  socket.destroy();
   return answer;
 }
 
@@ -122,8 +126,11 @@ it('a body that is not in the encoding its header names is still looked at', asy
 
 it('a client that leaves before its body is sent is reported', async () => {
   app = await startApp(HELD, { '/x': () => {} }, { detectors: [role] });
-  await raw('POST /x?role=admin HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\n');
-  expect(app.events.map((event) => event.type)).toEqual(['flag']);
+  await raw(
+    'POST /x?role=admin HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\n',
+    () => seen() > 0,
+  );
+  await expect.poll(() => app.events.map((event) => event.type)).toEqual(['flag']);
 });
 
 it('a client cannot switch a detector off by making it fail', async () => {
@@ -193,6 +200,28 @@ describe('code of the application that fails while a block is answered', () => {
     expect((await app.get(`/q?v=${encodeURIComponent(ATTACK)}`)).status).toBe(403);
     expect(thrown).toBeUndefined();
   });
+});
+
+it('a request handed on to another server counts once', async () => {
+  const limit = { id: 'l', path: '/**', limit: 3, window: '1m' };
+  const failures = { id: 'f', path: '/**', limit: 2, window: '1m', count: 'failures' } as const;
+  const inner = http.createServer((req, res) => {
+    res.statusCode = req.url === '/bad' ? 401 : 200;
+    res.end();
+  });
+  const pass: Handler = (req, res) => void inner.emit('request', req, res);
+  const routes = { '/x': pass, '/bad': pass };
+  const statuses = async (path: string, count: number) => {
+    const out: number[] = [];
+    for (let i = 0; i < count; i++) out.push((await app.get(path)).status);
+    return out;
+  };
+  app = await startApp({ mode: 'block', rateLimits: [limit] }, routes);
+  expect(await statuses('/x', 4)).toEqual([200, 200, 200, 429]);
+  await app.server.close();
+  sharedState(VERSION).slots.clear();
+  app = await startApp({ mode: 'block', rateLimits: [failures] }, routes);
+  expect(await statuses('/bad', 3)).toEqual([401, 401, 429]);
 });
 
 describe('installed twice', () => {

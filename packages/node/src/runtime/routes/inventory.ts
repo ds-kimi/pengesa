@@ -2,7 +2,8 @@ import { queryShape, type SqlCheckOptions } from '@pengesa/core';
 import type { RequestContext } from '../../context/context.ts';
 import { steeredBy } from '../../sinks/outbound/steered.ts';
 import { state } from '../runtime.ts';
-import { holdsValue, namesIn, partSent, textsOf } from './names/sent.ts';
+import { holdsValue, partSent } from './names/sent.ts';
+import { namesIn, textsOf } from './names/texts.ts';
 import type { RouteRecord } from './record.ts';
 
 /** Bounds: shapes and hosts per route, and the length of one query and one shape. */
@@ -28,9 +29,9 @@ function addShape(
   const { dialect, ...rest } = options;
   const shape = sql.length > MAX_QUERY_LENGTH ? undefined : queryShape(sql, dialect, rest);
   if (shape === undefined || shape.length > MAX_SHAPE_LENGTH) return false;
+  if (route.shapes?.includes(shape)) return true;
   if (holdsValue(shape, sent)) return false;
   route.shapes ??= [];
-  if (route.shapes.includes(shape)) return true;
   const slots = state().slots;
   const total = ((slots.get(TOTAL) as number | undefined) ?? 0) + shape.length;
   if (route.shapes.length >= MAX_SHAPES || total > MAX_SHAPE_TOTAL) return false;

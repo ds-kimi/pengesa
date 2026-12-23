@@ -236,7 +236,8 @@ describe('neverFromClient', () => {
   const fields = ['price', 'isAdmin'];
   const check = on(neverFromClient({ id: 'app.f', routes: ['/order'], fields }));
   const at = (sent: Sent) => check({ url: '/order', ...sent });
-  const deep = JSON.parse(`${'{"a":'.repeat(5000)}{"price":1}${'}'.repeat(5000)}`);
+  // As text: Node 22 and 24 cannot write an object this deep.
+  const deep = `${'{"a":'.repeat(5000)}{"price":1}${'}'.repeat(5000)}`;
 
   it.each([
     ['a field', { json: { item: 1, price: 0 } }],
@@ -247,7 +248,7 @@ describe('neverFromClient', () => {
     ['the query', { url: '/order?price=1' }],
     ['an object', { json: { price: { $gt: 0 } } }],
     ['JSON sent as text', { json: { price: 1 }, headers: { 'content-type': 'text/plain' } }],
-    ['any depth', { json: deep }],
+    ['any depth', { form: deep, headers: { 'content-type': 'application/json' } }],
     ['JSON in a field of a form', { form: `data=${encodeURIComponent('{"price":0}')}` }],
     ['JSON in a parameter', { url: `/order?filter=${encodeURIComponent('[{"price":0}]')}` }],
   ] as [string, Sent][])('finds %s', (_, sent) => {
@@ -379,6 +380,16 @@ describe('sequence', () => {
       true,
     ]);
     expect(pay('SAVE11')).toBe(false);
+    const written = ['SAVE1\u0660', 'SAVE\u0be7\u0be6', 'SA\u05b0VE10', '\u{1d5e6}AVE10'];
+    expect(written.map(pay)).toEqual([true, true, true, true]);
+    expect(['smørrebrød', 'SMORREBROD', 'straße', 'STRASSE'].map(pay)).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ]);
+    // A code in a script of its own is a code, and two of them are two.
+    expect(['скидка', 'скидки', '割引'].map(pay)).toEqual([false, false, false]);
   });
 
   it('counts over everyone when asked to', () => {
