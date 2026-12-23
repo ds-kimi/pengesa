@@ -4,7 +4,8 @@ import type { Result, Verdict } from './types.ts';
 const SHOWN = 10;
 const PAD = ' '.repeat(13);
 
-function block({ id, file, wired, verdict, reasons, attacks, onlyHere, normal, traffic }: Result) {
+function block(result: Result) {
+  const { id, file, wired, verdict, reasons, attacks, onlyHere, normal, traffic } = result;
   const lines = verdict === 'proved' ? [] : [...reasons];
   if (verdict === 'proved')
     lines.push(
@@ -19,6 +20,10 @@ function block({ id, file, wired, verdict, reasons, attacks, onlyHere, normal, t
           ({ request, label, reason }) => `  ${request}${label ? ` (${label})` : ''}: ${reason}`,
         ),
       ...(traffic.length > SHOWN ? [`  and ${traffic.length - SHOWN} more: --json has them`] : []),
+    );
+  if (result.trafficError)
+    lines.push(
+      `its check fails on recorded requests, which then go through: ${result.trafficError}`,
     );
   if (!wired) lines.push('not in use: pengesa/detectors/index.ts does not import it');
   const name = id === file ? '' : `  ${file}`;

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cli, json, project } from '../../support/project.ts';
 import { ATTACKS, cases, check, NORMAL, OWNER, PENGESA, reads } from './app.ts';
@@ -101,6 +103,28 @@ export default ownedBy({ id: 'app.invoice-owner', table: 'invoices', column: 'ow
     expect(stdout).toContain('monday-1 (benign): no filter on the owner');
     expect(stdout).not.toContain('known');
     expect(stdout).toContain('2 recorded requests replayed');
+  });
+
+  it('5: says when its check fails on one, here and in the report', async () => {
+    const reading = OWNER.replace(
+      'if (!call',
+      'if (call.values.length > 9) return;\n    if (!call',
+    );
+    const sink = { kind: 'sql', argument: 'SELECT * FROM invoices WHERE id = 9' };
+    const root = project({
+      ...PENGESA,
+      ...Object.fromEntries(
+        Object.entries(files(reading)).map(([k, v]) => [`pengesa/detectors/${k}`, v]),
+      ),
+      '.pengesa/forge/traffic/monday.json': json([{ request: { url: '/api/invoices/9' }, sink }]),
+    });
+    const { code, stdout } = await cli(root, 'forge', 'check');
+    expect(code).toBe(0);
+    expect(stdout).toMatch(/its check fails on recorded requests, .*reading 'length'/);
+    await cli(root, 'forge', 'report');
+    const page = readFileSync(join(root, '.pengesa/forge/report.html'), 'utf8');
+    expect(page).toContain('its check fails on a recorded request');
+    expect(page).not.toContain('reading');
   });
 
   it('6: rejects a file that does more than compute, and does not run it', async () => {

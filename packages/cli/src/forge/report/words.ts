@@ -13,7 +13,8 @@ export const PRIVATE =
   'This page names the ways in nobody watches. Keep it to yourself: the one to share is made without --details.';
 
 /** What a detector showed, or that it did not. */
-export function proofOfRow({ verdict, attacks, onlyHere, normal, traffic, wired }: Row): string {
+export function proofOfRow(row: Row): string {
+  const { verdict, attacks, onlyHere, normal, traffic, wired, fails } = row;
   const text =
     verdict === 'proved'
       ? `${plural(attacks, 'attack')} caught, ${onlyHere} that nothing else refuses; ${plural(normal, 'normal case')} let through`
@@ -21,7 +22,8 @@ export function proofOfRow({ verdict, attacks, onlyHere, normal, traffic, wired 
         ? 'its attacks are refused without it'
         : 'its proof does not hold';
   const hits = traffic ? `; would report ${plural(traffic, 'recorded request')}` : '';
-  return `${text}${hits}${wired ? '' : '; not in use'}`;
+  const error = fails ? '; its check fails on a recorded request' : '';
+  return `${text}${hits}${error}${wired ? '' : '; not in use'}`;
 }
 
 /** The totals under the detectors table. */

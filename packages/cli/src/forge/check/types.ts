@@ -25,4 +25,6 @@ export interface Result {
   /** Normal cases that reached its check. */
   normal: number;
   traffic: TrafficHit[];
+  /** The first error of its check on a recorded request: in the app, that call goes through. */
+  trafficError?: string;
 }

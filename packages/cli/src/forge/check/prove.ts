@@ -14,14 +14,22 @@ export interface Against {
   traffic: Recorded | undefined;
 }
 
-/** The recorded requests it would report. One the recording calls an attack is as it should be. */
-function trafficHits(detector: Detector, traffic: Recorded | undefined): TrafficHit[] {
-  if (!traffic) return [];
-  return play([detector], traffic.moves).hits.flatMap(({ at, reason }) => {
-    const entry = traffic.cases[at];
+/**
+ * The recorded requests it would report, and its first error on one. One the
+ * recording calls an attack is as it should be.
+ */
+function onTraffic(
+  detector: Detector,
+  recorded: Recorded | undefined,
+): Pick<Result, 'traffic' | 'trafficError'> {
+  if (!recorded) return { traffic: [] };
+  const { hits, error } = play([detector], recorded.moves);
+  const traffic = hits.flatMap(({ at, reason }): TrafficHit[] => {
+    const entry = recorded.cases[at];
     if (!entry || entry.label === 'attack') return [];
     return [{ request: entry.id, ...(entry.label && { label: entry.label }), reason }];
   });
+  return { traffic, ...(error !== undefined && { trafficError: error }) };
 }
 
 /** One detector after its own cases were run, before it is compared with the rest. */
@@ -67,8 +75,8 @@ async function compare(tried: Tried, others: Detector[], against: Against): Prom
   const refused = await refusedWithout(one.detector, others, attacks, against.builtIn);
   const onlyHere = refused.filter((by) => by === undefined).length;
   if (onlyHere) {
-    const traffic = trafficHits(one.detector, against.traffic);
-    return { ...result, onlyHere, verdict: 'proved', traffic };
+    const seen = onTraffic(one.detector, against.traffic);
+    return { ...result, ...seen, onlyHere, verdict: 'proved' };
   }
   const by = [...new Set(refused)].join(', ');
   const reasons = [`every attack is refused without it: ${by}`];
