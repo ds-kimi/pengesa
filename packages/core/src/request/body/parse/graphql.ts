@@ -1,4 +1,4 @@
-import { MAX_FIELDS, type UserValue, type ValueSource } from '../types.ts';
+import { isReached, type Limit, MAX_FIELDS, type UserValue, type ValueSource } from '../types.ts';
 
 /** Comments first: a quote in one opens nothing. */
 const TOKEN = /#[^\n\r]*|"""(?:\\"""|[\s\S])*?(?:"""|$)|"(?:\\.|[^"\\\n\r])*"?/g;
@@ -33,11 +33,11 @@ function unblock(literal: string): string {
 export function graphqlValues(
   document: string,
   source: ValueSource,
-  limit: number = MAX_FIELDS,
+  limit: Limit = MAX_FIELDS,
 ): UserValue[] {
   const out: UserValue[] = [];
   for (const [token] of document.matchAll(TOKEN)) {
-    if (out.length >= limit) break;
+    if (isReached(limit, out.length)) break;
     if (token[0] === '#') continue;
     const value = token.startsWith('"""') ? unblock(token) : unquote(token);
     if (value) out.push({ source, key: 'query', value });

@@ -18,6 +18,21 @@ export interface UserValue {
 export const MAX_FIELDS = 1_000;
 
 /**
+ * Where a parser stops: at so many values, or when this says so for the
+ * number read. The second is for a reading bounded by time.
+ */
+export type Limit = number | ((count: number) => boolean);
+
+export function isReached(limit: Limit, count: number): boolean {
+  return typeof limit === 'number' ? count >= limit : limit(count);
+}
+
+/** `out.push(...more)` for a list of any length: spreading 120,000 values overflows the stack. */
+export function append<T>(out: T[], more: readonly T[]): void {
+  for (const one of more) out.push(one);
+}
+
+/**
  * The same for the query and the cookies, which cost nothing to pad: the
  * most that fit in the 16 kB Node takes for the head of a request, so none
  * can be pushed out there.

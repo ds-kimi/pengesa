@@ -2,13 +2,14 @@ import { lenientForms } from '../../../decode/lenient.ts';
 import { percentDecode } from '../../../decode/percent.ts';
 import { bytesOf } from '../text/bytes.ts';
 import { charsetForms } from '../text/charset.ts';
-import { MAX_FIELDS } from '../types.ts';
+import { isReached, type Limit, MAX_FIELDS } from '../types.ts';
 
 /** Names in brackets read from one field name: no application looks deeper. */
 const MAX_DEPTH = 8;
 
 /** The forms of a broken escape; `qs` decodes the brackets before it gives up on the rest. */
 function broken(text: string): string[] {
+  if (!text.includes('%')) return [];
   const open = text.replace(/%5b/gi, '[').replace(/%5d/gi, ']');
   const forms = lenientForms(text, true);
   return open === text ? forms : [...new Set([...forms, ...lenientForms(open, true)])];
@@ -52,14 +53,19 @@ function cutAt(pair: string, at: number): [string, string] {
  */
 export function parseUrlEncoded(
   input: string,
-  limit: number = MAX_FIELDS,
+  limit: Limit = MAX_FIELDS,
   charsets: readonly string[] = [],
 ): Array<[string, string]> {
   const out: Array<[string, string]> = [];
   for (const pair of input.split('&')) {
-    if (out.length >= limit) break;
+    if (isReached(limit, out.length)) break;
     if (!pair) continue;
     const eq = pair.indexOf('=');
+    // Read one way by every parser: most pairs, and a body can hold 100,000.
+    if (!/[%+\]]/.test(pair)) {
+      out.push(cutAt(pair, eq));
+      continue;
+    }
     const bracket = pair.indexOf(']=');
     const cuts = bracket !== -1 && bracket + 1 > eq ? [eq, bracket + 1] : [eq];
     for (const [key, value] of cuts.map((at) => cutAt(pair, at))) {

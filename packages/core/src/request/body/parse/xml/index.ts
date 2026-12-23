@@ -1,4 +1,4 @@
-import { MAX_FIELDS, type UserValue } from '../../types.ts';
+import { isReached, type Limit, MAX_FIELDS, type UserValue } from '../../types.ts';
 import { declaredEntities, type Entities, resolveEntities } from './entities.ts';
 
 const ATTRIBUTE = /\s([^\s="'<>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
@@ -60,10 +60,10 @@ function readTag(body: string, at: number, reader: Reader): number {
  * scanner, not a parser: it never fails, and what is not well formed is
  * read as far as it makes sense.
  */
-export function xmlValues(body: string, limit: number = MAX_FIELDS): UserValue[] {
+export function xmlValues(body: string, limit: Limit = MAX_FIELDS): UserValue[] {
   const reader: Reader = { out: [], element: '', pieces: [], entities: declaredEntities(body) };
   let at = 0;
-  while (at < body.length && reader.out.length < limit) {
+  while (at < body.length && !isReached(limit, reader.out.length)) {
     const open = body.indexOf('<', at);
     const end = open === -1 ? body.length : open;
     if (end > at) reader.pieces.push(resolveEntities(body.slice(at, end), reader.entities));
