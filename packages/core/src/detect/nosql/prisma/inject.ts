@@ -33,7 +33,8 @@ export function detectPrismaInjection(
     const [first] = places;
     if (!first) continue;
     const sure = places.find((place) => !isFilter(place));
-    const reason = `operator ${one.operator} on ${one.field} came from the request`;
+    const what = one.operator ? `operator ${one.operator}` : 'an empty filter';
+    const reason = `${what} on ${one.field} came from the request`;
     if (sure) return { reason, value: sure.value, unsure: false };
     const how = 'inside a filter: allow this path if clients may write filters here';
     unsure ??= { reason: `${reason}, ${how}`, value: first.value, unsure: true };

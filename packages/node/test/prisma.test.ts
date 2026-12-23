@@ -22,7 +22,15 @@ class Prisma {
     readonly send: (call: Call) => unknown = () => [],
   ) {}
   readonly _runtimeDataModel = {
-    models: { User: { fields: [{ name: 'name', type: 'String' }] } },
+    models: {
+      User: {
+        fields: [
+          { name: 'name', type: 'String' },
+          { name: 'home', type: 'Address' },
+        ],
+      },
+    },
+    types: { Address: { fields: [{ name: 'street', type: 'String' }] } },
   };
   $transaction() {}
   async _request(call: Call) {
@@ -67,6 +75,10 @@ const routes: Record<string, Handler> = {
   '/mongo': async (req, res) => {
     const filter = JSON.parse(await readBody(req));
     res.end(JSON.stringify(await mongo.$runCommandRaw({ find: 'users', filter })));
+  },
+  '/street': async (req, res) => {
+    const { street } = JSON.parse(await readBody(req));
+    res.end(JSON.stringify(await mongo.findMany({ home: { is: { street } } })));
   },
   '/search': async (req, res) => {
     const { filter } = JSON.parse(await readBody(req));
@@ -115,6 +127,17 @@ describe('guard() on a Prisma client', () => {
       expect.stringMatching(/^nosqli\.sink .*contains on name.*allow this path/),
     ]);
     expect(app.events[0]?.findings[0]).toMatchObject({ action: 'flag', wouldBlock: false });
+  });
+
+  it('reads the filters on a composite type of MongoDB, and those of a padded body', async () => {
+    const pad = Object.fromEntries(Array.from({ length: 1_200 }, (_, i) => [`p${i}`, 'x']));
+    const home = { is: { street: { not: '' } } };
+    expect((await post('/street', { street: { not: '' } })).status).toBe(403);
+    expect(reasons(app.events)).toEqual([expect.stringMatching(/^nosqli\.sink .*not on street/)]);
+    app.events.length = 0;
+    // By name, only the values kept are compared: the event says so.
+    expect((await post('/search', { ...pad, filter: { home } })).status).toBe(200);
+    expect(reasons(app.events)).toEqual([expect.stringMatching(/^input\.untracked /)]);
   });
 
   it('wraps a client once, and the one that `$extends` builds on', () => {

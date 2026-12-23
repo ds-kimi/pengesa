@@ -24,15 +24,16 @@ POST /api/items
 {"age":{"$gte":18},"name":"ada"}
 ```
 
-With Prisma the operators are ordinary words, on any database. This is reported when the
-client went through `guard(new PrismaClient())`:
+With Prisma the operators are ordinary words, on any database, and an empty object matches
+every row: `{ "password": {} }` is reported like the request below. It takes a client that
+went through `guard(new PrismaClient())`, which also knows the type of each field:
 
 ```text reported nosqli-a-032
 POST /login
 
 {"email": "ada@x.io", "password": {"not": ""}}
 
-{"where":{"email":"ada@x.io","password":{"not":""}}}
+{"where":{"email":"ada@x.io","password":{"not":""}},"model":"User","models":{"User":{"email":"String","password":"String"}}}
 ```
 
 Not reported. The app wrote `contains`, and the client only the text:
@@ -40,7 +41,7 @@ Not reported. The app wrote `contains`, and the client only the text:
 ```text allowed nosqli-b-034
 GET /users?contains=ada
 
-{"where":{"name":{"contains":"ada"}}}
+{"where":{"name":{"contains":"ada"}},"model":"User","models":{"User":{"name":"String"}}}
 ```
 
 ## Attack or false alarm

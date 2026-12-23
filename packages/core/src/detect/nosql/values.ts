@@ -34,7 +34,10 @@ export function withParsedJson(values: readonly UserValue[]): UserValue[] {
     try {
       const parsed: UserValue[] = [];
       flattenJson(JSON.parse(json), parsed, limit - out.length);
-      for (const field of parsed) out.push({ ...field, source: entry.source });
+      // The name says what it is for: a filter in `?filter={...}`. A name that is JSON itself does not.
+      const above = entry.isKey || !entry.key ? '' : `${entry.key}.`;
+      for (const field of parsed)
+        out.push({ ...field, key: `${above}${field.key}`, source: entry.source });
     } catch {
       // Not JSON after all.
     }

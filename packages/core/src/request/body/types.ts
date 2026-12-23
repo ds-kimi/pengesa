@@ -12,6 +12,8 @@ export interface UserValue {
   value: string;
   /** True when the value is a field name rather than a field value. */
   isKey?: true;
+  /** True for the name of a field that holds `{}`, which leaves no value: to Prisma it is a filter. */
+  empty?: true;
 }
 
 /** Limits that keep parsing cheap whatever the client sends. */

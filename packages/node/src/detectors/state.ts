@@ -2,7 +2,7 @@ import { type Finding, JOB_METHOD, type NormalizedRequest } from '@pengesa/core'
 import { requestOf } from '../context/candidates.ts';
 import type { RequestContext } from '../context/context.ts';
 import { state } from '../runtime/runtime.ts';
-import type { Handed } from '../sinks/memory/handed.ts';
+import type { HandedFor } from '../sinks/memory/handed.ts';
 import { tenantOf } from '../tenant/set-tenant.ts';
 
 /** What the detectors already did for one request. */
@@ -20,7 +20,7 @@ export interface Detected {
   /** The last query looked at; a driver passes one through several hooks. */
   query?: { sql: string; values: unknown; copy: readonly unknown[]; found: Finding | undefined };
   /** Queries an ORM is sending, checked before its driver sees them. */
-  handed?: Set<Handed>;
+  handed?: Set<HandedFor>;
   /** Who and what the answers in `calls` and `query` were given for. */
   about?: { request: NormalizedRequest; user: string | undefined; tenant: string | undefined };
 }
