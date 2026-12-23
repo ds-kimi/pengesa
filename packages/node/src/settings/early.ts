@@ -85,7 +85,9 @@ export function earlyWarnings(root: string, withFork: boolean): string[] {
     const path = file.filename as string;
     if (!/\.c?js$/.test(path) || statSync(path).size > MAX_FILE_BYTES) return [];
     const names = takenEarly(ranSoFar(file, readFileSync(path, 'utf8')), withFork);
-    return names.length ? [`${relative(root, path)} (${names.join(', ')})`] : [];
+    return names.length
+      ? [`${relative(root, path).split(sep).join('/')} (${names.join(', ')})`]
+      : [];
   });
   if (!found.length) return [];
   const more = found.length > SHOWN ? ` and ${found.length - SHOWN} more` : '';

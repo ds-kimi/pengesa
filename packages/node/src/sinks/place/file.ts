@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, parse, relative, sep } from 'node:path';
+import { dirname, isAbsolute, join, parse, relative, sep } from 'node:path';
 import type { Source } from './source.ts';
 
 /** What was built, when the map has it: the file on the disk may have changed since. */
@@ -38,12 +38,14 @@ export function isPlausible(source: Source): boolean {
  */
 export function nameInApp(file: string): string | undefined {
   const cwd = process.cwd();
-  if (!file.startsWith(cwd.endsWith(sep) ? cwd : cwd + sep)) return undefined;
+  // Compared by `relative`: on Windows a loader may write `d:/app` for `D:\app`.
+  const below = isAbsolute(file) ? relative(cwd, file) : '';
+  if (!below || below.split(sep)[0] === '..' || isAbsolute(below)) return undefined;
   let root = cwd;
   if (!existsSync(join(cwd, 'package.json'))) {
-    root = dirname(file);
+    root = dirname(join(cwd, below));
     while (root !== cwd && !existsSync(join(root, 'package.json'))) root = dirname(root);
     if (root === parse(root).root) return undefined;
   }
-  return relative(root, file).replaceAll('\\', '/');
+  return relative(root, join(cwd, below)).replaceAll('\\', '/');
 }

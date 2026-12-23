@@ -1,4 +1,4 @@
-import { relative } from 'node:path';
+import { relative, sep } from 'node:path';
 import type { Io } from '../output.ts';
 import { boundsOf, insideProject } from '../project/inside.ts';
 import { agree, type Consent } from './agree.ts';
@@ -9,7 +9,7 @@ import { presentIn, removeFrom } from './copy/remove.ts';
 import { CLAUDE, SHARED } from './places.ts';
 import { SKILLS, shippedFiles } from './shipped.ts';
 
-const nameOf = (root: string, path: string) => relative(root, path) || '.';
+const nameOf = (root: string, path: string) => relative(root, path).split(sep).join('/') || '.';
 
 const NEXT = `
   Say to your agent, for example:

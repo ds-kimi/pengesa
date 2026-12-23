@@ -51,7 +51,10 @@ export function readFiles(root: string, folder: string, file: string): FilesRead
   const real = realpathSync(folder);
   const first = realpathSync(file);
   if (!first.startsWith(join(real, sep)))
-    return { problems: [`${relative(root, file)} is a link out of its folder`], read: new Set() };
+    return {
+      problems: [`${relative(root, file).split(sep).join('/')} is a link out of its folder`],
+      read: new Set(),
+    };
   const queue = new Set([first]);
   const problems: string[] = [];
   for (const path of queue) {

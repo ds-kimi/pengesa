@@ -16,7 +16,7 @@ function realParent(path: string): string {
 export function insideProject(root: string, path: string): string {
   const full = resolve(root, path);
   if (`${realParent(full)}${sep}`.startsWith(`${realParent(root)}${sep}`)) return full;
-  const name = relative(root, full);
+  const name = relative(root, full).split(sep).join('/');
   throw new Error(
     `${name} is a link that leads out of this project. Remove it, or name another folder.`,
   );
