@@ -235,6 +235,12 @@ describe('values that act together, and shells started another way', () => {
     expect(shellLineOf('sh', ['-c', '-', line])).toBe(line);
     expect(shellLineOf('bash', ['-oc', 'pipefail', line])).toBe(line);
     expect(shellLineOf('bash', ['build.sh', '-force', 'a b'])).toBeUndefined();
+    // Every `o` of a group takes a word, wherever it stands in it.
+    expect(shellLineOf('bash', ['-oec', 'pipefail', line])).toBe(line);
+    expect(shellLineOf('bash', ['-oeuc', 'pipefail', line])).toBe(line);
+    expect(shellLineOf('bash', ['-oOc', 'pipefail', 'extglob', line])).toBe(line);
+    expect(shellLineOf('bash', ['-rcfile', 'f', '-c', line])).toBe(line);
+    expect(shellLineOf('bash', ['-norc', '-noprofile', '-login', '-ec', line])).toBe(line);
   });
 
   it('reads what ssh sends to the other machine as a line', () => {
