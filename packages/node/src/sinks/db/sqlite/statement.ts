@@ -16,12 +16,20 @@ interface Statement {
   bound?: unknown;
 }
 
-/** The values given to `run(...)`: one list, one object of names, or each on its own. */
+const isNames = (arg: unknown): arg is Record<string, unknown> =>
+  typeof arg === 'object' && arg !== null && !Array.isArray(arg) && !ArrayBuffer.isView(arg);
+
+/**
+ * The values given to `run(...)`: one list, one object of names, or each on
+ * its own. An object next to other values names some of them, and the others
+ * are numbered from 1.
+ */
 function valuesOf(statement: Statement, args: readonly unknown[]): QueryValues {
   if (!args.length) return statement.bound === true ? undefined : NO_VALUES;
-  const [first] = args;
-  const alone = args.length === 1 && typeof first === 'object' && first !== null;
-  return alone && !ArrayBuffer.isView(first) ? (first as QueryValues) : args;
+  const list = args.filter((arg) => !isNames(arg)).flat();
+  const names = args.filter(isNames);
+  if (!names.length) return list;
+  return Object.assign({}, ...list.map((value, i) => ({ [i + 1]: value })), ...names);
 }
 
 function wrapRun(original: AnyMethod, hook: string): AnyMethod {

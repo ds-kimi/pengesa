@@ -21,6 +21,13 @@ describe('tenant check: SELECT, UPDATE, DELETE', () => {
     expect(check(sql)).toBeUndefined();
   });
 
+  it('finds the value of `$2` in an object, as Sequelize binds it to SQLite', () => {
+    const sql = 'SELECT * FROM invoices WHERE id = $1 AND tenant_id = $2';
+    expect(check(sql, { dialect: 'sqlite', values: { $1: 5, $2: 't1' } })).toBeUndefined();
+    expect(sure(sql, { dialect: 'sqlite', values: { $1: 5, $2: 't2' } })).toBe(true);
+    expect(sure(sql, { dialect: 'sqlite', values: { $1: 5 } })).toBe(false);
+  });
+
   it('reads literals, casts, groups, qualifiers and both sides of =', () => {
     expect(check("SELECT 1 FROM invoices WHERE 't1' = tenant_id")).toBeUndefined();
     expect(
