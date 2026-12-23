@@ -25,7 +25,9 @@ describe('doctor on settings that nothing applies', () => {
     const ids = ['sqli.sink', 'nosqli.sink', 'code.sink', 'cve.2025-29927'];
     const rules = Object.fromEntries(ids.map((id) => [id, 'block' as const]));
     const { stdout } = await doctor({ config: { rules } });
-    expect(stdout).toContain("nosqli.sink is set to 'block', but no MongoDB driver was found");
+    expect(stdout).toContain(
+      "nosqli.sink is set to 'block', but no MongoDB driver and no guarded Prisma client was found",
+    );
     expect(stdout).not.toContain('no SQL driver');
     expect(stdout).toContain('cve.2025-29927: for Next.js only');
     expect(stdout).toContain('code.sink does not see eval()');
@@ -69,9 +71,12 @@ describe('doctor on settings that nothing applies', () => {
     const line = 'guard(new PrismaClient())';
     const guarded = [{ name: 'guard:prisma', status: 'installed' as const, calls: 0 }];
     const prisma = { '@prisma/client': '6' };
-    expect((await doctor({}, prisma)).stdout).toContain(line);
+    expect((await doctor({}, prisma)).stdout).toMatch(
+      /its raw queries, nor the filters.*guard\(new/,
+    );
     expect((await doctor({ hooks: guarded }, prisma)).stdout).not.toContain(line);
     const { stdout } = await doctor({}, { ...prisma, '@prisma/adapter-pg': '7' });
-    expect(stdout).not.toContain(line);
+    expect(stdout).toContain(line);
+    expect(stdout).not.toContain('raw queries');
   });
 });

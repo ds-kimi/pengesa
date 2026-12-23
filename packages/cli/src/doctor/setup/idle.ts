@@ -27,19 +27,20 @@ export function clientLines(project: Project, { hooks }: Pick<StatusSnapshot, 'h
         `pengesa has no hook for ${names.join(', ')}: queries sent that way are not checked, and an injection there is neither reported nor blocked.`,
       ),
     );
-  const hooked = PRISMA_DRIVERS.some(has) || hooks.some(({ name }) => /^guard:prisma/.test(name));
-  if (has('@prisma/client') && !hooked && !has('@prisma/adapter-mssql'))
+  if (has('@prisma/client') && !hooks.some(({ name }) => /^guard:prisma/.test(name))) {
+    const raw = PRISMA_DRIVERS.some(has) ? '' : 'its raw queries, nor ';
     lines.push(
       note(
-        'No raw query of Prisma is checked in this app. Where the client is made, write: export const prisma = guard(new PrismaClient())',
+        `Nothing checks ${raw}the filters of Prisma in this app. Where the client is made, write: export const prisma = guard(new PrismaClient())`,
       ),
     );
+  }
   return lines;
 }
 
 const DRIVERS: Readonly<Record<string, string>> = {
   'sqli.sink': 'no SQL driver',
-  'nosqli.sink': 'no MongoDB driver',
+  'nosqli.sink': 'no MongoDB driver and no guarded Prisma client',
 };
 
 /** Rules set to `block` that nothing in this app ever asks. */

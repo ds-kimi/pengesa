@@ -601,3 +601,14 @@ And of the first ten minutes ([`first-attacks.md`](first-attacks.md)):
 | `packages/node/test/fs.test.ts`, `packages/core/test/detect-web.test.ts` | `file:../../key` and `\x01../../key` in an application that builds the path with `new URL(value, base)`: next to a base that is a file, a scheme with no slash after it is dropped, and so is a control character in front | Fixed |
 | `packages/core/test/detect-web.test.ts` | `/api/x%2f../files/all/..%2fa/b/c/d.txt` under `/api/:version/files/all/*`: the climb of the first parameter was the only one looked at | Fixed |
 | `packages/node/test/hardening/socket-messages.test.ts` | a Socket.IO event with a buffer, and the answer to a ping between the two: the text of the event was forgotten before its handler ran | Fixed |
+
+## The filters of Prisma
+
+Attempts on the check of `where` that came with `guard(new PrismaClient())`, made while it was written.
+
+| Case | Attempt | Outcome |
+|---|---|---|
+| `nosqli-x-027` | a copy of the operator inside a field named `filter`, which alone is only reported | Caught: the place that is not a filter counts |
+| `nosqli-x-031` | `{"gt": "1970-01-01"}` on a password, dressed as a date | Caught: the type of the field decides, not the look of the value |
+| `nosqli-x-033` | `{"token": {"not": ""}}` in an application that compares it with `resetToken` | Open: see `limits.md` |
+| `nosqli-x-034` | `{"not": 0}` on a PIN kept as a number | Open: see `limits.md` |

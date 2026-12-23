@@ -241,7 +241,7 @@
         "file": "docs/rules/nosqli.sink.md",
         "path": "/docs/rules/nosqli.sink",
         "label": "nosqli.sink",
-        "title": "nosqli.sink: MongoDB operator injection",
+        "title": "nosqli.sink: MongoDB and Prisma operator injection",
         "description": "A request added an operator such as $ne to a MongoDB filter: what it means, how to fix the route, and how to block it."
       },
       {
