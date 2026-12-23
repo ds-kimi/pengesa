@@ -55,7 +55,7 @@ function verdictOn(call: PrismaCall, { dialect, hook, models }: Known): Verdict 
   if (call.model !== undefined) return { blocked: checkWhere(call, hook, models) };
   const query = dialect && rawQuery(call, dialect);
   if (!query) return {};
-  const blocked = checkSql(query.sql, hook, { dialect }, query.values);
+  const blocked = checkSql(query.sql, hook, { dialect, first: true }, query.values);
   return blocked ? { blocked } : { done: handOn(query) };
 }
 
@@ -74,9 +74,14 @@ function wrapRequest(original: AnyMethod, known: Known): AnyMethod {
     }
     const { blocked, done } = verdict;
     if (blocked) return Promise.reject(blocked);
-    const answer = original.apply(this, args);
-    if (done) Promise.resolve(answer).then(done, done);
-    return answer;
+    try {
+      const answer = original.apply(this, args);
+      if (done) Promise.resolve(answer).then(done, done);
+      return answer;
+    } catch (error) {
+      done?.();
+      throw error;
+    }
   }, original);
 }
 

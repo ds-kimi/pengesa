@@ -24,6 +24,11 @@ import { reportUntracked } from './untracked.ts';
 /** `sent` is the text the driver sends when it writes raw SQL among the values into the query. */
 export interface QueryOptions extends SqlCheckOptions {
   sent?: string | undefined;
+  /**
+   * Set by the hook of an ORM, the first to see a query: one with the same
+   * text that is still being sent is another call, and answers nothing for it.
+   */
+  first?: true;
 }
 
 /**
@@ -103,7 +108,7 @@ export function checkSql(
 ): Error | undefined {
   let blocked: Finding | undefined;
   try {
-    if (wasHandedOn(sql, runsLater ? undefined : values)) {
+    if (!options.first && wasHandedOn(sql, runsLater ? undefined : values)) {
       markSeen(hook);
       return undefined;
     }
