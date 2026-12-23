@@ -153,7 +153,7 @@ Fastify and Hono, has zero runtime dependencies and is Apache-2.0.
 | [`media/forge.mp4`](media/forge.mp4) | The same, 1280x720 |
 | [`media/hero.png`](media/hero.png) | One still with the results table |
 | [`media/dashboard.png`](media/dashboard.png) | The local dashboard |
-| [`../brand/`](../brand/README.md) | Logo in every form and colour, icons, profile pictures, social preview, colours and fonts as files |
+| [`../brand/`](../brand/README.md) | Logo in every form and colour, icons, banners and posts for each platform, ads, slides, eight large pictures, wallpapers, print, colours as files, and the guidelines |
 
 Alt text and captions for each image are in
 [`media/README.md`](media/README.md).

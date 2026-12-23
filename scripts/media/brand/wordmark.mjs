@@ -4,9 +4,16 @@ import { readFileSync } from 'node:fs';
 import opentype from 'opentype.js';
 import { fontFile } from '../fonts.mjs';
 
-function loadFont(weight) {
-  const bytes = readFileSync(fontFile('space-grotesk', weight));
-  return opentype.parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+const loaded = new Map();
+
+/** A face, read once: a picture asks for the same one hundreds of times. */
+export function loadFont(weight, pkg = 'space-grotesk') {
+  const file = fontFile(pkg, weight);
+  if (!loaded.has(file)) {
+    const { buffer, byteOffset, byteLength } = readFileSync(file);
+    loaded.set(file, opentype.parse(buffer.slice(byteOffset, byteOffset + byteLength)));
+  }
+  return loaded.get(file);
 }
 
 /**
