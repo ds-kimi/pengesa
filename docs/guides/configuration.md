@@ -57,6 +57,7 @@ const config: PengesaConfig = {
 | `timeBudgetMs` | 20 | Inspection gives up after this long and allows. |
 | `waves.block` | not set | With `rules: { 'wave.scan': 'block' }`, refuses an address that ran an attack wave for this long (`'10m'`), in this instance only. See [attack waves](events-and-dashboard.md#attack-waves). |
 | `outbound.allow` | not set | Hosts the app may connect to (Node, and `fetch` from `pengesa/fetch`): names, `'*.example.com'` (subdomains, not the bare name) and `'host:port'`. A connection to any other host is reported under the stable rule `outbound.deny`, and refused before it opens when that rule blocks. Not set: no host is checked. `doctor` lists the hosts the app connected to. See below. |
+| `commands.allow` | not set | Programs the app may start while it serves a request or a job (Node): a name (`'ffmpeg'`) or an exact path (`'/usr/bin/git'`). Any other is reported under the preview rule `shell.deny`, and refused once you set that rule to `'block'`. `[]` for an app that starts none. Not set: no program is checked. `doctor` lists the programs the app started. See [below](#programs-the-app-may-start). |
 | `tenant` | not set | Tenant isolation (Node): `{ column: 'tenant_id', tables?: [...], ignore?: [...] }`. In a request where `setTenant(id)` was called, a query on a checked table that does not filter `column` on that id is reported under `tenant.sink` (preview). `tables` limits the check (every table when absent); `ignore` leaves tables out. A name may have its schema (`sales.invoices`). See below. |
 
 ### Rule levels
@@ -68,7 +69,7 @@ corpus and real traffic. So a patch release that adds a rule never starts
 blocking your traffic overnight.
 
 Stable today: `ip.deny`, `ip.restrict`, `ua.deny`, `outbound.deny`, `user.deny`, `ratelimit`, `csrf.origin`. Every detection rule
-(`sqli.sink`, `shell.sink`, `code.sink`, `path.sink`, `ssrf.sink`, `nosqli.sink`, `tenant.sink`, the
+(`sqli.sink`, `shell.sink`, `shell.deny`, `code.sink`, `path.sink`, `ssrf.sink`, `nosqli.sink`, `tenant.sink`, the
 request rules, the CVE and probe rules) is preview.
 
 Rule ids are permanent and never reused, so an allow list written today
@@ -188,6 +189,44 @@ and never opens. Connections made outside any request or `guardJob()`
 To write the list, run the app without it, use it, then run `pengesa
 doctor`: it lists up to 200 hosts the app connected to, and with the list
 set, the ones it does not cover.
+
+## Programs the app may start
+
+```js
+commands: { allow: [] }          // this app starts no program
+commands: { allow: ['ffmpeg'] }  // only this one
+```
+
+This stops an exploit that starts a program, which is what most do after a hole
+in a framework lets them run code. It does not hold back code that was written
+to get around pengesa: that runs in the same process and can unhook it, read
+files and open connections. For connections, see
+[`outbound.allow`](#outbound-allow-list).
+
+Each program that `child_process` is about to start while the app serves a
+request or a `guardJob()` is compared with the list, before the check for a
+request value in its command. One that is missing is reported under
+`shell.deny`, once per request. The rule is preview: it refuses only with
+`rules: { 'shell.deny': 'block' }`, and then the call throws a
+`PENGESA_BLOCKED` error and nothing starts.
+
+- **A name is a name, a path is a path.** `'ffmpeg'` allows `ffmpeg`, not
+  `/tmp/ffmpeg`. `'/usr/bin/git'` allows that path as the call writes it, not `git`.
+- **A line for a shell** (`exec`, or `shell: true`) passes when every program in
+  it is on the list. The shell of `exec` itself need not be, unless the call
+  names an unusual one; `spawn('sh', ...)` needs `'sh'`. Commands of the shell
+  such as `cd` and `echo` count as programs.
+- **A line that cannot be read whole does not pass**: `$( )`, backquotes,
+  parentheses, a here-document, a variable set in front (`PATH=... ffmpeg`).
+  Use `execFile` with the arguments as a list, and its `env` option.
+- **`fork()`** counts as `'node'`, or as the `execPath` it is given.
+- **What a listed program does is not checked.** With `'node'`, `'sh'`, `'env'`
+  or `'find'` on the list, anything can be started through it.
+
+To write the list, run the app without it, use it, then run `pengesa doctor`: it
+prints the list to paste, from up to 200 programs. Read it first: what an
+attacker started is on it too. What the app starts outside a request, at
+start-up or by a timer, is neither listed nor refused.
 
 ## Tenant isolation
 

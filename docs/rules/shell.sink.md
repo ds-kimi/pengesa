@@ -61,6 +61,8 @@ allow: [{ path: '/admin/terminal', rules: ['shell.sink'] }],
 
 ## What it misses
 
+- A command that holds nothing of the request, as after a hole in a framework. For that, list
+  the programs your app starts: [`shell.deny`](shell.deny.md).
 - One plain word: a whole command name, or `--output=/etc/cron.d/x`, in a line for the shell.
 - Code given to another interpreter: `node -e`, `python -c`, `awk`.
 - The syntax of `cmd.exe` and PowerShell.

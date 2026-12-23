@@ -25,6 +25,7 @@ changes what the call does.
 | `code.sink` | preview | text compiled by `Function`, `vm`, or `eval` when [hooked](../guides/configuration.md#install-options) |
 | `tenant.sink` | preview | a query without the tenant of the request. Needs [`tenant`](../guides/configuration.md#tenant-isolation) |
 | `outbound.deny` | stable | a connection to a host missing from [`outbound.allow`](../guides/configuration.md#outbound-allow-list) |
+| `shell.deny` | preview | a program missing from [`commands.allow`](../guides/configuration.md#programs-the-app-may-start) |
 | `input.untracked` | preview | any call, for a request with more input than is kept: the rest was not compared |
 
 ## Lists and limits you set

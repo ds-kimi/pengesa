@@ -177,7 +177,7 @@ A command line is reported when a request value is found in it and is more than 
 - **A value split into arguments.** When the application splits a value on spaces and passes the pieces (`spawn('convert', value.split(' '))`), the pieces are matched as a run, up to 64 words. Split another way, they are not the value.
 - **A shell started by hand** (`spawn('sh', ['-c', line])`, also `bash`, `zsh`, `cmd /c`, `powershell -Command`) has its line checked like `exec`, and so has a shell started through another program (`env sh -c line`, `sudo`, `nice`, `docker exec ... sh -c line`), `su -c line`, the command of `ssh host command`, which the other machine gives to a shell, and `spawn(line, null, { shell: true })`. Other programs that start a shell for their argument (`watch`, `script -c`, `flock -c`, `find -exec sh`) are not known.
 - **Code given to another interpreter.** A program that runs its argument as code in a language of its own (`node -e`, `python -c`, `perl -e`, `awk`, `sed`, `xargs`) is not checked (`prod-x-046`): a value that breaks out of a JavaScript string is one plain argument to the operating system, and telling it from data would take a tokenizer per language. Do not build code from request values; pass them as arguments or through the environment.
-- **What is hooked:** `exec`, `execSync`, `execFile`, `execFileSync`, `spawn`, `spawnSync` and the promise forms of `util.promisify`. `fork` starts a Node module and is not, nor is `process.execve`, nor the `spawn` method of a `ChildProcess` the application builds itself. A program the request names whole (`spawn(value)`) is not reported either. A worker thread, `process.binding` and native add-ons are out of reach.
+- **What is hooked:** `exec`, `execSync`, `execFile`, `execFileSync`, `spawn`, `spawnSync` and the promise forms of `util.promisify`. `fork` starts a Node module: only its program is compared, with `commands.allow`. `process.execve` is not hooked, nor is the `spawn` method of a `ChildProcess` the application builds itself. A program the request names whole (`spawn(value)`) is not reported either. A worker thread, `process.binding` and native add-ons are out of reach.
 - **POSIX `sh` only.** `cmd.exe` and PowerShell read `%VAR%`, `^` and `&` their own way; that syntax is not modelled.
 - **Here-documents and `eval`.** A value inside a here-document, or in a string that the command itself evaluates again (`sh -c "$x"`, `eval`, `xargs sh -c`), is read at the outer level only.
 - **A value of one character** is not matched on its own, so `*` or `;` alone gets through, as it does for SQL. An operator (`;`, `&`, `|`, `<`, `>`, a backtick, a line break) with a second value right after it is reported: `;` and `reboot` start a program together, also where the application puts the second in quotes.
@@ -315,6 +315,16 @@ behind a proxy needs `trustProxy`, as for every address rule.
 - **A pooled connection is checked when it opens.** A keep-alive socket opened outside a request is reused without a check.
 - **Unix sockets and pipes are not checked**; they lead nowhere on the network.
 - **`doctor` keeps the first 200 hosts** the process connected to, per process.
+
+## Programs the app may start
+
+- **Code that already runs in the process can get around it.** It can take the hook out, call `process.binding`, build a `ChildProcess` itself, use `process.execve` or load a native add-on. `commands.allow` stops exploits that call `child_process` like everybody else, and not one written for pengesa.
+- **An attack that starts no program is not seen**: one that reads `.env` and sends it away, or writes a file. For the connection, `outbound.allow`.
+- **What a program on the list does is not checked.** `node -e`, `sh script`, `env`, `find -exec`, `xargs`, `git` with an alias: a program that starts others opens the list to them.
+- **A name is found through `PATH`.** A call that sets `env.PATH`, or a file put in a folder of `PATH`, gives a listed name another program. A path is safer than a name.
+- **A line that cannot be read whole does not pass**, harmless or not: a substitution, parentheses, a here-document, `${x:-y}`, a variable set in front, a program named by a variable or a glob. For `cmd.exe`, PowerShell and `fish`, also one with `'`, `^`, `%`, a backslash, a backquote, `!` or `#`, which they read in another way than `sh`.
+- **Checked within a request or a job.** What starts at start-up, by a timer or by a queue consumer outside `guardJob()` is neither noted nor refused. The workers of `cluster` are started by Node itself.
+- **`doctor` keeps the first 200 programs** per process, and no name longer than 200 characters.
 
 ## Routes inventory
 

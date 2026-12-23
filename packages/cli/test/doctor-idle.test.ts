@@ -20,6 +20,31 @@ async function doctor(over: Partial<StatusSnapshot>, dependencies = {}) {
   return cli(root, 'doctor', '--status', 's.json');
 }
 
+describe('doctor on the programs the app started', () => {
+  const hooks = [{ name: 'child_process', status: 'active' as const, calls: 1 }];
+
+  it('writes the list to paste', async () => {
+    const { stdout } = await doctor({ hooks, programs: ['git', "/o'x"], unreadCommands: 2 });
+    expect(stdout).toContain(`commands: { allow: ['git', "/o'x"] }`);
+    expect(stdout).toContain('2 command line(s) could not be read whole');
+    expect((await doctor({ hooks, programs: [] })).stdout).toContain('commands: { allow: [] }');
+    expect((await doctor({ programs: [] })).stdout).not.toContain('Programs');
+  });
+
+  it('compares what it saw with the list, and says when the rule only reports', async () => {
+    const config = { commands: { allow: ['git'] } };
+    const { code, stdout } = await doctor({ hooks, config, programs: ['git', 'id'] });
+    expect(code).toBe(1);
+    expect(stdout).toContain('not on commands.allow: id.');
+    expect(stdout).toContain("commands: { allow: ['git', 'id'] }");
+    expect(stdout).toContain("rules: { 'shell.deny': 'block' }");
+    const rules = { 'shell.deny': 'block' as const };
+    const held = await doctor({ hooks, config: { ...config, rules }, programs: ['git'] });
+    expect(held.stdout).toContain('1 program(s) seen, all on commands.allow.');
+    expect(held.stdout).not.toContain('is reported and starts');
+  });
+});
+
 describe('doctor on settings that nothing applies', () => {
   it('names the rules set to block that nothing asks', async () => {
     const ids = ['sqli.sink', 'nosqli.sink', 'code.sink', 'cve.2025-29927'];

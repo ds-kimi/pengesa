@@ -287,6 +287,13 @@
         "description": "The app connected to a host that is not on your list: how to find the code that did it, and what to do."
       },
       {
+        "file": "docs/rules/shell.deny.md",
+        "path": "/docs/rules/shell.deny",
+        "label": "shell.deny",
+        "title": "shell.deny: a program that is not listed",
+        "description": "The app was about to start a program that is not on your list: how to tell an exploit from your own code, and what to do."
+      },
+      {
         "file": "docs/rules/input.untracked.md",
         "path": "/docs/rules/input.untracked",
         "label": "input.untracked",
