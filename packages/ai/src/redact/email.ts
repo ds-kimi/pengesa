@@ -1,6 +1,7 @@
 const LOCAL = /^[\p{L}\p{M}\p{N}._%+-]$/u;
 const DOMAIN = /^[\p{L}\p{M}\p{N}.-]$/u;
-const TOP_LEVEL = /\.(?:[\p{L}\p{M}]{2,}|xn--[a-z0-9-]+)$/iu;
+// Anywhere in what follows the `@`: `-- ` or `-1` right after an address is how a payload goes on.
+const TOP_LEVEL = /\.[\p{L}\p{M}]{2,}/u;
 /** `@` as a URL holds it, encoded once or twice. */
 const ENCODED_AT = /%(?:25)?40/g;
 
@@ -28,7 +29,7 @@ function maskPlain(text: string, nameOf: (email: string) => string): string {
     while (start > done && LOCAL.test(text[start - 1] as string)) start--;
     let end = at + 1;
     while (end < text.length && DOMAIN.test(text[end] as string)) end++;
-    while (end > at + 1 && text[end - 1] === '.') end--;
+    while (end > at + 1 && /[.-]/.test(text[end - 1] as string)) end--;
     if (start === at || !TOP_LEVEL.test(text.slice(at + 1, end))) continue;
     out += `${text.slice(done, start)}${nameOf(text.slice(start, end))}`;
     done = end;
