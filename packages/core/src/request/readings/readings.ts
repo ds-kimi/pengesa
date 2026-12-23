@@ -14,6 +14,22 @@ export function literalPath(rawPath: string): string {
   return segments.map((segment) => segment.replace(/[/\\]/g, INNER_SLASH)).join('/');
 }
 
+/**
+ * The path as `new URL()` resolves it, which is what Hono and every handler
+ * of a Fetch request route by: `..` takes back an empty segment too, so
+ * `/api//../admin` is `/api/admin`, where a server that joins the slashes
+ * first answers `/admin`.
+ */
+function urlPath(rawPath: string): string {
+  const out: string[] = [];
+  for (const segment of rawPath.split(/[/\\]/).slice(1)) {
+    const dots = segment.replace(/%2e/gi, '.');
+    if (dots === '..') out.pop();
+    else if (dots !== '.') out.push(segment);
+  }
+  return `/${out.join('/')}`;
+}
+
 const NEXT_DATA = '/_next/data/';
 
 /**
@@ -42,10 +58,12 @@ function withPage(paths: readonly string[]): string[] {
 export function pathReadings(rawPath: string): readonly string[] {
   // Two paths in one target, put together by `splitTarget`: no other path has a `?`.
   if (rawPath.startsWith('/?')) return ['/', ...pathReadings(rawPath.slice(2))];
+  // Fastify 4 does not look at the first character: to `GET *admin` it runs `/admin`.
+  if (/^\/\*./.test(rawPath)) return [rawPath, ...pathReadings(`/${rawPath.slice(2)}`)];
   const path = canonicalPath(rawPath);
   if (!/[%\\;]|\/\.\.?(?:\/|$)/.test(rawPath)) return withPage([path]);
   const cut = rawPath.split(';', 1)[0] as string;
-  const literal = [rawPath, cut].map(literalPath);
+  const literal = [rawPath, cut, urlPath(rawPath)].map(literalPath);
   // Resolved as well, for a proxy that resolves `..` in front of such a router.
   return withPage([path, canonicalPath(cut), ...literal, ...literal.map(canonicalPath)]);
 }
