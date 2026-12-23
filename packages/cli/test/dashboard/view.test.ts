@@ -53,6 +53,15 @@ describe('detectors panel', () => {
     expect(out).not.toContain('<td>blocks</td>');
   });
 
+  it('counts an event once, keeps the last time, and says when the app has stopped', () => {
+    const early = sample({ time: '2026-01-02T03:04:05.000Z', findings: [found, found] });
+    const list = [...events, { id: 2, event: early }];
+    const out = renderMain(list, {}, { ...app, alive: false }).html;
+    expect(out).toMatch(/app\.invoice-owner<.*?>2<.*?12-19 10:00:00/s);
+    expect(out).toContain('<th>Before it stopped</th>');
+    expect(renderMain(list, {}, app).html).toContain('<th>Now</th>');
+  });
+
   it('is left out for an app without detectors', () => {
     expect(renderMain(events, {}).html).not.toContain('Detectors of this app');
   });

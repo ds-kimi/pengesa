@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
-import { readSource, type Source } from '../../map/read/lex/tokens.ts';
-import { spellings } from '../source/files.ts';
-import { modulesNamed } from '../source/words.ts';
+import { readSource } from '../../../map/read/lex/tokens.ts';
+import { spellings } from '../../source/files.ts';
+import { modulesNamed, type Named } from '../../source/modules.ts';
+import { makerIn } from './elsewhere.ts';
 import { unusedImports } from './unused.ts';
 
 const INDEX = /^index\.(ts|mts|js|mjs)$/;
-const MAKERS = /^(defineDetector|neverFromClient|only(Files|Hosts|Queries)|ownedBy|sequence|trap)$/;
 
 export const isIndex = (name: string): boolean => INDEX.test(name);
 
@@ -16,21 +16,19 @@ export interface Listed {
   name: string;
   /** Every path its imports may stand for. */
   paths: ReadonlySet<string>;
-  /** The names, from the folder of detectors, that a default import from a folder below may stand for. */
+  /** The names, from the folder of detectors, that a default from a folder below may stand for. */
   below: ReadonlySet<string>;
   /** The function with which it makes a detector itself, where no case can be next to it. */
   maker: string | undefined;
+  /** The files it takes something from, as it names them. */
+  used: ReadonlySet<string>;
 }
 
-/** The modules a file imports the default export of: a detector is one, a helper seldom. */
-function defaultsNamed(source: Source): string[] {
-  const { toks } = source;
-  return toks.flatMap(({ v, k }, i) => {
-    const isDefault = toks[i + 1]?.k === 'w' && /^(from|,)$/.test(toks[i + 2]?.v ?? '');
-    if (k !== 'w' || v !== 'import' || !isDefault || toks[i + 1]?.v === 'type') return [];
-    const spec = toks.slice(i).find((tok) => tok.k === 's');
-    return spec ? [spec.v] : [];
-  });
+/** The default of a file below is a detector; anything else it gives is seldom one: see `madeElsewhere`. */
+function isDefault({ clause }: Named): boolean {
+  const [first, second] = clause;
+  if (first?.k === 'w' && first.v !== 'type' && (!second || second.v === ',')) return true;
+  return clause.some(({ v }, i) => v === 'default' && clause[i + 1]?.v === 'as');
 }
 
 /** What the index among `names` lists, or undefined without one: then every detector is in use. */
@@ -44,19 +42,19 @@ export function listed(folder: string, names: readonly string[]): Listed | undef
     ...['.tsx', '.jsx', '.cts', '.cjs'].map((ending) => resolve(folder, spec) + ending),
   ];
   const isBelow = (path: string) => path.startsWith(join(folder, sep));
-  const below = defaultsNamed(source)
-    .filter((spec) => spec.startsWith('.'))
-    .flatMap(all)
+  const below = modulesNamed(source)
+    .filter((named) => named.spec.startsWith('.') && isDefault(named))
+    .flatMap(({ spec }) => all(spec))
     .filter(isBelow)
     .map((path) => relative(folder, path).split(sep).join('/'))
     .filter((path) => path.includes('/'));
-  const { toks } = source;
   const unused = unusedImports(source);
   const used = modulesNamed(source).filter(({ spec }) => !unused.has(spec));
   return {
     name,
     paths: new Set(used.flatMap(({ spec }) => all(spec))),
     below: new Set(below),
-    maker: toks.find(({ k, v }, i) => k === 'w' && MAKERS.test(v) && toks[i + 1]?.v === '(')?.v,
+    maker: makerIn(source),
+    used: new Set(used.map(({ spec }) => spec)),
   };
 }

@@ -58,6 +58,13 @@ describe('a file that is not the one that was read', () => {
     expect(globalThis).not.toHaveProperty('pengesaForgeRan');
   });
 
+  it('a detector that is a link out of its folder', async () => {
+    const root = project({ ...PENGESA, ...inApp({ 'lib/x.ts': '' }), 'out/a.ts': RAN + OWNER });
+    symlinkSync(join(root, 'out/a.ts'), join(root, 'pengesa/detectors/a.ts'));
+    expect((await checkIn(root)).reasons).toContain('a.ts is a link out of its folder');
+    expect(globalThis).not.toHaveProperty('pengesaForgeRan');
+  });
+
   it('and a folder of detectors that is itself a link works', async () => {
     const root = project({ ...PENGESA, ...inApp({ 'a.ts': OWNER, 'a.cases.ts': cases('a') }) });
     mkdirSync(join(root, 'shared'));

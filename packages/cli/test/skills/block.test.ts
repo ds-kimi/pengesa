@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { run } from '../../src/index.ts';
 import { BLOCK, withBlock, withoutBlock } from '../../src/skills/block/text.ts';
 import { cli, cliWith, project, snapshotFiles } from '../support/project.ts';
 
@@ -123,5 +124,28 @@ describe('the block for coding agents', () => {
     expect(code).toBe(1);
     expect(stderr).toContain('AGENTS.md is not UTF-8');
     expect(readFileSync(join(root, 'AGENTS.md')).equals(latin)).toBe(true);
+  });
+});
+
+describe('a file that changes while the question is open', () => {
+  it.each([
+    ['--instructions', '# App\n'],
+    ['--remove', withBlock('# App\n', 'AGENTS.md')],
+  ])('is left as it is by %s, with everything else', async (option, before) => {
+    const skill = '.agents/skills/pengesa-code/SKILL.md';
+    const root = project({ ...RULES, 'AGENTS.md': before, [skill]: 'x' });
+    const io = { out: () => {}, err: (text: string) => said.push(text) };
+    const said: string[] = [];
+    const ask = async () => {
+      writeFileSync(join(root, 'AGENTS.md'), `${before}Added in an editor.\n`);
+      return true;
+    };
+    expect(await run(['skills', option], { ...io, ask }, root)).toBe(1);
+    expect(said.join('')).toContain('AGENTS.md changed in the meantime');
+    expect(snapshotFiles(root)).toEqual({
+      ...RULES,
+      'AGENTS.md': `${before}Added in an editor.\n`,
+      [skill]: 'x',
+    });
   });
 });

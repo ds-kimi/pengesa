@@ -87,6 +87,26 @@ describe('what a detector file may import', () => {
     expect(found.reasons).toContain(`imports "${spec}"; only pengesa and files next to it`);
   });
 
+  // The package also has what sends events to another server or to the console.
+  it.each([
+    ["import { defineDetector as d, webhookSink } from 'pengesa';", '`webhookSink`'],
+    ["import { stdoutSink as defineDetector } from 'pengesa';", '`stdoutSink`'],
+    ["import { 'slackSink' as trap } from 'pengesa';", '`slackSink`'],
+    ["export { batchSink, } from 'pengesa';", '`batchSink`'],
+    ["import * as p from 'pengesa';", 'by name'],
+    ["export * from 'pengesa';", 'by name'],
+  ])('not all of pengesa: %s', async (line, why) => {
+    const found = await check(importing(line));
+    expect(found.reasons).toMatch(/a\.ts:1: imports "pengesa"; /);
+    expect(found.reasons).toContain(why);
+  });
+
+  it('the types of pengesa, and what makes a detector', async () => {
+    const line =
+      "import { type Detector, queryShape as shape, type SqlDialect as type } from 'pengesa';\nimport type { EventSink } from 'pengesa';\nvoid shape;";
+    expect(await check(importing(line))).toMatchObject({ code: 0, reasons: '' });
+  });
+
   it('a file next to it, which is read too', async () => {
     const helper = 'export const table = "invoices";\n';
     const line = "import { table } from './lib/names';\nvoid table;";

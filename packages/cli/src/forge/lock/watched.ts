@@ -20,12 +20,15 @@ function pathOf({ kind, path }: MapWay): string {
 }
 
 /**
- * True when a route of `detector` is this way in. One without routes
- * watches a table or a host everywhere, which says nothing about whether
- * this route needs more.
+ * True when a route of `detector` is this way in, and it looks at the request
+ * or at a kind of call made there: one for queries says nothing about a
+ * command. One without routes watches a table or a host everywhere, which
+ * says nothing about whether this route needs more.
  */
 export function watches(detector: Detector, way: MapWay): boolean {
   if (!detector.routes || way.kind === 'action') return false;
+  if (detector.on !== 'request' && !way.calls.some(({ kind }) => kind === detector.on))
+    return false;
   const compiled = compileDetectors([detector], {
     config: { rules: {} },
     now: () => 0,

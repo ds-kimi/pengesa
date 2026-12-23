@@ -75,8 +75,9 @@ export async function removeAll(
   if (edits.length) io.out(editsText(edits, false));
   const answer = await agree('Remove these?', io, consent);
   if (answer !== 'yes') return answer === 'no' ? 0 : 1;
-  const left = folders.flatMap((folder) => removeFrom(boundsOf(root, folder), folder, files));
+  // First: it takes out nothing when a file changed since the question.
   applyEdits(root, edits);
+  const left = folders.flatMap((folder) => removeFrom(boundsOf(root, folder), folder, files));
   io.out('\n  Removed. pengesa/ stays: the rules and the detectors are yours.\n');
   for (const path of left) io.out(`    left, not from pengesa: ${nameOf(root, path)}\n`);
   return 0;

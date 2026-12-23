@@ -14,6 +14,8 @@ export interface Row {
   normal: number;
   /** Recorded requests it would report. */
   traffic: number;
+  /** Its check throws on one of them. */
+  fails: boolean;
   /** What it watches, in words; with the names of the routes only in detail. */
   where: string;
   why?: string;
@@ -28,13 +30,14 @@ function whereOf(detector: Detector | undefined, detailed: boolean): string {
 
 /** The detectors as the report shows them. */
 export function rows({ loaded, results }: Proof, detailed: boolean): Row[] {
-  return results.map(({ file, id, reasons: _, traffic, ...result }, i) => {
+  return results.map(({ file, id, reasons: _, traffic, trafficError, ...result }, i) => {
     const detector = loaded.find((one) => one.file === file)?.detector;
     return {
       ...result,
       id: detector ? id : `file ${i + 1}, which does not load`,
       on: detector?.on ?? '',
       traffic: traffic.length,
+      fails: trafficError !== undefined,
       where: whereOf(detector, detailed),
       ...(detailed && detector && { why: detector.why }),
     };

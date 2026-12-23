@@ -294,8 +294,8 @@ and no query is made: the detector is shown the calls the cases describe. It is
 2. it lets every normal case through, of which at least 5 reach its check;
 3. at least one attack gets through without it, with every built-in rule in
    block mode and the other detectors of the app in place;
-4. its files only compute. They import `pengesa` and files next to them, and
-   hold nothing async, no network, file, process or timer, and no code made
+4. its files only compute. They import files next to them and, by name, what
+   `pengesa` has for detectors, and hold nothing async, no network, file, process or timer, and no code made
    from text;
 5. the cases end the same when they are played again, in another order and by
    another client. A check that counts outside `memory` does not pass. A case
@@ -305,8 +305,8 @@ It is **redundant** when only the third is missing: delete it. Otherwise it is
 **rejected**, with the reason. The exit code is 1 when a detector in use is not
 proved, so the command can run in CI. With a `pengesa/detectors/index.ts`, "in
 use" means that this file imports it and does something with it; without one, every detector is. Give each
-detector a file of its own: one written inside the index has no cases next to it,
-and is rejected.
+detector a file of its own: one written inside the index, or in a file the index
+takes it from by name, has no cases next to it, and is rejected.
 
 What a proof does not say: the cases are yours. A detector is as good as the
 calls written in them, so copy the queries from the code or from
@@ -384,7 +384,9 @@ detector then reports. Turn it on with
 Put recorded requests in `.pengesa/forge/traffic/`, or name them with
 `--traffic`. The files are those of `pengesa replay`, and a request can also
 have a `user` and a `tenant`. A detector that would report one of them stays
-proved, and the request is listed: read it before you turn the detector on.
+proved, and the request is listed: read it before you turn the detector on. When
+the check fails on one, the result says so: in the app, such a call goes through.
+A recorded query has no `values`, for one.
 
 ### TypeScript
 
@@ -426,7 +428,8 @@ changes again. `forge map --changed` gives the same list without failing.
 - Calls that a quarter of the app goes through, such as the query behind the
   session, are kept once, as `shared code`, and asked about once.
 - A detector without `routes` watches everywhere, so it answers for no route in
-  particular. Server actions have no route to name either: answer for them, and
+  particular. One for queries does not answer for a route that only starts a command;
+  for a route that does both, it does. Server actions have no route to name either: answer for them, and
   name the detector in the reason.
 - `forge map --lock` takes everything as it is, unanswered or not, and says what
   it took. Use it after a look at the whole app, not to get a check to pass.
@@ -512,7 +515,7 @@ their code, which is a list for an attacker: do not publish that one.
 
 | In the page | |
 |---|---|
-| Watched by a proved detector | a detector in use, proved, whose `routes` name it |
+| Watched by a proved detector | a detector in use, proved, whose `routes` name it, for the request or for a kind of call it makes |
 | A check of the caller is in sight | by its name, as in `forge map` |
 | Answered: needs no detector | recorded with `--none`, and not changed since |
 | Started by the app itself | a job: there is no caller to check |

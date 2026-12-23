@@ -1,4 +1,4 @@
-import type { Source } from '../../map/read/lex/tokens.ts';
+import type { Source } from '../../../map/read/lex/tokens.ts';
 
 /**
  * The modules a file imports and then does nothing with. A detector that the
