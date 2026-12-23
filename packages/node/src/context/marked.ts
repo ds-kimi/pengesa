@@ -19,13 +19,15 @@ function formsOf(value: UserValue): readonly Candidate[] {
 
 /**
  * The values marked by `untrusted()` and their forms, newest first: the
- * row a job is working on comes before the rows it already handled.
+ * row a job is working on comes before the rows it already handled, and
+ * these before what it was handed over.
  */
 export function markedValues(context: RequestContext): {
   values: UserValue[];
   candidates: Candidate[];
 } {
-  const values = context.stored ? [...context.stored.values()].reverse() : [];
+  const own = context.stored ? [...context.stored.values()].reverse() : [];
+  const values = [...own, ...(context.markedBefore ?? [])];
   const candidates: Candidate[] = [];
   for (const value of values) for (const form of formsOf(value)) candidates.push(form);
   return { values, candidates };
