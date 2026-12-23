@@ -23,13 +23,22 @@ import { loadCorpus } from './support/corpus.ts';
 
 type SqlCall = Extract<NonNullable<CorpusCase['sink']>, { kind: 'sql' }>;
 
+// Attacks made of several values. With one of them replaced, the others still
+// break the query, so the query of plain values is written out.
+const PLAIN = new Map([
+  ['sqli-x-024', "SELECT * FROM users WHERE name='1' AND token='1' AND pass='1'"],
+  ['sqli-x-028', "SELECT * FROM users WHERE name='11' AND pass='1'"],
+  ['sqli-x-029', "UPDATE notes SET body='1' WHERE id='1'"],
+  ['sqli-x-030', "SELECT * FROM users WHERE name='11' AND pass='1'"],
+]);
+
 /** The attack's query, and the same query with `1` where the attack stood. */
 function shapesOf(entry: CorpusCase, call: SqlCall) {
   const request = normalizeRequest(entry.request);
   const candidates = buildCandidates([...request.values, ...pathSegments(request.rawPath)]);
   const text = detectSqlInjection(call.argument, candidates, call)?.candidate.text ?? '';
   const form = writtenForms(text).find((written) => call.argument.includes(written)) ?? '';
-  const normal = form && call.argument.replace(form, () => '1');
+  const normal = PLAIN.get(entry.id) ?? (form && call.argument.replace(form, () => '1'));
   return {
     attack: queryShape(call.argument, call.dialect, call),
     normal: queryShape(normal, call.dialect, call),
