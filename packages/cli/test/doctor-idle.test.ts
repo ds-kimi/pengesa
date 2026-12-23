@@ -62,9 +62,16 @@ describe('doctor on settings that nothing applies', () => {
     const said = async (dependencies: Record<string, string>) =>
       (await doctor({}, dependencies)).stdout;
     expect(await said({ mssql: '1' })).toContain('no hook for mssql');
-    expect(await said({ '@prisma/client': '6' })).toContain('without a driver adapter');
-    expect(await said({ '@prisma/client': '7', '@prisma/adapter-pg': '7' })).not.toContain(
-      'no hook',
-    );
+    expect(await said({ '@prisma/adapter-mssql': '7' })).toContain('no hook for @prisma/adapter');
+  });
+
+  it('gives the line to write for Prisma, until it is there', async () => {
+    const line = 'guard(new PrismaClient())';
+    const guarded = [{ name: 'guard:prisma', status: 'installed' as const, calls: 0 }];
+    const prisma = { '@prisma/client': '6' };
+    expect((await doctor({}, prisma)).stdout).toContain(line);
+    expect((await doctor({ hooks: guarded }, prisma)).stdout).not.toContain(line);
+    const { stdout } = await doctor({}, { ...prisma, '@prisma/adapter-pg': '7' });
+    expect(stdout).not.toContain(line);
   });
 });

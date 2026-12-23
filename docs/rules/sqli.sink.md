@@ -67,5 +67,6 @@ allow: [{ path: '/admin/sql-console', rules: ['sqli.sink'] }],
 - A value that your code cut, reversed or decrypted before the query.
 - A value read back from the database, unless you mark it with `untrusted()`.
 - A driver that is not hooked. `npx pengesa doctor` lists the ones that are.
+  Prisma needs `guard(new PrismaClient())`.
 
 The details are in [limits](../limits.md#the-value-has-to-be-found).

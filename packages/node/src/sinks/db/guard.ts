@@ -8,12 +8,14 @@ import { coreOf, isMysql2 } from './mysql2/shape.ts';
 import { guardNeonHttp, isNeonHttp } from './neon/classes.ts';
 import { guardPg, isPg } from './pg/guard.ts';
 import { guardPostgres, isPostgres } from './postgres/classes.ts';
+import { guardPrisma, isPrisma } from './prisma/client.ts';
 import { guardSqlite, isSqlite } from './sqlite/classes.ts';
 import { guardSqlite3, isSqlite3 } from './sqlite3/classes.ts';
 
 // Tried in this order: each test is true only for its own driver as long as
 // the ones before it said no (`pg` and `mysql2` both have `query`).
 const KINDS: ReadonlyArray<[(db: object) => boolean, (db: object) => void]> = [
+  [isPrisma, guardPrisma],
   [isNeonHttp, guardNeonHttp],
   [isPostgres, guardPostgres],
   [isLibsql, guardLibsql],
@@ -27,7 +29,7 @@ const KINDS: ReadonlyArray<[(db: object) => boolean, (db: object) => void]> = [
 
 const UNSUPPORTED =
   'guard(): unsupported object. Expected a client, pool or database of pg, mysql, ' +
-  'mysql2, better-sqlite3, sqlite3, postgres, @libsql/client, @neondatabase/serverless or mongodb; with an ORM, guard the client you give it.';
+  'mysql2, better-sqlite3, sqlite3, postgres, @libsql/client, @neondatabase/serverless or mongodb, or a Prisma client; with another ORM, guard the client you give it.';
 
 const LOOKALIKE =
   'guard(): this object has a query() like pg or mysql2, and is of another library. Only its own ' +
@@ -68,7 +70,8 @@ function guardOne(db: object): void {
  * `mysql2` (connection, pool, either API), `better-sqlite3`, `sqlite3`,
  * `node:sqlite`, `@libsql/client` (client), `@neondatabase/serverless`
  * (`Pool`, `Client`, the `sql` of `neon()`), postgres.js (`sql`), `mongodb`
- * (`MongoClient`, `Db`, `Collection`).
+ * (`MongoClient`, `Db`, `Collection`), and a `PrismaClient`, whose raw
+ * queries are checked with or without a driver adapter.
  */
 export function guard<T extends object>(db: T): T {
   const runtime = getRuntime();

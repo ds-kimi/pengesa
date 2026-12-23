@@ -39,8 +39,7 @@ Each needs evidence before it ships, the same as the v1 detectors
 - **Promoting rules to `stable`.** Every detection rule is `preview` in v1.
   A rule is promoted once it has run against the corpus and real traffic
   with no false positive that a release could not fix first.
-- **More SQL drivers** (Prisma's query engine, Drizzle's own drivers on
-  Edge), once each can be held to a
+- **More SQL drivers** (Drizzle's own drivers on Edge), once each can be held to a
   differential test.
 - **Upload contents.** Parsing CSV and spreadsheet uploads into values
   (bypass `prod-x-042`).

@@ -8,7 +8,8 @@
     "rules": ["sqli.sink", "nosqli.sink", "shell.sink", "path.sink", "ssrf.sink", "input.untracked"],
     "options": ["body.maxBytes", "hooks.childProcess", "hooks.dispatch", "hooks.fs", "hooks.outbound", "root"],
     "exports": ["guard"],
-    "drivers": ["pg", "postgres", "mysql2", "mysql", "better-sqlite3", "sqlite3", "node:sqlite", "@libsql/client", "@neondatabase/serverless", "mongodb"]
+    "drivers": ["pg", "postgres", "mysql2", "mysql", "better-sqlite3", "sqlite3", "node:sqlite", "@libsql/client", "@neondatabase/serverless", "mongodb", "@prisma/client"],
+    "next": ["@prisma/client"]
   },
   {
     "id": "code",

@@ -76,6 +76,13 @@ import { guard } from 'pengesa/express';
 const pool = guard(new Pool());
 ```
 
+With Prisma, always write it: no driver is hooked under the engine of versions 5
+and 6. It checks the raw queries, `$queryRaw` and the like, on Prisma 5, 6 and 7.
+
+```js
+const prisma = guard(new PrismaClient());
+```
+
 ## NestJS
 
 Nest on Express uses this adapter, with two differences: call `pengesa()`

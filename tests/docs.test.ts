@@ -151,7 +151,10 @@ const TSCONFIG = json({
 });
 
 /** What the examples take from the app around them: packages that are not installed here, and its own names. */
-const AROUND = `declare module 'hono';
+const AROUND = `declare module '@prisma/client' {
+  export class PrismaClient {}
+}
+declare module 'hono';
 declare module 'zod' {
   interface Text { max(length: number): Text }
   type Schema<T> = import('pengesa/next').StandardSchema<T>;
