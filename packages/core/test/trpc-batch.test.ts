@@ -20,11 +20,18 @@ const BATCHES = [
   '/api/trpc/x,y/auth.login,z?batch=1',
   '/a,b/../api/trpc/x,auth.login?batch=1',
   '/api/trpc/,,auth.login?batch=1',
+  // tRPC 10 asks for a text, whatever it says, and Express 4 makes one of the last four.
+  '/api/trpc/user.me,auth.login?batch=true',
+  '/api/trpc/user.me,auth.login?batch=0',
+  '/api/trpc/user.me,auth.login?batch&batch',
+  '/api/trpc/user.me,auth.login?batch[]=1',
+  '/api/trpc/user.me,auth.login?batch[a]=1',
+  '/api/trpc/user.me,auth.login?[batch]=1',
+  '/api/trpc/user.me,auth.login?%5Bbatch%5D%5Bb%5D=',
 ];
 const ORDINARY = [
   '/api/trpc/user.me,auth.login',
-  '/api/trpc/user.me,auth.login?batch=0',
-  '/api/trpc/user.me,auth.login?batch=true',
+  '/api/trpc/user.me,auth.login?batches=1&a[batch]=1&x=batch',
   '/api/trpc/user.me?batch=1',
   '/api/trpc/user.me,user.name?batch=1',
   '/files/a,b.txt',
@@ -87,10 +94,42 @@ describe('a call of a tRPC batch', () => {
 // What docs/limits.md says stays open.
 it.each([
   ['/rpc/auth.login', '/rpc/x/y,auth.login?batch=1'],
-  [LOGIN, '/api/trpc/x/auth.login'],
+  ['/rpc/auth.login', '/rpc/x/auth.login'],
+  [LOGIN, '/zzz/zzzz/auth.login'],
 ])('what is set on %s does not see %s', async (path, url) => {
   const ask = engineWith({ restrict: [{ path, ips: ['10.0.0.0/8'] }] });
   expect(await ask(url)).toBeUndefined();
+});
+
+// `path.lastIndexOf('/')` is all the Express adapter of tRPC 11 looks at.
+describe('a name in front of a call that is no batch', () => {
+  const HIDDEN = [
+    '/api/trpc/x/auth.login',
+    '/api/trpc/x/y/auth.login/',
+    '/api/%74rpc/x/auth%2Elogin',
+    '/api/trpc/x,y/auth.login',
+  ];
+
+  it.each(HIDDEN)('hides nothing from `restrict` and a limit: %s', async (url) => {
+    const restrict = engineWith({ restrict: [{ path: LOGIN, ips: ['10.0.0.0/8'] }] });
+    expect(await restrict(url)).toBe('ip.restrict');
+    const limits = engineWith({
+      rateLimits: [{ id: 'login', path: LOGIN, limit: 1, window: '1m' }],
+    });
+    expect([await limits(url), await limits(url)]).toEqual([undefined, 'ratelimit']);
+  });
+
+  it('leaves `allow` as it was', () => {
+    const request = normalizeRequest(get('/docs/trpc/guides/intro'));
+    expect(compileAllow([{ path: '/docs/trpc/guides/*' }])(request, null)).toBe('all');
+  });
+});
+
+it('a procedure with a slash in its name is held in a batch', async () => {
+  const ask = engineWith({ restrict: [{ path: '/api/trpc/admin/users', ips: ['10.0.0.0/8'] }] });
+  for (const calls of ['x,admin/users', 'admin/users,x', 'x,admin%2Fusers'])
+    expect([calls, await ask(`/api/trpc/${calls}?batch=1`)]).toEqual([calls, 'ip.restrict']);
+  expect(await ask('/api/trpc/x,users?batch=1')).toBeUndefined();
 });
 
 describe('a rate limit and a tRPC batch', () => {
@@ -153,6 +192,7 @@ describe('more calls than are looked at', () => {
   const many = (name: (i: number) => string) =>
     `/api/trpc/${Array.from({ length: 3000 }, (_, i) => name(i)).join(',')}?batch=1`;
   const long = [many((i) => `p${i}`), many(() => 'a'), `${'/trpc'.repeat(3000)}/a,b?batch=1`];
+  const nested = `${'/trpc'.repeat(3000)}/a`;
 
   it('is not a page that makes the same call for each row', async () => {
     const ask = engineWith({ restrict: [{ path: LOGIN, ips: ['10.0.0.0/8'] }] });
@@ -172,7 +212,7 @@ describe('more calls than are looked at', () => {
   it('costs little', async () => {
     const paths = Array.from({ length: 20 }, (_, i) => ({ path: `/p/${i}`, ips: ['10.0.0.0/8'] }));
     const full = `/api/trpc/${Array.from({ length: 120 }, (_, i) => `p${i}`).join('%2C')}?batch=1`;
-    for (const url of [...long.slice(0, 2), full]) {
+    for (const url of [...long.slice(0, 2), full, nested]) {
       const ask = engineWith({ restrict: paths });
       await ask(url);
       const start = performance.now();

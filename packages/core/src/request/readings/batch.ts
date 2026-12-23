@@ -37,19 +37,24 @@ function readBatch(rawPath: string): Batch {
   };
 }
 
-const known = new WeakMap<NormalizedRequest, Batch>();
+/** `batch`, and what `qs` makes one of: `batch[]`, `batch[a]`, `[batch]`. */
+const BATCH = /^\[?batch(?:[[\]]|$)/;
+
+const batches = new WeakMap<NormalizedRequest, Batch>();
 
 /**
  * What tRPC runs for `/api/trpc/user.me,auth.login?batch=1`: `user.me` and
- * `auth.login`. Without `batch=1` a comma is a letter like any other.
+ * `auth.login`. Without `batch` a comma is a letter like any other. Its value
+ * says nothing: tRPC 11 asks for `1`, tRPC 10 for any text, and an empty one
+ * sent twice is a text to it.
  */
 export function batchOf(request: NormalizedRequest): Batch {
   if (!/[,%]/.test(request.rawPath)) return NONE;
-  let batch = known.get(request);
+  let batch = batches.get(request);
   if (!batch) {
-    const asked = request.query.some(([key, value]) => key === 'batch' && value === '1');
+    const asked = request.query.some(([key]) => BATCH.test(key));
     batch = asked ? readBatch(request.rawPath) : NONE;
-    known.set(request, batch);
+    batches.set(request, batch);
   }
   return batch;
 }

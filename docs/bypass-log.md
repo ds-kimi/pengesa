@@ -623,7 +623,10 @@ tRPC runs several calls sent as one, `/api/trpc/user.me,auth.login?batch=1`, and
 | the same file | `auth.login` twenty times in one address, under a limit of 19 | Fixed: each call counts |
 | the same file, `packages/core/test/trpc-batch.test.ts` | a made-up name with a slash in front or behind, `/api/trpc/x/y,auth.login`: tRPC answers that it does not exist and runs the other | Fixed where the address of tRPC has `trpc` in it; else see `limits.md` |
 | `packages/core/test/trpc-batch.test.ts` | thousands of names in one address, to be too many to look at | Taken to hold every call |
-| `packages/core/test/trpc-batch.test.ts` | `/api/trpc/x/auth.login`, no batch, on the Express adapter, which looks at the last segment only | Open: see `limits.md` |
+| `packages/node/test/e2e/trpc.e2e.ts` | `/api/trpc/x/auth.login`, no batch, on the Express adapter of tRPC 11, which looks at the last segment only | Fixed where the address of tRPC has `trpc` in it; else see `limits.md` |
+| the same file, with `@trpc/server` 10.45.4 | `batch=true`, `batch&batch`, and on Express 4 `batch[]=1` and `[batch]=1`: version 10 takes any text for a batch, and only `batch=1` was read as one | Fixed |
+| the same file | `/api/trpc/user.me,admin/users?batch=1`, where a procedure has a slash in its name | Fixed |
+| none in the repository | `/zzz/zzzz/auth.login`, on the standalone server with a `basePath` and on `fetchRequestHandler`: they cut the length of their address off, whatever stands there | Open: see `limits.md` |
 | none | a wrong password joined with a call that works, or asked for as a stream, under `count: 'failures'`: the answer is 207 or 200 | Open: see `limits.md` |
 
 ## The programs of a command line (2026-12-23)
