@@ -102,6 +102,13 @@ describe('forge check: a detector that index.ts imports', () => {
   });
 });
 
+it('forge check: a draft that index.ts leaves out makes no other one redundant', async () => {
+  const twin = { 'twin.ts': OTHER, 'twin.cases.ts': cases('twin') };
+  const index = "import a from './a';\nexport default [a];";
+  const found = await check({ ...GOOD, ...twin, 'index.ts': index });
+  expect(found).toMatchObject({ code: 0, verdicts: { 'app.invoice-owner': 'proved' } });
+});
+
 describe('forge check: cases that JSON cannot tell apart or write', () => {
   const source = (attacks: string) =>
     cases('a').replace(/"attacks": \[[\s\S]*?\n {2}\]/, `"attacks": ${attacks}`);

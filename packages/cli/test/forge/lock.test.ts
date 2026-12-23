@@ -312,3 +312,11 @@ describe('forge check --changed', () => {
     });
   });
 });
+
+it('forge check --changed shows a detector that does not load, whatever changed', async () => {
+  const root = await locked({
+    'pengesa/detectors/a.ts': "import x from 'pg';\nexport default x;\n",
+  });
+  const found = await checkIn(root, '--changed');
+  expect(found).toMatchObject({ code: 1, verdicts: { 'pengesa/detectors/a.ts': 'rejected' } });
+});
