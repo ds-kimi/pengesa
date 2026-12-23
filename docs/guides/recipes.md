@@ -94,11 +94,14 @@ export default defineCases(bookingOwner, {
 });
 ```
 
-**It misses** a check made after the query (`if (booking.memberId !== user.id)`):
-the row is not shown to detectors, so a correct route written that way is
-reported. A query with a top-level `OR`, a subquery or a CTE is reported and never
-blocked, since it cannot be read for sure. Needs [`setUser`](configuration.md#naming-the-user). Leave out of
-`routes` the ones where staff open every booking.
+**It misses** a check made after the query (`if (booking.memberId !== user.id)`): the
+row is not shown to detectors, so a correct route written that way is reported, or
+refused when the rule is on `block`. So is `booking.save()` of an ORM: it reads the row
+with its owner, then writes `WHERE id = $1` alone. Use an update that names the owner
+(`update({ id, memberId }, ...)`). A query with a top-level `OR`, a subquery or a CTE is
+reported and never blocked, since it cannot be read for sure. Needs
+[`setUser`](configuration.md#naming-the-user). Leave out of `routes` the ones where
+staff open every booking.
 
 ### The same with MongoDB
 
@@ -152,8 +155,10 @@ export default defineCases(bookingFilter, {
 });
 ```
 
-**It misses** an insert, which detectors are not shown, and only reports a pipeline or a `bulkWrite`. A filter
-that holds the owner inside `$and` is refused: write it at the top.
+**It misses** an insert, which detectors are not shown, and only reports a pipeline or a
+`bulkWrite`. A filter that holds the owner inside `$and` is refused: write it at the
+top. `booking.save()` of Mongoose is refused too, since it looks for the `_id` alone:
+use `updateOne` with the owner.
 
 ## A price sent by the client
 
@@ -601,7 +606,9 @@ export default defineCases(digestQueries, {
 **It misses** a job that is not run through
 [`guardJob('digest', ...)`](monitor-to-block.md#1-check-the-hooks-fired), which gives
 it its name, and a value that only changes which row is read. List every query of
-the job: one you forgot is reported.
+the job: one you forgot is reported. An ORM writes its own SQL, with quotes and the name
+of the table: paste what [it logs](detectors.md#ready-made-detectors), not
+what you would write.
 
 ## A webhook sent inside your network
 
@@ -615,7 +622,7 @@ connect to the address you checked, and do not follow redirects.
 // pengesa/detectors/webhook-target.ts
 import { defineDetector } from 'pengesa';
 
-const OURS = ['db.internal'];
+const OURS = ['db.internal:5432'];
 
 export default defineDetector({
   id: 'app.webhook-target',
@@ -624,7 +631,8 @@ export default defineDetector({
   jobs: true,
   why: 'A customer chooses where a webhook goes, and may choose one of our machines',
   check({ call: { host, port } }) {
-    if (OURS.includes(host)) return;
+    // With its port, and nothing else on that machine.
+    if (OURS.includes(`${host}:${port}`)) return;
     // No public name ends in a number. `0x7f.1` is an address as well: 127.0.0.1.
     const isAddress = /(?:^|\.)(?:\d+|0x[\da-f]*)$/.test(host) || host.includes(':');
     const isLocal = !host.includes('.') || /\.(?:internal|local|localhost)$/.test(host);
@@ -653,6 +661,7 @@ export default defineCases(webhookTarget, {
     send('::1'),
     send('0x7f.1'),
     send('billing.internal'),
+    send('db.internal'),
     send('hooks.example.com', 22),
   ],
   normal: [
@@ -665,9 +674,10 @@ export default defineCases(webhookTarget, {
 });
 ```
 
-**It misses** a public name that leads to a private address: a detector sees the name,
-not what it resolves to. That is why the check belongs in the code. The built-in
-`ssrf.sink` finds such an address when the request itself holds the name.
+**It misses** a webhook to a machine of `OURS`, on the port that is in the list, and a
+public name that leads to a private address: a detector sees the name, not what it
+resolves to. That is why the check belongs in the code. The built-in `ssrf.sink` finds
+such an address when the request itself holds the name.
 
 ## Somebody guessing names
 
