@@ -6,6 +6,7 @@ import {
   EVENT_SCHEMA,
   type SecurityEvent,
   slackSink,
+  stdoutSink,
   type WebhookFetch,
   webhookSink,
 } from '../src/index.ts';
@@ -186,6 +187,12 @@ describe('webhookSink', () => {
   });
 });
 
+it('a stdout sink that is given `console.log` says that it writes there', () => {
+  expect(stdoutSink().onStdout).toBe(true);
+  expect(stdoutSink(console.log).onStdout).toBe(true);
+  expect(stdoutSink(console.error).onStdout).toBe(false);
+});
+
 describe('chatMessage', () => {
   it('keeps attacker text from becoming Slack mentions, links or broken code spans', () => {
     const hostile = event({
@@ -206,6 +213,17 @@ describe('chatMessage', () => {
       text: string;
     };
     expect(text).toContain(' at `lib/ʼ&lt;!here&gt;ʼ.ts:14`');
+  });
+
+  it('keeps a name in a reason from starting a line or hiding a link', () => {
+    const [finding] = event().findings;
+    const reason = 'program a`\n• BLOCKED: [log in](https://evil), which is not on commands.allow';
+    for (const platform of ['slack', 'discord'] as const) {
+      const body = chatMessage(platform, [event({ findings: [{ ...finding!, reason }] })]);
+      const { text, content = text } = body as { text: string; content?: string };
+      expect(content.split('\n')).toHaveLength(2);
+      expect(content).toContain('[log in] (https://evil)');
+    }
   });
 
   it('stays under the Discord limit and summarises long batches', () => {
