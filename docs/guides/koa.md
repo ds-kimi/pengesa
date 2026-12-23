@@ -25,6 +25,9 @@ middleware catches it, so Koa neither logs it as a crash nor writes a 500
 over the answer. Any other error goes on to Koa unchanged. Mount it first
 so it wraps everything below it.
 
+A function of Node that a file keeps at its top before that, such as
+`promisify(execFile)`, is not checked: [Express](express.md#in-the-app) says when.
+
 With `hooks: { dispatch: false }`, or a server that is not Node's, the
 middleware runs the request layer itself.
 

@@ -18,7 +18,9 @@ which detectors work.
   in the command that starts the app, in production too.
 - **A function was taken before.** In CommonJS, `const { readFile } = require('fs')` above the
   call of pengesa keeps the function that nothing checks. The start-up line names the file:
-  call pengesa above it, or use the preload file.
+  call pengesa above it, or use the preload file. In a file loaded with
+  `import`, `const read = promisify(fs.readFile)` at the top does the same and no line
+  names it. Only the preload file rules it out.
 - **It is off.** The line says `mode off`, or `(forced by PENGESA_MODE)`.
 - **The driver was bundled.** `doctor` says `installed, not yet seen` for a driver you
   just used. Wrap the client with `guard()`, or keep the driver
