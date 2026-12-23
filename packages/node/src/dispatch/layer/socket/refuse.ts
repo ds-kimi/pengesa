@@ -12,10 +12,10 @@ export function refuseSocket(
   if (socket.destroyed || socket.writableEnded) return false;
   const { status, contentType, body, headers } = answerFor(context, cause);
   const fields = {
-    ...headers,
     'content-type': contentType,
-    'content-length': Buffer.byteLength(body),
     'cache-control': 'no-store',
+    ...headers,
+    'content-length': Buffer.byteLength(body),
     connection: 'close',
   };
   const lines = Object.entries(fields).map(([name, value]) => `${name}: ${value}\r\n`);

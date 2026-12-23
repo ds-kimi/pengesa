@@ -106,6 +106,23 @@ describe('HTTP/2', () => {
     }
   });
 
+  it('refuses with the headers `blockResponse` chose, however they are written', async () => {
+    const headers = {
+      'Content-Type': 'text/x-own',
+      'Cache-Control': 'private',
+      Connection: 'close',
+    };
+    const blockResponse = () => ({ status: 451, contentType: 'text/plain', body: 'no', headers });
+    const config: PengesaConfig = { mode: 'block', deny: { ips: ['127.0.0.1'] } };
+    for (const [api, server] of servers(200)) {
+      app = await startApp(config, {}, { blockResponse });
+      expect([api, await ask(server, ['/'])]).toEqual([api, [[451, 'no']]]);
+      expect(app.errors).toEqual([]);
+      sharedState(VERSION).slots.clear();
+      await app.server.close();
+    }
+  });
+
   it('counts them for the user the handler named', async () => {
     app = await startApp({ mode: 'block', rateLimits: [{ ...limit, key: 'user' }] }, {});
     const server = http2.createServer(async (_req, res) => {
