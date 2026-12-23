@@ -1,4 +1,5 @@
 import { isStringList, show } from '../config/values.ts';
+import { asciiHost } from '../detect/ssrf/host.ts';
 
 /** One entry of `outbound.allow`, split into its host and optional port. */
 interface HostEntry {
@@ -13,12 +14,13 @@ export type OutboundAllow = (host: string, port: number | undefined) => boolean;
 
 const ENTRY = /^(\*\.)?(\[[0-9a-f:.]+\]|[^:\s[\]]+)(?::(\d{1,5}))?$/i;
 
-/** One spelling of a host: `API.example.com.` and `[::1]` are what they reach without the signs. */
+/**
+ * One spelling of a host: `API.example.com.` and `[::1]` are what they reach
+ * without the signs. A name in another script is its `xn--` form, which is what
+ * a URL client dials.
+ */
 export function bareHost(host: string): string {
-  return host
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
-    .replace(/\.$/, '');
+  return asciiHost(host.replace(/^\[|\]$/g, '')).replace(/\.$/, '');
 }
 
 function parseEntry(text: string): HostEntry | undefined {

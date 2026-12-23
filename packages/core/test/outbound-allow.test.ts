@@ -24,6 +24,13 @@ describe('outbound.allow', () => {
     expect(allow('badexample.org', 443)).toBe(false);
   });
 
+  it('knows a name in another script by its xn-- form, which is what is dialled', () => {
+    const named = compileOutboundAllow(['b\u00fccher.example', '*.b\u00fccher.example:443']);
+    expect(named('xn--bcher-kva.example', 80)).toBe(true);
+    expect(named('api.xn--bcher-kva.example', 443)).toBe(true);
+    expect(named('bcher.example', 80)).toBe(false);
+  });
+
   it('holds an entry with a port to that port', () => {
     expect(allow('db.internal', 5432)).toBe(true);
     expect(allow('db.internal', 5433)).toBe(false);

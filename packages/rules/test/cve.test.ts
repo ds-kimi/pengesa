@@ -61,6 +61,17 @@ describe('installed versions', () => {
     const react = knownVulnerabilities({ reactServerDom: '19.2.0-canary-3fbfb9ba-20250409' });
     expect(react.map((v) => v.cve)).toEqual(['CVE-2025-55182']);
   });
+
+  it('goes by the day in the dated versions of React', () => {
+    const open = (reactServerDom: string) => knownVulnerabilities({ reactServerDom }).length === 1;
+    for (const line of ['19.3.0-canary-09f05694', '0.0.0-experimental-09f05694'])
+      expect(open(`${line}-20251201`), line).toBe(true);
+    for (const line of ['19.3.0-canary-7dc903cd', '0.0.0-experimental-7dc903cd'])
+      expect(open(`${line}-20251203`), line).toBe(false);
+    expect(open('0.0.0-experimental-01ab35a9a-20240228')).toBe(false);
+    const rules = cveRules({ reactServerDom: '0.0.0-experimental-09f05694-20251201' });
+    expect(rules.map(({ id }) => id)).toContain('cve.2025-55182');
+  });
 });
 
 describe('cve.2025-29927', () => {

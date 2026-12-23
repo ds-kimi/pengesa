@@ -6,7 +6,7 @@ function sharedAt(reader: Reader, command: string, i: number): number {
   const c = command[i];
   if (c === '\\') return push(reader, 'syntax', i, Math.min(i + 2, command.length));
   if (c === '$' && command[i + 1] === '(') {
-    reader.levels.push('command');
+    reader.levels.push('substitution');
     return push(reader, 'syntax', i, i + 2);
   }
   if (c === '$') return push(reader, 'syntax', i, i + Math.max(1, expansionLength(command, i)));
@@ -39,13 +39,16 @@ const BEFORE_COMMENT = '\n;&|()<>`';
 /**
  * Reads a comment at `i`, or returns `i`. An apostrophe in one (`# don't`)
  * would otherwise open a string and hide the lines after it. Inside
- * backticks a comment also ends where they do.
+ * backticks a comment also ends where they do. After a substitution (`$(id)#x`)
+ * the word goes on, and `#` is one of its letters.
  */
 function commentAt(reader: Reader, command: string, i: number): number {
-  const last = reader.tokens.at(-1);
+  if (command[i] !== '#' || reader.closed === i) return i;
+  // The shell takes a line continuation out before it looks for words.
+  const last = reader.tokens.findLast((t) => command.slice(t.start, t.end) !== '\\\n');
   const starts =
     !last || last.kind === 'space' || BEFORE_COMMENT.includes(command.slice(last.start, last.end));
-  if (command[i] !== '#' || !starts) return i;
+  if (!starts) return i;
   const stop = reader.levels.at(-1) === 'backtick' ? '\n`' : '\n';
   const end = runEnd(command, i + 1, (c) => !stop.includes(c));
   push(reader, 'syntax', i, i + 1);
@@ -59,7 +62,7 @@ function commandAt(reader: Reader, command: string, i: number): number {
   if (c === "'") return singleAt(reader, command, i);
   const comment = commentAt(reader, command, i);
   if (comment > i) return comment;
-  nest(reader, c);
+  nest(reader, c, i);
   return push(reader, 'syntax', i, i + 1);
 }
 
@@ -68,14 +71,14 @@ function commandAt(reader: Reader, command: string, i: number): number {
  * never throws; a quote that is not closed runs to the end.
  */
 export function tokenizeShell(command: string): ShellToken[] {
-  const reader: Reader = { tokens: [], levels: ['command'], backticks: 0 };
+  const reader: Reader = { tokens: [], levels: ['command'], backticks: 0, closed: -1 };
   let i = 0;
   while (i < command.length) {
     const shared = sharedAt(reader, command, i);
     if (shared > i) i = shared;
     else if (reader.levels.at(-1) !== 'double') i = commandAt(reader, command, i);
     else if (command[i] === '`') {
-      nest(reader, '`');
+      nest(reader, '`', i);
       i = push(reader, 'syntax', i, i + 1);
     } else i = push(reader, 'double', i, runEnd(command, i, isDoubleChar));
   }

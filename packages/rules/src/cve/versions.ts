@@ -13,6 +13,8 @@ export type Range = readonly [from: string, fixed: string];
 export type Exposure = 'vulnerable' | 'patched' | 'unknown';
 
 const VERSION = /^v?(\d+)\.(\d+)\.(\d+)(?:-[a-z]+\.?(\d+)?)?/i;
+/** React ends its canaries and experimental versions with the day: `-canary-7dc903cd-20251203`. */
+const DAY = /-(\d{8})$/;
 
 /**
  * A version as numbers that compare in release order. A prerelease sorts
@@ -21,7 +23,8 @@ const VERSION = /^v?(\d+)\.(\d+)\.(\d+)(?:-[a-z]+\.?(\d+)?)?/i;
  * within one range.
  */
 function parse(version: string): number[] | undefined {
-  const match = VERSION.exec(version.trim());
+  const text = version.trim();
+  const match = VERSION.exec(text);
   if (!match) return undefined;
   const prerelease = version.includes('-');
   return [
@@ -29,7 +32,7 @@ function parse(version: string): number[] | undefined {
     Number(match[2]),
     Number(match[3]),
     prerelease ? 0 : 1,
-    Number(match[4] ?? 0),
+    Number(match[4] ?? DAY.exec(text)?.[1] ?? 0),
   ];
 }
 

@@ -19,7 +19,8 @@ type Pick = <T>(list: readonly T[]) => T;
 function randomFrom(seed: number): Pick {
   let state = seed;
   return (list) => {
-    state = (state * 1103515245 + 12345) & 0x7fffffff;
+    // `Math.imul`: a plain product passes 2^53 and repeats itself after 10,000 draws.
+    state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff;
     return list[Math.floor((state / 0x80000000) * list.length)] as never;
   };
 }
@@ -63,6 +64,29 @@ describe('against the program that reads the value', () => {
       const path = posix.resolve('/srv/app/data', value);
       if (path !== '/' && !detectPathTraversal(path, candidates(value))) missed.push(value);
     }
+    expect(missed).toEqual([]);
+  });
+
+  it('finds every climb that `join` and `new URL` apply', () => {
+    const pick = randomFrom(15);
+    const base = '/srv/app/data/up';
+    const from = ['..', '../', '/', './', 'a', 'b/', '%2e', '%62', '?', '#', '\t', 'x\\y', '%3f'];
+    const reads = [
+      (value: string) => posix.join(base, value),
+      (value: string) => posix.normalize(`${base}/${value}`),
+      (value: string) =>
+        decodeURIComponent(new URL(`./up/${value}`, 'file:///srv/app/data/x').pathname),
+    ];
+    const missed: string[] = [];
+    let judged = 0;
+    for (let i = 0; i < 30_000; i++) {
+      const value = `${pieces(pick, from, 6)}/key${pick(['', '#', '?x'])}`;
+      const path = pick(reads)(value);
+      if (path.startsWith(base) || !path.includes('key')) continue;
+      judged++;
+      if (!detectPathTraversal(path, candidates(value))) missed.push(`${value} -> ${path}`);
+    }
+    expect(judged).toBeGreaterThan(1_000);
     expect(missed).toEqual([]);
   });
 

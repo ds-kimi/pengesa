@@ -25,11 +25,11 @@ export interface ShellToken {
 }
 
 /**
- * Where the reader is. `command` is command level, entered again by `$(`
- * and `(`; `backtick` is command level inside backticks; `double` is inside
+ * Where the reader is. `command` is command level, entered again by `(`;
+ * `substitution` is command level inside `$(`; `backtick` is command level inside backticks; `double` is inside
  * double quotes.
  */
-export type Level = 'command' | 'backtick' | 'double';
+export type Level = 'command' | 'substitution' | 'backtick' | 'double';
 
 export interface Reader {
   tokens: ShellToken[];
@@ -37,6 +37,8 @@ export interface Reader {
   levels: Level[];
   /** How many of them are backticks: counted, since a client can nest thousands. */
   backticks: number;
+  /** Where the last `$(...)` or pair of backticks ended: the word goes on there. */
+  closed: number;
 }
 
 export function push(reader: Reader, kind: ShellTokenKind, start: number, end: number): number {
@@ -49,14 +51,18 @@ export function push(reader: Reader, kind: ShellTokenKind, start: number, end: n
  * Without the count of plain parentheses, the `)` of `$( (a) b)` would end
  * the substitution one level early and `b` would be read as quoted text.
  */
-export function nest(reader: Reader, c: string): void {
+export function nest(reader: Reader, c: string, i: number): void {
   const { levels } = reader;
   const top = levels.at(-1);
   if (c === '(') levels.push('command');
-  else if (c === ')' && top === 'command' && levels.length > 1) levels.pop();
+  else if (c === ')' && top === 'substitution') {
+    levels.pop();
+    reader.closed = i + 1;
+  } else if (c === ')' && top === 'command' && levels.length > 1) levels.pop();
   else if (c === '`' && top === 'backtick') {
     levels.pop();
     reader.backticks--;
+    reader.closed = i + 1;
   } else if (c === '`') {
     levels.push('backtick');
     reader.backticks++;

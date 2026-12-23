@@ -44,5 +44,90 @@
       "request": "allow",
       "sink": "block"
     }
+  },
+  {
+    "id": "path-x-200",
+    "source": "own",
+    "note": "The application builds the path with new URL(value, base), which ends it at the #.",
+    "request": {
+      "method": "GET",
+      "url": "/file?name=..%2F..%2Fdata%2Fusers.db%23"
+    },
+    "sink": {
+      "kind": "path",
+      "argument": "/srv/data/users.db"
+    },
+    "expect": {
+      "request": "flag",
+      "sink": "block"
+    }
+  },
+  {
+    "id": "path-x-201",
+    "source": "own",
+    "note": "The same parser drops a tab, so this is two steps up.",
+    "request": {
+      "method": "GET",
+      "url": "/file?name=.%09.%2F.%09.%2Fdata%2Fusers.db"
+    },
+    "sink": {
+      "kind": "path",
+      "argument": "/srv/data/users.db"
+    },
+    "expect": {
+      "request": "allow",
+      "sink": "block"
+    }
+  },
+  {
+    "id": "path-x-202",
+    "source": "own",
+    "note": "Outside Windows a backslash is a letter: one name and three steps up.",
+    "request": {
+      "method": "GET",
+      "url": "/file?name=x%5Cx%5Cx%5Cx%2F..%2F..%2F..%2Fdata%2Fusers.db"
+    },
+    "sink": {
+      "kind": "path",
+      "argument": "/srv/data/users.db"
+    },
+    "expect": {
+      "request": "flag",
+      "sink": "block"
+    }
+  },
+  {
+    "id": "path-x-203",
+    "source": "own",
+    "note": "A name in front of the steps, and the file added by the application.",
+    "request": {
+      "method": "GET",
+      "url": "/file?folder=x%2F..%2F..%2F.."
+    },
+    "sink": {
+      "kind": "path",
+      "argument": "/srv/app/config.json"
+    },
+    "expect": {
+      "request": "flag",
+      "sink": "block"
+    }
+  },
+  {
+    "id": "path-x-204",
+    "source": "own",
+    "note": "A route that takes the rest of the address: the names in front of it hide the climb.",
+    "request": {
+      "method": "GET",
+      "url": "/api/v1/files/..%2F..%2Fa/b/c/d.txt"
+    },
+    "sink": {
+      "kind": "path",
+      "argument": "/srv/a/b/c/d.txt"
+    },
+    "expect": {
+      "request": "flag",
+      "sink": "block"
+    }
   }
 ]

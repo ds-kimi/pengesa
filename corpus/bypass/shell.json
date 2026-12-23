@@ -39,5 +39,22 @@
       "request": "allow",
       "sink": "block"
     }
+  },
+  {
+    "id": "shell-x-200",
+    "source": "own",
+    "note": "A # right after a substitution is part of the word, not a comment.",
+    "request": {
+      "method": "GET",
+      "url": "/tag?name=1%3B%20reboot"
+    },
+    "sink": {
+      "kind": "shell",
+      "argument": "git tag v-$(date +%s)#1; reboot"
+    },
+    "expect": {
+      "request": "allow",
+      "sink": "block"
+    }
   }
 ]

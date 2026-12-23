@@ -84,5 +84,6 @@
   {"id":"probe-b-083","source":"own","note":"real browser or in-app user agent: must match no deny.userAgents group","request":{"method":"GET","url":"/","headers":{"user-agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Brave/131"}},"expect":{"request":"allow"}},
   {"id":"probe-b-084","source":"own","note":"real browser or in-app user agent: must match no deny.userAgents group","request":{"method":"GET","url":"/","headers":{"user-agent":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 DuckDuckGo/5"}},"expect":{"request":"allow"}},
   {"id": "probe-b-085", "source": "own", "note": "An article whose address begins like the admin page of other software.", "request": {"method": "GET", "url": "/docs/manager/html5-forms"}, "expect": {"request": "allow"}},
-  {"id": "probe-b-086", "source": "own", "note": "An article whose address begins like the admin page of other software.", "request": {"method": "GET", "url": "/docs/solr/administration"}, "expect": {"request": "allow"}}
+  {"id": "probe-b-086", "source": "own", "note": "An article whose address begins like the admin page of other software.", "request": {"method": "GET", "url": "/docs/solr/administration"}, "expect": {"request": "allow"}},
+  {"id": "probe-b-200", "source": "own", "note": "A shop that sells actuators.", "request": {"method": "GET", "url": "/products/actuator"}, "expect": {"request": "allow"}}
 ]

@@ -34,6 +34,10 @@ export const REACT_FLIGHT: readonly Range[] = [
   ['19.0.0-rc.0', '19.0.1'],
   ['19.1.0-canary.0', '19.1.2'],
   ['19.2.0-canary.0', '19.2.1'],
+  // Read in the packages themselves: property paths came to the decoder in the
+  // second week of May 2024, and the canaries of 2025-12-03 check who owns them.
+  ['19.3.0-canary.0', '19.3.0-canary-7dc903cd-20251203'],
+  ['0.0.0-experimental-0-20240507', '0.0.0-experimental-7dc903cd-20251203'],
 ];
 
 // https://github.com/vercel/next.js/security/advisories/GHSA-ggv3-7p47-pfv8

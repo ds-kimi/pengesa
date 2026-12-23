@@ -1,10 +1,11 @@
-import { web } from '../../web.ts';
 import type { Candidate } from '../candidates.ts';
 import type { SinkMatch } from '../match.ts';
 import { besideFolder } from './climb/beside.ts';
 import { climbs } from './climb/climb.ts';
+import { isAbsolute } from './reading/absolute.ts';
+import { pathInUrl, withoutFileScheme } from './reading/url.ts';
 import { secretName } from './secret.ts';
-import { isAbsolute, isFileUrl, normalForm } from './segments.ts';
+import { normalForm, separatorsOf } from './segments.ts';
 
 /**
  * An absolute value that the path starts with and that reaches its last
@@ -15,36 +16,16 @@ import { isAbsolute, isFileUrl, normalForm } from './segments.ts';
 function replacesRoot(path: string, value: string): string | undefined {
   if (!isAbsolute(value)) return undefined;
   const target = normalForm(path);
-  const root = normalForm(value);
-  if (root === '/') return undefined;
-  // `resolve` drops the slash at the end of `/etc/`.
-  const names =
-    `${target}/` === root || (target.startsWith(root) && !target.slice(root.length).includes('/'));
+  const names = separatorsOf(value).some((cut) => reaches(target, normalForm(value, cut)));
   return names ? 'value is an absolute path that names the file' : undefined;
 }
 
-/**
- * `fs` accepts a `file:` URL object, so `new URL(value)` from a request
- * names a file by its path part. Both sides are read the way the URL parser
- * and `fs` read them: `\` is `/`, `.` and `..` are applied, `%xx` is
- * decoded, and a drive letter loses the slash before it, so
- * `file://C:\x\y`, `file:///C:/x/y` and `C:/x/y` are one file.
- */
-function withoutFileScheme(value: string): string {
-  if (!isFileUrl(value)) return value;
-  let pathname: string;
-  try {
-    pathname = new web.URL(value).pathname;
-  } catch {
-    return value;
-  }
-  let path = pathname;
-  try {
-    path = decodeURIComponent(pathname);
-  } catch {
-    // A stray `%`: `fs` refuses such a URL, so the path as written will do.
-  }
-  return /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path;
+/** True when `root` is `target`, or all of it but the end of its last name. */
+function reaches(target: string, root: string): boolean {
+  if (root === '/') return false;
+  // `resolve` drops the slash at the end of `/etc/`, and an application adds one.
+  if (target.replace(/\/$/, '') === root.replace(/\/$/, '')) return true;
+  return target.startsWith(root) && !target.slice(root.length).includes('/');
 }
 
 /**
@@ -54,6 +35,12 @@ function withoutFileScheme(value: string): string {
 function namesSecret(path: string, value: string): string | undefined {
   const name = secretName(path);
   return name && name === secretName(value) ? 'value names a file that holds secrets' : undefined;
+}
+
+/** Why `value` decides where `path` points, or undefined. */
+function decides(path: string, value: string | undefined): string | undefined {
+  if (value === undefined || value.length < 2) return undefined;
+  return climbs(path, value) ?? replacesRoot(path, value) ?? namesSecret(path, value);
 }
 
 /**
@@ -68,9 +55,7 @@ export function detectPathTraversal(
   const target = withoutFileScheme(path);
   for (const candidate of candidates) {
     const value = withoutFileScheme(candidate.text);
-    if (value.length < 2) continue;
-    const reason =
-      climbs(target, value) ?? replacesRoot(target, value) ?? namesSecret(target, value);
+    const reason = decides(target, value) ?? decides(target, pathInUrl(value));
     if (reason) return { reason, candidate };
   }
   const candidate = besideFolder(target, candidates);
