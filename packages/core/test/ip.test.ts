@@ -61,6 +61,13 @@ describe('resolveClientIp', () => {
     );
   });
 
+  it('counts a proxy behind a Unix socket, which has no address', () => {
+    const forwardedFor = '6.6.6.6, 1.1.1.1';
+    expect(resolveClientIp({ forwardedFor }, 1)).toBe('1.1.1.1');
+    expect(resolveClientIp({ forwardedFor }, 2)).toBe('6.6.6.6');
+    expect(resolveClientIp({}, 1)).toBeUndefined();
+  });
+
   it('walks a trusted proxy list', () => {
     expect(resolveClientIp(src, ['10.0.0.0/8'])).toBe('1.1.1.1');
     expect(resolveClientIp(src, ['10.0.0.0/8', '1.1.1.1'])).toBe('6.6.6.6');

@@ -66,6 +66,8 @@ export function resolveClientIp(
     }
     return undefined;
   }
-  if (typeof trust === 'number') return byHopCount(chain, trust);
+  // The nearest proxy is the peer of the socket. Behind a Unix socket it has no
+  // address and is not in the chain, but it is still one of the hops.
+  if (typeof trust === 'number') return byHopCount(chain, socket ? trust : trust - 1);
   return byProxyList(chain, new IpList(trust));
 }
