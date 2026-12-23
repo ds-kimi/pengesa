@@ -1,11 +1,13 @@
+import { terminalSafe } from '../output.ts';
+
 // Event values are attack payloads. In Markdown they could close a code span,
 // break a table or inject HTML into whatever renders the report, so every
 // value goes through `code()`, which neutralises all three.
 
 /** A value as an inline code span that no payload can escape. */
 export function code(text: string): string {
-  const flat = text
-    .replace(/[\r\n]+/g, ' ')
+  // First of all: a control character removed later could join a backslash and a bar.
+  const flat = terminalSafe(text.replace(/[\r\n]+/g, ' '))
     .replace(/`/g, 'ʼ')
     // `\\|` is a backslash and the end of the cell for some renderers: the rest
     // of the value would then stand outside the code span.
