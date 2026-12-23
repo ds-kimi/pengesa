@@ -19,12 +19,19 @@ const LIST_ENDS: ReadonlySet<string> = new Set(
 );
 const CHANGES = ['delete', 'update', 'insert', 'merge'];
 
-/** For each piece, whether brackets that hold a write are the ones around it: `WITH a AS (DELETE FROM b)`. */
+/**
+ * For each piece, whether brackets that hold a write are the ones around it:
+ * `WITH a AS (DELETE FROM b)`. Those of its tables, `FROM (b JOIN c ON ...)`,
+ * belong to it, as they do to a query.
+ */
 function inWrite(lexemes: readonly Lexeme[]): boolean[] {
   const stack = [false];
   return lexemes.map((lexeme, i) => {
-    if (isPunct(lexeme, '(')) stack.push(CHANGES.some((word) => isWord(lexemes[i + 1], word)));
-    else if (isPunct(lexeme, ')') && stack.length > 1) stack.pop();
+    if (isPunct(lexeme, '(')) {
+      const tables = isWord(lexemes[i - 1], 'from') || isWord(lexemes[i - 1], 'join');
+      const writes = CHANGES.some((word) => isWord(lexemes[i + 1], word));
+      stack.push(writes || (tables && stack.at(-1) === true));
+    } else if (isPunct(lexeme, ')') && stack.length > 1) stack.pop();
     return stack.at(-1) === true;
   });
 }

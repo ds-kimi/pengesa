@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { tablesIn } from '../src/detect/tenant/tables/refs.ts';
 import { checkTenantSql, resolveConfig, type TenantSqlCheck } from '../src/index.ts';
 
 const base: TenantSqlCheck = { dialect: 'postgres', tenant: 't1', column: 'tenant_id' };
@@ -255,6 +256,13 @@ describe('a write inside a query', () => {
     'WITH a AS (SELECT 1), b AS (DELETE FROM x USING invoices WHERE true) SELECT 1',
   ])('is reported: %s', (sql) => {
     expect(sure(sql)).toBe(false);
+  });
+
+  it('names the tables it reads in brackets, as a query does', () => {
+    const write = 'UPDATE x SET n = 1 FROM (b JOIN invoices ON true)';
+    const inside = `WITH a AS (${write} RETURNING 1) SELECT extract(year from day) FROM a`;
+    expect(tablesIn(write, 'postgres')).toEqual(['x', 'b', 'invoices']);
+    expect(tablesIn(inside, 'postgres')).toEqual(['x', 'b', 'invoices', 'a']);
   });
 
   it('is no name in the arguments of a function', () => {
