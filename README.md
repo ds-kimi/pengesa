@@ -5,23 +5,25 @@
   </picture>
 </p>
 
-<p align="center"><strong>Stops attacks at the dangerous call.</strong></p>
+<p align="center"><strong>AI agents read your code and write security checks for your app alone.<br>A check that fails its tests is thrown out.</strong></p>
 
-pengesa is a security layer that runs inside your web app. You don't need an account, and it talks to no outside service. It watches the calls an attack needs (SQL and NoSQL queries, shell commands, file paths, outbound requests) and blocks one only when a value from the request changes what the call does. For Next.js, Express, Fastify, Hono and Koa, in monitor mode until you say otherwise, open source under Apache-2.0.
+Ann is signed in. She changes `/api/invoices/1` to `/api/invoices/2`, and reads Bob's invoice. The query is parameterised, so nothing was injected, and no general rule can object: only your app knows that an invoice belongs to one person.
 
-Built-in rules stop injection. They cannot know that an invoice belongs to one person, or that a price must not come from the client. So pengesa also helps you, or your coding agent, write the checks only your app needs, and keeps only the ones that a test proves.
-
-![A terminal, six steps on a small invoice app. Ann asks for invoice 2 and gets one that belongs to Bob. npx pengesa forge map lists the route GET /api/invoices/:id with no check of the caller in sight. A detector of nine lines says that an invoice belongs to its owner_id. npx pengesa forge check answers proved. With the detector set to block, the same request gets a 403. With the owner added to the query, Ann gets her own invoice, and null for the one of Bob.](docs/media/forge.gif)
-
-*The app of [the forge guide](docs/guides/forge.md#follow-it-once). A real run, rebuilt by `pnpm media`.*
-
-## The rules only your app has
-
-Ask where to look. This reads your code, runs nothing, sends nothing, and works before pengesa is installed:
+Is there a route like that in yours? This reads your code, runs none of it, sends nothing, and needs no set-up:
 
 ```sh
 npx pengesa forge map
 ```
+
+![A terminal, six steps on a small invoice app. Ann asks for invoice 2 and gets one that belongs to Bob. npx pengesa forge map lists the route GET /api/invoices/:id with no check of the caller in sight. A detector of nine lines says that an invoice belongs to its owner_id. npx pengesa forge check answers proved. With the detector set to block, the same request gets a 403. With the owner added to the query, Ann gets her own invoice, and null for the one of Bob.](docs/media/forge.gif)
+
+*A real run on [an app of 25 lines](docs/guides/forge.md#follow-it-once), rebuilt by `pnpm media`.*
+
+pengesa is an open-source package for Next.js, Express, Fastify, Hono and Koa. It runs inside your app and stops attacks at the dangerous call: the query, the command, the file, the connection. It comes with rules for the attacks every app gets, and with a way to make the ones only yours needs. No account, no outside service, and nothing is blocked until you say so.
+
+## Start with the routes that check nobody
+
+On the app above, the command prints:
 
 ```text
 invoices · Express · 1 file read
@@ -35,7 +37,24 @@ invoices · Express · 1 file read
         db.prepare  server.js:16
 ```
 
-The query there is parameterised, so there is no injection. Anybody can still read any invoice. You know the rule, so write it down:
+It is a list of places to look at, not of holes: a public search page belongs on it too. You know which ones should not be there.
+
+It goes by names such as `auth()` or `requireUser()`, in the route or in the middleware before it, and cannot know whether that check is a good one. On Umami, a real app of 1,276 files, it took under a second and [found the same 216 routes as a full parser](docs/benchmarks.md#does-pengesa-forge-map-see-what-is-in-the-code).
+
+## Let a team of agents write the checks
+
+```sh
+npx pengesa skills
+```
+
+This copies instructions for the coding agent you already use (Claude Code, Codex, Cursor or OpenCode). Then tell it: **"Forge detectors for this app."**
+
+1. One agent writes down the rules of your app: who owns what, who sets a price, what is used once. You correct the list.
+2. Others follow each route, from the request to the database, looking for a rule the code forgot.
+3. Others write a *detector* for each: a small file that states the rule, and watches it while your app runs.
+4. Others, who wrote none of them, try to get past each detector, and to make it stop a real user.
+
+You get a report of the holes, each with its fix, and detectors short enough to read:
 
 ```js
 // pengesa/detectors/invoice-owner.js
@@ -50,7 +69,9 @@ export default ownedBy({
 });
 ```
 
-Next to it go its cases: attacks it must catch, and normal use it must let through. A detector without a proof is not kept:
+**The fix goes in your code:** here, `AND owner_id = ?` in the query. **The detector keeps it there.** If somebody, or an agent, takes the owner out of that query one day, the detector reports it. Set to `block`, it refuses the query before it runs, and Bob's invoice stays with Bob.
+
+No agent decides which detectors stay. A command does:
 
 ```text
 $ npx pengesa forge check
@@ -58,22 +79,43 @@ $ npx pengesa forge check
              2 attacks caught, 2 that nothing else refuses; 5 normal cases let through
 ```
 
-Set to `block`, it refuses the query that names no owner, before it runs. The fix is still in your code: add the owner to the query. The detector then watches that it stays there, and `forge check --changed` asks in CI about each new route.
+"Proved" means just that: it caught every attack in its test, let every normal visit through, and caught something that no other rule does. It does not mean the rule is right. An agent wrote the test too, so read a detector as you would read any other code, [in this order](docs/guides/forge.md#read-one-in-review).
 
-[Follow it once](docs/guides/forge.md#follow-it-once), about ten minutes · [ten recipes with their cases](docs/guides/recipes.md) · [let your coding agent do it](docs/guides/skills.md) with `npx pengesa skills`
+**What it costs.** Your agent says how many agents and about how many tokens before it starts, and waits for your yes. Four runs on small apps and on a part of a real one took 10 to 20 minutes and 6 to 11 USD each, at list price.
 
-### What it stopped, and what it missed
+**Where the agents are not.** In your running app. They work when you ask, on your machine, and your code goes where your coding agent already sends it. What runs in production is plain code in your repository: no AI judges your traffic. They are told not to change the code of your app, and a detector only reports until you turn it on.
 
-Coding agents used the skill on test apps with holes planted in them. The clinic was kept aside and run once, at the end ([`docs/forge-results.md`](docs/forge-results.md)):
+No coding agent? Start from [ten recipes](docs/guides/recipes.md), or [write one by hand](docs/guides/forge.md#follow-it-once) in about ten minutes. In CI, `npx pengesa forge check --changed` asks about each new route.
 
-| | Shop, used to improve the skill | **Clinic, never seen before** |
-|---|---|---|
-| Planted attacks stopped by the built-in rules | <!-- sync:shop.builtin -->0<!-- /sync --> of <!-- sync:shop.holes -->12<!-- /sync --> | <!-- sync:clinic.builtin -->0<!-- /sync --> of <!-- sync:clinic.holes -->10<!-- /sync --> |
-| Planted attacks stopped with the forged detectors | <!-- sync:shop.stopped -->10<!-- /sync --> of <!-- sync:shop.holes -->12<!-- /sync --> | **<!-- sync:clinic.stopped -->6<!-- /sync --> of <!-- sync:clinic.holes -->10<!-- /sync -->** |
-| Holes named in the agents' report | <!-- sync:shop.named -->12<!-- /sync --> of <!-- sync:shop.holes -->12<!-- /sync --> | <!-- sync:clinic.named -->10<!-- /sync --> of <!-- sync:clinic.holes -->10<!-- /sync --> |
-| Normal visits served | <!-- sync:shop.visits -->14<!-- /sync --> of <!-- sync:shop.visits -->14<!-- /sync --> | **<!-- sync:clinic.visits -->10<!-- /sync --> of <!-- sync:clinic.visits -->10<!-- /sync -->** |
+In December 2026 we searched for another open-source tool for Node that keeps only proved checks for one app and runs them inside it, and found none. Parts of the idea are older: [what we found, and what came close](docs/research.md#earlier-work-on-checks-made-for-one-application).
 
-What got through: opening *one* record of somebody else when the query does not name the owner (three times), a refund larger than its order, and two attacks that were reported but not blocked. On a real app, Umami, the detectors written for a part of it refused none of <!-- sync:umami.requests -->717<!-- /sync --> normal requests. Both test apps are small and were written for this project, and each figure is one run with one model.
+## What the agents stopped, and what they missed
+
+A small clinic app was kept aside, with <!-- sync:clinic.holes -->10<!-- /sync --> holes planted in it. The agents saw it once, at the end:
+
+| On the clinic | |
+|---|---|
+| Attacks stopped by the built-in rules alone | <!-- sync:clinic.builtin -->0<!-- /sync --> of <!-- sync:clinic.holes -->10<!-- /sync --> |
+| **Attacks stopped with the detectors of the agents** | **<!-- sync:clinic.stopped -->6<!-- /sync --> of <!-- sync:clinic.holes -->10<!-- /sync -->** |
+| Holes named in their report, each with a fix | <!-- sync:clinic.named -->10<!-- /sync --> of <!-- sync:clinic.holes -->10<!-- /sync --> |
+| Normal visits served | <!-- sync:clinic.visits -->10<!-- /sync --> of <!-- sync:clinic.visits -->10<!-- /sync --> |
+
+The four that got through:
+
+- **Two were Ann and Bob again:** one record of somebody else, from a query that does not name its owner. A detector sees `WHERE id = 2`, and not whose row comes back, so it cannot tell Ann from Bob until the query names the owner. The report gave that fix. Until it is made, going through many records is reported, and opening one is not.
+- **Two were seen and only reported,** because nobody was there to answer a question of the agents, such as "may a doctor prescribe in the name of a colleague?"
+
+On a part of Umami, a real app, the detectors refused none of <!-- sync:umami.requests -->717<!-- /sync --> normal requests. Each figure is one run with one model, and the clinic was written for this project: [how it was measured](docs/forge-results.md).
+
+## The attacks every app gets
+
+SQL and NoSQL injection, shell commands, `../` in a path, requests to private addresses: for these the rules are built in, and need no agent.
+
+They look at the call and not only at the request. A search for `O'Brien` is not an attack, and neither is a SQL tutorial. pengesa acts when a value from the request *changes what the call does*: it closes a quoted text, adds a command, walks out of a folder. A parameterised query passes, whatever it contains. When a call is refused, the query is never sent and the visitor gets a 403.
+
+![A terminal sends a SQL injection to a demo shop with pengesa off, and the shop answers with two users' password hashes. npx pengesa init sets pengesa up. The same request in block mode gets a 403, and the shop log says pengesa blocked it at the SQLite query. The local dashboard lists the blocked events and opens the one for the search, showing the rule, the reason and the value. An end card shows four attacks exploited with pengesa off and safe in block mode, with normal traffic going through in both.](docs/media/demo.gif)
+
+*The same SQL injection against a Next.js demo shop, without pengesa and in block mode. A real run, rebuilt by `pnpm media`.*
 
 ## Quick start
 
@@ -95,53 +137,95 @@ export function register() {
 }
 ```
 
-The server prints one line saying what is hooked:
-
-```
-[pengesa] mode monitor · http.dispatch: installed, not yet seen · child_process: installed, not yet seen · net.connect: installed, not yet seen · fs: installed, not yet seen · ...
-```
-
-Use the app, then ask which hooks have seen a real call:
+Use the app for a minute, then ask what is protected:
 
 ```sh
 npx pengesa doctor
 ```
 
-Monitor mode blocks nothing, unless a rule is set to `'block'` in `rules`: a per-rule setting wins over the mode, and only `PENGESA_MODE` overrides both. Each attack it sees is one JSON line on stdout:
+It says that your database, files or commands are watched only once it has seen a real call go by. When it never does, a bundler has usually put the database driver out of reach, and [`guard(db)`](docs/guides/troubleshooting.md) brings it back.
 
-```json
-{"pengesa":{"schema":1,"type":"flag","mode":"monitor","request":{"method":"GET","path":"/api/file"},"findings":[{"ruleId":"path.sink","level":"preview","action":"flag","wouldBlock":false,"reason":"path traversal: path is where the \"..\" segments of a value lead (fs)","source":"query","key":"name","value":"../.secret"}]}}
-```
-
-When the reports look right, turn blocking on for the rules you have watched. Detection rules are new and ship as `preview`, so `mode: 'block'` alone blocks only rate limits, deny lists and cross-site actions; each preview rule is switched on by name:
+Monitor mode only reports. When the reports look right, turn on the rules you have watched, one by one and by name. `mode: 'block'` without names turns on only rate limits, deny lists and cross-site checks, because the other rules are new and still marked `preview`:
 
 ```ts
 pengesa({ mode: 'block', rules: { 'sqli.sink': 'block', 'path.sink': 'block' } });
 ```
 
-A bad block is undone without a deploy: set `PENGESA_MODE=off` (or `monitor`) and restart. The environment variable wins over per-rule settings; the `mode` option does not.
+To undo a bad block without a deploy, set `PENGESA_MODE=off` and restart.
 
-`init` also knows Express, Fastify, Hono, Koa and plain Node servers: there it writes `pengesa.mjs`, loaded with `node --import ./pengesa.mjs`. That file turns on the sink layer and the limits and lists you configure; the request rules (scanner probes, CVE shapes) need the adapter of your framework as well. The [guides](docs/guides/README.md) cover each framework, and [going from monitor to block](docs/guides/monitor-to-block.md) step by step.
+On Express, Fastify, Hono, Koa or plain Node, `init` writes `pengesa.mjs`, which you load with `node --import ./pengesa.mjs`. The [guides](docs/guides/README.md) add the adapter of each framework, which the rules on requests need, and go [from monitor to block](docs/guides/monitor-to-block.md) step by step.
 
-![A terminal sends a SQL injection to a demo shop with pengesa off, and the shop answers with two users' password hashes. npx pengesa init sets pengesa up. The same request in block mode gets a 403, and the shop log says pengesa blocked it at the SQLite query. The local dashboard lists the blocked events and opens the one for the search, showing the rule, the reason and the value. An end card shows four attacks exploited with pengesa off and safe in block mode, with normal traffic going through in both.](docs/media/demo.gif)
+## Will it run on yours?
 
-*The same SQL injection against a Next.js demo shop, without pengesa and in block mode. The query never runs, and the event names the parameter, the value and the reason. A real run, rebuilt by `pnpm media`.*
+Node <!-- sync:node -->22, 24 and 26<!-- /sync -->, with <!-- sync:drivers -->`pg`, `postgres`, `mysql2`, `mysql`, `better-sqlite3`, `sqlite3`, `node:sqlite`, `@libsql/client`, `@neondatabase/serverless`, `mongodb`, `@prisma/client`<!-- /sync -->. On an Edge runtime only requests are checked: queries, commands and files need Node. We have never run it on Vercel functions: they are built for and documented, not tested.
 
-## How it decides
+<details>
+<summary><strong>Each framework, and what works on it</strong></summary>
 
-Three layers, and each one blocks only what it can be sure of ([`docs/design.md`](docs/design.md), D1).
+<!-- sync:frameworks -->
 
-- The request layer runs on every request, on Node and on Edge. On a Node server it reads the address and the headers, not the body, which the sink layer covers ([why](docs/limits.md#rules-for-known-vulnerabilities-protocol-abuse-and-probes)). It can block what is unambiguous: rate limits and deny lists in `mode: 'block'`, and exploit shapes of known CVEs, scanner probes and protocol abuse once you set each rule to `'block'` by name. A request that only *looks* like an injection is flagged, and not blocked here unless you set that rule to `'block'` yourself, which we advise against: `O'Brien` and a SQL tutorial are not attacks.
-- The sink layer (Node only) hooks the calls an attack needs: database drivers, `child_process`, `fs`, outbound connections. Once its rule is set to `'block'`, it blocks when a value from the current request is in the call and changes its structure: it closes a quoted string, adds a shell operator, walks out of a folder with `../`, makes the server connect to a private address. A parameterised query, or a value the app escaped, passes whatever it contains.
-- The developer layer is `guardAction` and `guardRoute`, for Next.js server actions and route handlers. They add an origin check, a rate limit, an `auth` callback and input validation with any Standard Schema (zod, valibot, arktype). `guard(db)` protects a database client the automatic hooks cannot reach. `guardJob` and `untrusted` cover work with no request, such as queues and cron jobs, and values that come back from storage.
+| Framework | Runtime | Request layer | Sink layer | Developer layer | Entry |
+|---|---|---|---|---|---|
+| [Next.js](docs/guides/next.md) 15 and 16 | Node (`next start`, standalone, self-hosted) | yes | yes | yes | `pengesa/next` in `instrumentation.ts` |
+| [Next.js](docs/guides/next.md) 15 and 16 | Vercel functions (Node), **unverified** | yes, through `proxy.ts` / `middleware.ts` | `guardRoute`, `guardAction`, `guard(db)` | yes | `npx pengesa init --edge` |
+| [Next.js](docs/guides/next.md) 15 and 16 | Edge runtime | yes | no | no | `withPengesa` in `proxy.ts` / `middleware.ts` |
+| [Express](docs/guides/express.md) 4 and 5 | Node | yes, with the adapter | yes | `guard(db)` | `pengesa/express` |
+| [NestJS](docs/guides/express.md) | Node, on Express | yes | yes | `guard(db)` | recipe in [`examples/nest`](examples/nest) |
+| [Fastify](docs/guides/fastify.md) 4 and 5 | Node | yes, with the adapter | yes | `guard(db)` | `pengesa/fastify` |
+| [Hono](docs/guides/hono.md) 4 and 5 | Node (`@hono/node-server`) | yes, with the adapter | yes | `guard(db)` | `pengesa/hono` |
+| [Hono](docs/guides/hono.md) 4 and 5 | Bun, Deno, Cloudflare Workers | yes | no (`safeFetch` for outbound calls) | no | `pengesa/hono` |
+| [Koa](docs/guides/koa.md) 2 and 3 | Node | yes, with the adapter | yes | `guard(db)` | `pengesa/koa` |
+| [SvelteKit, React Router, Nuxt, Astro, any Fetch server](docs/guides/fetch.md) | Node or Edge | yes | on Node, with `--import ./pengesa.mjs` | no | `pengesa/fetch` |
 
-When pengesa blocks at a sink, the dangerous call doesn't happen. The query is never sent, or the command never runs, and the request gets a 403.
+<!-- /sync -->
 
-pengesa reports a hook as active only after a real call has gone through it. When one never does, it's usually because a bundler inlined the database driver. `doctor` tells you, and `guard(db)` fixes it.
+"Unverified" means built for and documented, never run there. Rate-limit stores: memory (default), Redis, Upstash, Workers KV.
 
-## What is in it
+</details>
 
-All of it runs in your process. What needs a setting is off until you write it.
+## What it does not do
+
+The short list. [`docs/limits.md`](docs/limits.md) has every limit, with an example.
+
+- **Find the rules of your app by itself.** Without a detector or [tenant isolation](docs/guides/configuration.md#tenant-isolation), a correct query for the row of somebody else looks like any other. With one, the query is checked, and the row that comes back is not read.
+- **Follow a value everywhere.** One that comes back from storage, a session or another server is checked only where you mark it with `untrusted()`. One that your app cuts, reverses or rebuilds can be lost.
+- **Check what your app believes:** a cookie `role=admin`, a token it does not verify, the `Host` header in a mail, a form posted from another site (outside `guardAction` and `guardRoute`).
+- **Stop a flood.** The rate limiter runs inside the process it protects.
+- **Hold back code that already runs in your process.** It can unhook everything: pengesa is not a sandbox.
+- **Replace the rest:** encoding against stored XSS, security headers, CAPTCHA, bot and address reputation, dependencies and committed secrets.
+- **Read everything:** not LDAP filters, not regular expressions made from a request, not compressed WebSocket messages (these are reported), and not [some long file paths](docs/limits.md#file-paths).
+
+Want to attack it? [The first ten minutes](docs/first-attacks.md) says what is blocked, what is only reported, and what gets through in silence.
+
+## Why believe any of this
+
+A test written by the author of a check proves little. So the checks were put in front of things that do not care who wrote them ([`docs/benchmarks.md`](docs/benchmarks.md)):
+
+- **The databases themselves.** An injection is a value that the database reads as a part of the query. Postgres judged <!-- sync:sql.postgres -->954,382<!-- /sync --> cases, and pengesa missed none where the value had become more than one word or sign of the query. MySQL and SQLite gave the same result. A single one, such as a column name, [is let through](docs/limits.md#one-token-is-allowed), even where it matches every row.
+- **Three real apps.** hackathon-starter, Umami and Payload, in block mode with every rule on calls: <!-- sync:apps.requests -->1,211<!-- /sync --> normal requests, none blocked.
+- **Our own attacks.** Of <!-- sync:bypass.attempts -->103<!-- /sync --> attempts on the finished product, <!-- sync:bypass.caught -->48<!-- /sync --> were caught, <!-- sync:bypass.fixed -->48<!-- /sync --> got through and were fixed, and <!-- sync:bypass.open -->7<!-- /sync --> still get through. All are in the [bypass log](docs/bypass-log.md).
+- **A clock.** It adds <!-- sync:cost.request -->0.025<!-- /sync --> ms to a GET request and <!-- sync:cost.prepare -->0.0008<!-- /sync --> ms to a `better-sqlite3` query, on an Apple M5.
+
+**If pengesa fails, your app does not.** On an error of its own, it lets the request through and reports it. It has no runtime dependencies and no install script, sends no telemetry and never looks for updates. The only calls it makes are the ones you configure, such as a webhook.
+
+## Compared with the others
+
+Read in their source; each line has its link in [`docs/research.md`](docs/research.md).
+
+| | Licence | Decisions made in your process | Sees the query, command or call | Next.js App Router install |
+|---|---|---|---|---|
+| **pengesa** | Apache-2.0 | all of them | yes | `instrumentation.ts`, no custom server or start flag |
+| Aikido Zen | AGPL-3.0, or commercial for closed-source paid services | detection yes; rate limits and block lists come from the cloud | yes | standalone output and `node -r` only |
+| Arcjet | Apache-2.0 (SDK) | no: shield and rate-limit verdicts come from the hosted API | no | wrapper per route, account and key first |
+| coraza-node | Apache-2.0 | yes (OWASP CRS in WASM) | no | middleware; experimental |
+| ironwall | MIT | yes | yes | custom server only |
+
+Take another one when you need what pengesa does not have: bot reputation and email checks (Arcjet), blocking a user [from a dashboard](https://help.aikido.dev/zen-firewall/zen-features/blocking-users-with-zen-firewall) on all your servers (Zen), the Core Rule Set (coraza-node), forms from another site [refused on every framework](https://github.com/D24-Fintech-Group/ironwall/blob/1e1d519/lib/csrf.js) (ironwall), or holes found [from ordinary traffic](https://docs.datadoghq.com/security/code_security/iast/), before an attack (Datadog).
+
+## Everything in it
+
+<details>
+<summary><strong>All the features, each with its guide</strong></summary>
 
 <!-- sync:features -->
 
@@ -173,7 +257,10 @@ All of it runs in your process. What needs a setting is off until you write it.
 
 <!-- /sync -->
 
-The commands, each with its options in the [reference](docs/reference/cli.md):
+</details>
+
+<details>
+<summary><strong>All the commands</strong></summary>
 
 <!-- sync:commands -->
 
@@ -191,90 +278,15 @@ The commands, each with its options in the [reference](docs/reference/cli.md):
 
 <!-- /sync -->
 
-## What works where
+</details>
 
-<!-- sync:frameworks -->
+- **Use it:** [guides](docs/guides/README.md) · [commands](docs/reference/cli.md) · [API](docs/reference/api.md) · [rules](docs/reference/rules.md) · [troubleshooting](docs/guides/troubleshooting.md)
+- **Judge it:** [design](docs/design.md) · [threat model](docs/threat-model.md) · [limits](docs/limits.md) · [benchmarks](docs/benchmarks.md) · [bypass log](docs/bypass-log.md) · [roadmap](docs/roadmap.md)
+- **Attack it on your machine:** the [demo shop](examples/demo/README.md), a vulnerable Next.js app, with `pnpm demo`
+- **Change it:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [press kit](docs/press.md) · [brand](brand/README.md)
 
-| Framework | Runtime | Request layer | Sink layer | Developer layer | Entry |
-|---|---|---|---|---|---|
-| [Next.js](docs/guides/next.md) 15 and 16 | Node (`next start`, standalone, self-hosted) | yes | yes | yes | `pengesa/next` in `instrumentation.ts` |
-| [Next.js](docs/guides/next.md) 15 and 16 | Vercel functions (Node), **unverified** | yes, through `proxy.ts` / `middleware.ts` | `guardRoute`, `guardAction`, `guard(db)` | yes | `npx pengesa init --edge` |
-| [Next.js](docs/guides/next.md) 15 and 16 | Edge runtime | yes | no | no | `withPengesa` in `proxy.ts` / `middleware.ts` |
-| [Express](docs/guides/express.md) 4 and 5 | Node | yes, with the adapter | yes | `guard(db)` | `pengesa/express` |
-| [NestJS](docs/guides/express.md) | Node, on Express | yes | yes | `guard(db)` | recipe in [`examples/nest`](examples/nest) |
-| [Fastify](docs/guides/fastify.md) 4 and 5 | Node | yes, with the adapter | yes | `guard(db)` | `pengesa/fastify` |
-| [Hono](docs/guides/hono.md) 4 and 5 | Node (`@hono/node-server`) | yes, with the adapter | yes | `guard(db)` | `pengesa/hono` |
-| [Hono](docs/guides/hono.md) 4 and 5 | Bun, Deno, Cloudflare Workers | yes | no (`safeFetch` for outbound calls) | no | `pengesa/hono` |
-| [Koa](docs/guides/koa.md) 2 and 3 | Node | yes, with the adapter | yes | `guard(db)` | `pengesa/koa` |
-| [SvelteKit, React Router, Nuxt, Astro, any Fetch server](docs/guides/fetch.md) | Node or Edge | yes | on Node, with `--import ./pengesa.mjs` | no | `pengesa/fetch` |
+Found a way past pengesa? Report it privately, as [`SECURITY.md`](SECURITY.md) explains.
 
-<!-- /sync -->
+Code under [Apache-2.0](LICENSE), logo and media under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-"Unverified" means built for and documented, never run there: no deployment was made. Node <!-- sync:node -->22, 24 and 26<!-- /sync -->. Database drivers: <!-- sync:drivers -->`pg`, `postgres`, `mysql2`, `mysql`, `better-sqlite3`, `sqlite3`, `node:sqlite`, `@libsql/client`, `@neondatabase/serverless`, `mongodb`, `@prisma/client`<!-- /sync -->. Rate-limit stores: memory (default), Redis, Upstash, Workers KV.
-
-## What it does not do
-
-From [`docs/limits.md`](docs/limits.md), which lists every limit with an example:
-
-- Broken access control and business logic bugs. A well-formed query for someone else's row looks like any other query, unless a detector of yours or tenant isolation covers it. Even then, a query that does not name the owner is refused or reported as a query; the row that comes back is not read.
-- Volumetric DDoS. The rate limiter runs inside the process it protects.
-- Stored XSS output encoding, security headers, CSP, bot fingerprinting, CAPTCHA and IP reputation are out of scope on purpose ([`docs/roadmap.md`](docs/roadmap.md)).
-- What an app believes because it was sent: a cookie `role=admin`, a token it does not verify, the `Host` header in a mail, a form posted from another site (outside `guardAction` and `guardRoute`). LDAP filters and regular expressions made from a request are not looked at either.
-- Supply-chain attacks and committed secrets.
-- Edge runtimes get the request layer only. The sink layer needs Node.
-- Transformed input. The sink check looks for a request value inside the call. pengesa follows the common transforms (URL and base64 decoding, JSON, case, whitespace); an app that splits, reverses or rebuilds the value can hide it.
-- Second-order injection, and any value the server got from somewhere other than the request: a row read back from storage, a session, an OAuth profile, a page or an API response it fetched. It is checked only where the app marks it: `untrusted(row)` in a request, or in a job run through `guardJob()` in a process where pengesa is installed. Unmarked, it gets through. Marking keeps the 1,000 most recent distinct texts per request or job, plain objects and arrays only.
-- Some paths stay partial: a climb followed by three or more names the app added (`join(base, value, a, b, c)`), WebSocket messages compressed with `permessage-deflate` (reported, not read), and bytes on non-WebSocket upgrades and `connect` tunnels.
-- Code already running in the process can unhook everything. pengesa is not a sandbox.
-
-Want to try it yourself? [The first ten minutes](docs/first-attacks.md) lists what people send first, from `/.env` to `?id=1 OR 1=1`, with what is blocked, what is only reported and what gets through in silence.
-
-Every bypass attempt made so far, including the ones that worked and how each was fixed or why it is a documented limit, is in [`docs/bypass-log.md`](docs/bypass-log.md).
-
-## Evidence
-
-A test suite written by the detector's own author proves little, so each detector is checked against evidence its author didn't write ([`docs/benchmarks.md`](docs/benchmarks.md)):
-
-- The SQL check was run against Postgres 17, MySQL 8.4 and SQLite themselves: <!-- sync:sql.postgres -->954,382<!-- /sync --> / <!-- sync:sql.mysql -->911,022<!-- /sync --> / <!-- sync:sql.sqlite -->737,511<!-- /sync --> cases where the engine's own parse decides whether the value changed the query. Injections the engine saw and the check missed: zero, in all three.
-- Three real applications (hackathon-starter, Umami, Payload) driven through their normal flows in block mode with every sink rule on: <!-- sync:apps.requests -->1,211<!-- /sync --> requests, 0 blocked, 0 answers different from a run with pengesa off.
-- Round 5 of the [bypass log](docs/bypass-log.md), against the finished product: <!-- sync:bypass.attempts -->103<!-- /sync --> attempts: <!-- sync:bypass.caught -->48<!-- /sync --> caught, <!-- sync:bypass.fixed -->48<!-- /sync --> got through and were fixed, <!-- sync:bypass.open -->7<!-- /sync --> got through and are documented limits.
-- Cost on an Apple M5, Node 26: <!-- sync:cost.request -->0.025<!-- /sync --> ms for the request layer on a GET, <!-- sync:cost.prepare -->0.0008<!-- /sync --> ms added to a `better-sqlite3` `prepare`, <!-- sync:cost.start -->40<!-- /sync --> ms at start-up, <!-- sync:edge.smallest -->35.7<!-- /sync --> to <!-- sync:edge.largest -->36.3<!-- /sync --> kB gzipped on Edge.
-
-## Compared with the alternatives
-
-From [`docs/research.md`](docs/research.md), where each line links to the source read, and which lists the earlier work that the forge part builds on.
-
-| | Licence | Decisions made in your process | Sees the query, command or call | Next.js App Router install |
-|---|---|---|---|---|
-| **pengesa** | Apache-2.0 | all of them | yes | `instrumentation.ts`, no custom server or start flag |
-| Aikido Zen | AGPL-3.0, or commercial for closed-source paid services | detection yes; rate limits and block lists come from the cloud | yes | standalone output and `node -r` only |
-| Arcjet | Apache-2.0 (SDK) | no: shield and rate-limit verdicts come from the hosted API | no | wrapper per route, account and key first |
-| coraza-node | Apache-2.0 | yes (OWASP CRS in WASM) | no | middleware; experimental |
-| ironwall | MIT | yes | yes | custom server only |
-
-What the others do that pengesa does not: Arcjet's bot reputation and email checks, Zen's cross-instance blocking, coraza's Core Rule Set coverage. pengesa's tenant check and routes inventory answer Zen's IDOR protection and API discovery, locally. See [`docs/roadmap.md`](docs/roadmap.md).
-
-## Safe by default
-
-Nothing blocks until you say so: pengesa starts in monitor mode. If pengesa itself hits an internal error, it lets the request through and reports the error. `PENGESA_MODE=off` or `monitor` overrides the config at start-up, so you always have a kill switch.
-
-It has no runtime dependencies and no vendored code, so what `npm audit` sees is all there is. It sends no telemetry and never checks for updates; the only outbound calls are the ones you configure, like a webhook or an AI provider.
-
-Rule ids never change, the config is validated at start-up, and every event carries a schema version.
-
-## Documentation
-
-- [Guides](docs/guides/README.md): each framework, configuration, monitor to block, forge, recipes, skills, events and dashboard, [troubleshooting](docs/guides/troubleshooting.md)
-- Reference: [commands](docs/reference/cli.md) · [API](docs/reference/api.md) · [rules](docs/reference/rules.md)
-- [Architecture](ARCHITECTURE.md): the path of one request through the code, and where to start a change
-- [The first ten minutes](docs/first-attacks.md) · [Limits](docs/limits.md) · [Threat model](docs/threat-model.md) · [Design](docs/design.md) · [Benchmarks](docs/benchmarks.md) · [Bypass log](docs/bypass-log.md) · [Roadmap](docs/roadmap.md)
-- [Demo shop](examples/demo/README.md): a vulnerable Next.js app to attack on your machine, `pnpm demo`
-- [Press kit](docs/press.md) and [brand](brand/README.md)
-
-## Contributing and security
-
-[`CONTRIBUTING.md`](CONTRIBUTING.md) explains the setup and how to add a rule, an adapter or a corpus case. Found a way past pengesa? That is a vulnerability: report it privately as [`SECURITY.md`](SECURITY.md) explains.
-
-## Licence
-
-Code: [Apache-2.0](LICENSE). Logo and media: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+**Run `npx pengesa forge map` on your app.** If it shows you a route you had forgotten, a star helps the next person find it.
