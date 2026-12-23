@@ -6,6 +6,7 @@ export function forget(entries: Entries, key: string): void {
   if (!known) return;
   entries.values -= known.values.size;
   entries.byKey.delete(key);
+  entries.oldest = undefined;
   const own = entries.made.get(known.client);
   own?.delete(key);
   if (!own?.size) entries.made.delete(known.client);
@@ -20,7 +21,16 @@ export function forgetOver(entries: Entries, client: string, now: number): void 
   }
 }
 
+/**
+ * A new iterator walks over every key deleted before the oldest one, up to
+ * tens of thousands for each count a flood pushes out. So one is kept from a
+ * removal to the next, and dropped as soon as anything else leaves the map:
+ * held for longer, it would keep each table the map has outgrown in memory.
+ */
 export function forgetOldest(entries: Entries): void {
-  const { value: oldest } = entries.byKey.keys().next();
-  if (oldest !== undefined) forget(entries, oldest);
+  const keys = entries.oldest ?? entries.byKey.keys();
+  const { value: oldest } = keys.next();
+  if (oldest === undefined) return;
+  forget(entries, oldest);
+  entries.oldest = keys;
 }

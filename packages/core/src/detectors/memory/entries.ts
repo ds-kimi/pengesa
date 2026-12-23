@@ -24,6 +24,10 @@ export interface Entries {
   readonly made: Map<string, Set<string>>;
   /** Values held by all the counts together. */
   values: number;
+  /** The key used last, so already at the end of `byKey`. */
+  newest?: string;
+  /** Where the search for the oldest count is, see `forgetOldest`. */
+  oldest?: Iterator<string> | undefined;
 }
 
 /** Counts kept per detector. */
@@ -52,8 +56,11 @@ export function entryOf(entries: Entries, key: string, use: Use): Entry {
   const { client, windowMs, now } = use;
   const known = entries.byKey.get(key);
   if (known && known.until > now) {
+    if (entries.newest === key) return known;
     entries.byKey.delete(key);
     entries.byKey.set(key, known);
+    entries.oldest = undefined;
+    entries.newest = key;
     return known;
   }
   forget(entries, key);
@@ -64,6 +71,7 @@ export function entryOf(entries: Entries, key: string, use: Use): Entry {
   if (isFull && key !== rest) return entryOf(entries, rest, use);
   const entry = { until: now + windowMs, hits: 0, values: new Set<number>(), client };
   entries.byKey.set(key, entry);
+  entries.newest = key;
   entries.made.set(client, own.add(key));
   while (entries.byKey.size > MAX_ENTRIES) forgetOldest(entries);
   return entry;
