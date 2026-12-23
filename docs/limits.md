@@ -399,7 +399,7 @@ Where each build has been run:
 
 ## Shared rate-limit stores
 
-- **A store that fails leaves the request uncounted** (the deny lists and the rules still apply) and reports the error (`PENGESA_STORE` for Upstash, the client's own error for Redis). A store that does not answer holds each counted request for 2.5 seconds at most (`UpstashStore` for 2), then the request goes on uncounted. ioredis and node-redis queue commands while they reconnect, so during an outage every counted request waits that long; for less, set a command timeout on the client.
+- **A store that fails leaves the request uncounted** (the deny lists and the rules still apply) and reports the error (`PENGESA_STORE` for Upstash, the client's own error for Redis). A store that does not answer holds each counted request for 2.5 seconds at most (`UpstashStore` for 2), then the request goes on uncounted. ioredis and node-redis queue commands while they reconnect, so the first requests of an outage wait that long. After three slow failures in a row the store is left alone for 5 seconds and requests go on uncounted at once, then one request asks again; requests that were already waiting still wait. For less, set a command timeout on the client.
 - **`KvStore` is best effort.** Two hits read at the same moment count as one, and a count written in one location takes up to a minute to reach the others. It slows a client down; it is not an exact limit.
 - **Redis and Upstash** were tested against a stand-in server that speaks the Redis protocol and the Upstash REST format, with the real ioredis 6.2 and node-redis 6.4 clients. The two clients also ran once against Redis 7 in Docker, answering, paused and killed; no kept test does that. KV was tested against Miniflare's namespace.
 

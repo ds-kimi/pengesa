@@ -1,4 +1,5 @@
-import { beforeAll, beforeEach, expect, it } from 'vitest';
+import type { RateLimitStore } from '@pengesa/core';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guardRoute, register } from '../src/index.ts';
 
 const errors: unknown[] = [];
@@ -35,3 +36,19 @@ it.each(['all', 'failures'] as const)(
     expect(await from('2001:db8:1:3::1')).toBe(401);
   },
 );
+
+describe('a store that never answers', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it.each(['all', 'failures'] as const)('does not hold the call, counting %s', async (count) => {
+    const never = () => new Promise<never>(() => {});
+    const store: RateLimitStore = { hit: never, peek: never, reset: never, close: never };
+    const route = guardRoute(refused, { rateLimit: { limit: 1, window: '1m', store, count } });
+    const answer = vi.fn();
+    void (route(signIn('192.0.2.1'), {}) as Promise<Response>).then((res) => answer(res.status));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(answer).toHaveBeenCalledWith(401);
+    expect(errors[0]).toMatchObject({ code: 'PENGESA_STORE' });
+  });
+});

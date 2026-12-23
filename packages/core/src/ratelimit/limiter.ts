@@ -1,10 +1,9 @@
 import type { ResolvedRateLimit } from '../config/types.ts';
-import { inTime } from '../engine/budget.ts';
 import { compilePathPattern } from '../request/paths.ts';
 import { pathReadings } from '../request/readings/readings.ts';
 import type { NormalizedRequest } from '../request/types.ts';
 import { keyFor, type RateLimitWho } from './key.ts';
-import { msUntilFree, type RateLimitStore, slidingCount, type WindowCounts } from './store.ts';
+import { msUntilFree, type RateLimitStore, slidingCount } from './store.ts';
 
 export interface RateLimitHit {
   id: string;
@@ -71,9 +70,7 @@ async function probe(
   const answer = failures
     ? store.peek(key, limit.windowMs, now)
     : store.hit(key, limit.windowMs, now);
-  // The memory store answers at once and needs no timer.
-  const counts: WindowCounts =
-    'then' in answer ? await inTime(answer, 'PENGESA_STORE', 'the rate-limit store') : answer;
+  const counts = await answer;
   const count = slidingCount(counts, limit.windowMs, now);
   if (failures ? count < limit.limit : count <= limit.limit) return undefined;
   const free = failures ? limit.limit - 1 : limit.limit;

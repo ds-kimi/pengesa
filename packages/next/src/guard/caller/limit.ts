@@ -5,6 +5,7 @@ import {
   msUntilFree,
   PengesaError,
   parseDuration,
+  patientStore,
   type RateLimitRetry,
   type RateLimitStore,
   slidingCount,
@@ -108,7 +109,7 @@ export function rateLimiter(
     id,
     limit,
     windowMs,
-    store: options.store ?? new MemoryStore(),
+    store: options.store ? patientStore(options.store) : new MemoryStore(),
     failures: count === 'failures',
   };
   return {
