@@ -66,6 +66,15 @@ describe('forge report, on a repository that is not friendly', () => {
     const [, text = ''] = reported(root);
     expect(text).not.toMatch(/(?<!\\)<img|(?<!\\)\[y\]/);
   });
+
+  it('nor does a backslash in the name take the escape away', async () => {
+    const root = project(APP);
+    await cli(root, 'forge', 'report', '--name', 'x \\<img src=//a.test/x> \\[y](//a.test)');
+    const [, text = ''] = reported(root);
+    // An even number of backslashes stands for themselves, and leaves the tag alive.
+    expect(text).toContain('# x \\\\\\<img');
+    expect(text).toContain('\\\\\\[y');
+  });
 });
 
 it('data that looks like finished markup is escaped', () => {
