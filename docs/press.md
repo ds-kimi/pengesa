@@ -16,6 +16,17 @@ measures it. If a claim is not here, the project does not make it.
 
 > Stops attacks at the dangerous call.
 
+Five short lines may stand beside it, each for one use. None of them takes its
+place.
+
+| Line | Use |
+|---|---|
+| A wall with a door in it. | Pictures with almost no words |
+| Blocks a call only when a value from the request changes what it does. | Banners and talks for developers |
+| Starts by watching. Blocks when you say so. | Setting it up |
+| Inside your app. No account, no outside service. | Ads and small places |
+| Checks for your app alone, kept only when their tests pass. | `pengesa forge` |
+
 ## The name
 
 *Pengesa* is Albanian for "the barrier" (the definite form of *pengesë*).
@@ -142,7 +153,7 @@ Fastify and Hono, has zero runtime dependencies and is Apache-2.0.
 | [`media/forge.mp4`](media/forge.mp4) | The same, 1280x720 |
 | [`media/hero.png`](media/hero.png) | One still with the results table |
 | [`media/dashboard.png`](media/dashboard.png) | The local dashboard |
-| [`../brand/`](../brand/README.md) | Logo, lockups, favicon, avatar, social preview, colours and fonts |
+| [`../brand/`](../brand/README.md) | Logo in every form and colour, icons, profile pictures, social preview, colours and fonts as files |
 
 Alt text and captions for each image are in
 [`media/README.md`](media/README.md).

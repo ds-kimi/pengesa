@@ -1,0 +1,36 @@
+/* Written by `pnpm media` from scripts/media/brand/tokens/data.mjs. */
+:root {
+  --pengesa-red: #c8161d; /* The mark. Elsewhere only for what broke out or was refused */
+  --pengesa-ink: #141414; /* Text on light, dark ground of the logo */
+  --pengesa-paper: #fafaf7; /* Light ground, text on dark */
+  --pengesa-chart: #ecedeb; /* A second light ground, behind a grid */
+  --pengesa-chart-line: #dfe0dd; /* Lines of that grid */
+  --pengesa-muted: #54565e; /* Text on light that can be skipped */
+  --pengesa-thread: #2b3f73; /* A value that stayed one piece */
+  --pengesa-thread-tint: #dfe5f3; /* Ground behind it */
+  --pengesa-breach-tint: #f9dedc; /* Ground behind a refusal */
+  --pengesa-weld: #f0c45c; /* Careful, on dark */
+  --pengesa-night: #14182a; /* Dark ground of large pictures */
+  --pengesa-night-deep: #0c101d; /* A second dark ground */
+  --pengesa-night-line: #2c3450; /* Lines on night */
+  --pengesa-night-muted: #b2b8cb; /* Text on night that can be skipped */
+  --pengesa-thread-night: #bcc9ec; /* A value in one piece, on night */
+  --pengesa-breach-night: #ff9a93; /* Red text on night */
+  --pengesa-font-display: "Space Grotesk"; /* The name, and words in images */
+  --pengesa-font-code: "JetBrains Mono"; /* Queries, commands and values in images and videos */
+  --pengesa-font-site: "Atkinson Hyperlegible Next"; /* Everything that is read on the site; never in the logo */
+  --pengesa-space-1: 8px;
+  --pengesa-space-2: 16px;
+  --pengesa-space-3: 24px;
+  --pengesa-space-4: 32px;
+  --pengesa-space-5: 48px;
+  --pengesa-space-6: 64px;
+  --pengesa-space-7: 96px;
+  --pengesa-space-8: 128px;
+  --pengesa-motion-quick: 140ms ease-out; /* An answer to an action */
+  --pengesa-motion-enter: 420ms cubic-bezier(0.16, 1, 0.3, 1); /* Something arrives */
+  --pengesa-motion-leave: 240ms cubic-bezier(0.7, 0, 0.84, 0); /* Something goes */
+  --pengesa-motion-weave: 640ms steps(8, end); /* A pattern is built, one row at a time */
+  --pengesa-motion-shut: 180ms cubic-bezier(0.7, 0, 1, 1); /* The gate closes, with no bounce */
+  --pengesa-motion-hold: 1800ms linear; /* The least time a line of text stays */
+}

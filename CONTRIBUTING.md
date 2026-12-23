@@ -24,6 +24,7 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm build
 | `pnpm bench`, `pnpm budgets` | Overhead, bundle size and start-up time against their budgets |
 | `pnpm docs:sync`, `pnpm docs:check` | Writes the marked parts of the README again; compares the README and the site with the code |
 | `pnpm media` | Rebuilds the logo files and the demo recording from a real run |
+| `pnpm media brand` | Rebuilds `brand/` alone; `pnpm media brand 02-icons` one folder of it |
 
 All of these run in CI and must pass before a merge.
 

@@ -1,11 +1,11 @@
-// The name, set in Space Grotesk Bold (SIL Open Font Licence 1.1) and turned
+// The name, set in Space Grotesk (SIL Open Font Licence 1.1) and turned
 // into outlines, so no SVG depends on a font being installed.
 import { readFileSync } from 'node:fs';
 import opentype from 'opentype.js';
 import { fontFile } from '../fonts.mjs';
 
-function loadFont() {
-  const bytes = readFileSync(fontFile('space-grotesk', 700));
+function loadFont(weight) {
+  const bytes = readFileSync(fontFile('space-grotesk', weight));
   return opentype.parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
 }
 
@@ -13,8 +13,8 @@ function loadFont() {
  * Outlines of `text` at `size` units with the baseline at y = 0. `left` and
  * `width` are the drawn box: glyphs start a little after their origin.
  */
-export function outline(text, size) {
-  const path = loadFont().getPath(text, 0, 0, size, { kerning: true });
+export function outline(text, size, weight = 700) {
+  const path = loadFont(weight).getPath(text, 0, 0, size, { kerning: true });
   const box = path.getBoundingBox();
   return {
     d: path.toPathData(2),
@@ -24,3 +24,7 @@ export function outline(text, size) {
     bottom: box.y2,
   };
 }
+
+/** An outline as a path with its origin at x, y. */
+export const glyphs = (text, fill, x, y) =>
+  `<path fill="${fill}" transform="translate(${x} ${y})" d="${text.d}"/>`;
