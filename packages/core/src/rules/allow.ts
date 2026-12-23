@@ -2,7 +2,7 @@ import type { AllowEntry } from '../config/types.ts';
 import { IpList } from '../ip/cidr.ts';
 import type { ParsedIp } from '../ip/parse.ts';
 import { compilePathPattern } from '../request/paths.ts';
-import { openingReadings } from '../request/readings/readings.ts';
+import { openingReadings } from '../request/readings/opening.ts';
 
 /** Rules skipped for one request: every rule, or a set of ids. */
 export type Skips = 'all' | ReadonlySet<string>;
