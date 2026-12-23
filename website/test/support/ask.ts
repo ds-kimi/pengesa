@@ -1,3 +1,4 @@
+import { programsIn } from '../../../packages/core/src/commands/index.ts';
 import type { PengesaConfig } from '../../../packages/core/src/config/types.ts';
 import { createEngine, type Engine } from '../../../packages/core/src/engine/engine.ts';
 import { compileOutboundAllow } from '../../../packages/core/src/outbound/hosts.ts';
@@ -41,6 +42,10 @@ function isForeign(text: string): boolean {
 /** Whether the rule reports the example, asked of the code that runs in an app. */
 export async function isReported(rule: string, text: string, config: PengesaConfig) {
   if (rule === 'csrf.origin') return isForeign(text);
+  if (rule === 'shell.deny') {
+    const started = programsIn(text.replace(/^runs /, ''), 'sh');
+    return !started?.every((program) => config.commands?.allow?.includes(program));
+  }
   if (rule !== 'outbound.deny') return (await rulesAsked(text, config)).includes(rule);
   const [, host = '', port] = text.match(/^connects to (.+):(\d+)$/) ?? [];
   return !compileOutboundAllow(config.outbound?.allow ?? [])(host, Number(port));

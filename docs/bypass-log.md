@@ -625,3 +625,14 @@ tRPC runs several calls sent as one, `/api/trpc/user.me,auth.login?batch=1`, and
 | `packages/core/test/trpc-batch.test.ts` | thousands of names in one address, to be too many to look at | Taken to hold every call |
 | `packages/core/test/trpc-batch.test.ts` | `/api/trpc/x/auth.login`, no batch, on the Express adapter, which looks at the last segment only | Open: see `limits.md` |
 | none | a wrong password joined with a call that works, or asked for as a stream, under `count: 'failures'`: the answer is 207 or 200 | Open: see `limits.md` |
+
+## The programs of a command line (2026-12-23)
+
+`commands.allow` reads which programs a line for a shell starts. Random lines made of the signs of the shell were read, and those said to start only a listed program were given to `/bin/sh` (bash 3.2), `dash` and `zsh` on a Mac, with a second program that leaves a mark when it runs. Made while the check was written, so none was ever in a published version. All are in `packages/core/test/commands-allow.test.ts`.
+
+| Shell | Attempt | Outcome |
+|---|---|---|
+| bash | `ffmpeg a`, a line break, `>&-id`: `>&-` is whole, and `id` is the program. It was read as the name of a file | Fixed |
+| zsh | `ffmpeg <->&id`: `<->` is a pattern for a number, `&` ends the command. It was read as two redirections | Fixed |
+| bash, zsh | `$'a\'; id; \''`, `${x:-$(id)}`, `PATH=/tmp ffmpeg`, a here-document, a function named `ffmpeg` | Not let through: the line is not claimed to be read |
+| cmd.exe | `ffmpeg 'a & calc'`, `ffmpeg # & calc`: quotes and comments for `sh`, not for it | Not let through. By its documentation, not tried on Windows |

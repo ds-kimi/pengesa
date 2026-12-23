@@ -1,3 +1,4 @@
+export * from './commands/index.ts';
 export * from './config/index.ts';
 export * from './decode/index.ts';
 export * from './detect/index.ts';

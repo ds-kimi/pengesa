@@ -1,3 +1,4 @@
+import { readCommands } from '../commands/allow.ts';
 import { PengesaError } from '../errors.ts';
 import { readOutbound } from '../outbound/hosts.ts';
 import { readTenant } from '../tenant/config.ts';
@@ -85,6 +86,7 @@ export function resolveConfig(input: PengesaConfig = {}, env?: Env): ResolvedCon
     timeBudgetMs: readTimeBudget(raw.timeBudgetMs, problems),
     waveBlockMs: readWaves(raw.waves, problems),
     outboundAllow: readOutbound(raw.outbound, problems),
+    commandsAllow: readCommands(raw.commands, problems),
     tenant: readTenant(raw.tenant, problems),
   };
   if (problems.length) {

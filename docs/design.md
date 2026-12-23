@@ -472,6 +472,7 @@ Changes it forced:
 
 - Rule levels: rules that only apply a list or limit the user wrote (`user.deny`, `ip.restrict`, `ua.deny`, `outbound.deny`) ship `stable`, since they do nothing until configured. Rules that judge a value (`code.sink`, `code.request`, `tenant.sink`, `wave.scan`) ship `preview`.
 - New rule ids: `user.deny`, `ip.restrict`, `ua.deny`, `wave.scan`, `outbound.deny`, `code.sink`, `code.request`, `tenant.sink`.
+- `shell.deny` (2026-12-23) applies a list too, and ships `preview`: the list of programs is read out of lines written for a shell, so it can be wrong about one, and it has not run in applications other than those of `docs/benchmarks.md`.
 - Rate-limit refusals answer 429 with `Retry-After` and the IETF `RateLimit` headers; other blocks keep 403. A custom `blockResponse` receives the status and headers.
 - `setUser({ id })` and `setTenant(id)` attach identity to the request context (Node). Events carry only `user.id`. `deny.users` is checked at `setUser` and at each sink, since the request layer runs before the app knows the user.
 - Tenant checks never block on SQL the parser cannot follow: `reason: unsure`, report only.

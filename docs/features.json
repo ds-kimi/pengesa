@@ -101,6 +101,15 @@
     "options": ["outbound.allow"]
   },
   {
+    "id": "programs",
+    "name": "Programs allow list",
+    "text": "With `commands.allow`, a program that is not listed is reported or refused when a request makes the app start it.",
+    "since": "next",
+    "guide": "docs/guides/configuration.md#programs-the-app-may-start",
+    "rules": ["shell.deny"],
+    "options": ["commands.allow"]
+  },
+  {
     "id": "tenants",
     "name": "Tenant isolation",
     "text": "Once `setTenant` names the tenant, a SQL query on its tables that does not filter on it is reported.",
