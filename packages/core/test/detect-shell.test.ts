@@ -96,6 +96,20 @@ describe('what the application wrote around the value', () => {
     expect(check('ls # x\nid', 'x\nid')).toBeDefined();
   });
 
+  it('reads a "#" after a substitution as part of the word', () => {
+    for (const before of ['$(date)', '`date`', '"$(date)"', '$((1 + 1))']) {
+      const value = '1; reboot';
+      expect(check(`tag v-${before}#${value}`, value), before).toBeDefined();
+    }
+    expect(check('(date)# a b', 'a b')).toBeUndefined();
+  });
+
+  it('reads a comment after a continued line', () => {
+    const value = ';reboot;';
+    expect(check(`ls a \\\n# it's\nls "$(ls ${value})"`, value)).toBeDefined();
+    expect(check(`ls a \\\n# it's\nls '${value}'`, value)).toBeUndefined();
+  });
+
   it('leaves a value whose first character was escaped or quoted for the shell', () => {
     expect(check('echo \\$5', '$5')).toBeUndefined();
     expect(check('echo \\@bob', '@bob')).toBeUndefined();
