@@ -44,8 +44,6 @@ export function swallowedClause(
   tokens: readonly Token[],
   candidates: readonly Candidate[],
 ): Candidate | undefined {
-  const last = candidates.filter(endsInQuote);
-  const next = candidates.filter(({ text }) => /^['"]/.test(text));
   let left = MAX_COMPARED;
   for (const token of tokens) {
     if (token.kind !== 'string' || !token.closed || !holdsPair(sql, token)) continue;
@@ -55,10 +53,15 @@ export function swallowedClause(
       const closer = pairs[i - 1] as number;
       const opener = pairs[i] as number;
       if (!isClause(sql, closer + 2, opener)) continue;
-      left -= next.length + last.length;
+      left -= candidates.length;
       const ends = opener === token.innerEnd;
-      if (!ends && !next.some(({ text }) => sql.startsWith(text, opener + 1))) continue;
-      const first = last.find(({ text }) => sql.endsWith(text, closer + 1));
+      const quote = sql[opener];
+      if (
+        !ends &&
+        !candidates.some(({ text }) => text[0] === quote && sql.startsWith(text, opener + 1))
+      )
+        continue;
+      const first = candidates.find((c) => endsInQuote(c) && sql.endsWith(c.text, closer + 1));
       if (first) return first;
     }
   }

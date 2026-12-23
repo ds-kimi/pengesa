@@ -81,9 +81,12 @@ export function betweenStrings(
   tokens: readonly Token[],
   candidates: readonly Candidate[],
 ): Candidate | undefined {
+  const runs = runsOf(sql, tokens);
+  // Most queries have none, and a job may send thousands against one long list.
+  if (!runs.size) return undefined;
   const lone = candidates.find(isLoneQuote);
   const values = shortValues(candidates);
-  for (const [run, pair] of runsOf(sql, tokens)) {
+  for (const [run, pair] of runs) {
     if (!pair && !lone) continue;
     // `LIKE '%'%'`: nobody takes one string modulo another.
     if (lone && /^[\s%]+$/.test(run)) return lone;
