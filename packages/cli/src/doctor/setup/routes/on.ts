@@ -30,7 +30,7 @@ export function wasAsked(
   { path, methods }: { path: string; methods?: readonly string[] | undefined },
   routes: readonly Route[],
 ): boolean {
-  const batches = routes.filter((route) => /trpc.*\/:id$/i.test(route.path));
+  const batches = routes.filter(({ path: seen }) => /trpc/i.test(seen) && seen.endsWith('/:id'));
   return (
     routes.some((route) => isOn(path, route, methods)) ||
     batches.some((route) => isOn(route.path, { ...route, path }))
