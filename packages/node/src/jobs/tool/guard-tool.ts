@@ -58,6 +58,9 @@ export function guardTool<A extends unknown[], R>(
   function guardedTool(this: unknown, ...args: A): R {
     // Again: a tool is often declared before `install()` runs.
     tellOutput();
+    // A queue started by a request works for anybody. A tool works for who asks the model.
+    const context = currentContext();
+    if (context?.startedBy) Object.assign(context, context.startedBy);
     if (!isCallState(args[0])) mark(args[0]);
     return handler.apply(this, args);
   }

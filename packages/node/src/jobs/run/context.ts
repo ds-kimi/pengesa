@@ -3,7 +3,10 @@ import { refresh } from '../../context/cache.ts';
 import { currentContext, type RequestContext } from '../../context/context.ts';
 import { isGenerator, keepContext } from './generator.ts';
 
-type Handed = Pick<RequestContext, 'inherited' | 'inheritedPart' | 'markedBefore' | 'storedFull'>;
+type Handed = Pick<
+  RequestContext,
+  'inherited' | 'inheritedPart' | 'markedBefore' | 'storedFull' | 'startedBy'
+>;
 
 /**
  * What a job takes over from the request, the socket message or the job it
@@ -22,7 +25,13 @@ function handedOver(): Handed {
   const marked = [...own, ...(parent.markedBefore ?? [])].slice(0, MAX_FIELDS);
   const isRequest = parent.job === undefined;
   const part = isRequest ? refresh(parent).base : parent.inheritedPart;
+  const { user, userChecked, userDenied, tenant } = parent;
   return {
+    startedBy: {
+      ...(user && { user, userDenied }),
+      ...(userChecked !== undefined && { userChecked }),
+      ...(tenant !== undefined && { tenant }),
+    },
     ...(part && { inherited: part.values, inheritedPart: part }),
     markedBefore: marked,
     // Not from job to job: in a chain of them every one would be reported for the first.

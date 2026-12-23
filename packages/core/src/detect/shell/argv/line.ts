@@ -4,12 +4,19 @@ const SHELLS =
 const RUN_FLAG = /^(?:-[a-z]*c|\/[ckr]|-com(?:m(?:a(?:nd?)?)?)?|--command)$/i;
 /** These run everything after the flag as one line, not only the next argument. */
 const JOINS_REST = /(?:^|[\\/])(?:cmd|powershell|pwsh)(?:\.exe)?$/i;
-/** Options of `bash` that take the next word: `-o pipefail`, `-ceuo pipefail`, `-oc pipefail`, `--rcfile x`. */
-const TAKES_WORD = /^(?:[-+][A-Za-z]*[oO]c?|--(?:rcfile|init-file))$/;
+/** Long options of `bash`, which takes them with one dash as well. The first two take the next word. */
+const LONG = /^--?(?:(rcfile|init-file)|login|norc|noprofile|noediting|posix|restricted|verbose)$/;
 
 /** True for a program that can be given a command line to run. */
 export function isShell(program: string): boolean {
   return SHELLS.test(program);
+}
+
+/** How many words after the option `word` are its own: `-ceuo pipefail`, `-oec pipefail`, `--rcfile x`. */
+function takes(word: string): number {
+  const long = LONG.exec(word);
+  if (long) return long[1] ? 1 : 0;
+  return /^[-+][A-Za-z]+$/.test(word) ? word.replace(/[^oO]/g, '').length : 0;
 }
 
 /** Where a command line stands among the words, `end` exclusive. */
@@ -32,8 +39,8 @@ function afterOptions(words: readonly string[], shell: number): Line | undefined
       at++;
       break;
     }
-    if (/^-[A-Za-z]*c/.test(word)) runs = true;
-    if (TAKES_WORD.test(word)) at++;
+    if (/^-[A-Za-z]*c/.test(word) && !LONG.test(word)) runs = true;
+    at += takes(word);
   }
   return runs && at < words.length ? { at, end: at + 1 } : undefined;
 }
