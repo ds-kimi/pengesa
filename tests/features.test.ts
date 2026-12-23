@@ -57,7 +57,7 @@ describe('pnpm docs:check', () => {
   });
 
   it.each([
-    ['docs/benchmarks.md', '| 954,404 |', '| 954,405 |', 'the part "sql.postgres"'],
+    ['docs/benchmarks.md', '| 954,382 |', '| 954,383 |', 'the part "sql.postgres"'],
     ['README.md', '<!-- sync:drivers -->', '<!-- sync:drivers -->x', 'Run pnpm docs:sync'],
     ['README.md', '<!-- /sync -->', '', 'has no partner'],
     ['README.md', 'sync:drivers', 'sync:node', 'the part "drivers" is gone'],

@@ -18,7 +18,7 @@ export const measures: Measure[] = [
     source: 'docs/benchmarks.md',
     proof: [
       '(**a bypass**) | **0** | **0** | **0** |',
-      '| Engine: changed. Check: silent, one token | 535 | 327 | 371 |',
+      '| Engine: changed. Check: silent, one token | 530 | 314 | 367 |',
     ],
   },
   {

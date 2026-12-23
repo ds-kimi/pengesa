@@ -7,9 +7,9 @@ const SETUP = 'npm install pengesa\nnpx pengesa init';
 
 // From docs/benchmarks.md, "Do the MySQL and SQLite tokenizers agree".
 const CASES = [
-  ['Postgres 17', '954,404'],
-  ['MySQL 8.4', '911,043'],
-  ['SQLite', '737,545'],
+  ['Postgres 17', '954,382'],
+  ['MySQL 8.4', '911,022'],
+  ['SQLite', '737,511'],
 ];
 
 function CasesTable() {

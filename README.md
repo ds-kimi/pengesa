@@ -232,10 +232,10 @@ Every bypass attempt made so far, including the ones that worked and how each wa
 
 A test suite written by the detector's own author proves little, so each detector is checked against evidence its author didn't write ([`docs/benchmarks.md`](docs/benchmarks.md)):
 
-- The SQL check was run against Postgres 17, MySQL 8.4 and SQLite themselves: <!-- sync:sql.postgres -->954,404<!-- /sync --> / <!-- sync:sql.mysql -->911,043<!-- /sync --> / <!-- sync:sql.sqlite -->737,545<!-- /sync --> cases where the engine's own parse decides whether the value changed the query. Injections the engine saw and the check missed: zero, in all three.
+- The SQL check was run against Postgres 17, MySQL 8.4 and SQLite themselves: <!-- sync:sql.postgres -->954,382<!-- /sync --> / <!-- sync:sql.mysql -->911,022<!-- /sync --> / <!-- sync:sql.sqlite -->737,511<!-- /sync --> cases where the engine's own parse decides whether the value changed the query. Injections the engine saw and the check missed: zero, in all three.
 - Three real applications (hackathon-starter, Umami, Payload) driven through their normal flows in block mode with every sink rule on: <!-- sync:apps.requests -->1,610<!-- /sync --> requests, 0 blocked, 0 answers different from a run with pengesa off.
 - Round 5 of the [bypass log](docs/bypass-log.md), against the finished product: <!-- sync:bypass.attempts -->103<!-- /sync --> attempts: <!-- sync:bypass.caught -->48<!-- /sync --> caught, <!-- sync:bypass.fixed -->48<!-- /sync --> got through and were fixed, <!-- sync:bypass.open -->7<!-- /sync --> got through and are documented limits.
-- Cost on an Apple M5, Node 26: <!-- sync:cost.request -->0.024<!-- /sync --> ms for the request layer on a GET, <!-- sync:cost.prepare -->0.0006<!-- /sync --> ms added to a `better-sqlite3` `prepare`, <!-- sync:cost.start -->39<!-- /sync --> ms at start-up, <!-- sync:edge.smallest -->32.6<!-- /sync --> to <!-- sync:edge.largest -->32.9<!-- /sync --> kB gzipped on Edge.
+- Cost on an Apple M5, Node 26: <!-- sync:cost.request -->0.025<!-- /sync --> ms for the request layer on a GET, <!-- sync:cost.prepare -->0.0008<!-- /sync --> ms added to a `better-sqlite3` `prepare`, <!-- sync:cost.start -->40<!-- /sync --> ms at start-up, <!-- sync:edge.smallest -->34.0<!-- /sync --> to <!-- sync:edge.largest -->34.5<!-- /sync --> kB gzipped on Edge.
 
 ## Compared with the alternatives
 
