@@ -1,4 +1,5 @@
 import type { Candidate } from '../candidates.ts';
+import { finderOf } from '../occurrences/finder.ts';
 import { newBudget } from '../occurrences/offsets.ts';
 import { tokenizeMysql } from './mysql/tokenize.ts';
 import { tokenizePostgres } from './postgres/tokenize.ts';
@@ -70,12 +71,13 @@ export function detectSqlInjection(
 ): SqlInjection | undefined {
   const known = prepare(candidates);
   const { moved } = known;
-  const present = presentIn(sql, known);
+  const find = finderOf(sql);
+  const present = presentIn(find, known);
   if (!present.length && !moved) return undefined;
   for (const tokens of readings(sql, options)) {
     const budget = newBudget();
     for (const { candidate, forms } of present) {
-      const reason = checkValue(sql, tokens, forms, budget);
+      const reason = checkValue(sql, tokens, forms, budget, find);
       if (reason) return { reason, candidate };
     }
     if (!moved) continue;

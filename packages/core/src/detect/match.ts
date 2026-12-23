@@ -1,4 +1,5 @@
 import type { Candidate } from './candidates.ts';
+import { finderOf } from './occurrences/finder.ts';
 import { newBudget, offsetsOf } from './occurrences/offsets.ts';
 
 /** A request value found at a sink, and why it is an attack there. */
@@ -28,9 +29,10 @@ export function firstMatch(
   check: (text: string, offsets: number[]) => string | undefined,
 ): SinkMatch | undefined {
   const budget = newBudget();
+  const find = finderOf(argument);
   for (const candidate of candidates) {
-    if (isInert(candidate.text) || !argument.includes(candidate.text)) continue;
-    const reason = check(candidate.text, offsetsOf(argument, candidate.text, budget));
+    if (isInert(candidate.text) || find(candidate.text) < 0) continue;
+    const reason = check(candidate.text, offsetsOf(argument, candidate.text, budget, { find }));
     if (reason) return { reason, candidate };
   }
   return undefined;

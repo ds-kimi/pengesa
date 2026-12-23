@@ -1,4 +1,5 @@
 import type { Candidate } from '../../candidates.ts';
+import type { Finder } from '../../occurrences/finder.ts';
 import { untouchedRun, writtenForms } from '../forms.ts';
 import { endsInQuote } from './moved/quotes.ts';
 
@@ -62,12 +63,12 @@ export function prepare(candidates: readonly Candidate[]): Prepared {
   return ready;
 }
 
-/** The candidates that `sql` holds, in the order they were given. */
-export function presentIn(sql: string, { written }: Prepared): Present[] {
+/** The candidates that a query holds, in the order they were given. */
+export function presentIn(find: Finder, { written }: Prepared): Present[] {
   const present: Present[] = [];
   for (const { candidate, probe, forms } of written) {
-    if (!sql.includes(probe)) continue;
-    const held = forms.filter((form) => sql.includes(form));
+    if (find(probe) < 0) continue;
+    const held = forms.filter((form) => find(form) >= 0);
     if (held.length) present.push({ candidate, forms: held });
   }
   return present;

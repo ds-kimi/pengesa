@@ -1,5 +1,7 @@
+import { type Finder, finderOf } from '../occurrences/finder.ts';
 import { type Budget, newBudget, offsetsOf } from '../occurrences/offsets.ts';
 import { structureChange, tokenAt } from './structure/occurrence.ts';
+import { skipper } from './structure/skip.ts';
 import type { Token } from './token.ts';
 
 interface Occurrence {
@@ -23,9 +25,10 @@ function occurrences(
   tokens: readonly Token[],
   text: string,
   budget: Budget,
+  find: Finder,
 ): Occurrence[] {
   const [before, after] = blanksOf(text);
-  return offsetsOf(sql, text, budget).map((from) => {
+  return offsetsOf(sql, text, budget, { find, after: skipper(tokens, text.length) }).map((from) => {
     const start = from + before;
     const end = from + text.length - after;
     return { start, end, reason: structureChange(sql, tokens, start, end) };
@@ -77,8 +80,9 @@ export function checkValue(
   tokens: readonly Token[],
   forms: readonly string[],
   budget: Budget = newBudget(),
+  find: Finder = finderOf(sql),
 ): string | undefined {
-  const found = forms.flatMap((form) => occurrences(sql, tokens, form, budget));
+  const found = forms.flatMap((form) => occurrences(sql, tokens, form, budget, find));
   if (found.every((o) => o.reason === undefined)) return undefined;
   const lenient = tokens.every((token) => token.closed);
   const excuses = (o: Occurrence) =>
