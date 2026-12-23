@@ -1,5 +1,6 @@
 import { namesOf, type Spot } from './blind.ts';
 import type { App } from './modules/load.ts';
+import { lostImports } from './modules/lost.ts';
 import { plural } from './output/words.ts';
 import { reachOf } from './reach/reach.ts';
 import type { Known, Node } from './reach/signature.ts';
@@ -26,8 +27,16 @@ function middlewareOf(app: App, middleware: readonly Node[], known: Known): Spot
 }
 
 /** What answers requests and is not among the ways in. */
-export function unlisted(app: App, { middleware, cut }: HttpWays, known: Known): Spot[] {
+export function unlisted(app: App, http: HttpWays, known: Known): Spot[] {
+  const { middleware, cut, unread, unmounted } = http;
   return [
+    ...spotAt('Routes added with a method, a path or an object that is not written there', unread),
+    ...spotAt('Routers that nothing seen here mounts, so their paths may lack a prefix', unmounted),
+    ...spotAt('Imports that lead to no file, so what is behind them is not read', lostImports(app)),
+    ...spotAt(
+      'A Next.js config with basePath, rewrites or i18n: the addresses it adds are not listed',
+      app.moreAddresses,
+    ),
     ...spotAt(
       'Routers mounted in very many places, or in each other: not every path is listed',
       cut.map(({ file, line }) => `${file}:${line}`),

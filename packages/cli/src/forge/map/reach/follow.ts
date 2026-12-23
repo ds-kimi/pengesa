@@ -104,7 +104,7 @@ function descend(app: App, target: Target, path: string[], hops: number): Place 
   return behind(app, module, decl, further, hops) ?? whole;
 }
 
-/** What `target` stands for once every name on the way is followed. */
-export function placeOfTarget(app: App, target: Target): Place | undefined {
-  return descend(app, target, [], 0);
+/** What `target`, or the member at `path` in it, stands for once every name on the way is followed. */
+export function placeOfTarget(app: App, target: Target, path: string[] = []): Place | undefined {
+  return descend(app, target, path, 0);
 }

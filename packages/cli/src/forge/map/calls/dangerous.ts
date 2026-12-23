@@ -5,7 +5,7 @@ import type { Chain, Step } from '../read/chains.ts';
 import { databasePackage } from './database/declared.ts';
 import { databaseQuery } from './database/query.ts';
 import { type CallKind, GLOBALS, PACKAGES, SENDS_FILE } from './tables.ts';
-import { isBuilt } from './text.ts';
+import { isBuilt, lastOf } from './text.ts';
 
 /** A dangerous call the app's code makes. */
 export interface Dangerous {
@@ -79,5 +79,7 @@ export function dangerousCall(
   const { path: file } = module.source;
   const built = (kind === 'sql' || kind === 'shell') && isBuilt(module, step);
   const made = { kind, call: call.join('.'), file, line: step.line, ...(built && { built }) };
-  return { made, print: `${kind} ${made.call} ${printOf(app, module, step)}` };
+  const isQuery = kind === 'sql' || kind === 'mongo';
+  const last = isQuery ? lastOf(names.slice(names.indexOf(step))) : step.call;
+  return { made, print: `${kind} ${made.call} ${printOf(app, module, step, last)}` };
 }

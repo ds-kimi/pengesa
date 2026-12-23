@@ -11,9 +11,14 @@ export interface Alias {
   targets: string[];
 }
 
+interface Options {
+  baseUrl?: string;
+  paths?: Record<string, string[]>;
+}
+
 interface Config {
   extends?: unknown;
-  compilerOptions?: { baseUrl?: string; paths?: Record<string, string[]> };
+  compilerOptions?: Options;
 }
 
 /** A tsconfig holds comments and trailing commas, which `JSON.parse` refuses. */
@@ -30,20 +35,33 @@ function parseConfig(root: string, path: string): Config | undefined {
   }
 }
 
+/** What can be used of the options: a file somebody wrote by hand may hold anything. */
+function cleaned({ baseUrl, paths }: { baseUrl?: unknown; paths?: unknown }): Options {
+  const isMap = typeof paths === 'object' && paths !== null;
+  const lists = Object.entries(isMap ? paths : {}).map(([pattern, targets]) => {
+    const list = Array.isArray(targets) ? targets : [];
+    return [pattern, list.filter((target) => typeof target === 'string')] as const;
+  });
+  return {
+    ...(typeof baseUrl === 'string' && { baseUrl }),
+    ...(isMap && { paths: Object.fromEntries(lists) }),
+  };
+}
+
 /** The options of `path`, or of the file next to it that it extends. */
-function optionsOf(
-  root: string,
-  path: string,
-  depth = 0,
-): Config['compilerOptions'] & { at: string } {
+function optionsOf(root: string, path: string, depth = 0): Options & { at: string } {
   const at = posix.dirname(path);
   const config = parseConfig(root, path);
-  const own = config?.compilerOptions ?? {};
+  const own = cleaned(config?.compilerOptions ?? {});
   if (own.paths || depth > 3) return { ...own, at };
-  const parent = config?.extends;
-  if (typeof parent !== 'string' || !parent.startsWith('.')) return { ...own, at };
-  const file = posix.normalize(posix.join(at, parent));
-  return { ...optionsOf(root, file.endsWith('.json') ? file : `${file}.json`, depth + 1) };
+  // Of a list, the last one wins.
+  for (const parent of [config?.extends].flat().reverse()) {
+    if (typeof parent !== 'string' || !parent.startsWith('.')) continue;
+    const file = posix.normalize(posix.join(at, parent));
+    const given = optionsOf(root, file.endsWith('.json') ? file : `${file}.json`, depth + 1);
+    if (given.paths || given.baseUrl) return given;
+  }
+  return { ...own, at };
 }
 
 /** The import aliases of every package folder, the deepest first: its config wins. */
@@ -58,7 +76,8 @@ export function aliasesOf(root: string, dirs: readonly string[]): Alias[] {
     for (const [pattern, targets] of Object.entries(options.paths ?? {})) {
       const exact = !pattern.endsWith('*');
       const strip = (text: string) => (exact ? text : text.replace(/\*$/, ''));
-      const to = targets.map((target) => posix.join(base, strip(target)));
+      // `"@/*": ["*"]` leaves nothing of the target: the folder itself, with its slash.
+      const to = targets.map((target) => posix.join(base, strip(target) || './'));
       found.push({ dir, prefix: strip(pattern), exact, targets: to });
     }
     if (options.baseUrl) found.push({ dir, prefix: '', exact: false, targets: [`${base}/`] });

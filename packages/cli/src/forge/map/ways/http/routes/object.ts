@@ -5,10 +5,14 @@ import type { Span } from '../../../read/expression.ts';
 import { membersOf } from '../../../read/members.ts';
 import { checksIn } from './checks.ts';
 import type { OwnRoute } from './routes.ts';
-import { textsOf } from './texts.ts';
+import { memberTexts } from './texts.ts';
 
-/** The object `route()` is given: written there, or behind a name such as `showUser`. */
-function objectAt(app: App, module: Module, given: Span | undefined) {
+/** The object a call is given: written there, or behind a name such as `showUser`. */
+export function objectAt(
+  app: App,
+  module: Module,
+  given: Span | undefined,
+): { module: Module; first: Span } | undefined {
   const isObject = (there: Module, { from }: Span) => there.source.toks[from]?.v === '{';
   if (!given || isObject(module, given)) return given && { module, first: given };
   const [chain] = chainsIn(module, given);
@@ -31,7 +35,7 @@ export function asObject(
   const members = membersOf(module.source, first.from);
   const value = (name: string) => {
     const span = members.get(name);
-    return span ? textsOf(module, { from: span.from + 2, to: span.to }) : [];
+    return span ? memberTexts(module, span) : [];
   };
   const paths = [...value('url'), ...value('path')];
   if (!paths.length || !members.has('handler')) return undefined;

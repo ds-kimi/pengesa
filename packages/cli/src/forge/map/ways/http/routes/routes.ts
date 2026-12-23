@@ -34,8 +34,10 @@ export interface OwnRoute {
 }
 
 /** True for code to run: a function, a name that may be one, or `{ handler }`. Not options, not a text. */
-function runs({ source }: Module, { from, to }: Span): boolean {
+function runs({ source }: Module, { from: start, to }: Span): boolean {
   const { toks } = source;
+  // `get('/x', ...handlers)`.
+  const from = toks[start]?.v === '...' ? start + 1 : start;
   if (toks[from]?.v === '{') return membersOf(source, from).has('handler');
   if (toks[from]?.k !== 'w') return toks[from]?.v === '(' || toks[from]?.v === '[';
   return !/^(true|false|null|undefined)$/.test(toks[from]?.v ?? '') || to > from;

@@ -1,3 +1,4 @@
+import { afterTypeArguments } from './lex/generics.ts';
 import type { Source } from './lex/tokens.ts';
 
 /** From the first token to the last, both included. */
@@ -23,9 +24,13 @@ export function startsStatement({ toks }: Source, i: number): boolean {
   if (tok.k !== 'w' || GOES_ON.has(tok.v)) return false;
   const isLabel = toks[i + 1]?.v === ':' || before.v === '.' || before.v === '?.';
   if (BEGINS.test(tok.v) && !isLabel) return tok.v !== 'import' || toks[i + 1]?.v !== '(';
+  // `count++` and `this.db!` end an expression, `a +` and `!` do not.
+  if (/^(?:\+\+|--|!)$/.test(before.v)) return /^[\w$)\]]/.test(toks[i - 2]?.v ?? '');
   if (before.k === 'p') return [')', ']', '}', '`'].includes(before.v);
   return !WAITS.has(before.v);
 }
+
+const AFTER_TYPES = ['(', '`', '=>', '{', ';'];
 
 /** The last token of the expression that starts at `from`: before its `,`, its `;` or its line end. */
 export function expressionEnd(source: Source, from: number): number {
@@ -37,13 +42,14 @@ export function expressionEnd(source: Source, from: number): number {
     if (k === 'p' && (v === ',' || v === ';')) break;
     const partner = match[i] as number;
     if (partner >= 0 && partner < i) break;
-    i = partner > i ? partner + 1 : i + 1;
+    // The `,` of `new Map<string, Pool>()` and of `<A, B>(a: A) => …` ends nothing.
+    i = partner > i ? partner + 1 : Math.max(i + 1, afterTypeArguments(source, i, AFTER_TYPES));
   }
   return Math.max(from, i - 1);
 }
 
 // What comes before a `{` that is part of a type, in `f(): Promise<{ a: string }> {`.
-const TYPE_BEFORE = new Set([':', '|', '&', '<', ',', '=>', '[', '(']);
+const TYPE_BEFORE = new Set([':', '|', '&', '<', ',', '=>', '[', '(', 'is']);
 
 /** The body `{ … }` of the function whose parameters open at `paren`, or undefined for a mere signature. */
 export function bodyAfter(source: Source, paren: number): Span | undefined {

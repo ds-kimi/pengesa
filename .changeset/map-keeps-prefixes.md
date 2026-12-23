@@ -1,0 +1,5 @@
+---
+"pengesa": patch
+---
+
+`pengesa forge map` keeps prefixes it lost: of a Fastify plugin whose parameter has the name of the app (`app.register(async (app) => …, { prefix })`), of `register(plugin, options)` with the options in a variable, of `use(API, router)`, of `basePath()` followed by `route()`, and of routers that come from a getter, a nested function, a choice (`a ? Router() : b`), an awaited import or `import x = require()`. It finds calls in functions with several type arguments, in functions named `get`, and behind `Database.getInstance()`, and no longer stops on a `tsconfig.json` whose `paths` are not lists. It now says where routes are added that it cannot list, which routers nothing mounts, which files import something that is not there, and that a Next.js config adds addresses. `pengesa/map.lock.json` sees every step of a query builder: taking `.where(…)` off `db.update(users).set(…)` was no change before. It also sees `where.owner = …`, `Object.assign(where, …)` and a filter object of another file.

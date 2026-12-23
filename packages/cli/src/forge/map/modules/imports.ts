@@ -43,6 +43,7 @@ function readImport(source: Source, i: number, { imports }: Links): void {
       found.push(['*', toks[at + 2]?.v as string]);
       at += 2;
     } else if (toks[at]?.k === 'w' && v !== 'from') found.push(['default', v]);
+    else if (v === '=' && toks[at + 1]?.v === 'require') at += 2;
     else if (v !== ',' && v !== 'from') return;
     at++;
   }

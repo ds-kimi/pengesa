@@ -1,5 +1,5 @@
+import { afterTypeArguments } from './lex/generics.ts';
 import type { Source } from './lex/tokens.ts';
-import { afterTypeArguments } from './members.ts';
 import { refers } from './refers.ts';
 
 /** One step of a chain: `.name`, with its arguments when it is called there. */

@@ -48,9 +48,13 @@ export function fieldValues(module: Module, decl: Decl, name: string): Span[] {
   return found.filter((span) => span !== undefined);
 }
 
-/** The first token of a value, past `await` and `new`. */
+/** The first token of a value, past `await`, `new` and the bracket of `(await import('./x')).default`. */
 export function startOf({ source: { toks } }: Module, { from }: Span): number {
   let start = from;
-  while (toks[start]?.v === 'await' || toks[start]?.v === 'new') start++;
+  while (
+    /^(?:await|new)$/.test(toks[start]?.v ?? '') ||
+    (toks[start]?.v === '(' && toks[start + 1]?.v === 'await')
+  )
+    start++;
   return start;
 }
