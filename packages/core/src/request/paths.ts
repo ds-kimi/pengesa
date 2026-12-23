@@ -1,5 +1,8 @@
 import { percentDecodeDeep } from '../decode/percent.ts';
 
+/** Stands for every path, where a request holds too many to look at. No path is equal to it: they start with `/`. */
+export const EVERY_PATH = '\ue001';
+
 /**
  * The path a server most likely routes to: percent-decoded until stable,
  * backslashes as slashes, repeated slashes collapsed, `.` and `..` segments
@@ -47,6 +50,7 @@ export function compilePathPattern(pattern: string): (path: string) => boolean {
   const deep = segments[segments.length - 1] === '**';
   if (deep) segments.pop();
   return (path: string) => {
+    if (path === EVERY_PATH) return true;
     const parts = path.toLowerCase().split('/').filter(Boolean);
     if (deep ? parts.length < segments.length : parts.length !== segments.length) return false;
     for (let i = 0; i < segments.length; i++) {

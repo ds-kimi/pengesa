@@ -109,7 +109,7 @@ function createRuntime(config: PengesaConfig, options: InstallOptions): Runtime 
       options.rules?.length || rateLimits.length || denyIps.length || restrict.length || failures,
     ),
     countsFailures: failures,
-    allow: (rawPath, ip) => allow(rawPath, ip === undefined ? null : parseIp(ip)),
+    allow: (request, ip) => allow(request, ip === undefined ? null : parseIp(ip)),
     blockResponse: options.blockResponse,
     onError,
   };

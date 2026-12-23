@@ -24,16 +24,16 @@ export class RedisStore implements RateLimitStore {
     this.#prefix = options.prefix ?? DEFAULT_PREFIX;
   }
 
-  async hit(key: string, windowMs: number, now: number): Promise<WindowCounts> {
+  async hit(key: string, windowMs: number, now: number, times = 1): Promise<WindowCounts> {
     const name = this.#prefix + key;
     const fields = windowFields(now, windowMs);
     const [current, previous] = await Promise.all([
-      this.#redis.hincrby(name, fields.current, 1),
+      this.#redis.hincrby(name, fields.current, times),
       this.#redis.hget(name, fields.previous),
     ]);
     // First hit of a window: renew the expiry and drop the field that no
     // window reads any more.
-    if (Number(current) === 1)
+    if (Number(current) === times)
       await Promise.all([
         this.#redis.pexpire(name, ttlOf(windowMs)),
         this.#redis.hdel(name, fields.stale),

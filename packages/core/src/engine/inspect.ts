@@ -4,6 +4,7 @@ import { resolveClientIp } from '../ip/client.ts';
 import { parseIp } from '../ip/parse.ts';
 import { countFailures } from '../ratelimit/limiter.ts';
 import { normalizeRequest } from '../request/normalize.ts';
+import { batchOf } from '../request/readings/batch.ts';
 import { pathReadings } from '../request/readings/readings.ts';
 import type { NormalizedRequest, RequestLike } from '../request/types.ts';
 import type { Skips } from '../rules/allow.ts';
@@ -19,7 +20,7 @@ export interface Inspector extends EngineChecks {
   rules: readonly Rule[];
   detectors: Detectors | undefined;
   waves: WaveTracker;
-  allow(rawPath: string, ip: ParsedIpOrNull): Skips;
+  allow(request: NormalizedRequest, ip: ParsedIpOrNull): Skips;
 }
 
 type ParsedIpOrNull = ReturnType<typeof parseIp>;
@@ -73,8 +74,8 @@ export async function inspectRequest(
 ): Promise<Decision> {
   const ip = clientIp(request, inspector.config.trustProxy);
   const parsed = ip === undefined ? null : parseIp(ip);
-  const paths = pathReadings(request.rawPath);
-  const skips = inspector.allow(request.rawPath, parsed);
+  const paths = [...pathReadings(request.rawPath), ...batchOf(request).paths];
+  const skips = inspector.allow(request, parsed);
   const denied =
     addressFinding(inspector, paths, parsed, ip, skips) ?? waveBlockFinding(inspector, ip, skips);
   const findings = denied ? [denied] : [];
@@ -109,7 +110,7 @@ export async function inspectUser(
 ): Promise<Decision> {
   const ip = clientIp(request, inspector.config.trustProxy);
   const parsed = ip === undefined ? null : parseIp(ip);
-  const skips = inspector.allow(request.rawPath, parsed);
+  const skips = inspector.allow(request, parsed);
   const findings: Finding[] = [];
   const denied = userDenyFinding(inspector, user, skips);
   if (denied) findings.push(denied);

@@ -19,14 +19,14 @@ export class MemoryStore implements RateLimitStore {
     this.#maxKeys = options.maxKeys ?? 50_000;
   }
 
-  hit(key: string, windowMs: number, now: number): WindowCounts {
+  hit(key: string, windowMs: number, now: number, times = 1): WindowCounts {
     const prev = this.entries.get(key) ?? {
       windowStart: windowStartOf(now, windowMs),
       current: 0,
       previous: 0,
     };
     const rolled = rollWindow(prev, windowMs, now);
-    const counts = { ...rolled, current: rolled.current + 1 };
+    const counts = { ...rolled, current: rolled.current + times };
     touch(this.entries, key, counts, this.#maxKeys);
     return { ...counts };
   }

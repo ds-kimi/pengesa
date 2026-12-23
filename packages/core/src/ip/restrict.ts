@@ -8,7 +8,8 @@ export type RestrictCheck = (paths: readonly string[], ip: ParsedIp) => Restrict
 
 /**
  * Compiles `restrict`. Any reading of the path counts (see `pathReadings`),
- * so an encoded `..` or `/` cannot step around a restricted path. Every matching entry must hold
+ * and any call of a tRPC batch, so neither an encoded `..` or `/` nor a call
+ * put in front steps around a restricted path. Every matching entry must hold
  * the address.
  */
 export function compileRestrict(entries: readonly RestrictEntry[]): RestrictCheck {

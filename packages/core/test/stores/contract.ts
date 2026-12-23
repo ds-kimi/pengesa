@@ -20,6 +20,13 @@ export function storeContract(
     expect(await store.peek('a', W, T0 + 20)).toEqual({ windowStart: T0, current: 2, previous: 0 });
   });
 
+  it('counts several hits at once', async () => {
+    const store = make();
+    clock(T0);
+    expect((await store.hit('e', W, T0, 20)).current).toBe(20);
+    expect((await store.hit('e', W, T0, 1)).current).toBe(21);
+  });
+
   it('carries the last window over as previous, and forgets older ones', async () => {
     const store = make();
     clock(T0);

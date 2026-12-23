@@ -82,5 +82,6 @@ it.each([
   const allow = ['/health', '/café', '/a b', '/100%', '/hooks/**'].map((entry) => ({
     path: entry,
   }));
-  expect(compileAllow(allow)(path, null) === 'all').toBe(open);
+  const request = { ...normalizeRequest({ method: 'GET', url: '/' }), rawPath: path };
+  expect(compileAllow(allow)(request, null) === 'all').toBe(open);
 });

@@ -30,7 +30,7 @@ export function reportSinkMatch(
   const request = requestOf(context);
   const ip = clientIp(request, runtime.config.trustProxy);
   // A job has a name, not a path: an allow entry is for HTTP routes only.
-  const skips = context.job === undefined && runtime.allow(request.rawPath, ip);
+  const skips = context.job === undefined && runtime.allow(request, ip);
   if (skips && isSkipped(skips, rule.id)) return undefined;
   const found = toFinding(runtime.config, rule, match);
   if (!found) return undefined;

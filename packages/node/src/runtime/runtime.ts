@@ -4,6 +4,7 @@ import {
   type Detectors,
   type Engine,
   type EventSink,
+  type NormalizedRequest,
   type ResolvedConfig,
   type SharedState,
   type Skips,
@@ -25,7 +26,7 @@ export interface Runtime {
   readonly inspectsRequests: boolean;
   /** True when a `count: 'failures'` limit needs finished responses counted. */
   readonly countsFailures: boolean;
-  allow(rawPath: string, ip: string | undefined): Skips;
+  allow(request: NormalizedRequest, ip: string | undefined): Skips;
   /** Chooses the answer to a blocked request; the default is used without it. */
   readonly blockResponse: BlockResponder | undefined;
   onError(error: unknown): void;

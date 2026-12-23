@@ -1,5 +1,6 @@
 import { JOB_METHOD } from '../../events/event.ts';
 import { compilePathPattern } from '../../request/paths.ts';
+import { batchOf } from '../../request/readings/batch.ts';
 import { INNER_SLASH, literalPath, pathReadings } from '../../request/readings/readings.ts';
 import type { NormalizedRequest } from '../../request/types.ts';
 import type { Detector } from '../types.ts';
@@ -63,7 +64,8 @@ const UP = new RegExp(`${INNER_SLASH}\\.\\.(?:${INNER_SLASH}|/|$)`);
  * The readings of a path, the one that says what the application is given
  * first. A client that sends `/invoices/7%2F..%2Fx` is on `x` once `..` is
  * resolved, while a router that splits before it decodes hands over all of
- * the segment, and `parseInt(params.id)` reads 7.
+ * the segment, and `parseInt(params.id)` reads 7. The calls of a tRPC batch
+ * come last: a route that names the whole address is given all of it.
  */
 export function routerPaths(request: NormalizedRequest): readonly string[] {
   const known = readings.get(request);
@@ -71,7 +73,8 @@ export function routerPaths(request: NormalizedRequest): readonly string[] {
   const { rawPath } = request;
   const all = pathReadings(rawPath);
   const literal = all.length > 1 ? literalPath(rawPath) : '';
-  const paths = UP.test(literal) ? [literal, ...all] : all;
+  const calls = batchOf(request).paths;
+  const paths = [...(UP.test(literal) ? [literal] : []), ...all, ...calls];
   readings.set(request, paths);
   return paths;
 }

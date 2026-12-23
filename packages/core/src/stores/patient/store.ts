@@ -5,7 +5,7 @@ import { patience } from './patience.ts';
 export function patientStore(store: RateLimitStore): RateLimitStore {
   const ask = patience();
   return {
-    hit: (key, windowMs, now) => ask(() => store.hit(key, windowMs, now)),
+    hit: (key, windowMs, now, times) => ask(() => store.hit(key, windowMs, now, times)),
     peek: (key, windowMs, now) => ask(() => store.peek(key, windowMs, now)),
     reset: (key) => store.reset(key),
     close: () => store.close(),
