@@ -1,5 +1,5 @@
 import { type Budget, newBudget, offsetsOf } from '../occurrences/offsets.ts';
-import { structureChange } from './structure/occurrence.ts';
+import { structureChange, tokenAt } from './structure/occurrence.ts';
 import type { Token } from './token.ts';
 
 interface Occurrence {
@@ -67,6 +67,10 @@ function overlaps(inert: Occurrence[]): (o: Occurrence) => boolean {
  * alone. This only holds for a query in which every string and comment is
  * closed. A value that really swallowed a delimiter shifts every quote after
  * it and leaves the last string open, and then every occurrence counts.
+ *
+ * Nor does a comment excuse anything. A value sent to two places of a query
+ * can hold what stands between them, and then overlaps its own copy in the
+ * comment that it opened.
  */
 export function checkValue(
   sql: string,
@@ -75,7 +79,10 @@ export function checkValue(
   budget: Budget = newBudget(),
 ): string | undefined {
   const found = forms.flatMap((form) => occurrences(sql, tokens, form, budget));
+  if (found.every((o) => o.reason === undefined)) return undefined;
   const lenient = tokens.every((token) => token.closed);
-  const accident = overlaps(lenient ? found.filter((o) => o.reason === undefined) : []);
+  const excuses = (o: Occurrence) =>
+    o.reason === undefined && tokens[tokenAt(tokens, o.start)]?.kind !== 'comment';
+  const accident = overlaps(lenient ? found.filter(excuses) : []);
   return found.find((o) => o.reason !== undefined && !accident(o))?.reason;
 }

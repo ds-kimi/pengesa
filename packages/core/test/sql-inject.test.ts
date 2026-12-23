@@ -177,3 +177,14 @@ describe('detectSqlInjection: values that move the quotes for each other', () =>
     expect(found("SELECT 'it''s'||'b' FROM t", '||', 'plain')).toBeUndefined();
   });
 });
+
+// `WHERE name='${q}' OR email='${q}'`: the value holds the text between its
+// two places, so that it overlaps its own copy in the comment it opens.
+describe('detectSqlInjection: a value sent to two places', () => {
+  const start = "x' OR 1=1 -- ";
+  const sent = `${start}' OR email='${start}`;
+  it.each(['postgres', 'mysql', 'sqlite'] as const)('is found in %s', (dialect) => {
+    const sql = `SELECT * FROM users WHERE name='${sent}' OR email='${sent}'`;
+    expect(detectSqlInjection(sql, buildCandidates(values(sent)), { dialect })).toBeDefined();
+  });
+});
