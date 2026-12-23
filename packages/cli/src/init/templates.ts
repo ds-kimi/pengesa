@@ -42,3 +42,18 @@ install({ mode: 'monitor' });
 export const NODE_PRELOAD_LINES = `import { install } from 'pengesa/node';
 
 install({ mode: 'monitor' });`;
+
+export const MCP_PRELOAD = `import { stdoutSink } from 'pengesa';
+import { install } from 'pengesa/node';
+
+// Loaded with \`node --import ./pengesa.mjs\`, before the server. A server on
+// stdin and stdout talks to its client on stdout, so pengesa writes on stderr.
+// Monitor mode reports attacks there and blocks nothing. To block, set
+// mode 'block' and name each detection rule: \`pengesa doctor\` prints the lines.
+install({ mode: 'monitor' }, { log: console.error, sinks: [stdoutSink(console.error)] });
+`;
+
+export const MCP_PRELOAD_LINES = `import { stdoutSink } from 'pengesa';
+import { install } from 'pengesa/node';
+
+install({ mode: 'monitor' }, { log: console.error, sinks: [stdoutSink(console.error)] });`;

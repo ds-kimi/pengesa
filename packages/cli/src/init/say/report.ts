@@ -1,7 +1,7 @@
 import { commandsOf } from '../../project/commands.ts';
 import type { Project } from '../../project/detect.ts';
 import type { Outcome } from '../apply.ts';
-import type { EntryFile } from '../files.ts';
+import { type EntryFile, isMcpServer } from '../files.ts';
 import { loadSteps } from './load.ts';
 
 const LABELS: Record<string, string> = {
@@ -44,10 +44,13 @@ export function nextSteps(project: Project, outcomes: readonly Outcome[]): strin
   const dev = project.manifest.scripts?.dev ? commands.run('dev') : commands.run('start');
   // The file may be there under another name, and Node stops on one that is not.
   const file = outcomes[0]?.path ?? 'pengesa.mjs';
+  const mcp = isMcpServer(project);
+  const tools = `Put the handler of each tool in guardTool('name', handler) of pengesa/node: only those are checked.`;
   const steps = [
     ...(project.hasPengesa ? [] : [commands.add]),
     ...loadSteps(project, file),
-    `Run the app (${dev}) and use it. Attacks are reported on stdout as JSON lines.`,
+    ...(mcp ? [tools] : []),
+    `Run the app (${dev}) and use it. Attacks are reported on ${mcp ? 'stderr' : 'stdout'} as JSON lines.`,
     `${commands.exec} doctor: what is hooked, and what has seen a real call.`,
     `${commands.exec} replay <recorded requests>, then turn blocking on: set mode: 'block' and name each detection rule in rules. The mode alone blocks no injection; doctor prints the lines to paste.`,
   ];

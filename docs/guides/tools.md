@@ -55,7 +55,9 @@ In the AI SDK, `needsApproval`, `onInputAvailable` and `toModelOutput` are funct
 
 There, stdout belongs to the protocol, and one more line on it can break the client.
 pengesa writes its start-up line and its events on stdout by default, so send both to
-stderr. Put this in a file of its own and import it before anything else:
+stderr. `npx pengesa init` writes such a file when the project has the MCP SDK and no web
+framework, to load with `node --import ./pengesa.mjs`. By hand, put this in a file of its
+own and import it before anything else:
 
 ```js
 // pengesa.js

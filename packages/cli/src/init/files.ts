@@ -1,7 +1,10 @@
 import { existsSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import type { Project } from '../project/detect.ts';
+import { declares } from '../project/manifest.ts';
 import {
+  MCP_PRELOAD,
+  MCP_PRELOAD_LINES,
   NEXT_INSTRUMENTATION,
   NEXT_INSTRUMENTATION_LINES,
   NEXT_PROXY,
@@ -56,16 +59,26 @@ function proxyFile(project: Project, ext: string): EntryFile {
   };
 }
 
+/**
+ * True for an MCP server that has no web framework: most of them talk to their
+ * client on stdout, where one line of pengesa breaks the protocol.
+ */
+export function isMcpServer({ framework, manifest }: Project): boolean {
+  const sdk = ['@modelcontextprotocol/sdk', '@modelcontextprotocol/server'];
+  return framework === 'node' && sdk.some((name) => declares(manifest, name));
+}
+
 /** The files `init` writes for the project, in the order it reports them. */
 export function entryFiles(project: Project, edge: boolean): EntryFile[] {
   const ext = project.typescript ? 'ts' : 'js';
+  const mcp = isMcpServer(project);
   if (project.framework !== 'next')
     return [
       {
         path: 'pengesa.mjs',
         aliases: ['pengesa.mjs', 'pengesa.js', 'pengesa.cjs'],
-        content: NODE_PRELOAD,
-        lines: NODE_PRELOAD_LINES,
+        content: mcp ? MCP_PRELOAD : NODE_PRELOAD,
+        lines: mcp ? MCP_PRELOAD_LINES : NODE_PRELOAD_LINES,
         purpose: 'loaded before the app with node --import',
       },
     ];
