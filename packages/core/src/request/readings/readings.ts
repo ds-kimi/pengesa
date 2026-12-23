@@ -48,6 +48,16 @@ function withPage(paths: readonly string[]): string[] {
   return [...out];
 }
 
+/** The readings of a path as it is written. */
+function readingsOf(rawPath: string): string[] {
+  const path = canonicalPath(rawPath);
+  if (!/[%\\;]|\/\.\.?(?:\/|$)/.test(rawPath)) return withPage([path]);
+  const cut = rawPath.split(';', 1)[0] as string;
+  const literal = [rawPath, cut, urlPath(rawPath)].map(literalPath);
+  // Resolved as well, for a proxy that resolves `..` in front of such a router.
+  return withPage([path, canonicalPath(cut), ...literal, ...literal.map(canonicalPath)]);
+}
+
 /**
  * Every path a router may take `rawPath` for, `canonicalPath` first. To
  * `/users/..%2F..%2Fhealth` one server answers `/health`, and Express runs
@@ -59,11 +69,7 @@ export function pathReadings(rawPath: string): readonly string[] {
   // Two paths in one target, put together by `splitTarget`: no other path has a `?`.
   if (rawPath.startsWith('/?')) return ['/', ...pathReadings(rawPath.slice(2))];
   // Fastify 4 does not look at the first character: to `GET *admin` it runs `/admin`.
-  if (/^\/\*./.test(rawPath)) return [rawPath, ...pathReadings(`/${rawPath.slice(2)}`)];
-  const path = canonicalPath(rawPath);
-  if (!/[%\\;]|\/\.\.?(?:\/|$)/.test(rawPath)) return withPage([path]);
-  const cut = rawPath.split(';', 1)[0] as string;
-  const literal = [rawPath, cut, urlPath(rawPath)].map(literalPath);
-  // Resolved as well, for a proxy that resolves `..` in front of such a router.
-  return withPage([path, canonicalPath(cut), ...literal, ...literal.map(canonicalPath)]);
+  // One star, not each of a row: a client sends thousands, and a call for each ends in an error.
+  if (/^\/\*./.test(rawPath)) return [rawPath, ...readingsOf(`/${rawPath.slice(2)}`)];
+  return readingsOf(rawPath);
 }

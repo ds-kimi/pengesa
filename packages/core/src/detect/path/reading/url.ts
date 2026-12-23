@@ -5,13 +5,17 @@ import { isFileUrl } from './absolute.ts';
 
 /**
  * The path in a value that is read as part of a URL, when that differs from
- * the value: `new URL(value, base)` drops tabs and line breaks and ends the
- * path at `?` or `#`, so `../key#` and `.\t./key` both lead to `../key`. The
- * escapes are decoded after that, since `%3f` ends nothing.
+ * the value: `new URL(value, base)` drops tabs, line breaks and what is in
+ * front, and ends the path at `?` or `#`, so `../key#` and `.\t./key` both
+ * lead to `../key`. So does `file:../key`: next to a base that is a file too,
+ * a scheme with no slash after it changes nothing. The escapes are decoded
+ * after that, since `%3f` ends nothing.
  */
 export function pathInUrl(value: string): string | undefined {
-  if (!/[?#\t\n\r]/.test(value)) return undefined;
-  return percentDecode(stripped(value).split(/[?#]/, 1)[0] as string);
+  const [path = ''] = stripped(value)
+    .replace(/^file:(?![\\/])/i, '')
+    .split(/[?#]/, 1);
+  return path === value ? undefined : percentDecode(path);
 }
 
 /**

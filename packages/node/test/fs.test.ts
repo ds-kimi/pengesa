@@ -59,6 +59,7 @@ const routes: Record<string, Handler> = {
   '/beside-path': text((f) =>
     fs.readFileSync(fileURLToPath(new URL(`./public/${f}`, pathToFileURL(`${root}/`)))),
   ),
+  '/based': text((f) => fs.readFileSync(new URL(f, pathToFileURL(`${pub}/`)))),
   '/absolute': text((f) => fs.readFileSync(f)),
   '/url': text((f) => fs.readFileSync(new URL(f))),
   '/write': text((f) => fs.writeFileSync(join(pub, f), 'written')),
@@ -121,6 +122,12 @@ describe('fs: path traversal', () => {
     for (const value of ['../secret.txt#', '../secret.txt?x', '.\t./secret.txt'])
       expect((await get(route, value)).status, JSON.stringify(value)).toBe(403);
     expect(await (await get(route, 'notes.txt#x')).text()).toBe('notes');
+  });
+
+  it('blocks a `file:` value that climbs from the base of `new URL`', async () => {
+    for (const value of ['file:../secret.txt', 'file:..\\secret.txt', '\x01../secret.txt'])
+      expect((await get('/based', value)).status, JSON.stringify(value)).toBe(403);
+    expect(await (await get('/based', 'file:notes.txt')).text()).toBe('notes');
   });
 
   it('blocks a climb with encoded slashes under a route that takes the rest', async () => {

@@ -26,16 +26,20 @@ function pieces(segment: string): string[] {
   return found.filter((piece) => piece !== segment);
 }
 
+/** Places a rest is taken from: more than any route has parameters in front of its `*`. */
+const MAX_RESTS = 16;
+
 /**
- * The rest of the path from the first segment that holds `..`. A route
+ * The rest of the path from each segment that holds `..`. A route
  * `/api/files/*` hands the application `..%2f..%2fa/b/c`, which climbs, while
- * the whole path does not: the names in front of it take the steps.
+ * the whole path does not: the names in front of it take the steps. So do
+ * those of another parameter, `x%2f..`, which is why the first is not enough.
  */
-function climbingRest(segments: readonly string[]): string[] {
-  const climb = segments.findIndex((segment) => percentDecodeDeep(segment).includes('..'));
-  if (climb < 0 || climb === segments.length - 1) return [];
-  const rest = segments.slice(climb).join('/');
-  return [rest];
+function climbingRests(segments: readonly string[]): string[] {
+  const starts = segments.flatMap((segment, i) =>
+    i < segments.length - 1 && percentDecodeDeep(segment).includes('..') ? [i] : [],
+  );
+  return starts.slice(0, MAX_RESTS).map((start) => segments.slice(start).join('/'));
 }
 
 /**
@@ -55,6 +59,6 @@ export function pathSegments(rawPath: string): UserValue[] {
     const forms = [segment, ...lenientForms(segment)];
     for (const text of [...forms, ...pieces(segment), ...pieces(decoded)]) texts.add(text);
   }
-  for (const text of climbingRest(segments)) texts.add(text);
+  for (const text of climbingRests(segments)) texts.add(text);
   return [...texts].map((value) => ({ source: 'path', key: '', value }));
 }

@@ -129,6 +129,15 @@ describe('a value in the JSON an application writes again', () => {
     expect(check(post(value), value)).toBeTruthy();
   });
 
+  it('is left alone in double quotes, where the shell reads its escapes', () => {
+    const quoted = (value: string) => `git commit -m ${JSON.stringify(value)}`;
+    for (const value of ['fix the "save" button', 'C:\\tmp\\a "b"', 'one\ntwo & "three"'])
+      expect(check(quoted(value), value), value).toBeUndefined();
+    for (const value of ['"a" $(id)', '"a" `id`', '"a" $HOME'])
+      expect(check(quoted(value), value), value).toBeTruthy();
+    expect(check('echo a\\"b;id\\"', 'a"b;id"')).toBeTruthy();
+  });
+
   it('is left alone where it stays text', () => {
     const value = 'say "hi"\nand go; now | then';
     expect(check(post(value), value)).toBeUndefined();

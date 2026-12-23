@@ -233,7 +233,7 @@ Every value of the SQLite differential's input (the external payload sets above,
 
 ## What do the detectors find in the corpus?
 
-`corpus/` holds 1,318 recorded requests for fourteen detectors: attacks, attempts to get around a detector that already existed (`corpus/bypass/`, 302 of them), and harmless requests chosen to look suspicious. Most come with the call the application would make (a query, a command line, a path, a filter, an outbound host, an HTML response, a template source, a log line). The replay runs each through the request rules and through the sink check.
+`corpus/` holds 1,332 recorded requests for fourteen detectors: attacks, attempts to get around a detector that already existed (`corpus/bypass/`, 314 of them), and harmless requests chosen to look suspicious. Most come with the call the application would make (a query, a command line, a path, a filter, an outbound host, an HTML response, a template source, a log line). The replay runs each through the request rules and through the sink check.
 
 ```
 pnpm vitest run tests/corpus.test.ts
@@ -241,11 +241,11 @@ pnpm vitest run tests/corpus.test.ts
 
 | Detector | Attacks | Benign | Request layer: attacks flagged | Request layer: benign flagged | Sink: attacks reported | Sink: benign reported |
 |---|---|---|---|---|---|---|
-| sqli | 58 | 32 | 84.5% | 3.1% | 98.3% | 0% |
-| shell | 61 | 41 | 50.8% | 0% | 96.7% | 0% |
+| sqli | 62 | 33 | 80.6% | 3.0% | 98.4% | 0% |
+| shell | 62 | 41 | 50.0% | 0% | 96.8% | 0% |
 | code | 60 | 42 | 80.0% | 0% | 95.0% | 0% |
-| path | 61 | 41 | 82.0% | 2.4% | 96.7% | 0% |
-| nosqli | 55 | 31 | 94.5% | 3.2% | 100% | 0% |
+| path | 67 | 41 | 82.1% | 2.4% | 97.0% | 0% |
+| nosqli | 56 | 31 | 92.9% | 3.2% | 100% | 0% |
 | ssrf | 65 | 34 | 86.2% | 2.9% | 98.4% | 0% |
 | tenant | 56 | 34 | no rule | no rule | 89.3% | 0% |
 | xss | 54 | 31 | 92.6% | 9.7% | 98.1% | 0% |
@@ -254,9 +254,9 @@ pnpm vitest run tests/corpus.test.ts
 | jndi | 50 | 30 | 96.0% | 6.7% | 96.0% | 3.3% |
 | cve | 51 | 32 | 94.1% | 0% | no sink | no sink |
 | protocol | 48 | 31 | 93.8% | 0% | no sink | no sink |
-| probe | 76 | 86 | 97.4% | 1.2% | no sink | no sink |
+| probe | 76 | 87 | 97.4% | 1.1% | no sink | no sink |
 
-The attack column counts the bypass attempts. The sink rates are over the cases that record a sink call. Taken again on 2026-12-22.
+The attack column counts the bypass attempts. The sink rates are over the cases that record a sink call. Taken again on 2026-12-23.
 
 How to read it:
 

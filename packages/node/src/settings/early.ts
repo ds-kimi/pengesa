@@ -21,6 +21,7 @@ const HOOKED: ReadonlySet<string> = new Set([
 ]);
 
 const FROM = String.raw`require\(\s*['"](?:node:)?(?:fs|fs\/promises|child_process|vm)['"]\s*\)(?:\.promises)?`;
+const ASKS = new RegExp(FROM);
 /** `const fs = require('fs')`: the name under which a file keeps the module. */
 const KEPT = new RegExp(String.raw`\b(\w{1,64})\s{0,8}=\s*${FROM}\s*(?:[;,\n]|$)`, 'g');
 
@@ -57,6 +58,8 @@ function ranSoFar({ loaded, children }: Loaded, text: string): string {
 
 /** The hooked functions that `text` takes out of their module by name. */
 export function takenEarly(text: string): string[] {
+  // Most files ask for none of the three, and the patterns below cost milliseconds on a large one.
+  if (!ASKS.test(text)) return [];
   const kept = [...text.matchAll(KEPT)].map(([, name]) => String.raw`\b${name}\b`);
   const names = waysOut([FROM, ...kept].join('|')).flatMap((pattern) =>
     [...text.matchAll(pattern)].flatMap(([, found = '']) => found.match(/\w+/g) ?? []),

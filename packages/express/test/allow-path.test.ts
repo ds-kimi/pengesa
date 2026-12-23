@@ -39,6 +39,11 @@ describe.each(Object.entries(versions))('an allowed path: %s', (_name, make) => 
       http.get(options, (res) => resolve(res.resume().statusCode)).on('error', reject);
     });
 
+  it('a long row of stars does not end the reading of the path', async () => {
+    record.errors.length = 0;
+    expect([await status(`/${'*'.repeat(9_000)}`), record.errors]).toEqual([403, []]);
+  });
+
   it.each(['/%68ealth', '/%2568ealth', '//health'])('does not open %s', async (path) => {
     expect(await status(path)).toBe(403);
   });

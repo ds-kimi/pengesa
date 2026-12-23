@@ -1,7 +1,7 @@
 import type { Candidate } from '../candidates.ts';
 import { firstMatch, type SinkMatch } from '../match.ts';
-import { inJson } from '../sql/forms.ts';
 import { afterOperator, sendsOperator } from './operator/lone.ts';
+import { staysEscaped, writtenAsJson } from './quoted/json.ts';
 import { quotedRegions } from './quoted/regions.ts';
 import type { ShellToken } from './reader.ts';
 import { tokenizeShell } from './tokenize.ts';
@@ -38,15 +38,6 @@ function structureChange(
   return token.kind === 'syntax' ? 'value holds shell syntax' : undefined;
 }
 
-/** The values, and those of more than a few characters that JSON writes another way (`curl -d '${JSON.stringify(body)}'`). */
-function withJson(candidates: readonly Candidate[]): Candidate[] {
-  const written = candidates.flatMap((candidate) => {
-    const text = candidate.text.length > 3 ? inJson(candidate.text) : candidate.text;
-    return text === candidate.text ? [] : [{ ...candidate, text }];
-  });
-  return [...candidates, ...written];
-}
-
 /**
  * Looks for a request value that appears in a command line run through a
  * shell (`child_process.exec`, `spawn` with `shell: true`) and is more than
@@ -62,7 +53,7 @@ export function detectShellInjection(
   candidates: readonly Candidate[],
 ): SinkMatch | undefined {
   let tokens: ShellToken[] | undefined;
-  const match = firstMatch(command, withJson(candidates), (text, offsets) => {
+  const reasonIn = (text: string, offsets: number[], json = false) => {
     tokens ??= tokenizeShell(command);
     // Two places the application wrote cannot overlap, so what overlaps a
     // whole quoted value is part of it, or a chance match beside it.
@@ -72,11 +63,15 @@ export function detectShellInjection(
       const end = start + text.length;
       while ((quoted[next]?.end ?? end) <= start) next++;
       if ((quoted[next]?.start ?? end) < end) continue;
+      if (json && staysEscaped(command, tokens, tokenAt(tokens, start), end)) continue;
       const reason = structureChange(command, tokens, start, end);
       if (reason) return reason;
     }
     return undefined;
-  });
+  };
+  const match =
+    firstMatch(command, candidates, reasonIn) ??
+    firstMatch(command, writtenAsJson(candidates), (text, at) => reasonIn(text, at, true));
   if (match || !sendsOperator(candidates)) return match;
   const candidate = afterOperator(command, tokens ?? tokenizeShell(command), candidates);
   return candidate && { reason: 'value follows an operator that is a value too', candidate };
