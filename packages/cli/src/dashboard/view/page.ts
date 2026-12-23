@@ -1,15 +1,16 @@
 import { VERSION } from '@pengesa/core';
 import { summarize } from '../../events/summary/stats.ts';
 import type { StoredEvent } from '../server/store.ts';
+import { linesPanel } from './events/lines.ts';
+import { activity, cards, topList } from './events/panels.ts';
+import { timeline } from './events/timeline.ts';
 import { applyFilter, type Filter, linkTo } from './filter.ts';
 import { type Html, html, raw } from './html.ts';
-import { activity, cards, topList } from './panels.ts';
 import { blockingNotice } from './running/blocking.ts';
 import { type AppStatus, detectorsPanel } from './running/detectors.ts';
 import { routesPanel } from './running/routes.ts';
 import { SCRIPT } from './script.ts';
 import { STYLE } from './style.ts';
-import { timeline } from './timeline.ts';
 
 function chips(filter: Filter): Html {
   const set = (Object.entries(filter) as [keyof Filter, string][]).filter(([, value]) => value);
@@ -28,7 +29,7 @@ export function renderMain(all: readonly StoredEvent[], filter: Filter, app?: Ap
   const stats = summarize(plain);
   return html`${blockingNotice(app)}${chips(filter)}${cards(stats, filter)}
     <div class="grid">${activity(plain)}${topList('Top rules', stats.rules, 'rule', filter)}${topList('Top sources', stats.sources, 'ip', filter)}</div>
-    ${detectorsPanel(app, all)}${routesPanel(app?.routes ?? [])}${timeline(events, Object.values(filter).some(Boolean))}`;
+    ${linesPanel(plain, filter)}${detectorsPanel(app, all)}${routesPanel(app?.routes ?? [])}${timeline(events, Object.values(filter).some(Boolean))}`;
 }
 
 /** The whole page. `sources` says where events come from, shown in the header. */

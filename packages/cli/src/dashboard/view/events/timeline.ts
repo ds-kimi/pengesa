@@ -1,8 +1,8 @@
 import type { EventFinding, SecurityEvent } from '@pengesa/core';
-import { allowSnippet } from '../../events/summary/allow.ts';
-import type { StoredEvent } from '../server/store.ts';
-import { type Outcome, outcomeOf } from './filter.ts';
-import { type Html, html } from './html.ts';
+import { allowSnippet } from '../../../events/summary/allow.ts';
+import type { StoredEvent } from '../../server/store.ts';
+import { type Outcome, outcomeOf } from '../filter.ts';
+import { type Html, html } from '../html.ts';
 
 /** Rows rendered at most; the counts above still cover every event. */
 const SHOWN = 300;
@@ -19,6 +19,7 @@ function finding(f: EventFinding): Html {
   return html`<div class="finding">
     <p><code>${f.ruleId}</code> <span class="tag">${f.level}</span> ${f.reason}</p>
     <p class="muted">from ${where} · action ${f.action}${f.wouldBlock ? ' · blocks in block mode' : ''}</p>
+    ${f.at ? html`<p>at <code>${f.at}</code>${f.via?.length ? html`<span class="muted"> called from ${f.via.join(', ')}</span>` : ''}</p>` : ''}
     ${f.value ? html`<pre>${f.value}</pre>` : ''}
   </div>`;
 }

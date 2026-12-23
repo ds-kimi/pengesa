@@ -27,7 +27,7 @@ It watches the calls an attack needs (SQL and NoSQL queries, shell commands, fil
 - Setup and health: `init` writes the entry file, and `doctor` says which hooks saw a real call and what protects nothing.
 - Replay: Shows what recorded requests would have triggered, before you turn blocking on.
 - Events where you want them: Standard output, a file, a webhook, Slack, Discord, any OpenTelemetry collector, or a sink of your own.
-- The line to fix (in the next release): An event names the line of your code that made the dangerous call, in a Next.js production build too, and none when it is not sure.
+- The line to fix (in the next release): An event names the line of your code that made the dangerous call, in a Next.js production build too, and none when it is not sure. The dashboard and the report list the lines to fix.
 - Dashboard and report: A page on your machine shows events live, and `report` sums up a period in Markdown.
 - Routes inventory: Which routes the app served and which dangerous calls they reach, with the names of parameters and never their values.
 - AI tooling: A model of your choice explains and sorts events after secrets are taken out. Optional, and never in the path of a request.

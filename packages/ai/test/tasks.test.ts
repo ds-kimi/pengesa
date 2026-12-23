@@ -1,3 +1,4 @@
+import type { SecurityEvent } from '@pengesa/core';
 import { describe, expect, it } from 'vitest';
 import {
   explainPrompt,
@@ -61,6 +62,14 @@ describe('prompts', () => {
 });
 
 describe('parseTriage', () => {
+  it('count the events of each line in a report, when they have one', () => {
+    const [first] = sample().findings;
+    const placed = sample({ findings: [{ ...first!, at: 'lib/db.ts:14' }] });
+    const report = (events: SecurityEvent[]) => reportPrompt(redactForAi(events), 'a week').user;
+    expect(report([placed, placed])).toContain('By line of the application: lib/db.ts:14 2.');
+    expect(report([sample()])).not.toContain('By line');
+  });
+
   it('keeps only well-formed verdicts for events that were sent', () => {
     const answer = `Here you go:\n\`\`\`json\n[
       {"n": 1, "verdict": "attack", "reason": "sqlmap"},

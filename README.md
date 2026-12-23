@@ -164,7 +164,7 @@ All of it runs in your process. What needs a setting is off until you write it.
 - **[Setup and health](docs/guides/troubleshooting.md)**: `init` writes the entry file, and `doctor` says which hooks saw a real call and what protects nothing.
 - **[Replay](docs/guides/monitor-to-block.md#4-replay-before-you-switch)**: Shows what recorded requests would have triggered, before you turn blocking on.
 - **[Events where you want them](docs/guides/events-and-dashboard.md#where-events-go)**: Standard output, a file, a webhook, Slack, Discord, any OpenTelemetry collector, or a sink of your own.
-- **[The line to fix](docs/guides/events-and-dashboard.md#the-line-that-made-the-call)** *(in the next release)*: An event names the line of your code that made the dangerous call, in a Next.js production build too, and none when it is not sure.
+- **[The line to fix](docs/guides/events-and-dashboard.md#the-line-that-made-the-call)** *(in the next release)*: An event names the line of your code that made the dangerous call, in a Next.js production build too, and none when it is not sure. The dashboard and the report list the lines to fix.
 - **[Dashboard and report](docs/guides/events-and-dashboard.md#dashboard)**: A page on your machine shows events live, and `report` sums up a period in Markdown.
 - **[Routes inventory](docs/guides/events-and-dashboard.md#routes)**: Which routes the app served and which dangerous calls they reach, with the names of parameters and never their values.
 - **[AI tooling](docs/guides/ai.md)**: A model of your choice explains and sorts events after secrets are taken out. Optional, and never in the path of a request.

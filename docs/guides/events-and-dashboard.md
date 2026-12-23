@@ -104,7 +104,10 @@ npx pengesa dashboard app.log             # or a saved stdout log
 
 A local page on `http://127.0.0.1:4319`: counts, a timeline, top rules,
 sources and paths, and each event with its value, its reason and an allow
-entry to copy if it was a false positive. It follows the file live,
+entry to copy if it was a false positive. "Lines to fix" groups the events by
+the [line that made the call](#the-line-that-made-the-call): hundreds of them
+are often two lines, each with its count, its rules and its routes, and leads
+to its events. Events of an older version name no line and are only counted. It follows the file live,
 rotation included.
 
 It listens on 127.0.0.1 only, answers only a loopback `Host` (so a web
@@ -177,7 +180,7 @@ last one was, and which one was switched off because it failed.
 npx pengesa report --since 7d --out pengesa-report.md
 ```
 
-A Markdown summary: outcomes, top rules, client addresses and paths, the
+A Markdown summary: outcomes, lines to fix, top rules, client addresses and paths, the
 latest blocks, and allow entries to copy. Every value from a request is
 written as an inline code span it cannot leave, so a payload cannot
 inject Markdown into the report.

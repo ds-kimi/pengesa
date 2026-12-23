@@ -82,7 +82,9 @@ attack or your own traffic.
 
 - **A `.sink` event on your own traffic** (a search box that legitimately
   holds SQL, an admin tool that runs commands) means the value really did
-  change the structure of the call. Fix the code if you can: a
+  change the structure of the call. Fix the code if you can, starting from
+  the list "lines to fix" of the dashboard or the report: it names the file and
+  the line, and [says when it cannot](events-and-dashboard.md#the-line-that-made-the-call). A
   parameterised query passes whatever the value holds. Two common ones are `?ids=1,2,3`
   written into `IN (...)` and `?sort=price desc` into `ORDER BY`: correct them before you block. If the behaviour
   is intended, copy the allow entry the dashboard offers.
