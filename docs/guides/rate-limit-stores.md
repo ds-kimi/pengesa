@@ -74,7 +74,7 @@ A store implements `RateLimitStore` from `pengesa/stores`:
 
 ```ts fragment
 interface RateLimitStore {
-  hit(key: string, windowMs: number, now: number): WindowCounts | Promise<WindowCounts>;
+  hit(key: string, windowMs: number, now: number, times?: number): WindowCounts | Promise<WindowCounts>;
   peek(key: string, windowMs: number, now: number): WindowCounts | Promise<WindowCounts>;
   reset(key: string): void | Promise<void>;
   close(): void | Promise<void>;
@@ -82,5 +82,9 @@ interface RateLimitStore {
 // WindowCounts: { current, previous, windowStart }: hits in the current
 // fixed window, in the one before it, and when the current one started.
 ```
+
+`times` is how many hits to add, one when it is left out. It is more than one for a
+tRPC [batch](configuration.md#path-patterns), which is several tries in one request: a
+store that ignores it counts the batch as one.
 
 See `packages/core/src/stores` for the three above.

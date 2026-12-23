@@ -84,6 +84,15 @@ describe('a call of a tRPC batch', () => {
   });
 });
 
+// What docs/limits.md says stays open.
+it.each([
+  ['/rpc/auth.login', '/rpc/x/y,auth.login?batch=1'],
+  [LOGIN, '/api/trpc/x/auth.login'],
+])('what is set on %s does not see %s', async (path, url) => {
+  const ask = engineWith({ restrict: [{ path, ips: ['10.0.0.0/8'] }] });
+  expect(await ask(url)).toBeUndefined();
+});
+
 describe('a rate limit and a tRPC batch', () => {
   const twenty = Array(20).fill('auth.login').join(',');
 

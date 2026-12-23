@@ -176,6 +176,18 @@ export default defineDetector({
 | `file` | `path`, `op` (`read` or `write`) |
 | `outbound` | `host` (lower case, no dot at the end), `port` |
 
+**With tRPC**, a route such as `'POST /api/trpc/auth.login'` also runs in a
+[batch](configuration.md#path-patterns) that holds this call. Two things to know:
+
+- The request keeps the shape tRPC gave it: `request.body` is
+  `{ "0": {...}, "1": {...} }`, one entry for each call in the order of the
+  address, and `request.query.input` is the same as JSON text. A `check` that reads
+  `request.body.price` has to look in each entry.
+- A batch is one request. `onlyQueries`, `onlyHosts` and `onlyFiles` on one
+  procedure also see what the calls next to it do. Set them on
+  `'/api/trpc/**'` with the queries of all, or have the client send that call alone
+  (`httpLink`).
+
 `check` is also given `user` and `tenant`, the ids of `setUser` and
 `setTenant` once they were called, and `memory`. A `request` detector runs
 before your handler, so it has neither: check the user in a detector of the

@@ -612,3 +612,16 @@ Attempts on the check of `where` that came with `guard(new PrismaClient())`, mad
 | `nosqli-x-031` | `{"gt": "1970-01-01"}` on a password, dressed as a date | Caught: the type of the field decides, not the look of the value |
 | `nosqli-x-033` | `{"token": {"not": ""}}` in an application that compares it with `resetToken` | Open: see `limits.md` |
 | `nosqli-x-034` | `{"not": 0}` on a PIN kept as a number | Open: see `limits.md` |
+
+## Found on the way: calls of tRPC joined in one address (2026-12-23)
+
+tRPC runs several calls sent as one, `/api/trpc/user.me,auth.login?batch=1`, and the client chooses what to join. pengesa compared the whole address with what was set on `/api/trpc/auth.login`, and it was another one. Tried on localhost with `@trpc/server` 11.37.2: `restrict` answered 403 to the call alone and 200 in a batch, a limit of 2 answered 429 at the third call alone and never in batches, and a detector on the procedure did not run. `restrict` and rate limits had this gap in every published version, up to 0.4.0; detectors by route are not published yet.
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/node/test/e2e/trpc.e2e.ts`, on the Node, Express and Fetch adapters | the call second or first in a batch, with `%2C` for the comma, with `batch=1` sent twice, with a slash at the end | Fixed for all three |
+| the same file | `auth.login` twenty times in one address, under a limit of 19 | Fixed: each call counts |
+| the same file, `packages/core/test/trpc-batch.test.ts` | a made-up name with a slash in front or behind, `/api/trpc/x/y,auth.login`: tRPC answers that it does not exist and runs the other | Fixed where the address of tRPC has `trpc` in it; else see `limits.md` |
+| `packages/core/test/trpc-batch.test.ts` | thousands of names in one address, to be too many to look at | Taken to hold every call |
+| `packages/core/test/trpc-batch.test.ts` | `/api/trpc/x/auth.login`, no batch, on the Express adapter, which looks at the last segment only | Open: see `limits.md` |
+| none | a wrong password joined with a call that works, or asked for as a stream, under `count: 'failures'`: the answer is 207 or 200 | Open: see `limits.md` |
