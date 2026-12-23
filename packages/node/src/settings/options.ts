@@ -20,6 +20,21 @@ const NEEDS: Readonly<Partial<Record<keyof Hooks, string>>> = {
   code: 'code.sink',
 };
 
+/** Warnings for a list that nothing is compared with, since the hook that would ask is off. */
+function listWarnings(
+  { hooks }: InstallOptions,
+  { commandsAllow, outboundAllow }: ResolvedConfig,
+): string[] {
+  const text = (list: string, hook: string) =>
+    `${list} is set, but hooks.${hook} is false: nothing is compared with it`;
+  return [
+    ...(commandsAllow && hooks?.childProcess === false
+      ? [text('commands.allow', 'childProcess')]
+      : []),
+    ...(outboundAllow && hooks?.outbound === false ? [text('outbound.allow', 'outbound')] : []),
+  ];
+}
+
 /**
  * Warnings for the second argument of `install()`: a name nothing reads, such
  * as `detector`, and a hook turned off under a rule that is set to block.
@@ -41,10 +56,10 @@ function optionWarnings(
 }
 
 /** Asked once, before the hooks. A file that cannot be read says nothing. */
-function early(options: InstallOptions, { mode }: ResolvedConfig): string[] {
+function early(options: InstallOptions, { mode, commandsAllow }: ResolvedConfig): string[] {
   if (mode === 'off' || getRuntime()) return [];
   try {
-    return earlyWarnings(options.root ?? process.cwd());
+    return earlyWarnings(options.root ?? process.cwd(), commandsAllow !== undefined);
   } catch {
     return [];
   }
@@ -59,6 +74,7 @@ export function withWarnings(config: ResolvedConfig, options: InstallOptions): R
       ...config.warnings,
       ...missing,
       ...optionWarnings(options, config),
+      ...listWarnings(options, config),
       ...early(options, config),
     ],
   };
