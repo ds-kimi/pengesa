@@ -20,6 +20,7 @@ const SINKS: ReadonlyArray<SinkCall['kind']> = [
   'argv',
   'path',
   'nosql',
+  'prisma',
   'outbound',
   'code',
   'tenant',

@@ -42,6 +42,7 @@ const SINK_RULE_OF: Partial<Record<SinkCall['kind'], { id: string; level: 'stabl
     argv: SINK_RULES.shell,
     path: SINK_RULES.path,
     nosql: SINK_RULES.nosqli,
+    prisma: SINK_RULES.nosqli,
     outbound: SINK_RULES.ssrf,
     code: SINK_RULES.code,
     tenant: SINK_RULES.tenant,
