@@ -14,12 +14,21 @@ export function readExec(args: unknown[]): Started | undefined {
   return typeof args[0] === 'string' ? { line: args[0] } : undefined;
 }
 
+/** An argument as text. Node starts the program with an empty one for an object that has no text. */
+function textOf(argument: unknown): string {
+  try {
+    return String(argument);
+  } catch {
+    return '';
+  }
+}
+
 /** The arguments and the options of `(file, args?, options?)`. */
 export function argumentsOf(args: unknown[]): {
   list: string[];
   options: { shell?: unknown; execPath?: unknown };
 } {
-  const list = Array.isArray(args[1]) ? args[1].map(String) : [];
+  const list = Array.isArray(args[1]) ? args[1].map(textOf) : [];
   // Node takes the options from the third place when the second is a list
   // or is left out as `null`: `spawn(line, null, { shell: true })`.
   const second = Array.isArray(args[1]) || args[1] == null ? args[2] : args[1];

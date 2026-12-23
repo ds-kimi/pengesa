@@ -1,6 +1,7 @@
 import { JOB_METHOD, MAX_FIELDS } from '@pengesa/core';
 import { refresh } from '../../context/cache.ts';
 import { currentContext, type RequestContext } from '../../context/context.ts';
+import { isGenerator, keepContext } from './generator.ts';
 
 type Handed = Pick<RequestContext, 'inherited' | 'inheritedPart' | 'markedBefore' | 'storedFull'>;
 
@@ -42,6 +43,11 @@ export function whenDone<R>(run: () => R, end: () => void): R {
   let pending = false;
   try {
     const result = run();
+    if (isGenerator(result)) {
+      pending = true;
+      keepContext(result, end);
+      return result;
+    }
     // Only a real promise: calling `then` starts a lazy query.
     if (result instanceof Promise) {
       pending = true;

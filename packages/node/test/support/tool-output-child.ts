@@ -10,5 +10,6 @@ const early = how === 'late' ? tool() : undefined;
 if (how === 'quiet') install({}, { log: print, sinks: [stdoutSink(print)] });
 else if (how === 'line') install({}, { sinks: [] });
 else if (how === 'sink') install({}, { log: false });
+else if (how === 'off') install({ mode: 'off' }, { log: false });
 else install();
 for (const one of [early, tool(), tool()]) one?.('x');

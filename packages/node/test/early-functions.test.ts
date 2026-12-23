@@ -57,6 +57,8 @@ it('knows the ways to keep a function', () => {
   expect(takenEarly(`${kept}const { spawnSync } = cp;`)).toEqual(['spawnSync']);
   expect(takenEarly(`${kept}const { open } = fs.promises;`)).toEqual(['open']);
   expect(takenEarly(`${kept}const start = cp.spawn;`)).toEqual(['spawn']);
+  expect(takenEarly("const { fork } = require('child_process')")).toEqual([]);
+  expect(takenEarly("const { fork } = require('child_process')", true)).toEqual(['fork']);
   expect(takenEarly("const { Script } = require('vm')")).toEqual(['Script']);
   expect(takenEarly("require('fs').readFileSync('a')")).toEqual([]);
   // What TypeScript and bundlers make of a named import: read again at each call.

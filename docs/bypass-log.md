@@ -653,3 +653,19 @@ pengesa keeps 1,000 values of a body and reads a request with more of them again
 | `packages/core/test/past-values.test.ts` | 1,000 empty packets, answers to a ping or empty lines in front of the document: they were counted, and the count was told to nobody | Fixed |
 | the same file | ` .` 250,000 times in one value, and a connection: the pattern that looks for the host read to the end from each dot, and the process stood still for a minute | Fixed |
 | `packages/node/test/hardening/padded-body.test.ts` | a path compared when time had run out, opened again: it was remembered as clean | Fixed |
+## Tools given to a model, read again (2026-12-23)
+
+`guardTool` was tried with what a tool can return and with what can stand in its first argument. It was in no published version; `guardJob` had the first gap in 0.4.0.
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/node/test/tools.test.ts` | a tool that is a `function*`, not an `async function*`: its code runs after the context is gone | Fixed |
+| the same file | a second tool called from one that answers in parts, with a text of the first | Fixed: the first was taken for over |
+| the same file | `{ query, signal }`, an app that gives its own signal beside what the model sent: taken for the state of the MCP SDK, and nothing was looked for | Fixed |
+| none | a tool that returns a `ReadableStream`, a `Response` or an iterator of its own, whose code runs when it is read | Open: see `limits.md` |
+
+## A shell started by hand, read again (2026-12-23)
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/core/test/detect-shell.test.ts` | `spawn('sh', ['-c', '-', line])` and `spawn('bash', ['-oc', 'pipefail', line])`: the word before the line was read in its place, and `shell.sink` did not see the line. Run in `sh`, `dash`, `bash`, `zsh` and `ksh`; the second runs in bash only. In 0.4.0 | Fixed |

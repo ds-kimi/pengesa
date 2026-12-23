@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { exec, execFile, execSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -69,6 +70,8 @@ const TOOLS = {
     normal: [
       { projectPath: '/Users/ann/My Games/one (copy)', sceneName: 'scenes/main.tscn' },
       { projectPath: '/games/one', sceneName: "ann's level" },
+      // In double quotes the shell keeps these backslashes as they are.
+      { projectPath: 'C:\\Games\\one', sceneName: '\\d+' },
     ],
   },
   'GHSA-49mq-fc6q-3h46 token-optimizer-mcp': {
@@ -126,14 +129,6 @@ describe.each(Object.entries(TOOLS))('%s', (_, { tool, attacks, normal }) => {
   });
 });
 
-describe('an ordinary call that is reported all the same', () => {
-  it('holds a `\\` in double quotes, a Windows path say: docs/limits.md', async () => {
-    const { tool } = TOOLS['GHSA-8jx2-rhfh-q928 godot-mcp'];
-    const call = () => tool({ projectPath: 'C:\\Games\\one', sceneName: 'main' });
-    expect(await refused(call)).toBeDefined();
-  });
-});
-
 describe('a path from a model', () => {
   const read = guardTool('read', ({ path }: { path: string }) => readFileSync(path, 'utf8'));
   const readIn = guardTool('read_in', ({ name }: { name: string }) =>
@@ -180,6 +175,8 @@ describe('guardTool() as a function', () => {
     expect(marked({ signal, sessionId: 's' })).toBe(0);
     expect(marked({ mcpReq: { signal, id: 1 }, sessionId: 's' })).toBe(0);
     expect(marked({ signal: 'x', mcpReq: { signal: 'y' } })).toBeGreaterThan(0);
+    // A loop written by hand, with its own signal beside what the model sent.
+    expect(marked({ query: 'x', signal })).toBe(3);
     expect([marked(), marked(null), marked('text')]).toEqual([0, 0, 1]);
   });
 
@@ -196,6 +193,23 @@ describe('guardTool() as a function', () => {
     };
     expect(await refused(attack)).toBeDefined();
     expect(existsSync(MARK)).toBe(false);
+  });
+
+  it('checks a tool called by one that answers in parts, and leaves the contexts of the app', () => {
+    const app = new AsyncLocalStorage<string>();
+    const outer = guardTool('outer', function* ({ a }: { a: string }) {
+      yield app.getStore();
+      yield guardTool('inner', (_: object) => execSync(`echo ${a}`))({ b: 'x' });
+    });
+    const parts = outer({ a: `one; touch ${MARK}` });
+    expect(app.run('caller', () => parts.next().value)).toBe('caller');
+    expect(() => parts.next()).toThrow(/shell\.sink/);
+    expect(existsSync(MARK)).toBe(false);
+  });
+
+  it('has the name and the parameters of the handler', () => {
+    const { name, length } = guardTool('two', function two(_a: string, _b: string) {});
+    expect([name, length]).toEqual(['two', 2]);
   });
 
   it('keeps two calls that go on at the same time apart', async () => {

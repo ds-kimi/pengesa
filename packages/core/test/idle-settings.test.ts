@@ -10,6 +10,14 @@ describe('settings that need another one', () => {
     expect(warningsOf({ rules, tenant: { column: 'org' } })).toEqual([]);
   });
 
+  it('says that a rule about a list has no list', () => {
+    const deny = (id: string) => ({ rules: { [id]: 'block' as const } });
+    expect(warningsOf(deny('shell.deny'))[0]).toContain('commands.allow is not set');
+    expect(warningsOf(deny('outbound.deny'))[0]).toContain('outbound.allow is not set');
+    expect(warningsOf({ ...deny('shell.deny'), commands: { allow: [] } })).toEqual([]);
+    expect(warningsOf({ ...deny('outbound.deny'), outbound: { allow: [] } })).toEqual([]);
+  });
+
   it('says that a wave is not refused with one of its two settings', () => {
     const rules = { 'wave.scan': 'block' } as const;
     expect(warningsOf({ waves: { block: '1m' } })[0]).toContain('its address is not refused');

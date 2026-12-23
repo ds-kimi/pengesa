@@ -20,7 +20,11 @@ describe('guardTool() where stdout may belong to a protocol', () => {
     15_000,
   );
 
-  it('says nothing, and writes nothing there, once pengesa is told to use stderr', () => {
-    expect(outputs('quiet')).toEqual({ stdout: '', told: 0 });
-  }, 15_000);
+  it.each(['quiet', 'off'])(
+    'says nothing, and writes nothing there, once pengesa is told not to: %s',
+    (how) => {
+      expect(outputs(how)).toEqual({ stdout: '', told: 0 });
+    },
+    15_000,
+  );
 });

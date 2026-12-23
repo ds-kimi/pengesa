@@ -36,5 +36,7 @@ export function spawnPrograms(args: unknown[]): Programs {
 /** `fork(module, args?, options?)`: Node, unless the call names another program. */
 export function forkPrograms(args: unknown[]): Programs {
   const { execPath } = argumentsOf(args).options;
-  return [typeof execPath === 'string' && execPath !== process.execPath ? execPath : 'node'];
+  // An empty one is Node too: `fork` takes its own path in its place.
+  const other = typeof execPath === 'string' && execPath !== '' && execPath !== process.execPath;
+  return [other ? execPath : 'node'];
 }

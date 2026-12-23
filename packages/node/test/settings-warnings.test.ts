@@ -10,11 +10,12 @@ it('warns of an option nothing reads and of a rule whose hook is off', () => {
     clientIp: () => undefined,
   };
   const rules = { 'path.sink': 'block', 'sqli.sink': 'block', 'app.owner': 'block' } as const;
-  const { config } = install({ mode: 'block', rules }, options);
+  const { config } = install({ mode: 'block', rules, commands: { allow: [] } }, options);
   expect(config.warnings).toEqual([
     expect.stringContaining('rules["app.owner"] is set to \'block\', but no detector'),
     expect.stringContaining('unknown option "detector" in the second argument'),
     expect.stringContaining('rules["path.sink"] is set to \'block\', but hooks.fs is false'),
+    expect.stringContaining('commands.allow is set, but hooks.childProcess is false'),
   ]);
   for (const text of config.warnings) expect(lines.join('\n')).toContain(`[pengesa] ${text}`);
 });

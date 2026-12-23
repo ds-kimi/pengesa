@@ -1,8 +1,15 @@
 import { currentContext } from '../../context/context.ts';
 import { guardJob } from '../guard-job.ts';
+import { shapedAs } from '../run/shape.ts';
 import { untrusted } from '../untrusted.ts';
 import { tellOutput } from './output.ts';
-import { keepContext } from './stream.ts';
+
+/** The names in that state, in the versions of the SDK up to 1.32 and 2.6. */
+const OF_CALL: ReadonlySet<string> = new Set([
+  ...['signal', 'sessionId', '_meta', 'sendNotification', 'sendRequest', 'authInfo', 'requestId'],
+  ...['requestInfo', 'taskId', 'taskStore', 'taskRequestedTtl', 'closeSSEStream'],
+  ...['closeStandaloneSSEStream', 'mcpReq', 'http', 'task'],
+]);
 
 interface CallState {
   signal?: unknown;
@@ -12,11 +19,13 @@ interface CallState {
 /**
  * True for what the MCP SDK gives a tool without arguments in their place: its
  * own state for the call, which version 2 keeps a level down. No client can
- * send a signal, so no argument is skipped this way.
+ * send a signal, but a loop written by hand can put its own beside what the
+ * model sent: with any other name in it, it is read like all arguments.
  */
 function isCallState(value: unknown): boolean {
   const state = value as CallState | null | undefined;
-  return (state?.signal ?? state?.mcpReq?.signal) instanceof AbortSignal;
+  if (!((state?.signal ?? state?.mcpReq?.signal) instanceof AbortSignal)) return false;
+  return Object.keys(state as object).every((key) => OF_CALL.has(key));
 }
 
 /** Marks what the model sent. The context of the job is new, so nothing else is marked in it yet. */
@@ -46,10 +55,11 @@ export function guardTool<A extends unknown[], R>(
   handler: (...args: A) => R,
 ): (...args: A) => R {
   tellOutput();
-  return guardJob(name, function guardedTool(this: unknown, ...args: A): R {
+  function guardedTool(this: unknown, ...args: A): R {
     // Again: a tool is often declared before `install()` runs.
     tellOutput();
     if (!isCallState(args[0])) mark(args[0]);
-    return keepContext(handler.apply(this, args));
-  });
+    return handler.apply(this, args);
+  }
+  return guardJob(name, shapedAs(guardedTool, handler));
 }

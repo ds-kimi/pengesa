@@ -4,8 +4,8 @@ const SHELLS =
 const RUN_FLAG = /^(?:-[a-z]*c|\/[ckr]|-com(?:m(?:a(?:nd?)?)?)?|--command)$/i;
 /** These run everything after the flag as one line, not only the next argument. */
 const JOINS_REST = /(?:^|[\\/])(?:cmd|powershell|pwsh)(?:\.exe)?$/i;
-/** Options of `bash` that take the next word: `-o pipefail`, `-ceuo pipefail`, `--rcfile x`. */
-const TAKES_WORD = /^(?:[-+][A-Za-z]*[oO]|--(?:rcfile|init-file))$/;
+/** Options of `bash` that take the next word: `-o pipefail`, `-ceuo pipefail`, `-oc pipefail`, `--rcfile x`. */
+const TAKES_WORD = /^(?:[-+][A-Za-z]*[oO]c?|--(?:rcfile|init-file))$/;
 
 /** True for a program that can be given a command line to run. */
 export function isShell(program: string): boolean {
@@ -25,9 +25,10 @@ interface Line {
 function afterOptions(words: readonly string[], shell: number): Line | undefined {
   let at = shell + 1;
   let runs = false;
-  for (; /^[-+]./.test(words[at] ?? ''); at++) {
+  for (; /^(?:[-+].|-$)/s.test(words[at] ?? ''); at++) {
     const word = words[at] as string;
-    if (word === '--') {
+    // A dash alone ends the options as two do.
+    if (word === '--' || word === '-') {
       at++;
       break;
     }

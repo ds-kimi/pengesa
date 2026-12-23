@@ -1,6 +1,7 @@
 import { runWithContext } from '../context/context.ts';
 import { getRuntime, state } from '../runtime/runtime.ts';
 import { jobContext, whenDone } from './run/context.ts';
+import { shapedAs } from './run/shape.ts';
 
 const NOT_INSTALLED =
   '[pengesa] guardJob/untrusted called but pengesa is not installed in this process: ' +
@@ -43,7 +44,7 @@ export function guardJob<A extends unknown[], R>(
   name: string,
   handler: (...args: A) => R,
 ): (...args: A) => R {
-  return function guardedJob(this: unknown, ...args: A): R {
+  return shapedAs(function guardedJob(this: unknown, ...args: A): R {
     const runtime = getRuntime();
     const run = () => handler.apply(this, args);
     if (!runtime) warnNotInstalled();
@@ -54,5 +55,5 @@ export function guardJob<A extends unknown[], R>(
     };
     const context = jobContext(name, () => ended);
     return runWithContext(context, () => whenDone(run, end));
-  };
+  }, handler);
 }

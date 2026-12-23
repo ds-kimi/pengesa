@@ -2,11 +2,29 @@ import { notTold } from '../../told.ts';
 import { web } from '../../web.ts';
 import type { ResolvedConfig } from '../types.ts';
 
-type Idle = Pick<ResolvedConfig, 'rules' | 'tenant' | 'waveBlockMs'>;
+type Idle = Pick<
+  ResolvedConfig,
+  'rules' | 'tenant' | 'waveBlockMs' | 'outboundAllow' | 'commandsAllow'
+>;
+
+/** Warnings for a rule that compares with a list, when there is no list. */
+function listWarnings({ rules, outboundAllow, commandsAllow }: Idle): string[] {
+  const out: string[] = [];
+  if (rules['outbound.deny'] === 'block' && !outboundAllow)
+    out.push(
+      `rules["outbound.deny"] is set to 'block', but outbound.allow is not set: no connection is compared with a list. Name the hosts, such as outbound: { allow: ['api.example.com'] }.`,
+    );
+  if (rules['shell.deny'] === 'block' && !commandsAllow)
+    out.push(
+      `rules["shell.deny"] is set to 'block', but commands.allow is not set: any program may start. Name them, such as commands: { allow: ['ffmpeg'] }, or [] for none.`,
+    );
+  return out;
+}
 
 /** Warnings for two settings that work together, when only one of them is there. */
-export function halfSetWarnings({ rules, tenant, waveBlockMs }: Idle): string[] {
-  const out: string[] = [];
+export function halfSetWarnings(config: Idle): string[] {
+  const { rules, tenant, waveBlockMs } = config;
+  const out = listWarnings(config);
   if (rules['tenant.sink'] === 'block' && !tenant)
     out.push(
       `rules["tenant.sink"] is set to 'block', but tenant is not set: no query is checked for its tenant. Name the column, such as tenant: { column: 'tenant_id' }.`,

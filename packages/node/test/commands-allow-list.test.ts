@@ -14,6 +14,9 @@ const LISTED: Record<string, () => unknown> = {
   '/line': () => childProcess.execSync('echo a 2>&1 | true'),
   '/usual-shell': () => childProcess.execSync('echo a', { shell: '/bin/bash' }),
   '/fork': () => childProcess.fork('-e', { ...quiet, execArgv: ['--version'] }).kill(),
+  // `fork` reads an empty path as none.
+  '/fork-empty': () =>
+    childProcess.fork('-e', { ...quiet, execPath: '', execArgv: ['--version'] }).kill(),
 };
 const OUTSIDE: Record<string, [string, () => unknown]> = {
   '/other': ['id', () => childProcess.execSync('echo a; id')],

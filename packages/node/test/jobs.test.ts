@@ -35,6 +35,24 @@ describe('in monitor mode', () => {
     });
   });
 
+  it('keeps the context of a job that answers in parts, until its last one', () => {
+    const inside = () => Boolean(currentContext()?.ended?.());
+    const parts = guardJob('parts', function* () {
+      const context = currentContext();
+      yield [context?.job, inside()];
+      return context;
+    })();
+    expect(parts.next().value).toEqual(['parts', false]);
+    expect(currentContext()).toBeUndefined();
+    const { value } = parts.next() as { value: ReturnType<typeof currentContext> };
+    expect(value?.ended?.()).toBe(true);
+  });
+
+  it('has as many parameters as the handler: Bull and BullMQ read that', () => {
+    const { name, length } = guardJob('mail', function send(_job: object, _done: () => void) {});
+    expect([name, length]).toEqual(['send', 2]);
+  });
+
   it('gives a job a context of its own, and none after it', () => {
     guardJob('look', () => expect(currentContext()?.job).toBe('look'))();
     expect(currentContext()).toBeUndefined();
