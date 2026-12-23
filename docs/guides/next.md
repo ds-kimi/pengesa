@@ -72,6 +72,11 @@ and `$executeRawUnsafe`, on Prisma 5, 6 and 7, with or without a driver
 adapter. Transactions and clients made with `$extends` are covered too. A
 second `new PrismaClient()` needs its own `guard()`.
 
+It also reads the `where` of every call on a model. A sign-in that passes
+`password` from the body to `findFirst` lets in whoever sends
+`{ "not": "" }` as the password. That is reported as
+[`nosqli.sink`](../rules/nosqli.sink.md).
+
 ## Server actions and route handlers
 
 `guardAction` and `guardRoute` add checks that only your code can define:

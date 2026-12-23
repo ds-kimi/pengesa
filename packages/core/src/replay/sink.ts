@@ -2,6 +2,8 @@ import { buildCandidates, type Candidate } from '../detect/candidates.ts';
 import { detectCodeInjection } from '../detect/code/inject.ts';
 import { detectJndiLookup } from '../detect/jndi/lookup.ts';
 import { detectNoSqlInjection } from '../detect/nosql/inject.ts';
+import { detectPrismaInjection } from '../detect/nosql/prisma/inject.ts';
+import { type PrismaWhere, prismaOperators } from '../detect/nosql/prisma/operators.ts';
 import { detectPathTraversal } from '../detect/path/traversal.ts';
 import { detectPrototypePollution } from '../detect/proto/pollution.ts';
 import { detectArgumentInjection } from '../detect/shell/argv/option.ts';
@@ -41,6 +43,13 @@ function tenantProblem(call: Extract<SinkCall, { kind: 'tenant' }>): string | un
   return problem?.sure ? problem.reason : undefined;
 }
 
+/** An operator the client was not meant to send; one inside a filter of its own is never blocked. */
+function prismaProblem(call: PrismaWhere, { values }: NormalizedRequest): string | undefined {
+  const operators = prismaOperators(call.where, call.model, call.models);
+  const found = detectPrismaInjection(operators, values);
+  return found?.unsure ? undefined : found?.reason;
+}
+
 /**
  * Runs the sink check of `call` against the values of `request`, as the
  * sink layer would. Returns the reason when the call is reported.
@@ -48,6 +57,7 @@ function tenantProblem(call: Extract<SinkCall, { kind: 'tenant' }>): string | un
 export function checkSinkCall(call: SinkCall, request: NormalizedRequest): string | undefined {
   if (call.kind === 'tenant') return tenantProblem(call);
   if (call.kind === 'nosql') return detectNoSqlInjection(call.argument, request.values)?.reason;
+  if (call.kind === 'prisma') return prismaProblem(call.argument, request);
   if (call.kind === 'assign')
     return detectPrototypePollution(call.argument, request.values)?.reason;
   const candidates = candidatesOf(request);

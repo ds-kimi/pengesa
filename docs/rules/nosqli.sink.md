@@ -1,4 +1,4 @@
-# `nosqli.sink`: a request added an operator to a MongoDB filter
+# `nosqli.sink`: a request added an operator to a MongoDB or Prisma filter
 
 A field of the request carried a MongoDB operator, such as `$ne` or `$gt`, and that operator
 reached the filter of a query. The rule also reports a value that breaks out of the
@@ -24,11 +24,32 @@ POST /api/items
 {"age":{"$gte":18},"name":"ada"}
 ```
 
+With Prisma the operators are ordinary words, on any database. This is reported when the
+client went through `guard(new PrismaClient())`:
+
+```text reported nosqli-a-032
+POST /login
+
+{"email": "ada@x.io", "password": {"not": ""}}
+
+{"where":{"email":"ada@x.io","password":{"not":""}}}
+```
+
+Not reported. The app wrote `contains`, and the client only the text:
+
+```text allowed nosqli-b-034
+GET /users?contains=ada
+
+{"where":{"name":{"contains":"ada"}}}
+```
+
 ## Attack or false alarm
 
 - **An operator where the app expects text**, often on a sign-in or a reset form: an attack.
 - **A search API that takes MongoDB filters from its clients on purpose**: a false alarm for
-  the rule, and a risk to look at. The client chooses what is read.
+  the rule, and a risk to look at. The client chooses what is read. With Prisma, an operator
+  that came inside a field named `where`, `filter`, `query`, `search` or the like is reported
+  and never blocked.
 - **An operator that your own filter also uses with no value under it**, such as
   `deletedAt: { $ne: null }`: it is reported when the request names the same operator. The
   request is still an odd one.
@@ -63,6 +84,8 @@ allow: [{ path: '/api/reports/query', rules: ['nosqli.sink'] }],
 
 - A dangerous regular expression inside a `$regex` that the app wrote.
 - A value that the app changed before the query, a rounded number for example.
-- Other document databases: only the operators of MongoDB are known.
+- Prisma: an operator on a number, a date or an enum, and a field that the request calls by
+  another name than the model does.
+- Other document databases: only the operators of MongoDB and Prisma are known.
 
 The details are in [limits](../limits.md#mongodb-filters).

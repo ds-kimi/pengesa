@@ -34,7 +34,7 @@ model User {${FIELDS}
 model Post {
   id       Int    @id
   title    String
-  authorId Int
+  authorId Int    @map("author_id")
   author   User   @relation(fields: [authorId], references: [id])
   @@map("posts")
 }
@@ -42,7 +42,7 @@ model Post {
 
 export const SEED: readonly string[] = [
   'CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(64) NOT NULL, secret VARCHAR(64) NOT NULL)',
-  'CREATE TABLE posts (id INT PRIMARY KEY, title VARCHAR(64) NOT NULL, authorId INT NOT NULL)',
+  'CREATE TABLE posts (id INT PRIMARY KEY, title VARCHAR(64) NOT NULL, author_id INT NOT NULL)',
   "INSERT INTO users VALUES (1, 'ada', 's1'), (2, 'O''Brien', 's2'), (3, 'select', 's3')",
   "INSERT INTO posts VALUES (1, 'first', 1), (2, 'second', 2)",
 ];

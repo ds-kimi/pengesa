@@ -4,6 +4,7 @@ import { hookReport } from '../../../../src/index.ts';
 import { ATTACK, AWKWARD } from '../../../support/probe.ts';
 import { type PrismaApp, startPrismaApp } from './app.ts';
 import { sendAttack, sqlAttacks } from './attacks.ts';
+import { ADMIN, CONFUSED } from './filters.ts';
 import { type Installed, installPrisma, SEED, type Target } from './target.ts';
 import { ORDINARY, RAW_WAYS } from './ways.ts';
 
@@ -28,7 +29,8 @@ export function prismaSuite(target: Target, open: Open): void {
     stop = db.stop;
     installed = await installPrisma(target);
     const url = db.url || `file:${installed.root}/app.db`;
-    app = await startPrismaApp(installed, url, { mode: 'block', rules: { 'sqli.sink': 'block' } });
+    const rules = { 'sqli.sink': 'block', 'nosqli.sink': 'block' } as const;
+    app = await startPrismaApp(installed, url, { mode: 'block', rules });
     for (const sql of SEED) await app.plain.$executeRawUnsafe(sql);
   }, 300_000);
 
@@ -82,6 +84,44 @@ export function prismaSuite(target: Target, open: Open): void {
       expect(app.shown).toEqual(app.sent);
     },
   );
+
+  const post = (body: unknown) =>
+    fetch(app.server.url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it.each(Object.keys(CONFUSED))(
+    'refuses an object where a text was expected: %s',
+    async (name) => {
+      const [work, body] = CONFUSED[name] as (typeof CONFUSED)[string];
+      app.next.on = app.guarded;
+      app.next.work = (db) => work(db, body);
+      app.reported.length = 0;
+      app.sent.length = 0;
+      expect((await post(body)).status).toBe(403);
+      expect(app.next.outcome).toMatchObject({ code: 'PENGESA_BLOCKED' });
+      expect(app.reported).toEqual(['nosqli.sink']);
+      expect(app.sent.filter((sql) => /users|posts/i.test(sql))).toEqual([]);
+    },
+  );
+
+  it('says nothing of a few hundred requests of an administration', async () => {
+    app.reported.length = 0;
+    for (const [work, body] of [...ADMIN, ...ADMIN, ...ADMIN]) {
+      const outcomes: unknown[] = [];
+      app.next.work = (db) => work(db, body);
+      for (const on of [app.plain, app.guarded]) {
+        app.next.on = on;
+        expect((await post(body)).status).toBe(200);
+        outcomes.push(app.next.outcome);
+      }
+      expect(outcomes[1]).toEqual(outcomes[0]);
+      expect(outcomes[1]).toHaveProperty('value');
+    }
+    expect(app.reported).toEqual([]);
+  });
 
   it('says that the hook is active, with no internal error', () => {
     const hook = hookReport().hooks.find(({ name }) => name === 'guard:prisma');

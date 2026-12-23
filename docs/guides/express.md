@@ -77,7 +77,8 @@ const pool = guard(new Pool());
 ```
 
 With Prisma, always write it: no driver is hooked under the engine of versions 5
-and 6. It checks the raw queries, `$queryRaw` and the like, on Prisma 5, 6 and 7.
+and 6. It checks the raw queries, `$queryRaw` and the like, on Prisma 5, 6 and 7, and
+the `where` of model calls for [an object where a text was expected](../rules/nosqli.sink.md).
 
 ```js
 const prisma = guard(new PrismaClient());

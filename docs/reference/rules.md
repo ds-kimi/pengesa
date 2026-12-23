@@ -18,7 +18,7 @@ changes what the call does.
 | Id | Level | The call |
 |---|---|---|
 | `sqli.sink` | preview | a SQL query |
-| `nosqli.sink` | preview | a MongoDB filter |
+| `nosqli.sink` | preview | a filter of MongoDB or Prisma |
 | `shell.sink` | preview | a command (`child_process`) |
 | `path.sink` | preview | a file path (`fs`) |
 | `ssrf.sink` | preview | a connection to an address that is not public |
