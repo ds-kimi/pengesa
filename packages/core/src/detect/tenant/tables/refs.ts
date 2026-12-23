@@ -17,6 +17,18 @@ const LIST_ENDS: ReadonlySet<string> = new Set(
     'union intersect except'
   ).split(' '),
 );
+const CHANGES = ['delete', 'update', 'insert', 'merge'];
+
+/** For each piece, whether brackets that hold a write are the ones around it: `WITH a AS (DELETE FROM b)`. */
+function inWrite(lexemes: readonly Lexeme[]): boolean[] {
+  const stack = [false];
+  return lexemes.map((lexeme, i) => {
+    if (isPunct(lexeme, '(')) stack.push(CHANGES.some((word) => isWord(lexemes[i + 1], word)));
+    else if (isPunct(lexeme, ')') && stack.length > 1) stack.pop();
+    return stack.at(-1) === true;
+  });
+}
+
 /** True when the word at `i` is followed by a table. */
 function opensTable(lexemes: readonly Lexeme[], i: number, deletes: boolean): boolean {
   const opener = lexemes[i];
@@ -44,6 +56,7 @@ function opensTable(lexemes: readonly Lexeme[], i: number, deletes: boolean): bo
 export function tableRefs(lexemes: readonly Lexeme[]): { refs: TableRef[]; derived: boolean } {
   const refs: TableRef[] = [];
   const inQuery = queryScope(lexemes);
+  const written = inWrite(lexemes);
   // For each open parenthesis, whether a comma goes on with a list of tables.
   const lists = [false];
   let derived = false;
@@ -53,7 +66,7 @@ export function tableRefs(lexemes: readonly Lexeme[]): { refs: TableRef[]; deriv
     else if (isPunct(lexeme, ')') && lists.length > 1) lists.pop();
     const word = lexeme.kind === 'word' ? lexeme.text : '';
     if (word === 'delete' || word === 'merge') deletes = true;
-    const opens = inQuery[i] && opensTable(lexemes, i, deletes);
+    const opens = (inQuery[i] || written[i]) && opensTable(lexemes, i, deletes);
     if (opens) lists[lists.length - 1] = !WRITES.has(word);
     else if (LIST_ENDS.has(word)) lists[lists.length - 1] = false;
     if (!opens && !(lists.at(-1) && isPunct(lexeme, ','))) return;

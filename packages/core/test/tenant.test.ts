@@ -214,6 +214,21 @@ describe('tenant check: dialects and generated SQL', () => {
   });
 });
 
+describe('a write inside a query', () => {
+  it.each([
+    'WITH gone AS (DELETE FROM invoices RETURNING *) SELECT * FROM gone',
+    'WITH a AS (UPDATE invoices SET paid = true RETURNING id) SELECT id FROM a',
+    "WITH a AS (INSERT INTO invoices (tenant_id) VALUES ('t2') RETURNING id) SELECT id FROM a",
+    'WITH a AS (SELECT 1), b AS (DELETE FROM x USING invoices WHERE true) SELECT 1',
+  ])('is reported: %s', (sql) => {
+    expect(sure(sql)).toBe(false);
+  });
+
+  it('is no name in the arguments of a function', () => {
+    expect(check("SELECT f(insert('a', 1, 1, 'b')), extract(year from invoices)")).toBeUndefined();
+  });
+});
+
 describe('tenant config', () => {
   it('keeps the column as written and lower-cases table names', () => {
     const { tenant } = resolveConfig({ tenant: { column: 'tenantId', tables: ['Invoices'] } });
