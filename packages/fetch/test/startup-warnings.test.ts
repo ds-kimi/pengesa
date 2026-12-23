@@ -20,9 +20,11 @@ it('says once that mode block alone blocks no request rule', () => {
 
 it('names the settings that only a Node server applies', () => {
   const rules = { 'sqli.sink': 'block', 'ssrf.sink': 'block', 'probe.vcs': 'block' } as const;
-  pengesa({ rules, tenant: { column: 'org' }, deny: { users: ['7'] } });
+  pengesa({ rules, tenant: { column: 'org' }, commands: { allow: [] }, deny: { users: ['7'] } });
   expect(error.mock.calls.map(([text]) => text)).toEqual([
-    expect.stringContaining('[pengesa] sqli.sink, tenant, deny.users: not applied here'),
+    expect.stringContaining(
+      '[pengesa] sqli.sink, tenant, commands.allow, deny.users: not applied here',
+    ),
   ]);
 });
 

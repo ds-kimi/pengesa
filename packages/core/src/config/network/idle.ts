@@ -2,14 +2,18 @@ import { notTold } from '../../told.ts';
 import { web } from '../../web.ts';
 import type { ResolvedConfig } from '../types.ts';
 
-type Idle = Pick<ResolvedConfig, 'rules' | 'tenant' | 'waveBlockMs'>;
+type Idle = Pick<ResolvedConfig, 'rules' | 'tenant' | 'waveBlockMs' | 'commandsAllow'>;
 
 /** Warnings for two settings that work together, when only one of them is there. */
-export function halfSetWarnings({ rules, tenant, waveBlockMs }: Idle): string[] {
+export function halfSetWarnings({ rules, tenant, waveBlockMs, commandsAllow }: Idle): string[] {
   const out: string[] = [];
   if (rules['tenant.sink'] === 'block' && !tenant)
     out.push(
       `rules["tenant.sink"] is set to 'block', but tenant is not set: no query is checked for its tenant. Name the column, such as tenant: { column: 'tenant_id' }.`,
+    );
+  if (rules['shell.deny'] === 'block' && !commandsAllow)
+    out.push(
+      `rules["shell.deny"] is set to 'block', but commands.allow is not set: no program is checked. Give the list, such as commands: { allow: ['ffmpeg'] }.`,
     );
   if (waveBlockMs > 0 && rules['wave.scan'] !== 'block')
     out.push(
