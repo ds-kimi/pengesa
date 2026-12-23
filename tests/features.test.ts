@@ -5,6 +5,7 @@ import { claimProblems } from '../scripts/features/checks/claims.ts';
 import { exampleProblems } from '../scripts/features/checks/examples/readme.ts';
 import { listProblems } from '../scripts/features/checks/parts.ts';
 import { features, type Read, readFile } from '../scripts/features/list.ts';
+import { figure } from '../scripts/features/marks/figures.ts';
 import { markProblems, synced } from '../scripts/features/marks/pages.ts';
 import { byHand, fill } from '../scripts/features/marks/syntax.ts';
 import { problems } from '../scripts/features/problems.ts';
@@ -108,6 +109,12 @@ describe('pnpm docs:check', () => {
     expect(listProblems(read, true)).toContainEqual(
       expect.stringContaining('"injection" is still'),
     );
+  });
+
+  // Two tables of the benchmarks name the same applications; one of them has no run without pengesa.
+  it('counts the requests of real applications as the press page does', () => {
+    const requests = figure('apps.requests', readFile);
+    expect(readFile('docs/press.md')).toContain(`| ${requests} requests, **0 blocked**`);
   });
 
   it('writes between the marks and nowhere else', () => {

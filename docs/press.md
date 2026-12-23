@@ -81,7 +81,7 @@ small apps written for this project, one run each, one model.
 | Request layer, GET with a query, a cookie and a referer | 0.025 ms mean, 0.034 ms p99 | [`benchmarks.md`](benchmarks.md), "What does it cost?" |
 | Added to a parameterised `better-sqlite3` `prepare` | 0.0008 ms | same |
 | Start-up on Node, import and install every hook | 40 ms | same |
-| Edge bundle, minified and gzipped | 34.0 to 34.5 kB | same |
+| Edge bundle, minified and gzipped | 35.7 to 36.3 kB | same |
 | Demo shop, 11 attacks | all exploited with pengesa off, all blocked in block mode, normal traffic 5/5 with 0 events | [`examples/demo`](../examples/demo/README.md), `pnpm demo` |
 | Detectors written by coding agents for an app kept aside until the end | **6 of 10** planted attacks stopped, 10 of 10 normal visits served; the built-in rules stop 0 of 10 | [`forge-results.md`](forge-results.md) |
 | Such detectors on a part of Umami, normal use | 717 requests, 0 refused | same |
