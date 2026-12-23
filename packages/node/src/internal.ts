@@ -1,5 +1,6 @@
 // What the framework adapters of this repository need from the sink layer,
 // kept out of the public `pengesa/node` entry so it can change freely.
+export { warnDifferent } from './again.ts';
 export { requestOf } from './context/candidates.ts';
 export { createContext } from './context/context.ts';
 export { detectRequest } from './detectors/request.ts';

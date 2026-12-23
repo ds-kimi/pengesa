@@ -1,8 +1,8 @@
-import { currentContext } from '@pengesa/node';
 import { createGuardAction, type GuardAction } from './guard/action.ts';
 import { createGuardRoute, type GuardRoute } from './guard/route.ts';
 import { createWithPengesa, type WithPengesa } from './proxy/with-pengesa.ts';
 import { nodeScope } from './scope/node/scope.ts';
+import { seenAtDispatch } from './scope/node/seen.ts';
 
 export type { BlockedRequest, BlockedResponse, BlockResponder, PengesaConfig } from '@pengesa/core';
 export { isBlockedError } from '@pengesa/core';
@@ -45,6 +45,7 @@ export const guardRoute: GuardRoute = createGuardRoute(nodeScope);
 /**
  * Runs the request layer in `proxy.ts` / `middleware.ts`, then your own
  * handler if you pass one. On a Node server the request layer already ran
- * at dispatch, so here it only calls your handler.
+ * at dispatch, with the configuration of `register()`: here it only calls
+ * your handler, and reports once what `config` asks for that is not in use.
  */
-export const withPengesa: WithPengesa = createWithPengesa(() => currentContext() !== undefined);
+export const withPengesa: WithPengesa = createWithPengesa(seenAtDispatch);
