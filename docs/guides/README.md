@@ -14,6 +14,7 @@ Three ways in:
 - [Configuration](configuration.md): every option, with its default and why it is set that way, including `restrict`, `deny.users`, `deny.userAgents`, `waves`, `outbound` and `tenant`
 - [From monitor to block](monitor-to-block.md): the steps to turn blocking on without breaking anything
 - Frameworks: [Next.js](next.md) · [Express and NestJS](express.md) · [Fastify](fastify.md) · [Hono](hono.md) · [Koa](koa.md) · [Fetch API servers (SvelteKit, React Router, Nuxt, Astro, Workers)](fetch.md)
+- [MCP servers and AI tools](tools.md): checking what a model sends to a tool, and keeping stdout for the protocol
 - [Rate-limit stores](rate-limit-stores.md): memory, Redis, Upstash, Workers KV
 
 ## Rules of your own

@@ -168,7 +168,7 @@ On a plain Node server with Next 16, the request layer has already run when
 ## On the Edge runtime
 
 The Edge build of `pengesa/next` imports no Node code. It has `register`,
-`withPengesa`, `guardAction`, `guardRoute`, `guard`, `guardJob` and `untrusted`, not
+`withPengesa`, `guardAction`, `guardRoute`, `guard`, `guardJob`, `guardTool` and `untrusted`, not
 `setUser`, `setTenant`, `withoutTenant` or `hookReport`: import those only in
 code that runs on Node. Only the request layer runs there: there is no database driver or
 shell to hook. The client address is unknown unless you pass `clientIp`

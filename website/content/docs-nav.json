@@ -124,6 +124,13 @@
         "description": "Where events go, how to read them in the dashboard and the report, and the list of routes your app serves."
       },
       {
+        "file": "docs/guides/tools.md",
+        "path": "/docs/guides/tools",
+        "label": "MCP servers and AI tools",
+        "title": "Secure MCP servers and AI tools in Node.js",
+        "description": "Check what a model sends to a tool before it reaches a command, a query or a file, and keep stdout for the MCP protocol."
+      },
+      {
         "file": "docs/guides/rate-limit-stores.md",
         "path": "/docs/guides/rate-limit-stores",
         "label": "Rate-limit stores",
