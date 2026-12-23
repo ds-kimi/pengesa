@@ -37,8 +37,11 @@ export interface StatusSnapshot {
   store: string;
   hooks: HookRecord[];
   callsWithoutContext: number;
-  /** Requests seen at dispatch, and how many carried `X-Forwarded-For`. */
-  requests: { seen: number; forwarded: number };
+  /**
+   * Requests seen at dispatch, how many carried `X-Forwarded-For`, and in how
+   * many the request rules ran out of `timeBudgetMs`.
+   */
+  requests: { seen: number; forwarded: number; cut?: number };
   /** Calls of `setUser` and `setTenant` that named somebody in a request. */
   named?: { users: number; tenants: number };
   /** Hosts the app connected to, as `host:port`, bounded (see `outbound.allow`). */
@@ -68,12 +71,14 @@ type Fixed = Omit<StatusSnapshot, 'updatedAt' | keyof Live>;
 
 function live(): Live {
   const { hooks, counters } = state();
+  const cut = counters.get('request.cut');
   return {
     hooks: [...hooks.values()].map((hook) => ({ ...hook })),
     callsWithoutContext: counters.get('sink.no-context') ?? 0,
     requests: {
       seen: counters.get('request.seen') ?? 0,
       forwarded: counters.get('request.forwarded') ?? 0,
+      ...(cut && { cut }),
     },
     named: {
       users: counters.get('user.named') ?? 0,

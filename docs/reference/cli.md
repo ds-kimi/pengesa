@@ -52,7 +52,8 @@ It says which detection rules block and which only report, and prints the
 lines to paste. Mode `block` with no detection rule set to `'block'` is a
 warning, on the start-up line and the dashboard as well. It also names what is set and does
 nothing here: a rule that no hook asks, `tenant` or `deny.users` when no request named
-anybody, a database client that pengesa has no hook for.
+anybody, a database client that pengesa has no hook for, a path that no request took yet, a script that
+starts the app without the preload file.
 
 Guide: [check the hooks fired](../guides/monitor-to-block.md#1-check-the-hooks-fired).
 

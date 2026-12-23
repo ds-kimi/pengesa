@@ -4,6 +4,8 @@ import { type EventSink, emitEvent } from '../events/sink.ts';
 import { normalizeRequest } from '../request/normalize.ts';
 import type { NormalizedRequest, RequestLike } from '../request/types.ts';
 import { ALLOW, type Decision } from '../rules/decision.ts';
+import { count, sharedState } from '../state.ts';
+import { VERSION } from '../version.ts';
 import { inTime } from './budget.ts';
 
 function report(onError: (error: unknown) => void, error: unknown): void {
@@ -59,6 +61,8 @@ export function checker(
     try {
       normalized = normalizeRequest(request);
       decision = await check(normalized);
+      // Without a finding there is no event to say it: `doctor` reads this count.
+      if (decision.timedOut) count(sharedState(VERSION), 'request.cut');
     } catch (error) {
       report(onError, error);
       decision = {

@@ -38,6 +38,17 @@ function storeLine(snapshot: StatusSnapshot): Line | undefined {
   };
 }
 
+/** Requests that ran out of `timeBudgetMs`: no event says so when nothing was found. */
+function cutLine({ requests, config }: StatusSnapshot): Line | undefined {
+  const { cut = 0, seen } = requests;
+  if (!cut) return undefined;
+  const most = cut * 2 > seen;
+  return {
+    level: most ? 'warn' : 'note',
+    text: `in ${cut} of ${seen} requests the request rules ran out of time (timeBudgetMs, ${config.timeBudgetMs ?? 20} ms) and the last of them did not look. ${most ? 'Give them more, or find out what keeps the machine busy.' : 'A busy machine does this now and then.'} Lists, rate limits and the checks on queries, commands and files are not concerned.`,
+  };
+}
+
 /** Mode, client address, allow and restrict entries and rate-limit store, as the running app has them. */
 export function settingLines(snapshot: StatusSnapshot): Line[] {
   const { config, trustProxy } = snapshot;
@@ -47,7 +58,11 @@ export function settingLines(snapshot: StatusSnapshot): Line[] {
     ...restrictIpWarnings(config.restrict ?? [], trustProxy),
   ];
   const warnings = said.map((text): Line => ({ level: 'warn', text }));
-  return [...modeLines(snapshot), trustLine(snapshot), ...warnings, storeLine(snapshot)].filter(
-    (line): line is Line => line !== undefined,
-  );
+  return [
+    ...modeLines(snapshot),
+    trustLine(snapshot),
+    ...warnings,
+    storeLine(snapshot),
+    cutLine(snapshot),
+  ].filter((line): line is Line => line !== undefined);
 }

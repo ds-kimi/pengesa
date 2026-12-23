@@ -51,7 +51,7 @@ export function modeLines(snapshot: StatusSnapshot): Line[] {
   const blocking = rules.filter(({ action }) => action === 'block');
   const reporting = rules.filter(({ action }) => action === 'flag');
   const now = blocking.length
-    ? `mode monitor, but ${named(blocking)} blocks: a rule set to 'block' wins over the mode.`
+    ? `mode monitor, but ${named(blocking)} ${blocking.length === 1 ? 'blocks' : 'block'}: a rule set to 'block' wins over the mode.`
     : 'mode monitor: attacks are reported, none blocked.';
   const next = reporting.length
     ? `\nTo block, after a replay: mode: 'block', ${toPaste(reporting)}`

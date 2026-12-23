@@ -140,6 +140,11 @@ Set it and restart: it overrides the config, including per-rule `'block'`
 settings, with no code change. The start-up line says
 `mode monitor (forced by PENGESA_MODE)`.
 
+The variable is read when pengesa starts. A `.env` that the app reads itself (dotenv) comes
+too late for a preload file: set it in the environment, or start with
+`node --env-file=.env --import ./pengesa.mjs server.js`. `doctor` warns when `.env` holds it and
+the running app did not get it.
+
 ## What the client sees
 
 A blocked request gets a 403: JSON (`{"error":"forbidden","code":"PENGESA_BLOCKED"}`)

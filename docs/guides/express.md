@@ -22,7 +22,9 @@ app.use(pengesaErrors()); // last
 `pengesa(config, options)` installs the hooks when it is called, so call
 it before the first query. It puts the request layer in front of the HTTP
 server and hooks the sinks; the middleware itself mostly passes requests
-on. `pengesaErrors()` is an error middleware: a block at a sink has
+on. In CommonJS, call it above the `require()` of the rest of the app: a file that did
+`const { readFile } = require('fs')` before keeps the function that nothing checks, and
+the start-up line names it. `pengesaErrors()` is an error middleware: a block at a sink has
 already written the 403, and without it Express's final handler can cut
 that answer short.
 
