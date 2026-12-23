@@ -612,6 +612,10 @@ Attempts on the check of `where` that came with `guard(new PrismaClient())`, mad
 | `nosqli-x-031` | `{"gt": "1970-01-01"}` on a password, dressed as a date | Caught: the type of the field decides, not the look of the value |
 | `nosqli-x-033` | `{"token": {"not": ""}}` in an application that compares it with `resetToken` | Open: see `limits.md` |
 | `nosqli-x-034` | `{"not": 0}` on a PIN kept as a number | Open: see `limits.md` |
+| `nosqli-a-042`, `nosqli-x-036` | `{"password": {}}`: Prisma drops a filter with no condition, so the sign-in passes with any password. Tried on Prisma 5, 6 and 7 | Fixed |
+| `nosqli-a-043` | `{"password": {"equals": {"_ref": "password", "_container": "User"}}}`: Prisma takes it for a column, compared with itself. Tried on Prisma 5, 6 and 7 | Fixed |
+| `nosqli-x-035`, `nosqli-x-037` | `{"mode": "insensitive"}` alone, and `{"isSet": true}`, which exists on MongoDB | Fixed |
+| `packages/core/test/prisma-args.test.ts` | an operator in the filter of a relation that is read, connected, changed or deleted, in `having` or in `cursor` | Fixed: only `where` was read |
 
 ## Found on the way: calls of tRPC joined in one address (2026-12-23)
 

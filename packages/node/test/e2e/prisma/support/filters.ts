@@ -9,6 +9,14 @@ export const CONFUSED: Readonly<Record<string, [Work, Body]>> = {
     (db, { name, secret }) => db.user.findFirst({ where: { name, secret } }),
     { name: 'ada', secret: { not: '' } },
   ],
+  'a login with an empty filter': [
+    (db, { name, secret }) => db.user.findFirst({ where: { name, secret } }),
+    { name: 'ada', secret: {} },
+  ],
+  'a login that compares a column with itself': [
+    (db, { name, secret }) => db.user.findFirst({ where: { name, secret } }),
+    { name: 'ada', secret: { equals: { _ref: 'secret', _container: 'User' } } },
+  ],
   'a login by id': [
     (db, { id, secret }) => db.user.findUnique({ where: { id, secret } }),
     { id: 1, secret: { not: '' } },
@@ -37,6 +45,20 @@ export const CONFUSED: Readonly<Record<string, [Work, Body]>> = {
   'a relation of one': [
     (db, { name }) => db.post.findMany({ where: { author: { name } } }),
     { name: { not: '' } },
+  ],
+  'a relation that is read': [
+    (db, { title }) => db.user.findMany({ include: { posts: { where: { title } } } }),
+    { title: { not: '' } },
+  ],
+  'a row to connect': [
+    (db, { id, secret }) =>
+      db.post.update({ where: { id: 1 }, data: { author: { connect: { id, secret } } } }),
+    { id: 2, secret: { not: '' } },
+  ],
+  'rows of a relation to delete': [
+    (db, { title }) =>
+      db.user.update({ where: { id: 1 }, data: { posts: { deleteMany: { title } } } }),
+    { title: { not: '' } },
   ],
   'a condition among others': [
     (db, { secret }) => db.user.findMany({ where: { AND: [{ id: 1 }, { OR: [{ secret }] }] } }),

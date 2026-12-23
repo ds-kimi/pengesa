@@ -14,18 +14,19 @@ export interface PrismaWhere {
 /** An operator on a text field, somewhere in the `where` of a call. */
 export interface FieldOperator {
   field: string;
+  /** Empty for a filter with no condition in it, `{}`, which matches every row. */
   operator: string;
   operand: unknown;
 }
 
-// Filters of Prisma that a text field takes. `equals` is left out: it means
-// the text itself. Those of numbers and dates are not looked at: a range from
+// Filters of Prisma that a text field takes. `equals` is not one of them: with
+// a text it means the text itself. Those of numbers and dates are not looked at: a range from
 // a client is ordinary there, and no text was expected.
 // https://www.prisma.io/docs/orm/reference/prisma-client-reference#filter-conditions-and-operators
 const OPERATORS: ReadonlySet<string> = new Set([
   ...['not', 'in', 'notIn', 'lt', 'lte', 'gt', 'gte'],
   ...['contains', 'startsWith', 'endsWith', 'search'],
-  ...['has', 'hasEvery', 'hasSome', 'isEmpty'],
+  ...['has', 'hasEvery', 'hasSome', 'isEmpty', 'isSet'],
 ]);
 
 const LOGICAL: ReadonlySet<string> = new Set(['AND', 'OR', 'NOT']);
@@ -37,11 +38,25 @@ const MAX_DEPTH = 16;
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
+/**
+ * True for a condition nobody writes for a text. `equals` with an object
+ * names a column, `{ _ref: 'password', _container: 'User' }`: compared with
+ * itself, it is the same on every row.
+ */
+const isOperator = (operator: string, operand: unknown): boolean =>
+  OPERATORS.has(operator) ||
+  (operator === 'equals' && isObject(operand) && !Array.isArray(operand));
+
 /** The operators on one text field; an instance (`Date`, a field reference) was made by the application. */
 function onField(field: string, filter: Record<string, unknown>): FieldOperator[] {
-  return Object.entries(filter)
-    .filter(([operator, operand]) => OPERATORS.has(operator) && operand !== undefined)
+  if (Array.isArray(filter)) return [];
+  const all = Object.entries(filter)
+    .filter(([, operand]) => operand !== undefined)
     .map(([operator, operand]) => ({ field, operator, operand }));
+  if (!all.length) return [{ field, operator: '', operand: filter }];
+  // How to compare, with nothing to compare: no condition either.
+  if (all.every(({ operator }) => operator === 'mode')) return all;
+  return all.filter(({ operator, operand }) => isOperator(operator, operand));
 }
 
 /** The operators on the text fields of a `where` on `model`, those of its relations included. */

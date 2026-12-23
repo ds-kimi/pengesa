@@ -36,8 +36,13 @@ function step(frame: Frame, stack: Frame[], out: UserValue[]): void {
   frame.at++;
   const child = frame.node[key];
   const path = join(frame.path, key);
-  // Keys matter: `{"$where": ...}` and `{"__proto__": ...}` are attacks in the key.
-  if (frame.keys) out.push({ source: 'body', key: path, value: String(key), isKey: true });
+  if (frame.keys) {
+    // Keys matter: `{"$where": ...}` and `{"__proto__": ...}` are attacks in the key.
+    const name: UserValue = { source: 'body', key: path, value: String(key), isKey: true };
+    const isObject = child && typeof child === 'object' && !Array.isArray(child);
+    if (isObject && !Object.keys(child).length) name.empty = true;
+    out.push(name);
+  }
   if (child && typeof child === 'object') stack.push(frameOf(child, path));
   else leaf(child, path, out);
 }

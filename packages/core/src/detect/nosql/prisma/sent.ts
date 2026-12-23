@@ -25,6 +25,12 @@ function isSent(constant: unknown, texts: ReadonlySet<string>, typed: boolean): 
   return plain && Object.values(constant).every((one) => isSent(one, texts, typed));
 }
 
+/** Where `names` has the field with the operator below it, or with `{}` for no operator; else -1. */
+function placeIn(names: string[], field: string, operator: string, value: UserValue): number {
+  if (!operator) return value.empty && names.at(-1) === field ? names.length - 1 : -1;
+  return names.findIndex((name, i) => name === field && names[i + 1] === operator);
+}
+
 interface Place extends Sent {
   texts: Set<string>;
   typed: boolean;
@@ -44,7 +50,7 @@ export function placesOf(
   for (const value of values) {
     if (!value.key.includes(operator)) continue;
     const names = namesOf(value.key);
-    const at = names.findIndex((name, i) => name === field && names[i + 1] === operator);
+    const at = placeIn(names, field, operator, value);
     if (at < 0) continue;
     const above = names.slice(0, at);
     const id = `${value.source} ${above.join('.')}`;
