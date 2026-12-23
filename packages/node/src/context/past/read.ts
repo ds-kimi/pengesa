@@ -1,5 +1,5 @@
 import { addBody, addValue, type Late, newPast, openClosed, type PastValues } from '@pengesa/core';
-import type { RequestContext, RequestPart } from '../context.ts';
+import type { RequestPart } from '../context.ts';
 
 /** Twice the default of `body.maxBytes`. A longer body takes more than the time there is to parse. */
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -9,7 +9,7 @@ const MAX_VALUES = 300_000;
 const EACH = 64;
 
 /** Reads the bodies again without the limit on the number of values, as far as there is time. */
-export function readPast(context: RequestContext, part: RequestPart, late: Late): PastValues {
+export function readPast(part: RequestPart, late: Late): PastValues {
   const past = newPast();
   let calls = 0;
   // Once it is false it stays so: a body is read by several parsers, one after the other.
@@ -25,7 +25,7 @@ export function readPast(context: RequestContext, part: RequestPart, late: Late)
   for (const { body, bodyOthers, bodyBytes, contentType } of part.readings)
     for (const text of [body, ...bodyOthers])
       if (text !== undefined) read(text, contentType, bodyBytes);
-  for (const message of context.messages ?? []) read(message, '');
+  for (const message of part.messages) read(message, '');
   openClosed(past, late);
   return past;
 }

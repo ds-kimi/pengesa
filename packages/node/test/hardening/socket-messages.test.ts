@@ -54,11 +54,14 @@ function socketIo(done: () => void) {
   };
 }
 
+const numbers = Array.from({ length: 2_100 }, (_, i) => i * 7);
+
 describe('a Socket.IO event', () => {
   const holder = { _placeholder: true };
   it.each([
     ['alone', `42${JSON.stringify(['find', { q: ATTACK }])}`, 0],
     ['with an answer to give', `42/admin,7${JSON.stringify(['find', { q: ATTACK }])}`, 0],
+    ['behind 2,100 numbers', `42${JSON.stringify(['find', { pad: numbers, q: ATTACK }])}`, 0],
     ['with buffers', `452-${JSON.stringify(['find', { q: ATTACK }, holder, holder])}`, 2],
   ])('%s', async (_, text, buffers) => {
     let handled = 0;

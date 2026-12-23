@@ -14,18 +14,21 @@ import { reportSinkMatch } from './report.ts';
 const keptOf = (source: string) =>
   source === 'query' || source === 'cookie' ? MAX_HEAD_FIELDS : MAX_FIELDS;
 
+/** The request itself; for a job, the one it was started from. */
+const partOf = (context: RequestContext) => context.inheritedPart ?? context.cache?.base;
+
 /** The part of the request nearest to its limit, and how many values it has. */
 function fullest(context: RequestContext): [source: string, count: number] {
   const counts = new Map<string, number>();
-  for (const { source } of context.cache?.base.request.values ?? [])
+  for (const { source } of partOf(context)?.values ?? [])
     counts.set(source, (counts.get(source) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] / keptOf(b[0]) - a[1] / keptOf(a[0]))[0] ?? ['request', 0];
 }
 
 /** Which limit was met, and what raises it. Never a value of the request. */
 function limitMet(runtime: Runtime, context: RequestContext, looked: Looked): string {
-  const base = context.cache?.base;
-  if (context.messages && base?.truncated) return 'a WebSocket message could not be read whole';
+  const base = partOf(context);
+  if (base?.messages.length && base.truncated) return 'a WebSocket message could not be read whole';
   if (base?.request.bodyTruncated || base?.truncated)
     return `the body is longer than the ${runtime.config.maxBodyBytes} bytes read (option body.maxBytes)`;
   if (base?.unread) return 'the body is in an encoding that could not be read';

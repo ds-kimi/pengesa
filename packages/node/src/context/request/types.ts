@@ -29,6 +29,8 @@ export interface RequestPart {
   over: boolean;
   /** The request each way its body was read, for the values past those kept. */
   readings: readonly NormalizedRequest[];
+  /** The WebSocket messages among them: a job started from one has none of its own. */
+  messages: readonly string[];
   /** Those values, read when a call is first compared with them. */
   past?: PastRead;
   /** True when the body is in an encoding that could not be read. */

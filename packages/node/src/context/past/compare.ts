@@ -87,7 +87,7 @@ export function compare<T>(
   const { past } = part;
   if (past.leftMs <= 0) return { found, looked: 'some' };
   const ms = past.values ? CALL_MS : TOTAL_MS;
-  past.values ??= timed(past, READ_MS, (late) => readPast(context, part, late));
+  past.values ??= timed(past, READ_MS, (late) => readPast(part, late));
   const { values } = past;
   const last = timed(past, ms, (late) => lookIn(values, argument, detect, late));
   return { found: last.found, looked: last.whole && values.whole ? 'all' : 'some' };

@@ -636,3 +636,16 @@ tRPC runs several calls sent as one, `/api/trpc/user.me,auth.login?batch=1`, and
 | zsh | `ffmpeg <->&id`: `<->` is a pattern for a number, `&` ends the command. It was read as two redirections | Fixed |
 | bash, zsh | `$'a\'; id; \''`, `${x:-$(id)}`, `PATH=/tmp ffmpeg`, a here-document, a function named `ffmpeg` | Not let through: the line is not claimed to be read |
 | cmd.exe | `ffmpeg 'a & calc'`, `ffmpeg # & calc`: quotes and comments for `sh`, not for it | Not let through. By its documentation, not tried on Windows |
+
+## Values past those kept, a second look (2026-12-23)
+
+pengesa keeps 1,000 values of a body and reads a request with more of them again when a call is made. Tried against that second reading, before it was in a published version.
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/padded-messages.test.ts`, `packages/node/test/hardening/socket-messages.test.ts` | 2,100 numbers in front of the payload in a WebSocket message, JSON or Socket.IO: only the values of the HTTP request were counted, and nothing was reported | Fixed |
+| `packages/node/test/hardening/padded-messages.test.ts` | the same message, in a job that its handler starts: the job looked for messages of its own | Fixed |
+| the same file | a body longer than `body.maxBytes`, or more marked texts than are kept, and the query made by a job: it ran, and `input.untracked` was not reported | Fixed |
+| `packages/core/test/past-values.test.ts` | 1,000 empty packets, answers to a ping or empty lines in front of the document: they were counted, and the count was told to nobody | Fixed |
+| the same file | ` .` 250,000 times in one value, and a connection: the pattern that looks for the host read to the end from each dot, and the process stood still for a minute | Fixed |
+| `packages/node/test/hardening/padded-body.test.ts` | a path compared when time had run out, opened again: it was remembered as clean | Fixed |
