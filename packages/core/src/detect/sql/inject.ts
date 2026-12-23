@@ -1,9 +1,11 @@
 import type { Candidate } from '../candidates.ts';
+import { finderOf } from '../occurrences/finder.ts';
 import { newBudget } from '../occurrences/offsets.ts';
 import { tokenizeMysql } from './mysql/tokenize.ts';
 import { tokenizePostgres } from './postgres/tokenize.ts';
 import { tokenizeSqlite } from './sqlite/tokenize.ts';
-import { betweenStrings } from './structure/between.ts';
+import { betweenStrings } from './structure/moved/between.ts';
+import { swallowedClause } from './structure/moved/swallowed.ts';
 import { prepare, presentIn } from './structure/present.ts';
 import type { Token, TokenizeOptions } from './token.ts';
 import { checkValue } from './value.ts';
@@ -69,16 +71,20 @@ export function detectSqlInjection(
 ): SqlInjection | undefined {
   const known = prepare(candidates);
   const { moved } = known;
-  const present = presentIn(sql, known);
+  const find = finderOf(sql);
+  const present = presentIn(find, known);
   if (!present.length && !moved) return undefined;
   for (const tokens of readings(sql, options)) {
     const budget = newBudget();
     for (const { candidate, forms } of present) {
-      const reason = checkValue(sql, tokens, forms, budget);
+      const reason = checkValue(sql, tokens, forms, budget, find);
       if (reason) return { reason, candidate };
     }
-    const candidate = moved ? betweenStrings(sql, tokens, candidates) : undefined;
-    if (candidate) return { reason: 'value stands between two SQL strings', candidate };
+    if (!moved) continue;
+    const between = betweenStrings(sql, tokens, candidates);
+    if (between) return { reason: 'value stands between two SQL strings', candidate: between };
+    const swallowed = swallowedClause(sql, tokens, candidates);
+    if (swallowed) return { reason: 'value makes an SQL string of a clause', candidate: swallowed };
   }
   return undefined;
 }

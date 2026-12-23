@@ -29,5 +29,21 @@ export function operatorsIn(value: UserValue): string[] {
   return value.key.split(/[.[\]]+/).filter(isOperator);
 }
 
+// Those that stand where a filter has the name of a field.
+const IN_PLACE_OF_FIELD: ReadonlySet<string> = new Set([
+  ...['$where', '$expr', '$comment', '$jsonSchema', '$text', '$alwaysTrue', '$sampleRate'],
+  ...['$and', '$or', '$nor'],
+]);
+
+/**
+ * True when a value is itself such an operator, for `{ [field]: value }`
+ * with the field from the request too: `{ $comment: 'x' }` matches every
+ * document. The others are left alone, because a filter form that sends
+ * `$gt` as a value is one the application wrote.
+ */
+export function namesOperator(value: UserValue, operator: string): boolean {
+  return value.value === operator && IN_PLACE_OF_FIELD.has(operator);
+}
+
 /** Operators that take JavaScript source as their operand. */
 export const CODE_OPERATORS: ReadonlySet<string> = new Set(['$where', '$function', '$accumulator']);

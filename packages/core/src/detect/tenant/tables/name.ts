@@ -4,6 +4,8 @@ import { isName, isPunct, isWord } from '../lex/scope.ts';
 /** A table a statement reads or writes, with the alias it goes by there. */
 export interface TableRef {
   name: string;
+  /** The name as written, with its schema when it has one: `sales.invoices`. */
+  path: string;
   alias: string | undefined;
   /** Index of the name in the statement, to tell the two sides of a join. */
   at: number;
@@ -36,7 +38,19 @@ export function readTable(lexemes: readonly Lexeme[], at: number): TableRef | un
   const next = lexemes[isWord(lexemes[i + 1], 'as') ? i + 2 : i + 1];
   const hint = HINTS.has(next?.text ?? '') && ['index', 'key'].includes(lexemes[i + 2]?.text ?? '');
   const alias = isName(next) && !isClause(next) && !hint ? next?.text : undefined;
-  return { name: lexemes[i]?.text ?? '', alias, at };
+  const path = lexemes.slice(at, i + 1).map(({ text }) => text);
+  return { name: path.at(-1) ?? '', path: path.join(''), alias, at };
+}
+
+/**
+ * True when a list of the configuration names the table. `sales.invoices`
+ * there stands for that table only, and for `invoices` in a query that does
+ * not say its schema: the check cannot know the search path, so it looks.
+ */
+export function isListed(list: readonly string[], { name, path }: TableRef): boolean {
+  return list.some(
+    (entry) => `.${path}`.endsWith(`.${entry}`) || (path === name && entry.endsWith(`.${name}`)),
+  );
 }
 
 /** Where the name after the opener at `i` stands: past `ONLY`, and `OR IGNORE` of SQLite. */

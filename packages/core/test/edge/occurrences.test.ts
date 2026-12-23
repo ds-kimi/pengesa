@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Candidate } from '../../src/detect/candidates.ts';
+import { finderOf } from '../../src/detect/occurrences/finder.ts';
 import { newBudget, offsetsOf } from '../../src/detect/occurrences/offsets.ts';
 import { detectShellInjection, detectSqlInjection } from '../../src/index.ts';
 
@@ -54,6 +55,39 @@ describe('a value that occurs thousands of times', () => {
       const text = run.slice(below(4), 70 + below(200));
       expect(offsetsOf(haystack, text)).toEqual(everyOffset(haystack, text));
     }
+  });
+
+  it('does not hold the search for texts that nearly fit everywhere', () => {
+    const run = (length: number) => '1||'.repeat(length / 3);
+    const near = Array.from({ length: 50 }, (_, i) => candidate(`${run(600)}<${i}>${run(600)}`));
+    const twice = run(150_000);
+    const start = performance.now();
+    detectSqlInjection(`INSERT INTO posts VALUES ('${run(300_000)}')`, near);
+    detectSqlInjection(`INSERT INTO posts VALUES ('${twice}', '${twice}')`, [candidate(twice)]);
+    // Minutes for the first and seconds for the second, before; now some 50 ms.
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it('is found by its rarest piece where indexOf finds it', () => {
+    const below = numbers(11);
+    for (let round = 0; round < 300; round++) {
+      const mixed = (length: number) =>
+        Array.from({ length }, () => ['a', 'ab', '1||', '<'][below(4)]).join('');
+      const unit = mixed(1 + below(5));
+      const haystack = `${mixed(below(200))}${unit.repeat(400)}${mixed(1200)}`;
+      const at = below(haystack.length);
+      const text = below(3)
+        ? haystack.slice(at, at + 1 + below(400))
+        : unit.repeat(1 + below(90)) + mixed(1);
+      const from = below(2) * below(haystack.length);
+      expect(finderOf(haystack)(text, from)).toBe(haystack.indexOf(text, from));
+    }
+  });
+
+  it('does not hide behind copies of itself in a long string', () => {
+    const value = '1 OR 1=1';
+    const sql = `UPDATE notes SET body='${`${value} `.repeat(51_000)}' WHERE id=${value}`;
+    expect(detectSqlInjection(sql, [candidate(value)])).toBeDefined();
   });
 
   it('is looked at as many times as the budget says', () => {

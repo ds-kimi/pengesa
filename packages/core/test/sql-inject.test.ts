@@ -176,4 +176,47 @@ describe('detectSqlInjection: values that move the quotes for each other', () =>
     expect(found("SELECT 'a'||'b' FROM t WHERE n = 'it''s'", "it's", '||')).toBeUndefined();
     expect(found("SELECT 'it''s'||'b' FROM t", '||', 'plain')).toBeUndefined();
   });
+
+  it.each([
+    ['two values of one string', "a='' -' AND b='''", ["'", '-']],
+    ['the parts of a date', "a=''-0--' AND b='''", ["'", '0', '-']],
+    ['a value between wildcards', "a LIKE '%'%' AND b='OR' AND c='<' AND d='''", ["'", 'OR', '<']],
+    ['a semicolon, for a driver that runs one statement', "a='' ;' AND b='x'", ["'", ';', 'x']],
+    ['a hash that comments out the rest', "a='x' AND b=5 # AND c=1", ['x', '5', '#']],
+  ])('finds %s', (_, where, sent) => {
+    expect(found(`SELECT * FROM users WHERE ${where}`, ...sent)).toBeDefined();
+  });
+
+  it.each([
+    ["x'", "'7"],
+    ["'", "'"],
+    ["x'", " '"],
+    ["'", ';'],
+  ])('finds %s and %s around a clause that they turn into text', (body, id) => {
+    const update = (a: string, b: string) => `UPDATE notes SET body='${a}' WHERE id='${b}'`;
+    expect(found(update(body, id), body, id)).toBeDefined();
+    const double = (v: string) => v.replaceAll("'", "''");
+    expect(found(update(double(body), double(id)), body, id)).toBeUndefined();
+  });
+
+  it('leaves the two characters of a CSV setting, and an operator next to a quote', () => {
+    expect(found("INSERT INTO csv (quote, comma) VALUES ('''',',')", "'", ',')).toBeUndefined();
+    expect(found("SELECT 'a'||'|'||'b' FROM t WHERE q=''''", "'", '|')).toBeUndefined();
+    expect(found("SELECT * FROM t WHERE `name`=''''", "'", '=')).toBeUndefined();
+    expect(
+      found("SELECT * FROM t WHERE note = 'x=''a'' and y=''b'''", "x='a' and y='b'"),
+    ).toBeUndefined();
+    expect(found("SELECT * FROM t WHERE tag = '#' /* # */", '#')).toBeUndefined();
+  });
+});
+
+// `WHERE name='${q}' OR email='${q}'`: the value holds the text between its
+// two places, so that it overlaps its own copy in the comment it opens.
+describe('detectSqlInjection: a value sent to two places', () => {
+  const start = "x' OR 1=1 -- ";
+  const sent = `${start}' OR email='${start}`;
+  it.each(['postgres', 'mysql', 'sqlite'] as const)('is found in %s', (dialect) => {
+    const sql = `SELECT * FROM users WHERE name='${sent}' OR email='${sent}'`;
+    expect(detectSqlInjection(sql, buildCandidates(values(sent)), { dialect })).toBeDefined();
+  });
 });

@@ -55,7 +55,7 @@ const config: PengesaConfig = {
 | `timeBudgetMs` | 20 | Inspection gives up after this long and allows. |
 | `waves.block` | not set | With `rules: { 'wave.scan': 'block' }`, refuses an address that ran an attack wave for this long (`'10m'`), in this instance only. See [attack waves](events-and-dashboard.md#attack-waves). |
 | `outbound.allow` | not set | Hosts the app may connect to (Node, and `fetch` from `pengesa/fetch`): names, `'*.example.com'` (subdomains, not the bare name) and `'host:port'`. A connection to any other host is reported under the stable rule `outbound.deny`, and refused before it opens when that rule blocks. Not set: no host is checked. `doctor` lists the hosts the app connected to. See below. |
-| `tenant` | not set | Tenant isolation (Node): `{ column: 'tenant_id', tables?: [...], ignore?: [...] }`. In a request where `setTenant(id)` was called, a query on a checked table that does not filter `column` on that id is reported under `tenant.sink` (preview). `tables` limits the check (every table when absent); `ignore` leaves tables out. See below. |
+| `tenant` | not set | Tenant isolation (Node): `{ column: 'tenant_id', tables?: [...], ignore?: [...] }`. In a request where `setTenant(id)` was called, a query on a checked table that does not filter `column` on that id is reported under `tenant.sink` (preview). `tables` limits the check (every table when absent); `ignore` leaves tables out. A name may have its schema (`sales.invoices`). See below. |
 
 ### Rule levels
 

@@ -127,6 +127,39 @@ describe('tenant check: SELECT, UPDATE, DELETE', () => {
     expect(sure(join)).toBe(true);
   });
 
+  it('reads || and && of MySQL before another operator', () => {
+    const mysql = { dialect: 'mysql', values: ['t1'] } as const;
+    expect(sure('SELECT * FROM invoices WHERE tenant_id = ? AND a ||!b', mysql)).toBe(false);
+    expect(sure('SELECT * FROM invoices WHERE a &&!b && tenant_id = ?', mysql)).toBeUndefined();
+  });
+
+  it('is sure when any table or statement is, whatever comes before it', () => {
+    const joined =
+      'SELECT * FROM a JOIN b ON a.id = b.id WHERE a.tenant_id = own() AND b.tenant_id';
+    expect(sure(`${joined} = 't2'`)).toBe(true);
+    expect(sure(`${joined} = 't1'`)).toBe(false);
+    expect(sure('SELECT 1 FROM a WHERE id IN (SELECT 1); DELETE FROM invoices')).toBe(true);
+  });
+
+  it('knows a table by its schema too', () => {
+    const tables = ['sales.invoices'];
+    for (const name of ['sales.invoices', 'shop.sales.invoices', 'invoices', '"sales"."Invoices"'])
+      expect(sure(`SELECT * FROM ${name}`, { tables })).toBe(true);
+    expect(check('SELECT * FROM audit.invoices', { tables })).toBeUndefined();
+    expect(check('SELECT * FROM audit.invoices', { ignore: ['audit.invoices'] })).toBeUndefined();
+    expect(sure('SELECT * FROM invoices', { ignore: ['audit.invoices'] })).toBe(true);
+  });
+
+  it('sees tables in brackets', () => {
+    expect(sure('SELECT * FROM (invoices)')).toBe(false);
+    expect(
+      sure('SELECT * FROM (a JOIN invoices ON a.id = invoices.id)', { tables: ['invoices'] }),
+    ).toBe(false);
+    expect(
+      check('SELECT EXTRACT(YEAR FROM (day)) FROM plans', { ignore: ['plans'] }),
+    ).toBeUndefined();
+  });
+
   it('is unsure, never sure, about OR, subqueries, CTEs and unions', () => {
     expect(sure("SELECT 1 FROM invoices WHERE tenant_id = 't1' OR id = 2")).toBe(false);
     expect(sure("SELECT 1 FROM invoices WHERE tenant_id = 't1' AND a = 1 OR id = 2")).toBe(false);

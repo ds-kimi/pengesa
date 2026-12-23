@@ -2,7 +2,7 @@ import type { UserValue } from '../../request/body/types.ts';
 import { buildCandidates } from '../candidates.ts';
 import { detectCodeInjection } from '../code/inject.ts';
 import { folded, leaves } from './leaves.ts';
-import { CODE_OPERATORS, isOperator, operatorsIn } from './operators.ts';
+import { CODE_OPERATORS, isOperator, namesOperator, operatorsIn } from './operators.ts';
 import { withParsedJson } from './values.ts';
 
 export interface NoSqlInjection {
@@ -15,7 +15,8 @@ const MAX_DEPTH = 16;
 
 /**
  * The request value that supplied this operator: a field whose name holds
- * the operator, in a request that also holds every constant of the operand.
+ * the operator, or a value that is the operator, in a request that also
+ * holds every constant of the operand.
  * `{ age: { $gt: 18 } }` written by the developer shares its operator with
  * no request field, or its `18` with no request value.
  */
@@ -25,8 +26,11 @@ function suppliedBy(
   values: readonly UserValue[],
 ): NoSqlInjection | undefined {
   const named = values.filter((v) => operatorsIn(v).includes(operator));
+  const asValue = values.find((v) => namesOperator(v, operator));
+  if (asValue) named.push(asValue);
   if (!named.length) return undefined;
-  const sent = new Set(named.flatMap((v) => [v.value, folded(v.value)]));
+  // The operand of an operator sent as a value came under a name of its own.
+  const sent = new Set((asValue ? values : named).flatMap((v) => [v.value, folded(v.value)]));
   if (!leaves(operand).every((leaf) => leaf(sent))) return undefined;
   return { reason: `operator ${operator} came from the request`, value: named[0] as UserValue };
 }

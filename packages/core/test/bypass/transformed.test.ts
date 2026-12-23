@@ -185,7 +185,15 @@ const ATTEMPTS: Attempt[] = [
     used: "' OR 1=1",
     caught: false,
   },
-  { name: 'one character: the lone quote probe', sent: ["'"], used: "'", caught: false },
+  // The query fails, but the condition after the value is already text.
+  { name: 'one character: the lone quote probe', sent: ["'"], used: "'", caught: true },
+  {
+    name: 'one character: the lone quote probe, bare',
+    sent: ["'"],
+    used: "'",
+    bare: true,
+    caught: false,
+  },
 ];
 
 const query = (used: string) => `SELECT id FROM users WHERE name = '${used}' AND email = 'a'`;

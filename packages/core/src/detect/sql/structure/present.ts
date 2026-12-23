@@ -1,6 +1,7 @@
 import type { Candidate } from '../../candidates.ts';
+import type { Finder } from '../../occurrences/finder.ts';
 import { untouchedRun, writtenForms } from '../forms.ts';
-import { endsInQuote } from './between.ts';
+import { endsInQuote } from './moved/quotes.ts';
 
 const HARMLESS = /^[A-Za-z0-9_]+$/;
 
@@ -34,10 +35,11 @@ const known = new WeakMap<Candidate, Written>();
  * True for values that can only ever be part of one word or number. A value
  * of one character is left out too: it would match every quote or operator
  * the developer wrote. A lone backslash is the exception, because it has no
- * business in a query at all.
+ * business in a query at all, and so is `#`: where it is more than an
+ * operator it starts a MySQL comment, and drops the rest of the query.
  */
 function cannotInject(text: string): boolean {
-  return (text.length < 2 && text !== '\\') || HARMLESS.test(text);
+  return (text.length < 2 && text !== '\\' && text !== '#') || HARMLESS.test(text);
 }
 
 function writtenOf(candidate: Candidate): Written {
@@ -61,12 +63,12 @@ export function prepare(candidates: readonly Candidate[]): Prepared {
   return ready;
 }
 
-/** The candidates that `sql` holds, in the order they were given. */
-export function presentIn(sql: string, { written }: Prepared): Present[] {
+/** The candidates that a query holds, in the order they were given. */
+export function presentIn(find: Finder, { written }: Prepared): Present[] {
   const present: Present[] = [];
   for (const { candidate, probe, forms } of written) {
-    if (!sql.includes(probe)) continue;
-    const held = forms.filter((form) => sql.includes(form));
+    if (find(probe) < 0) continue;
+    const held = forms.filter((form) => find(form) >= 0);
     if (held.length) present.push({ candidate, forms: held });
   }
   return present;

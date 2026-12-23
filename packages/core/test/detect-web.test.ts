@@ -291,6 +291,19 @@ describe('NoSQL operators', () => {
     expect(detectNoSqlInjection({ a: { $in: ['x'] } }, [json])).toBeDefined();
   });
 
+  it.each([
+    ['$comment', 'x'],
+    ['$expr', '1'],
+    ['$where', 'true'],
+  ])('finds %s sent as the name of a field, for { [field]: value }', (operator, operand) => {
+    const sent = [body('field', operator), body('value', operand)];
+    expect(detectNoSqlInjection({ [operator]: operand }, sent)).toBeDefined();
+    expect(detectNoSqlInjection({ [operator]: 'the own one' }, sent)).toBeUndefined();
+    // A filter form, where the application takes the comparison from a list.
+    const form = [body('op', '$gt'), body('value', '5')];
+    expect(detectNoSqlInjection({ age: { $gt: 5 } }, form)).toBeUndefined();
+  });
+
   it('sees a constant a schema cast before the query', () => {
     const sent = (value: string): UserValue[] => [{ source: 'query', key: 'a[$ne]', value }];
     const day = new Date('2026-01-02');

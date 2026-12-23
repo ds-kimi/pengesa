@@ -17,14 +17,17 @@ export function isPunct(lexeme: Lexeme | undefined, char: string): boolean {
 
 /**
  * For each piece, whether it sits in a query rather than in the arguments
- * of a function: `EXTRACT(YEAR FROM day)` names no table.
+ * of a function: `EXTRACT(YEAR FROM day)` names no table, and the brackets
+ * of `FROM (a JOIN b ON ...)` hold some.
  */
 export function queryScope(lexemes: readonly Lexeme[]): boolean[] {
   const stack: boolean[] = [true];
   return lexemes.map((lexeme, i) => {
     if (isPunct(lexeme, '(')) {
       const next = lexemes[i + 1];
-      stack.push(isWord(next, 'select') || isWord(next, 'with'));
+      const tables = isWord(lexemes[i - 1], 'from') || isWord(lexemes[i - 1], 'join');
+      const inner = tables && stack[stack.length - 1] === true;
+      stack.push(inner || isWord(next, 'select') || isWord(next, 'with'));
     } else if (isPunct(lexeme, ')') && stack.length > 1) stack.pop();
     return stack[stack.length - 1] === true;
   });
