@@ -77,6 +77,8 @@ describe('probe rules', () => {
     ['/.aws/credentials', 'probe.secrets'],
     ['/wp-login.php', 'probe.cms'],
     ['/actuator/env', 'probe.server-tools'],
+    ['/actuator', 'probe.server-tools'],
+    ['/api/actuator', 'probe.server-tools'],
   ])('%s is %s', (url, id) => {
     expect(matches(probeRules, get(url))).toEqual([id]);
   });
