@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MARK } from '../../src/forge/report/page/page.ts';
@@ -86,6 +86,40 @@ describe('forge report', () => {
     expect(text).toContain('# Acme: ways in and detectors');
     expect(text).toContain('None written yet');
     expect(text).toContain('No way in was found.');
+  });
+
+  it.each([
+    ['is not in use', { 'pengesa/detectors/index.ts': 'export default [];' }, '; not in use'],
+    ['has no proof', { 'pengesa/detectors/owner.cases.ts': cases('owner', []) }, 'does not hold'],
+  ])('does not call a way in watched when its detector %s', async (_, more, says) => {
+    const { read } = await report({ ...APP, ...more });
+    expect(read('report.md')).not.toContain('| Watched by a proved detector |');
+    expect(read('report.md')).toContain(says);
+  });
+
+  it('counts a job apart, and an answer no longer once the way in has changed', async () => {
+    const job = `import { guardJob } from 'pengesa/node';
+import { Pool } from 'pg';
+const pool = new Pool();
+guardJob('digest', () => pool.query('SELECT 1'));`;
+    const root = project({ ...APP, 'lib/job.ts': job });
+    await cli(root, 'forge', 'map', '--lock');
+    await cli(root, 'forge', 'map', '--none', 'GET /api/secret-search', '--reason', 'public');
+    const route = join(root, 'app/api/secret-search/route.ts');
+    writeFileSync(route, readFileSync(route, 'utf8').replace('SELECT', 'DELETE'));
+    await cli(root, 'forge', 'report');
+    const text = readFileSync(join(root, FOLDER, 'report.md'), 'utf8');
+    expect(text).toContain('| Started by the app itself | 1 |');
+    expect(text).toContain('| No detector, check or answer yet | 1 |');
+    expect(text).not.toContain('Answered');
+  });
+
+  it('counts no detector for a call of a kind it never sees', async () => {
+    const other = `import { exec } from 'node:child_process';
+export const GET = async (_: Request, { params }: any) => exec('convert ' + (await params).id);`;
+    const { read } = await report({ ...APP, 'app/api/invoices/[id]/route.ts': other });
+    expect(read('report.md')).toContain('| No detector, check or answer yet | 2 |');
+    expect(read('report.md')).not.toContain('Watched by a proved detector');
   });
 
   it('counts a way in as answered until it changes', async () => {

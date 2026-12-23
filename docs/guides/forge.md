@@ -428,7 +428,8 @@ changes again. `forge map --changed` gives the same list without failing.
 - Calls that a quarter of the app goes through, such as the query behind the
   session, are kept once, as `shared code`, and asked about once.
 - A detector without `routes` watches everywhere, so it answers for no route in
-  particular. Server actions have no route to name either: answer for them, and
+  particular. One for queries does not answer for a route that only starts a command;
+  for a route that does both, it does. Server actions have no route to name either: answer for them, and
   name the detector in the reason.
 - `forge map --lock` takes everything as it is, unanswered or not, and says what
   it took. Use it after a look at the whole app, not to get a check to pass.
@@ -514,7 +515,7 @@ their code, which is a list for an attacker: do not publish that one.
 
 | In the page | |
 |---|---|
-| Watched by a proved detector | a detector in use, proved, whose `routes` name it |
+| Watched by a proved detector | a detector in use, proved, whose `routes` name it, for the request or for a kind of call it makes |
 | A check of the caller is in sight | by its name, as in `forge map` |
 | Answered: needs no detector | recorded with `--none`, and not changed since |
 | Started by the app itself | a job: there is no caller to check |
