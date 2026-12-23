@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { bodyValues, sharedState, VERSION } from '@pengesa/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocket, { type ServerOptions, WebSocketServer } from 'ws';
 import { startApp, type TestApp } from '../support/app.ts';
 import { ATTACK, BLOCK, settle, users } from './support.ts';
@@ -57,6 +57,10 @@ function socketIo(done: () => void) {
 const numbers = Array.from({ length: 2_100 }, (_, i) => i * 7);
 
 describe('a Socket.IO event', () => {
+  // The time a request may take has its tests in `padded-body.test.ts`: a busy machine must not reach it here.
+  beforeEach(() => void vi.spyOn(performance, 'now').mockReturnValue(1));
+  afterEach(() => vi.restoreAllMocks());
+
   const holder = { _placeholder: true };
   it.each([
     ['alone', `42${JSON.stringify(['find', { q: ATTACK }])}`, 0],
