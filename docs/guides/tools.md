@@ -43,6 +43,12 @@ It works with any library whose tool is a function that takes what the model sen
 its first argument. Types stay as they are. In an app that serves requests, the values
 of the request are checked in the tool as well.
 
+**Only the function you wrap is checked.** The callback of an MCP prompt and the `complete`
+of an argument are wrapped the same way. That of a resource gets an address first and
+its values second, so wrap what reads them:
+`(uri, values) => readNote(values)`, with `readNote = guardTool('note', ...)`.
+In the AI SDK, `needsApproval`, `onInputAvailable` and `toModelOutput` are functions apart.
+
 **Fix the code first**: `execFile('git', ['diff', '--end-of-options', branch])` needs no guard.
 
 ## A server on stdin and stdout
@@ -92,9 +98,8 @@ detectors [name it that way](detectors.md): `routes: ['JOB /get_diff']` with `jo
 
 | The model sends | |
 |---|---|
-| `/home/ann/app/src/a.ts`, opened as it is | left alone: that is how a tool is told where to look. In a request it is reported |
+| `/home/ann/app/src/a.ts`, opened as it is | left alone: that is how a tool is told where to look. In a request it is reported, and so it is in a server over HTTP, where the model's text comes in a request |
 | `../../.ssh/config`, or the path of an `.env` file | reported under `path.sink` |
-| `C:\app` or `\d+`, put between double quotes in a command | reported, though harmless: [a known limit](../limits.md#shell-commands). Pass arguments as a list |
 | a value the tool read elsewhere, in a file or an answer | not checked, unless you mark it with [`untrusted()`](monitor-to-block.md#1-check-the-hooks-fired) |
 
 ## Find the tools you have
