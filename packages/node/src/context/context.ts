@@ -95,6 +95,8 @@ export interface RequestContext {
   userDenied?: Finding | undefined;
   /** Set by `setTenant`: the tenant queries must stay within. */
   tenant?: string;
+  /** Of a job: the user and the tenant of what it was started from. They are its own in a tool only. */
+  startedBy?: Pick<RequestContext, 'user' | 'userChecked' | 'userDenied' | 'tenant'>;
   /** The last query whose tenant filter was checked, so one call is reported once. */
   tenantChecked?: TenantChecked;
   /** Hooks of the dangerous calls this request made, for the routes inventory. */

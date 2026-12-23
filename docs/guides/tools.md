@@ -41,7 +41,12 @@ const getDiff = tool({ inputSchema, execute: guardTool('get_diff', async ({ bran
 
 It works with any library whose tool is a function that takes what the model sent as
 its first argument. Types stay as they are. In an app that serves requests, the values
-of the request are checked in the tool as well.
+of the request are checked in the tool as well, and the tool works for its user and its
+tenant, those of `setUser` and `setTenant`.
+
+**A detector of your own does not follow into the tool** unless it has `jobs: true`, and its
+`routes`, if it has any, name the tool: `routes: ['POST /chat', 'JOB /get_diff']`. `ownedBy` has no
+such option. For the queries of a tool, use `tenant`, or `onlyQueries` with `jobs: true`.
 
 **Only the function you wrap is checked.** The callback of an MCP prompt and the `complete`
 of an argument are wrapped the same way. That of a resource gets an address first and
