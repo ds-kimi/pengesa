@@ -7,6 +7,11 @@ const JOINS_REST = /(?:^|[\\/])(?:cmd|powershell|pwsh)(?:\.exe)?$/i;
 /** Options of `bash` that take the next word: `-o pipefail`, `-ceuo pipefail`, `--rcfile x`. */
 const TAKES_WORD = /^(?:[-+][A-Za-z]*[oO]|--(?:rcfile|init-file))$/;
 
+/** True for a program that can be given a command line to run. */
+export function isShell(program: string): boolean {
+  return SHELLS.test(program);
+}
+
 /** Where a command line stands among the words, `end` exclusive. */
 interface Line {
   at: number;

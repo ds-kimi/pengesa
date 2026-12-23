@@ -44,7 +44,14 @@ export interface Rule {
 /** Rule ids that belong to the engine itself. */
 export const ENGINE_RULES: Readonly<
   Record<
-    'ipDeny' | 'ipRestrict' | 'rateLimit' | 'origin' | 'userDeny' | 'wave' | 'outboundDeny',
+    | 'ipDeny'
+    | 'ipRestrict'
+    | 'rateLimit'
+    | 'origin'
+    | 'userDeny'
+    | 'wave'
+    | 'outboundDeny'
+    | 'shellDeny',
     { id: string; level: Level }
   >
 > = {
@@ -61,6 +68,8 @@ export const ENGINE_RULES: Readonly<
   wave: { id: 'wave.scan', level: 'preview' },
   // A connection to a host missing from `outbound.allow`.
   outboundDeny: { id: 'outbound.deny', level: 'stable' },
+  // A program missing from `commands.allow`.
+  shellDeny: { id: 'shell.deny', level: 'preview' },
 };
 
 const RULE_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;

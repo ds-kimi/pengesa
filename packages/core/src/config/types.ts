@@ -90,6 +90,12 @@ export interface PengesaConfig {
    */
   outbound?: { allow?: readonly string[] };
   /**
+   * Programs the app may start while it serves a request or a job: a name
+   * (`ffmpeg`) or a path (`/usr/bin/git`), as the call writes it. Any other is
+   * reported under `shell.deny` (Node). Not set: programs are not checked.
+   */
+  commands?: { allow?: readonly string[] };
+  /**
    * Tenant isolation (rule `tenant.sink`, Node): in a request with a tenant
    * set by `setTenant`, a query on a checked table must filter `column` on
    * that tenant. `tables` limits the check (all tables when absent);
@@ -126,6 +132,8 @@ export interface ResolvedConfig {
   waveBlockMs: number;
   /** `outbound.allow`; undefined when outbound hosts are not checked. */
   outboundAllow: readonly string[] | undefined;
+  /** `commands.allow`; undefined when programs are not checked. */
+  commandsAllow: readonly string[] | undefined;
   /** `tenant`; undefined when tenant isolation is not checked. */
   tenant: ResolvedTenant | undefined;
   /** Notes for the startup line, such as an ignored `PENGESA_MODE` value. */
@@ -147,5 +155,6 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set([
   'timeBudgetMs',
   'waves',
   'outbound',
+  'commands',
   'tenant',
 ]);
