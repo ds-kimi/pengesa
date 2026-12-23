@@ -24,7 +24,7 @@ export function ofTarget(url: string): UserValue[] {
 
 /** Names and values of the query that are another text before they are decoded. */
 export function ofQuery(url: string): UserValue[] {
-  if (!/[?#;].*[%+]/s.test(url)) return [];
+  if (!/[%+]/.test(url)) return [];
   // Cut at the first `?` by hand, at the first of the three by Fastify.
   const starts = new Set([url.indexOf('?'), url.search(/[?#;]/)]);
   const pairs = [...starts].flatMap((at) => (at < 0 ? [] : url.slice(at + 1).split('&')));
