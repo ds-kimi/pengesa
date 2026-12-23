@@ -17,6 +17,16 @@ export function describeRequest(request: HttpRequest): string {
   return `POST ${request.url}\n${headers}\n\n${JSON.stringify(request.body, null, 2)}\n`;
 }
 
+/** `fetch failed` alone says neither where nor why, and a local model that is not started is common. */
+function unreachable(provider: Provider, url: string, error: unknown): Error {
+  const { message, cause } = error as Error & { cause?: { code?: string; message?: string } };
+  const why = cause?.message || cause?.code;
+  const host = URL.canParse(url) ? new URL(url).origin : url;
+  return new Error(
+    `${provider.name} at ${host} cannot be reached: ${message}${why ? ` (${why})` : ''}`,
+  );
+}
+
 /** Sends the prompt and returns the model's text. Errors name the provider and status. */
 export async function send(provider: Provider, prompt: Prompt, fetch: AiFetch): Promise<string> {
   const request = provider.build(prompt);
@@ -27,6 +37,8 @@ export async function send(provider: Provider, prompt: Prompt, fetch: AiFetch): 
     // `fetch` takes `x-api-key` and the body along to the host of a redirect.
     redirect: 'error',
     ...({ signal: AbortSignal.timeout(TIMEOUT_MS) } as object),
+  }).catch((error: unknown) => {
+    throw unreachable(provider, request.url, error);
   });
   if (!res.ok) {
     const detail = (await res.text().catch(() => '')).slice(0, 300);
