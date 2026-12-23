@@ -7,6 +7,7 @@ import {
 } from '@pengesa/core';
 import type { InstallOptions } from '../install.ts';
 import { seenHosts } from '../sinks/outbound/allowed.ts';
+import { seenPrograms, UNREAD_COMMANDS } from '../sinks/shell/allowed.ts';
 import { recordCalls } from './routes/calls.ts';
 import { type RouteRecord, routeList } from './routes/record.ts';
 import { getRuntime, type Runtime, state } from './runtime.ts';
@@ -43,6 +44,10 @@ export interface StatusSnapshot {
   named?: { users: number; tenants: number };
   /** Hosts the app connected to, as `host:port`, bounded (see `outbound.allow`). */
   outboundHosts?: string[];
+  /** Programs started while a request or a job was served, bounded (see `commands.allow`). */
+  programs?: string[];
+  /** Command lines among them that could not be read whole. */
+  unreadCommands?: number;
   /** Routes seen, with the sinks they reached and their parameter names (see `pengesa routes`). */
   routes?: RouteRecord[];
   /** Request rules in use: none after `install()` alone. */
@@ -60,6 +65,8 @@ type Live = Pick<
   | 'requests'
   | 'named'
   | 'outboundHosts'
+  | 'programs'
+  | 'unreadCommands'
   | 'routes'
   | 'detectors'
   | 'requestRules'
@@ -69,6 +76,7 @@ type Fixed = Omit<StatusSnapshot, 'updatedAt' | keyof Live>;
 function live(): Live {
   const { hooks, counters } = state();
   const cut = counters.get('request.cut');
+  const unread = counters.get(UNREAD_COMMANDS);
   return {
     hooks: [...hooks.values()].map((hook) => ({ ...hook })),
     callsWithoutContext: counters.get('sink.no-context') ?? 0,
@@ -82,6 +90,8 @@ function live(): Live {
       tenants: counters.get('tenant.named') ?? 0,
     },
     outboundHosts: [...seenHosts()],
+    programs: [...seenPrograms()],
+    ...(unread && { unreadCommands: unread }),
     routes: routeList(),
     detectors: detectorStates(getRuntime()?.detectors),
     requestRules: getRuntime()?.requestRules ?? 0,

@@ -82,6 +82,8 @@ export interface RequestContext {
     /** Addresses that a name the request chose was resolved to by the application. */
     resolved: Candidate[];
   };
+  /** Programs not on `commands.allow`, with the error when refused: reported once, and a retry is refused again. */
+  programs?: Map<string, Error | undefined>;
   /** Set once pengesa answered the request itself (a block or a rate limit). */
   refused?: boolean;
   /** Set by `setUser`: only the id. */
