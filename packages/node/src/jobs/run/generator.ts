@@ -16,16 +16,18 @@ function take(step: () => Step | Promise<Step>, end: () => void): Step | Promise
     if (result.done) end();
     return result;
   };
-  const failed = (error: unknown): never => {
+  let result: Step | Promise<Step>;
+  try {
+    result = step();
+  } catch (error) {
     end();
     throw error;
-  };
-  try {
-    const result = step();
-    return result instanceof Promise ? result.then(over, failed) : over(result);
-  } catch (error) {
-    return failed(error);
   }
+  if (!(result instanceof Promise)) return over(result);
+  return result.then(over, (error) => {
+    end();
+    throw error;
+  });
 }
 
 /**

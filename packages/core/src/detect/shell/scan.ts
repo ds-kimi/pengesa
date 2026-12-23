@@ -17,10 +17,8 @@ export function isWordChar(c: string): boolean {
   return !SPECIAL.includes(c) && !SPACE.includes(c);
 }
 
-/** True for a character that is plain text inside double quotes. */
-function isDoubleChar(c: string): boolean {
-  return !'"\\$`'.includes(c);
-}
+// What keeps a meaning inside double quotes.
+const IN_DOUBLE = '"\\$`';
 
 /**
  * End of the plain text from `i` inside double quotes. A backslash there is text
@@ -30,9 +28,9 @@ function isDoubleChar(c: string): boolean {
 export function doubleEnd(command: string, i: number): number {
   let end = i;
   for (; end < command.length; end++) {
-    if (isDoubleChar(command[end] as string)) continue;
+    if (!IN_DOUBLE.includes(command[end] as string)) continue;
     const next = command[end + 1];
-    if (command[end] !== '\\' || !next || next === '\n' || !isDoubleChar(next)) break;
+    if (command[end] !== '\\' || !next || `${IN_DOUBLE}\n`.includes(next)) break;
   }
   return end;
 }
