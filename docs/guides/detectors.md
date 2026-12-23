@@ -55,7 +55,9 @@ that names the detector.
 
 ### `onlyQueries({ id, routes, shapes, jobs })`
 
-Write the queries as your code has them, or paste the shape an event shows.
+Write the queries as your code has them. With an ORM, paste the SQL that it logs, or the
+shape an event shows. An event cuts a query at 200 characters: for a route,
+`npx pengesa routes --shapes` prints all of it.
 Both are compared by shape: literals and placeholders become `?`, a list of
 values becomes `(?)`, and comments, case and spacing are ignored. So a longer
 `IN` list passes, and a condition, a column or a table that was not there

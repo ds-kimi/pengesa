@@ -19,10 +19,11 @@ function textOf(value: unknown): string | undefined {
 }
 
 function bound(ref: NonNullable<Lexeme['param']>, values: NonNullable<QueryValues>): unknown {
-  if ('index' in ref) return Array.isArray(values) ? values[ref.index] : undefined;
-  if (Array.isArray(values)) return undefined;
+  if (Array.isArray(values)) return 'index' in ref ? values[ref.index] : undefined;
+  // SQLite takes `$1` for a name: Sequelize binds `{ $1: 7, $2: 'ann' }`.
+  const name = 'index' in ref ? `${ref.index + 1}` : ref.name;
   const named = values as Readonly<Record<string, unknown>>;
-  const key = Object.keys(named).find((k) => k.replace(/^[:@$]/, '').toLowerCase() === ref.name);
+  const key = Object.keys(named).find((k) => k.replace(/^[:@$]/, '').toLowerCase() === name);
   return key === undefined ? undefined : named[key];
 }
 
