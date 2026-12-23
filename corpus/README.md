@@ -35,6 +35,7 @@ The folder gives a case its label and the file name its detector. Each file is a
   | `shell` | the command line given to a shell |
   | `path` | the path given to the file system |
   | `nosql` | the MongoDB filter, pipeline or update |
+  | `prisma` | `{ "where": ..., "model": ..., "models": ... }`: the `where` of a Prisma call, the model it is on, and the type of each field; a filter that is reported and never blocked counts as `allow` |
   | `outbound` | `{ "host": ..., "address": ... }`: the host asked for and, when known, the address dialled |
   | `html` | the HTML response |
   | `template` | the template source given to the engine |

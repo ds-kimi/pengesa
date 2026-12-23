@@ -1,3 +1,4 @@
+import type { PrismaWhere } from '../detect/nosql/prisma/operators.ts';
 import type { SqlDialect } from '../detect/sql/inject.ts';
 import type { OutboundTarget } from '../detect/ssrf/detect.ts';
 import type { RequestLike } from '../request/types.ts';
@@ -13,6 +14,8 @@ export type SinkCall =
   | { kind: 'shell' | 'path' | 'html' | 'template' | 'log' | 'code'; argument: string }
   /** A MongoDB filter, pipeline or update. */
   | { kind: 'nosql'; argument: unknown }
+  /** The `where` of a Prisma call, with the types of the fields of its models. */
+  | { kind: 'prisma'; argument: PrismaWhere }
   | { kind: 'outbound'; argument: OutboundTarget }
   /** The argument list of a program started without a shell. */
   | { kind: 'argv'; argument: readonly string[] }
