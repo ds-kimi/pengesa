@@ -1,23 +1,9 @@
-import { compilePathPattern } from '@pengesa/core';
 import type { StatusSnapshot } from '@pengesa/node/internal';
 import type { Line } from '../../output.ts';
-
-type Route = NonNullable<StatusSnapshot['routes']>[number];
+import { isOn, segmentsOf, wasAsked } from './routes/on.ts';
 
 /** The inventory stops at this many routes, and then proves nothing about one that is missing. */
 const FULL = 500;
-
-const segmentsOf = (path: string) => path.split('/').filter(Boolean);
-
-/**
- * Whether a route of the inventory is on `pattern`. The inventory writes ids
- * as `:id`, so a segment with a digit in it stands for any.
- */
-function isOn(pattern: string, route: Route, methods?: readonly string[]): boolean {
-  const loose = segmentsOf(pattern).map((s) => (s[0] === ':' || /\d/.test(s) ? '*' : s));
-  if (methods && !methods.some((method) => method.toUpperCase() === route.method)) return false;
-  return compilePathPattern(`/${loose.join('/')}`)(route.path);
-}
 
 /** A setting that works on a path only, with the words that show it. */
 function onPaths({ config, detectors = [] }: StatusSnapshot) {
@@ -45,10 +31,7 @@ export function unseenPathLines(snapshot: StatusSnapshot): Line[] {
   const routes = snapshot.routes ?? [];
   if (snapshot.mode === 'off' || !routes.length || routes.length >= FULL) return [];
   const names = onPaths(snapshot)
-    .filter(
-      ({ paths }) =>
-        !paths.some(({ path, methods }) => routes.some((route) => isOn(path, route, methods))),
-    )
+    .filter(({ paths }) => !paths.some((asked) => wasAsked(asked, routes)))
     .map(({ name }) => name);
   if (!names.length) return [];
   return [
