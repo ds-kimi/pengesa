@@ -55,6 +55,7 @@ describe('the arguments of an action', () => {
     ['in a field named __proto__', [form('__proto__', ATTACK)]],
     ['in the second of two such fields', [form('__proto__', 'a', ATTACK)]],
     ['20,000 lists deep', [deep]],
+    ['next to a server action named toJSON', [{ name: ATTACK, toJSON: async () => 1 }]],
   ])('an attack %s is found', async (_name, args) => {
     const error = await guardAction(async () => find(ATTACK))(...args).catch((e: unknown) => e);
     expect(isBlockedError(error)).toBe(true);
