@@ -231,6 +231,9 @@ describe('values that act together, and shells started another way', () => {
     expect(shellLineOf('C:\\Git\\bin\\bash.exe', ['-lc', line])).toBe(line);
     expect(shellLineOf('busybox', ['sh', '-ce', line])).toBe(line);
     expect(shellLineOf('su', ['app', '-c', line])).toBe(line);
+    expect(shellLineOf('su', ['-', 'app', '-c', line])).toBe(line);
+    expect(shellLineOf('sh', ['-c', '-', line])).toBe(line);
+    expect(shellLineOf('bash', ['-oc', 'pipefail', line])).toBe(line);
     expect(shellLineOf('bash', ['build.sh', '-force', 'a b'])).toBeUndefined();
   });
 

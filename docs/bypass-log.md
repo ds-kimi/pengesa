@@ -647,3 +647,9 @@ tRPC runs several calls sent as one, `/api/trpc/user.me,auth.login?batch=1`, and
 | the same file | a second tool called from one that answers in parts, with a text of the first | Fixed: the first was taken for over |
 | the same file | `{ query, signal }`, an app that gives its own signal beside what the model sent: taken for the state of the MCP SDK, and nothing was looked for | Fixed |
 | none | a tool that returns a `ReadableStream`, a `Response` or an iterator of its own, whose code runs when it is read | Open: see `limits.md` |
+
+## A shell started by hand, read again (2026-12-23)
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/core/test/detect-shell.test.ts` | `spawn('sh', ['-c', '-', line])` and `spawn('bash', ['-oc', 'pipefail', line])`: the word before the line was read in its place, and `shell.sink` did not see the line. Run in `sh`, `dash`, `bash`, `zsh` and `ksh`; the second runs in bash only. In 0.4.0 | Fixed |
