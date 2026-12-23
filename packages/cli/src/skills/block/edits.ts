@@ -60,7 +60,10 @@ export function removeEdits(root: string): Edit[] {
   return edits;
 }
 
+/** Writes the edits. The question before it can stay open for minutes, with the file in an editor. */
 export function applyEdits(root: string, edits: readonly Edit[]): void {
+  const changed = edits.find(({ file, before }) => read(root, file) !== before);
+  if (changed) throw new Error(`${changed.file} changed in the meantime. Run the command again.`);
   for (const { file, after } of edits) {
     const path = resolve(root, file);
     if (after === undefined) rmSync(path);
