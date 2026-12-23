@@ -6,31 +6,39 @@ export const SCRIPT = `
 const main = document.querySelector('main');
 const live = document.querySelector('.live');
 let waiting = false;
+let asked = 0;
+let shown = 0;
 // A failed update keeps the rows on screen and says so; the next event retries.
 async function refresh() {
-  const open = [...document.querySelectorAll('details[open]')].map((d) => d.id);
+  // Before the request: an event that arrives during it is not in its answer.
+  waiting = false;
+  const turn = ++asked;
   const query = new URLSearchParams(location.search);
   query.set('fragment', '1');
   try {
     const res = await fetch('/?' + query.toString());
     if (!res.ok) throw new Error(String(res.status));
-    main.innerHTML = await res.text();
+    const text = await res.text();
+    if (turn < shown) return;
+    shown = turn;
+    const open = [...document.querySelectorAll('details[open]')].map((d) => d.id);
+    main.innerHTML = text;
     for (const id of open) document.getElementById(id)?.setAttribute('open', '');
     if (source.readyState === 1) live.textContent = 'live';
   } catch {
     live.textContent = 'update failed, retrying on the next event';
-  } finally {
-    waiting = false;
   }
 }
-const source = new EventSource('/live');
-source.onopen = () => { live.classList.add('on'); live.textContent = 'live'; };
-source.onerror = () => { live.classList.remove('on'); live.textContent = 'reconnecting'; };
-source.onmessage = () => {
+function changed() {
   if (waiting) return;
   waiting = true;
   setTimeout(refresh, 250);
-};
+}
+const source = new EventSource('/live');
+// Events that came while the page was not connected were announced to nobody.
+source.onopen = () => { live.classList.add('on'); live.textContent = 'live'; changed(); };
+source.onerror = () => { live.classList.remove('on'); live.textContent = 'reconnecting'; };
+source.onmessage = changed;
 document.addEventListener('click', (e) => {
   const button = e.target.closest('[data-copy]');
   if (!button) return;

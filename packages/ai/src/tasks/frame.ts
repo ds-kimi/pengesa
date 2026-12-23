@@ -16,21 +16,38 @@ export function eventsBlock(events: readonly AiEvent[]): string {
   return `<events>\n${lines.join('\n')}\n</events>`;
 }
 
+// What the answers asked for begin with: other brackets are prose, or a payload the model quotes.
+const OPENING = { '[': /\[\s*\{/g, '{': /\{\s*"/g };
+/** Places tried from each side: the text may be as long as the model likes. */
+const TRIED = 30;
+
+function endsOf(text: string, close: string): number[] {
+  const ends: number[] = [];
+  for (let at = text.lastIndexOf(close); at >= 0 && ends.length < TRIED; ) {
+    ends.push(at + 1);
+    at = at > 0 ? text.lastIndexOf(close, at - 1) : -1;
+  }
+  return ends;
+}
+
 /**
- * The first JSON value in a model's answer, which may wrap it in prose or a
- * code fence. Undefined when there is none: callers then show nothing
- * rather than guess.
+ * The JSON value in a model's answer, which may wrap it in prose, in a code
+ * fence or in thoughts about the format: the last one, and the widest that
+ * ends there. Undefined when there is none: callers then show nothing rather
+ * than guess.
  */
 export function jsonIn(text: string, open: '[' | '{'): unknown {
-  const close = open === '[' ? ']' : '}';
-  const start = text.indexOf(open);
-  const end = text.lastIndexOf(close);
-  if (start < 0 || end <= start) return undefined;
-  try {
-    return JSON.parse(text.slice(start, end + 1));
-  } catch {
-    return undefined;
-  }
+  const starts = [...text.matchAll(OPENING[open])].slice(0, TRIED).map(({ index }) => index);
+  for (const end of endsOf(text, open === '[' ? ']' : '}'))
+    for (const start of starts) {
+      if (start >= end) break;
+      try {
+        return JSON.parse(text.slice(start, end));
+      } catch {
+        // Not from here to there: the next pair.
+      }
+    }
+  return undefined;
 }
 
 export type Verdict = 'attack' | 'false-positive' | 'unclear';

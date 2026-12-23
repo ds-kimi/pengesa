@@ -1,7 +1,7 @@
 import { knownVulnerabilities, type Versions } from '@pengesa/rules';
 import type { Line } from '../output.ts';
 import type { Project } from '../project/detect.ts';
-import { installedVersion } from '../project/manifest.ts';
+import { declares, installedVersion, readManifest } from '../project/manifest.ts';
 
 const SERVER_DOM = [
   'react-server-dom-webpack',
@@ -12,10 +12,14 @@ const SERVER_DOM = [
 /** Next 15 and 16 are what pengesa is tested on. */
 const SUPPORTED_NEXT = [15, 16];
 
-/** Installed versions the CVE rules look at, read from `node_modules`. */
+/**
+ * Installed versions the CVE rules look at, read from `node_modules`. A copy
+ * of next pulled in by some other package is not the app's server.
+ */
 export function installedVersions(root: string): Versions {
   const serverDom = SERVER_DOM.map((name) => installedVersion(root, name)).find(Boolean);
-  return { next: installedVersion(root, 'next'), reactServerDom: serverDom };
+  const isNext = declares(readManifest(root) ?? {}, 'next');
+  return { next: isNext ? installedVersion(root, 'next') : undefined, reactServerDom: serverDom };
 }
 
 function supportLine(next: string): Line | undefined {
@@ -31,9 +35,7 @@ function supportLine(next: string): Line | undefined {
  * covers them.
  */
 export function versionLines(project: Project): Line[] {
-  const installed = installedVersions(project.root);
-  // A copy of next pulled in by some other package is not the app's server.
-  const versions = project.framework === 'next' ? installed : { ...installed, next: undefined };
+  const versions = installedVersions(project.root);
   if (project.framework === 'next' && !versions.next)
     return [
       { level: 'warn', text: 'next is declared but not installed: install dependencies first.' },

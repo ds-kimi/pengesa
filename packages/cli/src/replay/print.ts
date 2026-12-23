@@ -1,4 +1,4 @@
-import type { Verdict } from './judge.ts';
+import { atSink, type Verdict } from './judge.ts';
 
 /** What happens to the case overall: a block anywhere wins, then a flag. */
 export function overall(verdict: Verdict): 'allow' | 'flag' | 'block' {
@@ -7,10 +7,7 @@ export function overall(verdict: Verdict): 'allow' | 'flag' | 'block' {
 }
 
 function describe(verdict: Verdict): string {
-  const where =
-    verdict.sink === 'block' || (verdict.sink === 'flag' && verdict.request === 'allow')
-      ? `sink ${verdict.sinkRule}`
-      : `request ${verdict.requestRule}`;
+  const where = atSink(verdict) ? `sink ${verdict.sinkRule}` : `request ${verdict.requestRule}`;
   const reason = verdict.reason ? `: ${verdict.reason.slice(0, 100)}` : '';
   return `  ${verdict.case.id}  ${where}${reason}`;
 }

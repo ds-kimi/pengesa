@@ -73,6 +73,8 @@ describe('what the command line prints and writes', () => {
 
   it('keeps a value with a backslash before a bar in its cell', () => {
     expect(code('a\\|<img src=x>')).not.toMatch(/\\\\\|/);
+    // The control character goes later, and must not leave the two side by side.
+    expect(code('a\\\u0007|<img src=x>')).not.toMatch(/\\\\\|/);
   });
 
   it('writes no file through a link that leads out of the project', async () => {

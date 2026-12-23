@@ -25,7 +25,13 @@ export interface Verdict {
   /** What the sink check does with the case's sink call, when it has one. */
   sink?: Outcome | undefined;
   sinkRule?: string | undefined;
+  /** Why, in the words of the layer that decided (see `atSink`). */
   reason?: string | undefined;
+}
+
+/** True when the outcome of the case is that of its sink call, not of its request. */
+export function atSink({ request, sink }: Pick<Verdict, 'request' | 'sink'>): boolean {
+  return sink === 'block' || (sink === 'flag' && request === 'allow');
 }
 
 // Sink calls the replay format knows but no hook makes in a running app
@@ -81,13 +87,10 @@ export async function judge(
   for (const entry of cases) {
     const decision = await engine.inspect(entry.request);
     const rule = decision.blockedBy ?? decision.findings[0];
-    verdicts.push({
-      case: entry,
-      request: decision.action,
-      requestRule: rule?.ruleId,
-      reason: rule?.reason,
-      ...judgeSink(engine, entry, decision.ip),
-    });
+    const call = judgeSink(engine, entry, decision.ip);
+    const request = decision.action;
+    const reason = atSink({ request, sink: call.sink }) ? call.reason : rule?.reason;
+    verdicts.push({ case: entry, request, requestRule: rule?.ruleId, ...call, reason });
   }
   return verdicts;
 }

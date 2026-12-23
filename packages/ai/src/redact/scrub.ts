@@ -8,18 +8,23 @@ import { maskEmails } from './email.ts';
 // A name is read once, from what comes before it to its `=`.
 const QUERY_FIELD = /((?:^|[?&;\s])([\w.[\]%-]+)=)[^&#\s]*/g;
 const QUERY_SECRET = /key|pwd|sig(?:nature)?|code/i;
-/** The name and password of an address, which an outbound call can hold. */
-const URL_LOGIN = /(:\/\/)[^/\s:@]*:[^/\s@]*@/g;
+/** The same in JSON, which the text of an error or a header can repeat. */
+const JSON_FIELD = /("([\w-]{1,64})"\s{0,8}:\s{0,8})"(?:[^"\\]|\\.)*"?/g;
+/** The name and password of an address, which an outbound call can hold; a password may have an `@`. */
+const URL_LOGIN = /(:\/\/)[^/\s:@]*:[^/\s?#]*@/g;
 const OPAQUE = /\b(?:[A-Za-z0-9_-]{40,}|[0-9a-f]{32,}|[0-9A-F]{32,})\b/g;
 // Keys of well-known services that are shorter than that.
 const KEYS = /\b(?:AIza[\w-]{35}|glpat-[\w-]{20,}|xox[a-z]-[\w-]{10,}|sk-[\w-]{16,})/g;
 
+function maskField(all: string, start: string, name: string): string {
+  return QUERY_SECRET.test(name) || isSensitiveKey(name) ? `${start}${MASK}` : all;
+}
+
 /** `text` with secrets, emails and token-like strings replaced. */
 export function scrub(text: string, nameOf?: (email: string) => string): string {
   return maskEmails(maskSecrets(text).replace(URL_LOGIN, `$1${MASK}@`), nameOf)
-    .replace(QUERY_FIELD, (all, start: string, name: string) =>
-      QUERY_SECRET.test(name) || isSensitiveKey(name) ? `${start}${MASK}` : all,
-    )
+    .replace(QUERY_FIELD, maskField)
+    .replace(JSON_FIELD, maskField)
     .replace(KEYS, '[token]')
     .replace(OPAQUE, '[token]');
 }
