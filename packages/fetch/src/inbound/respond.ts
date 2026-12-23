@@ -12,12 +12,10 @@ export function blockedFetchResponse(
 ): Response {
   const path = new URL(request.url, 'http://localhost').pathname;
   const answer = blockedResponse({ path, headers: request.headers, ruleId, retry }, responder);
-  return new Response(WITHOUT_BODY.includes(answer.status) ? null : answer.body, {
-    status: answer.status,
-    headers: {
-      ...answer.headers,
-      'content-type': answer.contentType,
-      'cache-control': 'no-store',
-    },
-  });
+  const headers = new Headers({ 'content-type': answer.contentType, 'cache-control': 'no-store' });
+  // One by one, as on Node: in an object, `Cache-Control` would be added to
+  // `cache-control` instead of taking its place.
+  for (const [name, value] of Object.entries(answer.headers ?? {})) headers.set(name, value);
+  const body = WITHOUT_BODY.includes(answer.status) ? null : answer.body;
+  return new Response(body, { status: answer.status, headers });
 }

@@ -55,6 +55,7 @@ describe('the arguments of an action', () => {
     ['in a field named __proto__', [form('__proto__', ATTACK)]],
     ['in the second of two such fields', [form('__proto__', 'a', ATTACK)]],
     ['20,000 lists deep', [deep]],
+    ['next to a server action named toJSON', [{ name: ATTACK, toJSON: async () => 1 }]],
   ])('an attack %s is found', async (_name, args) => {
     const error = await guardAction(async () => find(ATTACK))(...args).catch((e: unknown) => e);
     expect(isBlockedError(error)).toBe(true);
@@ -78,6 +79,13 @@ describe('the body a schema reads', () => {
   it('is the body, however its type is written', async () => {
     expect(await status(post('{"name":1}', 'Application/JSON', '/r?name=ada'))).toBe(400);
     expect(await status(post('{"name":"ada"}', 'Application/JSON'))).toBe(200);
+  });
+
+  it('is the query when a GET has a JSON type and no body', async () => {
+    const get = (path: string) =>
+      new Request(`http://app.test${path}`, { headers: { 'content-type': 'application/json' } });
+    expect(await status(get('/r?name=ada'))).toBe(200);
+    expect(await status(get('/r'))).toBe(400);
   });
 
   it('is refused with 400 when it is broken, not with a crash', async () => {

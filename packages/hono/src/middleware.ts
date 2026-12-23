@@ -16,9 +16,16 @@ export interface Runtime {
   run: Continue;
 }
 
+interface Inspected {
+  guard: Guard;
+  request: Request;
+}
+
 // Which guard inspected a request, so `safeFetch(c)` checks against the
-// same configuration without the app passing the guard around.
-const guards = new WeakMap<Request, Guard>();
+// same configuration without the app passing the guard around. Kept under
+// the context as well: Hono's `bodyLimit` puts another `Request` in its
+// place, and any client can bring that about by sending its body in chunks.
+const inspected = new WeakMap<HonoContext | Request, Inspected>();
 
 function addressFor(c: HonoContext, options: HonoOptions) {
   try {
@@ -33,7 +40,9 @@ function addressFor(c: HonoContext, options: HonoOptions) {
 export function createMiddleware(guard: Guard, options: HonoOptions, runtime: Runtime): Middleware {
   return async function pengesa(c, next) {
     if (!runtime.inspected()) {
-      guards.set(c.req.raw, guard);
+      const seen = { guard, request: c.req.raw };
+      inspected.set(c, seen);
+      inspected.set(c.req.raw, seen);
       const blocked = await guard.check(c.req.raw, addressFor(c, options));
       if (blocked) return blocked;
     }
@@ -48,5 +57,6 @@ export function createMiddleware(guard: Guard, options: HonoOptions, runtime: Ru
  * connect-level check already covers every outbound call.
  */
 export function guardedFetchOf(c: HonoContext, fetcher: Fetch): Fetch {
-  return guards.get(c.req.raw)?.fetch(c.req.raw, fetcher) ?? fetcher;
+  const seen = inspected.get(c) ?? inspected.get(c.req.raw);
+  return seen ? seen.guard.fetch(seen.request, fetcher) : fetcher;
 }

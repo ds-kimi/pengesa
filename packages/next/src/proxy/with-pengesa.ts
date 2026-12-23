@@ -41,14 +41,16 @@ export type WithPengesa = <A extends unknown[], R>(
  * it runs at HTTP dispatch, and inspecting a second time would count rate
  * limits twice and report twice.
  */
-export function createWithPengesa(inspected: () => boolean): WithPengesa {
+export function createWithPengesa(
+  inspected: (config: PengesaConfig, options: ProxyOptions) => boolean,
+): WithPengesa {
   return (handler, config = {}, options = {}) => {
     const rules = options.rules ?? rulesFor(options.versions);
     const engine = createEngine(config, { ...options, rules });
     tellWarnings(engine.config, rules);
     const inspect = inspectorOf(engine, options);
     return async (request, ...rest) => {
-      if (!inspected()) {
+      if (!inspected(config, options)) {
         const decision = await inspect(request);
         if (decision?.action === 'block')
           return blockedFetchResponse(

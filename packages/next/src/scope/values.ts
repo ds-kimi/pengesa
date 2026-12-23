@@ -22,6 +22,9 @@ function opened(value: object): object {
 /** A value with nothing inside, as the text a handler can make of it. */
 function leaf(value: unknown): unknown {
   if (typeof value === 'bigint') return String(value);
+  // React lets the client name a server action as a value. Under `toJSON`,
+  // `JSON.stringify` would call it and write its answer for all that is next to it.
+  if (typeof value === 'function') return undefined;
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
   if (value instanceof Blob) return (value as { name?: string }).name;
   if (value instanceof ArrayBuffer) return sniffText(new Uint8Array(value));

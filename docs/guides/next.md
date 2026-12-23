@@ -27,6 +27,12 @@ config and the options are described in [configuration](configuration.md).
 `register()` reads the installed `next` version and leaves out the rules
 for vulnerabilities that version has fixed.
 
+### Paths with a language
+
+With `i18n` in `next.config`, Next serves `/admin` at `/en/admin` as well, also
+for the default language. pengesa does not read that setting: give `restrict`
+and rate limits by path both `/admin` and `/*/admin`.
+
 ### Bundled database drivers
 
 Next bundles server code. A driver that ends up inside the bundle is not
@@ -82,8 +88,8 @@ under `csrf.origin`; add hosts with `allowedOrigins`), rate limit, `auth`,
 then the schema. Any [Standard Schema](https://standardschema.dev) works:
 zod, valibot, arktype.
 
-The schema of `guardRoute` reads a JSON or form body, or the query when the
-`content-type` is neither. Use `input`, the third argument: a body your
+The schema of `guardRoute` reads a JSON or form body, or the query when there is
+no body or the `content-type` is neither. Use `input`, the third argument: a body your
 handler reads itself under another type was not validated.
 
 A refused action throws an error with a `code`: `PENGESA_BLOCKED`,
@@ -132,6 +138,11 @@ export const proxy = withPengesa((request) => {
   if (!request.cookies.has('session')) return NextResponse.redirect(new URL('/login', request.url));
 }, config);
 ```
+
+On a plain Node server with Next 16, the request layer has already run when
+`proxy.ts` is called, with the config of `register()`. A setting that only
+`withPengesa` was given is not used there, and that is reported once to
+`onError`: keep one config in a file and give it to both.
 
 ## On the Edge runtime
 
