@@ -42,6 +42,7 @@ function socketIo(done: () => void) {
   let event = '';
   return (data: Buffer, binary: boolean) => {
     if (binary) left--;
+    else if (!String(data).startsWith('4')) return;
     else {
       event = String(data);
       left = Number(/^45(\d+)-/.exec(event)?.[1] ?? 0);
@@ -69,6 +70,8 @@ describe('a Socket.IO event', () => {
     for (let i = 0; i < buffers; i++) {
       // Each in a read of its own.
       await settle();
+      // An engine.io client may answer a ping between them.
+      client.send('3');
       client.send(Buffer.from([1, 2, 255]));
     }
     client.send(`42${JSON.stringify(['find', { q: 'ann' }])}`);

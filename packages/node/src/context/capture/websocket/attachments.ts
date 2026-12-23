@@ -12,7 +12,8 @@ export interface Attachments {
 /**
  * Follows the messages of a socket, and returns what is still waited for after
  * `message`. Socket.IO sends the buffers of an event as messages of their own
- * and calls the handler at the last one, long after the text was read.
+ * and calls the handler at the last one, long after the text was read. A text
+ * in between ends nothing: a client may answer a ping there.
  */
 export function nextAttachments(
   waiting: Attachments | undefined,
@@ -23,5 +24,5 @@ export function nextAttachments(
     return waiting && waiting.left > 1 ? { ...waiting, left: waiting.left - 1 } : undefined;
   }
   const [, count] = BINARY.exec(text ?? '') ?? [];
-  return count === undefined ? undefined : { text: text as string, left: Number(count) };
+  return count === undefined ? waiting : { text: text as string, left: Number(count) };
 }
