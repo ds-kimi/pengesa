@@ -35,6 +35,14 @@ configure; each detection rule is [named](guides/monitor-to-block.md#5-turn-bloc
 | `__proto__` in a JSON body | on a Node server the request rules read the line and the headers, [not the body](limits.md#rules-for-known-vulnerabilities-protocol-abuse-and-probes), and no hook sees a merge | drop those keys, or merge into `Object.create(null)`; `node --disable-proto=delete` closes the first form |
 | `<script>` in a page | reported by its look, never refused: only the page knows if it was escaped | let your templates escape it |
 | `?to=https://evil.test` | a redirect is an answer, and no hook looks at answers | compare the target with a list |
+| `?name=users` as a table, `?limit=-1` | [one token](limits.md#one-token-is-allowed) again | take the name from a list, and turn a limit into a number between two bounds |
+| `?name=*` in an LDAP filter | pengesa hooks no LDAP client | escape `*`, `(`, `)` and the backslash |
+| `?re=(a+)+$` in a `new RegExp()` | no hook sees a pattern, and one that never ends stops the whole server | do not compile what a client sent; search for it as text |
+| the cookie `role=admin`, a token with `alg: none` | a value that says who somebody is looks like any other | keep the role on the server; name the algorithms you accept when you verify a token |
+| `host: evil.test` in the link of a password mail | the header is only text in a mail | write the address of your site in its configuration |
+| `{"quantity":-5}` | it is a well-formed number | check the bounds, with a schema or [a detector](guides/detectors.md#writing-one) |
+| a form sent from another site | only `guardAction` and `guardRoute`, for Next.js, [compare `Origin`](rules/csrf.origin.md); on another framework `mode: 'block'` does not add it | cookies with `SameSite=Lax` or `Strict`, and compare `Origin` in the app |
+| `?to=a@b%0aBcc: …` in a mail | no hook sees what goes to a mail server | refuse line breaks, or let a mail library write the headers |
 | a password tried 100 times | nothing counts sign-ins until told to | a [rate limit](guides/configuration.md#counting-failures-only) on the route |
 
 ## The table
@@ -203,3 +211,26 @@ configure; each detection rule is [named](guides/monitor-to-block.md#5-turn-bloc
 | `?url=http://a@127.0.0.1:…/`, which `fetch` refuses | no | `ssrf.request` | |
 | `?sum=7*7` where the app calls `eval()` | yes | **silent** | **works** |
 | `{"role":"admin"}` in a form of your name | yes | **silent** | **works** |
+
+### What an app trusts because it was sent
+
+| Tried | Harms the app | Reported | With the rules named |
+|---|---|---|---|
+| `?limit=-1` | yes | **silent** | **works** |
+| `?limit=(SELECT 2)` | yes | `sqli.request`, `sqli.sink` | blocked, `sqli.sink` |
+| `?ids=1) OR (1=1`, in a list | yes | `sqli.request`, `sqli.sink` | blocked, `sqli.sink` |
+| `?ids=1,2`, one more in a list | yes | `sqli.sink` | blocked, `sqli.sink` |
+| `?name=users`, a table the client names | yes | **silent** | **works** |
+| `?dir=desc, password` | yes | `sqli.sink` | blocked, `sqli.sink` |
+| `x', 'admin') --` as the name of a new account | yes | `sqli.sink` | blocked, `sqli.sink` |
+| `' OR '1'='1` in `x-forwarded-for`, kept in a log | yes | `sqli.request`, `sqli.sink` | blocked, `sqli.sink` |
+| `?n=1d;id;`, where a number goes in a command | yes | `shell.request`, `shell.sink` | blocked, `shell.sink` |
+| `?name=*` in an LDAP filter | yes | **silent** | **works** |
+| `?name=*)(uid=*` in an LDAP filter | yes | **silent** | **works** |
+| `?re=(a+)+$`, a pattern that never ends | yes | **silent** | **works** |
+| the cookie `role=admin` | yes | **silent** | **works** |
+| a token signed with `alg: none` | yes | **silent** | **works** |
+| `host: evil.test` when a password is reset | yes | **silent** | **works** |
+| `{"quantity":-5}` | yes | **silent** | **works** |
+| a form sent from another site | yes | **silent** | **works** |
+| `?to=a@b%0aBcc: …`, a line in a mail | yes | **silent** | **works** |

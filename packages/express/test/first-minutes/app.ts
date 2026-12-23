@@ -13,6 +13,7 @@ import Database from 'better-sqlite3';
 import express, { type Request, type Response } from 'express';
 import { MongoClient } from 'mongodb';
 import { pengesa, pengesaErrors } from '../../src/index.ts';
+import { openDoors } from './doors.ts';
 
 const events: SecurityEvent[] = [];
 const config = JSON.parse(process.argv[2] as string) as PengesaConfig;
@@ -139,6 +140,7 @@ route('/account', ({ body }) => {
   const account = { role: 'user', ...body };
   return `is ${account.role}`;
 });
+openDoors(app, db);
 app.use(pengesaErrors());
 app.use((_error: unknown, _req: Request, res: Response, _next: unknown) => {
   if (!res.headersSent) res.status(500).send('error');

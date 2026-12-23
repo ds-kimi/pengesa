@@ -110,7 +110,7 @@ A value that the database reads as a single token is never reported, wherever it
 
 This matters where the application writes a value with no quotes around it. With `ORDER BY ${sort}` the value `password` sorts by another column, and with `WHERE id = ${id}` the value `id` matches every row. Both are one token. Pengesa cannot tell them from the column name or number the developer expected, because the developer's intent is not in the query. Validate such values against a list, or say which queries the route runs with [`onlyQueries`](guides/detectors.md): both examples then have a shape that is not on the list.
 
-Two tokens are enough to be reported: `1 OR`, `id--`, `1)`.
+Two tokens are enough to be reported: `1 OR`, `id--`, `1)`. So are two that are meant: `?ids=1,2,3` in `IN (${ids})` and `?sort=price desc` in `ORDER BY ${sort}` are reported, and refused once `sqli.sink` blocks. The check cannot tell them from `1,(SELECT ...)` by what they are for. Bind the list, and take the order from a list of your own.
 
 ## Postgres specifics
 

@@ -216,6 +216,7 @@ From [`docs/limits.md`](docs/limits.md), which lists every limit with an example
 - Broken access control and business logic bugs. A well-formed query for someone else's row looks like any other query, unless a detector of yours or tenant isolation covers it. Even then, a query that does not name the owner is refused or reported as a query; the row that comes back is not read.
 - Volumetric DDoS. The rate limiter runs inside the process it protects.
 - Stored XSS output encoding, security headers, CSP, bot fingerprinting, CAPTCHA and IP reputation are out of scope on purpose ([`docs/roadmap.md`](docs/roadmap.md)).
+- What an app believes because it was sent: a cookie `role=admin`, a token it does not verify, the `Host` header in a mail, a form posted from another site (outside `guardAction` and `guardRoute`). LDAP filters and regular expressions made from a request are not looked at either.
 - Supply-chain attacks and committed secrets.
 - Edge runtimes get the request layer only. The sink layer needs Node.
 - Transformed input. The sink check looks for a request value inside the call. pengesa follows the common transforms (URL and base64 decoding, JSON, case, whitespace); an app that splits, reverses or rebuilds the value can hide it.

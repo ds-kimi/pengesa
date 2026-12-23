@@ -12,6 +12,7 @@ import {
   sql,
 } from './attempts.ts';
 import { later } from './later.ts';
+import { next } from './next.ts';
 
 const code: Attempt[] = [
   get('`?sum=7*7` in a `new Function()` of the app', '/calc?sum=7*7', /49/),
@@ -97,4 +98,5 @@ export const SECTIONS: ReadonlyArray<[title: string, attempts: readonly Attempt[
   ['Access and headers', access],
   ['Odd shapes', shapes],
   ['The same holes through other doors', later],
+  ['What an app trusts because it was sent', next],
 ];
