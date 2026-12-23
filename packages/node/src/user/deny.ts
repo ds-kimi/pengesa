@@ -13,10 +13,14 @@ export function deniedUser(runtime: Runtime, context: RequestContext): Finding |
   if (id === undefined || !runtime.config.denyUsers.includes(id)) return undefined;
   if (context.userChecked !== id) {
     context.userChecked = id;
-    context.userDenied = reportSinkMatch(runtime, context, ENGINE_RULES.userDeny, {
-      reason: 'user is on the deny list',
-      value: id,
-    });
+    context.userDenied = reportSinkMatch(
+      runtime,
+      context,
+      ENGINE_RULES.userDeny,
+      { reason: 'user is on the deny list', value: id },
+      false,
+      false,
+    );
     // Named in a WebSocket message, the user stays for the next ones: so does the answer.
     const { handshake, userChecked, userDenied } = context;
     if (handshake?.user?.id === id) Object.assign(handshake, { userChecked, userDenied });

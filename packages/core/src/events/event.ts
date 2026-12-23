@@ -24,6 +24,13 @@ export interface EventFinding {
   key?: string;
   /** Redacted and truncated. */
   value?: string;
+  /**
+   * The line of the application that made the dangerous call, from the root
+   * of the app: `lib/search.ts:14`. Absent when it is not known for sure.
+   */
+  at?: string;
+  /** Up to three lines that led to it, nearest first. */
+  via?: string[];
 }
 
 export interface SecurityEvent {
@@ -52,6 +59,8 @@ function eventFinding(finding: Finding): EventFinding {
   if (finding.key !== undefined) out.key = truncate(finding.key, 100);
   if (finding.value !== undefined)
     out.value = redactValue(finding.source, finding.key, finding.value);
+  if (finding.at !== undefined) out.at = truncate(finding.at);
+  if (finding.via?.length) out.via = finding.via.map((line) => truncate(line));
   return out;
 }
 

@@ -123,6 +123,10 @@ export function prismaSuite(target: Target, open: Open): void {
     expect(app.reported).toEqual([]);
   });
 
+  it('names no line: Prisma sends a query when it is awaited, wherever that is', () => {
+    expect(app.lines).toEqual([]);
+  });
+
   it('says that the hook is active, with no internal error', () => {
     const hook = hookReport().hooks.find(({ name }) => name === 'guard:prisma');
     expect(hook?.status).toBe('active');

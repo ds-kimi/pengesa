@@ -43,6 +43,16 @@ describe('what leaves the machine', () => {
     expect(sent).toContain('169.254.169.254');
   });
 
+  it('sends the line that made the call, read again like every text', () => {
+    const [first] = sample().findings;
+    const via = ['app/ana@example.com/route.ts:9'];
+    const [sent] = redactForAi([sample({ findings: [{ ...first!, at: 'lib/db.ts:14', via }] })]);
+    expect(sent?.findings[0]).toMatchObject({
+      at: 'lib/db.ts:14',
+      via: ['app/[email-1]/route.ts:9'],
+    });
+  });
+
   it('follows no redirect, which would take the key and the events to another host', async () => {
     let reached = 0;
     const other = createServer((_req, res) => res.end(`${++reached}`));

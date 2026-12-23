@@ -5,7 +5,7 @@ import { state } from '../runtime/runtime.ts';
 const QUIET = 'node.detectors.quiet';
 
 /** The one store that marks pengesa's own work, shared by every copy. */
-function quietStore(): AsyncLocalStorage<true> {
+export function quietStore(): AsyncLocalStorage<true> {
   const slots = state().slots;
   let store = slots.get(QUIET) as AsyncLocalStorage<true> | undefined;
   if (!store) {

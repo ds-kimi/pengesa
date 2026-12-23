@@ -25,10 +25,11 @@ function describe(event: SecurityEvent): string {
         : first?.wouldBlock
           ? 'would block'
           : 'flagged';
+  const at = first?.at ? ` at ${code(first.at)}` : '';
   const { method, path, ip } = event.request;
   const what = first ? `${code(first.ruleId)} ${first.reason}` : (event.error ?? '');
   const value = first?.value ? ` value ${code(first.value)}` : '';
-  return `${verdict}: ${method} ${code(path)}${ip ? ` from ${ip}` : ''}: ${what}${value}`;
+  return `${verdict}: ${method} ${code(path)}${ip ? ` from ${ip}` : ''}: ${what}${value}${at}`;
 }
 
 function summary(events: readonly SecurityEvent[], clean: (text: string) => string): string {

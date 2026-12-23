@@ -16,6 +16,10 @@ export interface Finding {
   source?: ValueSource | undefined;
   key?: string | undefined;
   value?: string | undefined;
+  /** The line of the application that made the call: `lib/search.ts:14`. */
+  at?: string | undefined;
+  /** The lines that led to it, nearest first. */
+  via?: readonly string[] | undefined;
   /** Set by a rate limit: when the client may come back. */
   retry?: RateLimitRetry | undefined;
 }

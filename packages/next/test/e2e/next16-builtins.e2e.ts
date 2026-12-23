@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type BuiltApp, buildApp } from './support/app.ts';
 import { type NextServer, startNext } from './support/server.ts';
@@ -83,6 +85,17 @@ describe('builtin sinks in Next 16, block mode', () => {
         (event.findings as Array<{ ruleId: string }>).map((finding) => finding.ruleId),
       );
     expect(rules).toEqual(['shell.sink', 'path.sink', 'ssrf.sink']);
+  });
+
+  it('named the line of the source that made each call, but not of a fetch that Next sends', () => {
+    const file = 'app/api/builtins/route.ts';
+    const source = readFileSync(join(app.dir, file), 'utf8').split('\n');
+    const lineOf = (call: string) =>
+      `${file}:${source.findIndex((line) => line.includes(call)) + 1}`;
+    const lines = server
+      .sinkEvents()
+      .flatMap((event) => (event.findings as Array<{ at?: string }>).map(({ at }) => at));
+    expect(lines).toEqual([lineOf('execSync(`'), lineOf('readFile(join'), undefined]);
   });
 });
 

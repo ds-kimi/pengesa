@@ -14,7 +14,8 @@ export function sessionOf(
   return {
     headers: request.headers,
     ip: clientIp(request, runtime.config.trustProxy),
-    report: (rule, match) => reportSinkMatch(runtime, context, rule, match) !== undefined,
+    report: (rule, match) =>
+      reportSinkMatch(runtime, context, rule, match, false, false) !== undefined,
     onError: runtime.onError,
     setUser: (id) => setUser({ id }),
   };

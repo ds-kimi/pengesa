@@ -47,6 +47,7 @@ Events are redacted again before they leave: token shapes, credentials in
 query strings and URLs, and long secrets are masked. Client addresses and emails are
 replaced by `client-1`, `client-2`... and `[email-1]`, `[email-2]`... so the
 model can still tell repeat clients and accounts apart. A redirect is not followed.
+The path of the request and the line of your code that made the call (`lib/search.ts:14`) are sent.
 
 See the exact request first, with keys masked and no key needed:
 
