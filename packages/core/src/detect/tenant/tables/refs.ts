@@ -57,8 +57,12 @@ export function tableRefs(lexemes: readonly Lexeme[]): { refs: TableRef[]; deriv
     if (opens) lists[lists.length - 1] = !WRITES.has(word);
     else if (LIST_ENDS.has(word)) lists[lists.length - 1] = false;
     if (!opens && !(lists.at(-1) && isPunct(lexeme, ','))) return;
-    const at = nameAfter(lexemes, i);
-    if (isPunct(lexemes[at], '(')) derived = true;
+    let at = nameAfter(lexemes, i);
+    // `FROM (invoices)` and `FROM (invoices JOIN b ON ...)` hold a name; a query does not start with one.
+    while (isPunct(lexemes[at], '(')) {
+      derived = true;
+      at++;
+    }
     const ref = readTable(lexemes, at);
     if (ref) refs.push(ref);
   });

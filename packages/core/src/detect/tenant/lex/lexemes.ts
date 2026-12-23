@@ -51,10 +51,16 @@ function splitSign(before: Lexeme[], at: number, dialect: SqlDialect): void {
   before.push({ kind: 'op', text: '@', at: sign });
 }
 
-/** MySQL reads `&&` as AND and, unless its mode says otherwise, `||` as OR. */
-function withWords(lexeme: Lexeme): Lexeme {
-  if (lexeme.kind !== 'op' || (lexeme.text !== '&&' && lexeme.text !== '||')) return lexeme;
-  return { ...lexeme, kind: 'word', text: lexeme.text === '&&' ? 'and' : 'or' };
+/**
+ * MySQL reads `&&` as AND and, unless its mode says otherwise, `||` as OR,
+ * also right before another operator: `a ||!b`, `a ||-1`.
+ */
+function withWords(lexeme: Lexeme): Lexeme[] {
+  const two = lexeme.kind === 'op' ? lexeme.text.slice(0, 2) : '';
+  if (two !== '&&' && two !== '||') return [lexeme];
+  const word: Lexeme = { ...lexeme, kind: 'word', text: two === '&&' ? 'and' : 'or' };
+  const rest = lexeme.text.slice(2);
+  return rest ? [word, { ...lexeme, text: rest, at: lexeme.at + 2 }] : [word];
 }
 
 /**
@@ -71,7 +77,7 @@ export function lexemesOf(sql: string, dialect: SqlDialect): Lexeme[] {
     const lexeme = token.kind === 'param' ? counter.dollar(sql, token) : lexemeOf(sql, token);
     if (lexeme.kind === 'word') splitSign(out, lexeme.at, dialect);
     for (const piece of paramsIn(lexeme, out, sql, counter))
-      out.push(dialect === 'mysql' ? withWords(piece) : piece);
+      out.push(...(dialect === 'mysql' ? withWords(piece) : [piece]));
   }
   return out;
 }

@@ -3,10 +3,11 @@ import { checkInsert, type TenantProblem } from './insert/insert.ts';
 import { splitTop } from './lex/groups.ts';
 import { type Lexeme, lexemesOf } from './lex/lexemes.ts';
 import { isPunct, isWord } from './lex/scope.ts';
-import type { TableRef } from './tables/name.ts';
+import { isListed, type TableRef } from './tables/name.ts';
 import { tableRefs } from './tables/refs.ts';
 import { matchValue, type QueryValues, type ValueMatch } from './value.ts';
 import { type Conditions, tenantConditions } from './where.ts';
+import { worst } from './worst.ts';
 
 /** What the tenant check of one query needs to know. */
 export interface TenantSqlCheck {
@@ -69,7 +70,9 @@ function statementProblem(
 ): TenantProblem | undefined {
   const { refs, derived } = tableRefs(lexemes);
   const listed = refs.filter(
-    (r) => (check.tables?.includes(r.name) ?? true) && !check.ignore?.includes(r.name),
+    (r) =>
+      (!check.tables || isListed(check.tables, r)) &&
+      !check.ignore?.some((entry) => `.${r.path}`.endsWith(`.${entry}`)),
   );
   if (!listed.length) return undefined;
   const first = lexemes[0]?.kind === 'word' ? lexemes[0].text : '';
@@ -79,25 +82,18 @@ function statementProblem(
   if (first === 'insert' || first === 'replace') return checkInsert(lexemes, check);
   if (first !== 'select' && first !== 'update' && first !== 'delete') return undefined;
   const conditions = tenantConditions(lexemes, check.column);
-  for (const ref of listed) {
-    const problem = coverage(ref, refs.length === 1, conditions, check);
-    if (problem) return problem;
-  }
-  return undefined;
+  return worst(listed.map((ref) => coverage(ref, refs.length === 1, conditions, check)));
 }
 
 /**
  * Checks that a query only reaches the rows of the request's tenant: each
  * SELECT, UPDATE or DELETE on a checked table filters it with
  * `column = tenant` at the top level of its WHERE or ON clauses, and each
- * INSERT sets the column to the tenant. Returns the first problem, `sure`
+ * INSERT sets the column to the tenant. Returns the first problem, one that
+ * is sure before one that is not: `sure` is
  * false when the query is too complex to read (subqueries, CTEs, OR, MERGE).
  */
 export function checkTenantSql(sql: string, check: TenantSqlCheck): TenantProblem | undefined {
   const statements = splitTop(lexemesOf(sql, check.dialect), (l) => isPunct(l, ';'));
-  for (const statement of statements) {
-    const problem = statement.length ? statementProblem(statement, check) : undefined;
-    if (problem) return problem;
-  }
-  return undefined;
+  return worst(statements.map((s) => (s.length ? statementProblem(s, check) : undefined)));
 }
