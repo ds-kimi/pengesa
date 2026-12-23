@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { exec, execFile, execSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -69,6 +70,8 @@ const TOOLS = {
     normal: [
       { projectPath: '/Users/ann/My Games/one (copy)', sceneName: 'scenes/main.tscn' },
       { projectPath: '/games/one', sceneName: "ann's level" },
+      // In double quotes the shell keeps these backslashes as they are.
+      { projectPath: 'C:\\Games\\one', sceneName: '\\d+' },
     ],
   },
   'GHSA-49mq-fc6q-3h46 token-optimizer-mcp': {
@@ -123,14 +126,6 @@ describe.each(Object.entries(TOOLS))('%s', (_, { tool, attacks, normal }) => {
   it.each<Args>(normal)('leaves %j alone', async (args) => {
     expect(await refused(() => call(args))).toBeUndefined();
     expect(events).toEqual([]);
-  });
-});
-
-describe('an ordinary call that is reported all the same', () => {
-  it('holds a `\\` in double quotes, a Windows path say: docs/limits.md', async () => {
-    const { tool } = TOOLS['GHSA-8jx2-rhfh-q928 godot-mcp'];
-    const call = () => tool({ projectPath: 'C:\\Games\\one', sceneName: 'main' });
-    expect(await refused(call)).toBeDefined();
   });
 });
 
@@ -196,6 +191,23 @@ describe('guardTool() as a function', () => {
     };
     expect(await refused(attack)).toBeDefined();
     expect(existsSync(MARK)).toBe(false);
+  });
+
+  it('checks a tool called by one that answers in parts, and leaves the contexts of the app', () => {
+    const app = new AsyncLocalStorage<string>();
+    const outer = guardTool('outer', function* ({ a }: { a: string }) {
+      yield app.getStore();
+      yield guardTool('inner', (_: object) => execSync(`echo ${a}`))({ b: 'x' });
+    });
+    const parts = outer({ a: `one; touch ${MARK}` });
+    expect(app.run('caller', () => parts.next().value)).toBe('caller');
+    expect(() => parts.next()).toThrow(/shell\.sink/);
+    expect(existsSync(MARK)).toBe(false);
+  });
+
+  it('has the name and the parameters of the handler', () => {
+    const { name, length } = guardTool('two', function two(_a: string, _b: string) {});
+    expect([name, length]).toEqual(['two', 2]);
   });
 
   it('keeps two calls that go on at the same time apart', async () => {

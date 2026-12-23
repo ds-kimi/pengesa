@@ -1,26 +1,46 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
+import { currentContext, runWithContext } from '../../context/context.ts';
 
-type Steps = AsyncGenerator<unknown, unknown, unknown>;
+type Step = IteratorResult<unknown>;
+type Steps = Record<'next' | 'return' | 'throw', (value: unknown) => Step | Promise<Step>>;
 
-/** True for what an `async function*` returns, and nothing built on one. */
-function isGenerator(value: unknown): value is Steps {
-  return Object.prototype.toString.call(value) === '[object AsyncGenerator]';
+const GENERATORS: ReadonlySet<string> = new Set(['[object AsyncGenerator]', '[object Generator]']);
+
+/** True for what a `function*` or an `async function*` returns, and nothing built on one. */
+export function isGenerator(value: unknown): value is Steps {
+  return GENERATORS.has(Object.prototype.toString.call(value)) && Object.isExtensible(value);
+}
+
+/** Takes one step, and calls `end` when it was the last. */
+function take(step: () => Step | Promise<Step>, end: () => void): Step | Promise<Step> {
+  const over = (result: Step) => {
+    if (result.done) end();
+    return result;
+  };
+  const failed = (error: unknown): never => {
+    end();
+    throw error;
+  };
+  try {
+    const result = step();
+    return result instanceof Promise ? result.then(over, failed) : over(result);
+  } catch (error) {
+    return failed(error);
+  }
 }
 
 /**
- * The generator of a tool that answers in parts, as the AI SDK allows. Its code
- * runs when the caller asks for the next part, by then outside the tool's
- * context, where nothing would be checked. Anything else is returned as it is.
+ * Keeps a handler that answers in parts in its context, as the AI SDK allows a
+ * tool to. Its code runs when the caller asks for the next part, by then outside
+ * the job, where nothing would be checked. Only the context of pengesa is kept:
+ * those of the application stay the ones of the caller, as without a guard.
  */
-export function keepContext<R>(result: R): R {
-  if (!isGenerator(result)) return result;
-  const inTool = AsyncLocalStorage.snapshot();
-  const steps: Steps = result;
-  const { next, return: end, throw: fail } = steps;
-  Object.assign(steps, {
-    next: (value: unknown) => inTool(() => next.call(steps, value)),
-    return: (value: unknown) => inTool(() => end.call(steps, value)),
-    throw: (error: unknown) => inTool(() => fail.call(steps, error)),
-  });
-  return result;
+export function keepContext(steps: Steps, end: () => void): void {
+  const context = currentContext();
+  if (!context) return;
+  for (const name of ['next', 'return', 'throw'] as const) {
+    const original = steps[name];
+    const value = (sent: unknown) =>
+      runWithContext(context, () => take(() => original.call(steps, sent), end));
+    Object.defineProperty(steps, name, { value, configurable: true, writable: true });
+  }
 }

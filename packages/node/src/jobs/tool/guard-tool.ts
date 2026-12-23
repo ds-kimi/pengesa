@@ -1,8 +1,8 @@
 import { currentContext } from '../../context/context.ts';
 import { guardJob } from '../guard-job.ts';
+import { shapedAs } from '../run/shape.ts';
 import { untrusted } from '../untrusted.ts';
 import { tellOutput } from './output.ts';
-import { keepContext } from './stream.ts';
 
 interface CallState {
   signal?: unknown;
@@ -46,10 +46,11 @@ export function guardTool<A extends unknown[], R>(
   handler: (...args: A) => R,
 ): (...args: A) => R {
   tellOutput();
-  return guardJob(name, function guardedTool(this: unknown, ...args: A): R {
+  function guardedTool(this: unknown, ...args: A): R {
     // Again: a tool is often declared before `install()` runs.
     tellOutput();
     if (!isCallState(args[0])) mark(args[0]);
-    return keepContext(handler.apply(this, args));
-  });
+    return handler.apply(this, args);
+  }
+  return guardJob(name, shapedAs(guardedTool, handler));
 }
