@@ -13,7 +13,12 @@ afterEach(async () => {
 it('a handler is told that the client left while a slow store was asked', async () => {
   const heard: string[] = [];
   const counts = { current: 1, previous: 0 };
-  const store = { hit: () => settle(60).then(() => counts), peek: async () => counts };
+  let isAsked = false;
+  const hit = () => {
+    isAsked = true;
+    return settle(60).then(() => counts);
+  };
+  const store = { hit, peek: async () => counts };
   app = await startApp(
     { mode: 'block', rateLimits: [{ id: 'l', limit: 20, window: '1m' }] },
     {
@@ -26,7 +31,7 @@ it('a handler is told that the client left while a slow store was asked', async 
   );
   const socket = net.connect(Number(new URL(app.server.url).port), '127.0.0.1');
   socket.write('GET /x HTTP/1.1\r\nHost: x\r\n\r\n');
-  await settle(20);
+  await expect.poll(() => isAsked, { interval: 5, timeout: 5_000 }).toBe(true);
   socket.destroy();
   await expect.poll(() => heard.length).toBe(3);
   expect(heard.sort()).toEqual(['req aborted', 'req close', 'res close']);

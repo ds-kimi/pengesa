@@ -17,9 +17,11 @@ const events: SecurityEvent[] = [];
 const errors: unknown[] = [];
 const queries: string[] = [];
 const writes: Promise<void>[] = [];
+let isOver = false;
 const file = {
   name: 'file',
   write: (event: SecurityEvent) => {
+    if (isOver) return undefined;
     events.push(event);
     const written = fs.promises.appendFile(log, `${JSON.stringify(event)}\n`);
     writes.push(written);
@@ -87,10 +89,11 @@ beforeEach(() => {
   events.length = 0;
   errors.length = 0;
 });
-// The sink may still be writing the last events, and would make the file again.
+// Removing the folder is a write that `app.writes` reports: the sink would make the file again.
 afterAll(async () => {
+  isOver = true;
   await Promise.allSettled(writes);
-  await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  fs.rmSync(dir, { recursive: true });
 });
 
 describe('detectors with jobs: true', () => {

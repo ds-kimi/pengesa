@@ -181,6 +181,8 @@ describe('a handshake', () => {
     client.on('data', (chunk) => (answer += String(chunk)));
     const head = `GET ${path} HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`;
     client.write(first ? Buffer.concat([Buffer.from(head), first]) : head);
+    // With a message behind it the handshake is allowed: a slow machine may need longer.
+    if (first) await expect.poll(() => answer, { timeout: 5_000 }).not.toBe('');
     await settle(60);
     return { status: answer.slice(9, 12), upgrades, client };
   }
