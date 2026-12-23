@@ -39,16 +39,23 @@ function inputsFor(source: string): string[] {
   return inputs;
 }
 
+function timed(regex: RegExp, input: string): number {
+  regex.lastIndex = 0;
+  const started = performance.now();
+  regex.test(input);
+  return performance.now() - started;
+}
+
 /** The slowest input for `regex`, with the time it took. */
 function slowest({ regex }: FoundRegex): { ms: number; input: string } {
   let worst = { ms: 0, input: '' };
   for (const body of inputsFor(regex.source)) {
     for (const ending of ENDINGS) {
       const input = body + ending;
-      regex.lastIndex = 0;
-      const started = performance.now();
-      regex.test(input);
-      const ms = performance.now() - started;
+      let ms = timed(regex, input);
+      // A machine that stops for a moment is slow once. A quadratic match is slow each time.
+      for (let again = 0; again < 2 && ms > LIMIT_MS; again++)
+        ms = Math.min(ms, timed(regex, input));
       if (ms > worst.ms) worst = { ms, input: `${input.slice(0, 24)}... x${input.length}` };
       if (ms > LIMIT_MS) return worst;
     }
