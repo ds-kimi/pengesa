@@ -52,7 +52,7 @@ async function play(client: pg.Client, steps: Step[], tally: Tally): Promise<voi
     sent.push(`${sql} ${values ? JSON.stringify(values) : ''}${taken ? '' : '  -- refused'}`);
     const real = await heldBy(client);
     if (real === undefined) continue;
-    if (state.now === undefined) tally.unknown++;
+    if (state.now !== null && typeof state.now !== 'string') tally.unknown++;
     else if (state.now === real && !state.tx?.failed) tally.known++;
     else {
       tally.wrong.push(`${sent.join('\n')}\n=> ${real}, not ${state.now}`);

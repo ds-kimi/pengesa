@@ -4,7 +4,7 @@ import { isPunct, isWord } from '../lex/scope.ts';
 import { isListed, type TableRef } from '../tables/name.ts';
 import { storedRefs } from '../tables/stored.ts';
 import { worst } from '../worst.ts';
-import type { Held, SettingState } from './held.ts';
+import { type Held, type SettingState, textIn } from './held.ts';
 import type { Statement } from './read/statements.ts';
 import type { Ran } from './run.ts';
 
@@ -66,11 +66,12 @@ export function checkSetting(
   return worst(
     statements.map(({ lexemes }, i) => {
       const held = during[i];
-      if (typeof held === 'string' && isTenant(held, tenant)) return undefined;
+      const text = textIn(held);
+      if (typeof text === 'string' && isTenant(text, tenant)) return undefined;
       const [table] = checkedTables(lexemes, check);
       if (!table) return undefined;
       const query = `the query on ${table.name}`;
-      if (held === undefined)
+      if (held !== null && typeof held !== 'string')
         return { sure: false, reason: `what ${setting} holds for ${query} cannot be told` };
       if (held !== null)
         return { sure: true, reason: `${setting} holds another tenant for ${query}` };

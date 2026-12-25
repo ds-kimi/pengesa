@@ -33,7 +33,7 @@ export function run(state: SettingState, statements: readonly Statement[]): Ran 
   return { during, after };
 }
 
-const isControl = ({ kind }: Change) => kind !== 'set';
+const isControl = ({ kind }: Change) => kind !== 'set' && kind !== 'called';
 
 /**
  * The state after a text the server refused. Of several statements, those
@@ -43,7 +43,7 @@ const isControl = ({ kind }: Change) => kind !== 'set';
 export function fail(state: SettingState, statements: readonly Statement[]): SettingState {
   const control = statements.flatMap(({ changes }) => changes.filter(isControl));
   if ((control.length && statements.length > 1) || state.tx?.maybe) return lostState();
-  if (!state.tx) return state;
+  if (!state.tx || (state.tx.failed && !control.length)) return state;
   // A COMMIT that fails, on a deferred constraint, has rolled back.
   if (control[0]?.kind === 'commit') return apply(state, { kind: 'rollback', chain: false });
   return { ...state, tx: { ...state.tx, failed: true } };

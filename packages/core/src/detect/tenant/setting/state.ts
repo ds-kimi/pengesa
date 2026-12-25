@@ -1,8 +1,17 @@
-import { type Held, lostState, merge, type SettingState, type Transaction } from './held.ts';
+import {
+  doubted,
+  type Held,
+  lostState,
+  merge,
+  type SettingState,
+  type Transaction,
+} from './held.ts';
 
 /** What one statement does to the setting, or to the transaction around it. */
 export type Change =
   | { kind: 'begin' | 'lost' }
+  /** A function of the app ran, that may have set anything. */
+  | { kind: 'called' }
   | { kind: 'commit' | 'rollback'; chain: boolean }
   | { kind: 'savepoint' | 'release' | 'back'; name: string }
   /**
@@ -21,7 +30,8 @@ function set(state: SettingState, { value, local, maybe, all }: SetChange): Sett
   const now = unsure ? merge(value, state.now) : value;
   if (local === true) return { ...state, now };
   // RESET ALL skips a setting at its default, also when that hides a value COMMIT brings back.
-  const skips = all && (state.now === value || state.now === undefined);
+  const isSure = state.now === null || typeof state.now === 'string';
+  const skips = all && (state.now === value || !isSure);
   const session = maybe || skips || local === undefined ? merge(value, state.session) : value;
   return { ...state, now, session };
 }
@@ -69,6 +79,9 @@ export function apply(state: SettingState, change: Change): SettingState {
       return begin(state);
     case 'lost':
       return lostState();
+    case 'called':
+      if (state.tx?.failed) return state;
+      return { ...state, now: doubted(state.now), session: doubted(state.session) };
     case 'commit':
     case 'rollback':
       return end(state, change);

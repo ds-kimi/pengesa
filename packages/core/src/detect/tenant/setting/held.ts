@@ -3,7 +3,12 @@
  * empty: Postgres leaves `''` behind a local value), undefined when it cannot
  * be told from what the app sent.
  */
-export type Held = string | null | undefined;
+export type Held = string | Likely | null | undefined;
+
+/** A value given before a function of the app ran, which nearly never changes it, and may. */
+export interface Likely {
+  likely: string;
+}
 
 interface Values {
   /** What `current_setting` answers. */
@@ -39,13 +44,30 @@ export function newState(value: Held): SettingState {
   return { now: value, session: value, tx: undefined };
 }
 
-/** Nothing is known, not even whether a transaction is open. */
+const LOST: SettingState = Object.freeze({
+  now: undefined,
+  session: undefined,
+  tx: Object.freeze({ start: undefined, points: [], maybe: true, older: true }),
+});
+
+/** Nothing is known, not even whether a transaction is open. Always the same object. */
 export function lostState(): SettingState {
-  const tx: Transaction = { start: undefined, points: [], maybe: true, older: true };
-  return { now: undefined, session: undefined, tx };
+  return LOST;
+}
+
+/** The text that is held, certain or not. */
+export function textIn(held: Held): string | null | undefined {
+  return typeof held === 'object' && held ? held.likely : held;
+}
+
+/** What is left of a value once code that nobody can read has run. An empty one may have been filled. */
+export function doubted(held: Held): Held {
+  const text = textIn(held);
+  return typeof text === 'string' ? { likely: text } : undefined;
 }
 
 /** Two values of which one is held: known only when they are the same. */
 export function merge(a: Held, b: Held): Held {
-  return a === b ? a : undefined;
+  if (a === b) return a;
+  return textIn(a) === textIn(b) ? doubted(a) : undefined;
 }

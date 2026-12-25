@@ -67,15 +67,18 @@ function isAppCall(lexemes: readonly Lexeme[], i: number): boolean {
 
 /**
  * What the code of the app may have set, where nobody can read it: a DO block,
- * a procedure, or a function called on its own, `SELECT login($1)`. One called
- * in a query on a table is taken for a plain one (docs/limits.md).
+ * a prepared statement, a procedure, or a function called on its own, `SELECT
+ * login($1)`. Of the last two, most do something else, `SELECT take_ticket()`,
+ * so a value given before is kept as a likely one. A function called in a
+ * query on a table is taken for a plain one (docs/limits.md).
  */
 export function hiddenChanges(lexemes: readonly Lexeme[]): Change[] {
   const [first] = lexemes;
-  if (['do', 'call', 'execute'].some((word) => isWord(first, word))) return [ANYTHING];
+  if (['do', 'execute'].some((word) => isWord(first, word))) return [ANYTHING];
+  if (isWord(first, 'call')) return [{ kind: 'called' }];
   if (isWord(first, 'update') && lexemes.some(({ text }) => text === 'pg_settings'))
     return [ANYTHING];
   if (!['select', 'with', 'values', 'explain'].some((word) => isWord(first, word))) return [];
   const calls = lexemes.some((_, i) => isAppCall(lexemes, i));
-  return calls && !storedRefs(lexemes).length ? [ANYTHING] : [];
+  return calls && !storedRefs(lexemes).length ? [{ kind: 'called' }] : [];
 }
