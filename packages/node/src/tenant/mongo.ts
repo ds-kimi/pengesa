@@ -58,7 +58,9 @@ export function checkTenantFilter(
   const config = runtime.config.tenant;
   const tenant = config && tenantOf(context);
   const name = call.collection.toLowerCase();
-  if (!config || tenant === undefined || !(config.tables?.includes(name) ?? true)) return undefined;
+  // `tenant.setting` is about Postgres: a collection has no policy to rely on.
+  if (!config?.column || tenant === undefined) return undefined;
+  if (!(config.tables?.includes(name) ?? true)) return undefined;
   if (config.ignore.includes(name)) return undefined;
   const tests = conditionsOf(filterOf(call), config.column);
   if (tests.some((test) => isTenant(test, tenant))) return undefined;

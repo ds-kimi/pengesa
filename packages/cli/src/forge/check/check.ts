@@ -26,7 +26,7 @@ detector is
   --traffic   Recorded requests, as for pengesa replay. A detector that
               reports one stays proved, and the request is listed.
               Default: ${TRAFFIC}/
-  --config    pengesa config, for its tenant setting. Default: the one of
+  --config    pengesa config, for its tenant.column. Default: the one of
               the running app
   --json      Print the results as JSON
 
@@ -41,6 +41,11 @@ const OPTIONS = {
   help: { type: 'boolean' },
 } as const;
 
+const settingText = (setting: string | undefined) =>
+  setting
+    ? `  tenant.setting (${setting}) is not tried here: a case has no connection that holds it\n`
+    : '';
+
 /** `pengesa forge check`. */
 export async function forgeCheck(argv: readonly string[], io: Io, cwd: string): Promise<number> {
   const { values } = parseArgs({ args: [...argv], options: OPTIONS });
@@ -48,7 +53,7 @@ export async function forgeCheck(argv: readonly string[], io: Io, cwd: string): 
     io.out(CHECK_HELP);
     return 0;
   }
-  const { results, changes, unlocked = [], requests } = await proofOf(cwd, values);
+  const { results, changes, unlocked = [], requests, setting } = await proofOf(cwd, values);
   const open = changes?.some(({ detectors }) => !detectors.length) ?? false;
   const failed = open || results.some(({ wired, verdict }) => wired && verdict !== 'proved');
   if (values.json) {
@@ -59,7 +64,7 @@ export async function forgeCheck(argv: readonly string[], io: Io, cwd: string): 
     return failed ? 1 : 0;
   }
   if (changes) io.out(`${changedText(changes)}${unlockedText(unlocked)}\n`);
-  if (results.length) io.out(resultsText(results, requests));
+  if (results.length) io.out(`${resultsText(results, requests)}${settingText(setting)}`);
   else if (!changes) io.out(`  No detector in ${DETECTORS}/\n`);
   return failed ? 1 : 0;
 }

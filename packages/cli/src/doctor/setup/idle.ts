@@ -66,7 +66,7 @@ export function unaskedLines(snapshot: StatusSnapshot, project: Project): Line[]
 }
 
 /** Settings that wait for `setUser` or `setTenant`, in an app that has served requests without. */
-export function unnamedLines({ config, named, requests, mode }: StatusSnapshot): Line[] {
+export function unnamedLines({ config, named, requests, mode, hooks }: StatusSnapshot): Line[] {
   // An app on an older release does not count the calls.
   if (!named || !requests.seen || mode === 'off') return [];
   const byUser = [
@@ -83,6 +83,8 @@ export function unnamedLines({ config, named, requests, mode }: StatusSnapshot):
         `tenant is set, but setTenant() was called ${during}: no query was checked for its tenant.`,
       ),
     );
+  if (config.tenant?.setting && hooks.some(({ name, calls }) => calls && /mongodb$/.test(name)))
+    lines.push(note('tenant.setting is for Postgres: no MongoDB call is checked for its tenant.'));
   if (byUser.length && !named.users)
     lines.push(note(`setUser() was called ${during}: ${byUser.join(' and ')} did nothing so far.`));
   return lines;

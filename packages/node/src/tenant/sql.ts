@@ -45,7 +45,7 @@ export function checkTenantQuery(
 ): Finding | undefined {
   const config = runtime.config.tenant;
   const tenant = config && tenantOf(context);
-  if (!config || tenant === undefined) return undefined;
+  if (!config?.column || tenant === undefined) return undefined;
   const last = context.tenantChecked;
   if (last && isSame(last, query, tenant)) return last.refused;
   const column = config.column.toLowerCase();

@@ -211,6 +211,17 @@ export default sequence({
     const { stdout } = await cli(root, 'forge', 'check', '--config', 'pengesa.json');
     expect(stdout).toContain('refused without it: tenant.sink');
   });
+
+  it('says that tenant.setting is not tried', async () => {
+    const own = Object.entries(files(OWNER, cases(NAME)));
+    const root = project({
+      ...PENGESA,
+      ...Object.fromEntries(own.map(([k, v]) => [`pengesa/detectors/${k}`, v])),
+      'pengesa.json': json({ tenant: { setting: 'app.org' } }),
+    });
+    const { stdout } = await cli(root, 'forge', 'check', '--config', 'pengesa.json');
+    expect(stdout).toContain('tenant.setting (app.org) is not tried here');
+  });
 });
 
 describe('forge check: which detectors count', () => {

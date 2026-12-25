@@ -27,7 +27,7 @@ export function halfSetWarnings(config: Idle): string[] {
   const out = listWarnings(config);
   if (rules['tenant.sink'] === 'block' && !tenant)
     out.push(
-      `rules["tenant.sink"] is set to 'block', but tenant is not set: no query is checked for its tenant. Name the column, such as tenant: { column: 'tenant_id' }.`,
+      `rules["tenant.sink"] is set to 'block', but tenant is not set: no query is checked for its tenant. Name the column, such as tenant: { column: 'tenant_id' }, or the setting your row-level security reads, tenant: { setting: 'app.tenant_id' }.`,
     );
   if (waveBlockMs > 0 && rules['wave.scan'] !== 'block')
     out.push(

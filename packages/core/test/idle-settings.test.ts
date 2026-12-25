@@ -8,6 +8,7 @@ describe('settings that need another one', () => {
     const rules = { 'tenant.sink': 'block' } as const;
     expect(warningsOf({ rules })).toEqual([expect.stringContaining('but tenant is not set')]);
     expect(warningsOf({ rules, tenant: { column: 'org' } })).toEqual([]);
+    expect(warningsOf({ rules, tenant: { setting: 'app.org' } })).toEqual([]);
   });
 
   it('says that a rule about a list has no list', () => {

@@ -284,6 +284,21 @@ describe('tenant config', () => {
     expect(resolveConfig({}).tenant).toBeUndefined();
   });
 
+  it('takes the setting of row-level security, whose case Postgres ignores', () => {
+    const { tenant } = resolveConfig({ tenant: { setting: 'App.tenant_id', ignore: ['Plans'] } });
+    expect(tenant).toEqual({ setting: 'app.tenant_id', tables: undefined, ignore: ['plans'] });
+    const three = resolveConfig({ tenant: { setting: 'request.jwt.claims' } });
+    expect(three.tenant?.setting).toBe('request.jwt.claims');
+  });
+
+  it('stops the app on a bad setting, or on both ways at once', () => {
+    const bad = (tenant: unknown) => () => resolveConfig({ tenant } as never);
+    for (const setting of ['tenant_id', 'app.', 'app.tenant id', '', 1, null])
+      expect(bad({ setting })).toThrow(/tenant.setting must be the name of a Postgres setting/);
+    expect(bad({ column: 'org', setting: 'app.org' })).toThrow(/column or setting, not both/);
+    expect(bad({})).toThrow(/tenant.column must be a column name/);
+  });
+
   it('stops the app on a bad tenant option, naming the key', () => {
     const bad = (tenant: unknown) => () => resolveConfig({ tenant } as never);
     expect(bad('tenant_id')).toThrow(/tenant must be an object/);
