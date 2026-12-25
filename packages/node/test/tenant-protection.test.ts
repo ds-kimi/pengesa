@@ -72,7 +72,7 @@ describe('the question pengesa asks a database', () => {
 
   it('gives up after three failures', async () => {
     vi.useFakeTimers();
-    const { client, database } = fakePool(() => {
+    const { client, database, pool } = fakePool(() => {
       throw Object.assign(new Error('denied'), { code: '42501' });
     });
     for (let i = 0; i < 6; i++) {
@@ -83,5 +83,7 @@ describe('the question pengesa asks a database', () => {
     vi.useRealTimers();
     expect(client.query).toHaveBeenCalledTimes(3);
     expect(database.failure).toBe('42501');
+    // pengesa does not keep a pool alive: without this line it may be collected on the way.
+    expect(database.pool?.deref()).toBe(pool);
   });
 });

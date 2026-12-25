@@ -2,6 +2,7 @@ import { markHook } from '../../../runtime/hooks.ts';
 import { type AnyMethod, isPatched, standIn } from '../../patched.ts';
 import { addHook, type Proto, patchMethod } from '../classes.ts';
 import { wrapConnect, wrapQuery } from '../pg/patch.ts';
+import { wrapClientConnect } from '../pg/settings.ts';
 import { loadFile, resolveDriver } from '../resolve.ts';
 import { verdictOf, wrapSettle } from './promise.ts';
 
@@ -35,6 +36,7 @@ export function hookNeon(root: string): void {
   for (const file of entry ? [entry, entry.replace(/\.js$/, '.mjs')] : []) {
     const neon = loadFile<Neon>(root, file);
     patchMethod(neon?.Client?.prototype, 'query', (m) => wrapQuery(m, HOOK));
+    patchMethod(neon?.Client?.prototype, 'connect', wrapClientConnect);
     patchMethod(neon?.Pool?.prototype, 'query', (m) => wrapQuery(m, HOOK));
     patchMethod(neon?.Pool?.prototype, 'connect', (m) => wrapConnect(m, () => {}));
     patched = patchHttp(neon?.NeonQueryPromise?.prototype, HOOK) || patched;
