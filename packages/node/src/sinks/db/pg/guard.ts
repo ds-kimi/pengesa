@@ -1,16 +1,11 @@
 import { markHook } from '../../../runtime/hooks.ts';
 import { type AnyMethod, isPatched } from '../../patched.ts';
-import { wrapConnect, wrapQuery } from './patch.ts';
+import { isPool, wrapConnect, wrapQuery } from './patch.ts';
 import { watchSettings, wrapClientConnect } from './settings.ts';
 
 const HOOK = 'guard:pg';
 
 type Db = Record<string, unknown>;
-
-/** A `pg` pool has `connect` and counts its clients; a client does not. */
-function isPool(db: Db): boolean {
-  return typeof db.connect === 'function' && typeof db.totalCount === 'number';
-}
 
 /**
  * A pool creates its clients itself, from the class it holds. Patching that

@@ -14,7 +14,7 @@ const read = (sql: string, values?: QueryValues) =>
   readSetting({ sql, values, setting: 'app.org' });
 const after = (state: SettingState, ...texts: string[]) =>
   texts.reduce((now, sql) => run(now, read(sql)).after, state);
-const held = (...texts: string[]) => after(newState(), ...texts).now;
+const held = (...texts: string[]) => after(newState(null), ...texts).now;
 const SET = "SELECT set_config('app.org', 't1', true)";
 
 describe('the setting a connection holds', () => {
@@ -31,7 +31,7 @@ describe('the setting a connection holds', () => {
 
   it('reads the name and the value from parameters', () => {
     const sql = 'select set_config($1, $2, true)';
-    const inside = after(newState(), 'BEGIN');
+    const inside = after(newState(null), 'BEGIN');
     expect(run(inside, read(sql, ['app.org', 't1'])).after.now).toBe('t1');
     expect(run(inside, read(sql, ['app.person', 't1'])).after.now).toBeNull();
     expect(run(inside, read(sql)).after.now).toBeUndefined();
@@ -41,8 +41,8 @@ describe('the setting a connection holds', () => {
   it('does not know a value that is computed, or set by code of the app', () => {
     const uuid = "SELECT set_config('app.org', $1::uuid::text, false)";
     const id = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
-    expect(run(newState(), read(uuid, [id])).after.now).toBe(id);
-    expect(run(newState(), read(uuid, [id.toUpperCase()])).after.now).toBeUndefined();
+    expect(run(newState(null), read(uuid, [id])).after.now).toBe(id);
+    expect(run(newState(null), read(uuid, [id.toUpperCase()])).after.now).toBeUndefined();
     for (const sql of ['SELECT app.login($1)', 'SELECT * FROM login()', 'DO $$ x $$', 'CALL f()'])
       expect([sql, held(sql)]).toEqual([sql, undefined]);
     for (const sql of ['SELECT now()', 'SELECT nextval($1)', 'SELECT slug(name) FROM invoices'])
@@ -50,13 +50,13 @@ describe('the setting a connection holds', () => {
   });
 
   it('does not say what a query sees that sets the value itself', () => {
-    const [state, both] = [after(newState(), 'BEGIN'), `${SET}, id FROM invoices`];
+    const [state, both] = [after(newState(null), 'BEGIN'), `${SET}, id FROM invoices`];
     expect(run(state, read(both)).during).toEqual([undefined]);
     expect(run(after(state, SET), read(both)).during).toEqual(['t1']);
   });
 
   it('goes back after a failure', () => {
-    const open = after(newState(), 'BEGIN', 'SAVEPOINT a', SET);
+    const open = after(newState(null), 'BEGIN', 'SAVEPOINT a', SET);
     const failed = fail(open, read('SELECT 1/0'));
     expect(failed.tx?.failed).toBe(true);
     expect(after(failed, 'ROLLBACK TO a').now).toBeNull();
@@ -76,7 +76,7 @@ describe('the setting a connection holds', () => {
     const sql = "SELECT '\\'; SET app.org = 't1'; --'";
     expect(held(sql)).toBeUndefined();
     const known = readSetting({ sql, values: [], setting: 'app.org', backslashEscapes: false });
-    expect(run(newState(), known).after.now).toBe('t1');
+    expect(run(newState(null), known).after.now).toBe('t1');
   });
 });
 
