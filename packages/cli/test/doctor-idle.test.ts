@@ -113,6 +113,19 @@ describe('doctor on settings that nothing applies', () => {
     expect(await said({ column: 'org' })).not.toContain(line);
   });
 
+  it.each([
+    ['postgres', 'not checked for postgres.js'],
+    ['guard:postgres', 'not checked for postgres.js'],
+    ['@neondatabase/serverless', 'not for what goes over HTTP'],
+  ])('says what the setting does not reach with %s', async (name, line) => {
+    const config = { tenant: { setting: 'app.org' } };
+    const said = async (calls: number, hook = name) =>
+      (await doctor({ config, hooks: [{ name: hook, status: 'active', calls }] })).stdout;
+    expect(await said(1)).toContain(line);
+    expect(await said(0)).not.toContain(line);
+    expect(await said(1, 'pg')).not.toMatch(/tenant\.setting is/);
+  });
+
   it('names a database client that has no hook', async () => {
     const said = async (dependencies: Record<string, string>) =>
       (await doctor({}, dependencies)).stdout;

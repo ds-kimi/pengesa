@@ -2,6 +2,7 @@ import { rulesInUse, type StatusSnapshot } from '@pengesa/node/internal';
 import type { Line } from '../../output.ts';
 import type { Project } from '../../project/detect.ts';
 import { declares } from '../../project/manifest.ts';
+import { driverLines } from './tenant/drivers.ts';
 
 const note = (text: string): Line => ({ level: 'note', text });
 
@@ -83,8 +84,7 @@ export function unnamedLines({ config, named, requests, mode, hooks }: StatusSna
         `tenant is set, but setTenant() was called ${during}: no query was checked for its tenant.`,
       ),
     );
-  if (config.tenant?.setting && hooks.some(({ name, calls }) => calls && /mongodb$/.test(name)))
-    lines.push(note('tenant.setting is for Postgres: no MongoDB call is checked for its tenant.'));
+  if (config.tenant?.setting) lines.push(...driverLines(hooks));
   if (byUser.length && !named.users)
     lines.push(note(`setUser() was called ${during}: ${byUser.join(' and ')} did nothing so far.`));
   return lines;
