@@ -5,7 +5,7 @@ import pg from 'pg';
 import postgres from 'postgres';
 import postgres3 from 'postgres3';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { dockerAvailable, startPostgres } from '../../../../tests/support/postgres.ts';
+import { postgresAvailable, startPostgres } from '../../../../tests/support/postgres.ts';
 import { guard, guardJob, hookReport, untrusted } from '../../src/index.ts';
 import { param, startApp, type TestApp } from '../support/app.ts';
 import { ATTACK, AWKWARD, expectAllowed, expectBlocked, send } from '../support/probe.ts';
@@ -52,7 +52,7 @@ const routes: Record<string, Handler> = {
   '/v3-quoted': rows((v) => old.unsafe(quoted(v))),
 };
 
-describe.skipIf(!dockerAvailable())('postgres.js against a real Postgres', () => {
+describe.skipIf(!postgresAvailable())('postgres.js against a real Postgres', () => {
   beforeAll(async () => {
     const db = await startPostgres(SEED);
     stop = db.stop;
