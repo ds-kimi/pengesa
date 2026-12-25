@@ -1,4 +1,5 @@
 import { AsyncResource } from 'node:async_hooks';
+import { getRuntime } from '../../../runtime/runtime.ts';
 import { type Watched, watchSetting } from '../../../tenant/setting/watch.ts';
 import { callValues } from '../../../tenant/values.ts';
 import { type AnyMethod, mark } from '../../patched.ts';
@@ -29,7 +30,7 @@ export function isPool(db: unknown): boolean {
 
 /** What a client is told about the tenant. A pool hands its query over to a client. */
 function watch(target: unknown, hook: string, args: unknown[]): Watched | undefined {
-  if (isPool(target)) return undefined;
+  if (!getRuntime()?.config.tenant?.setting || isPool(target)) return undefined;
   const [first] = args;
   const sql = queryText(first);
   // A `pg-query-stream` keeps its values with its text, in its cursor.
