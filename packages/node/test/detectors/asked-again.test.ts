@@ -26,10 +26,15 @@ afterEach(async () => {
   sharedState(VERSION).slots.clear();
 });
 
-/** What `run` came to, under `detectors` that all block. */
+/**
+ * What `run` came to, under `detectors` that all block. The body is there
+ * before `run`, or with `late` once it made its first call. A refusal closes the
+ * connection, so a body sent after one can reset it before the answer is read.
+ */
 async function serve(
   detectors: Detector[],
   run: (attempt: (call: () => unknown) => void, body: () => Promise<unknown>) => Promise<void>,
+  late = false,
 ) {
   const got: string[] = [];
   const attempt = (call: () => unknown) => {
@@ -45,9 +50,8 @@ async function serve(
     { mode: 'block', rules },
     {
       '/': async (req, res) => {
+        if (!late) await readBody(req);
         await run(attempt, () => readBody(req));
-        // An answer before the body has come resets the connection on Windows.
-        if (!req.readableEnded) await readBody(req);
         res.end();
       },
     },
@@ -56,8 +60,7 @@ async function serve(
   const client = http.request(app.server.url, { method: 'POST' });
   const answered = once(client, 'response');
   client.flushHeaders();
-  // The body leaves once the handler made its first call.
-  await expect.poll(() => got.length).toBeGreaterThan(0);
+  if (late) await expect.poll(() => got.length).toBeGreaterThan(0);
   client.end('{"private":true}');
   const [res] = (await answered) as [http.IncomingMessage];
   res.resume();
@@ -92,11 +95,12 @@ it('and before the body was there', async () => {
   const detector = files(
     ({ request }) => (request?.body as { private?: boolean } | undefined)?.private === true,
   );
-  const got = await serve([detector], async (attempt, body) => {
+  const run = async (attempt: (call: () => unknown) => void, body: () => Promise<unknown>) => {
     attempt(read);
     await body();
     attempt(read);
-  });
+  };
+  const got = await serve([detector], run, true);
   expect(got).toEqual(['ran', 'refused']);
 });
 
