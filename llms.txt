@@ -20,7 +20,7 @@ It watches the calls an attack needs (SQL and NoSQL queries, shell commands, fil
 - Lists you write: Refuse addresses, users (`setUser`) and user agents, crawlers by group included, or keep a path, a tRPC procedure in a batch included, for the addresses you name.
 - Outbound allow list: With `outbound.allow`, a connection to a host that is not listed is reported or refused.
 - Programs allow list: With `commands.allow`, a program that is not listed is reported or refused when a request makes the app start it.
-- Tenant isolation (`tenant.setting` in the next release): Once `setTenant` names the tenant, a SQL query on its tables that does not filter on it is reported. With the row-level security of Postgres: a query whose connection was not told that tenant, or a table no policy holds.
+- Tenant isolation: Once `setTenant` names the tenant, a SQL query on its tables that does not filter on it is reported. With the row-level security of Postgres: a query whose connection was not told that tenant, or a table no policy holds.
 - Attack waves: Many probes from one address become one event, and `waves.block` refuses that address for a while.
 - Guards for Next.js: `guardAction` and `guardRoute` add an origin check, a rate limit, your `auth` callback and a schema to one server action or route.
 - Forge: Lists the ways into your app and the dangerous calls they may reach, proves the detectors you wrote, and asks in CI about new routes and checks that are gone, your own by name.

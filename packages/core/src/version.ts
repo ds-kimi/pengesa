@@ -1,5 +1,5 @@
 /** Version of the engine: the published package's, which tests/version.test.ts holds it to. */
-export const VERSION: string = '0.5.0';
+export const VERSION: string = '0.6.0';
 
 /**
  * Key of the shared state on `globalThis`. A bundler may load two copies of

@@ -124,7 +124,6 @@
     "guide": "docs/guides/configuration.md#tenant-isolation",
     "rules": ["tenant.sink"],
     "options": ["tenant.column", "tenant.setting", "tenant.tables", "tenant.ignore"],
-    "next": ["tenant.setting"],
     "exports": ["setTenant", "withoutTenant"]
   },
   {
