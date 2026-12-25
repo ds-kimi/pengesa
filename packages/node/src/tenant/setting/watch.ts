@@ -10,6 +10,7 @@ import {
 import { currentContext } from '../../context/context.ts';
 import { getRuntime, type Runtime } from '../../runtime/runtime.ts';
 import type { AnyMethod } from '../../sinks/patched.ts';
+import { checkProtection, noteText } from '../protection/tell/check.ts';
 import { tenantOf } from '../set-tenant.ts';
 import { reportTenant } from '../sql.ts';
 import { follow } from './follow.ts';
@@ -34,6 +35,7 @@ const UNREAD: readonly Statement[] = [{ lexemes: [], changes: [{ kind: 'lost' }]
 
 function check(
   runtime: Runtime,
+  client: object,
   track: Track,
   statements: readonly Statement[],
   { during }: Ran,
@@ -49,7 +51,9 @@ function check(
     return undefined;
   const { tables, ignore } = config;
   const { setting, lapse } = track;
-  const problem = checkSetting(statements, during, { setting, tenant, tables, ignore, lapse });
+  const held = checkSetting(statements, during, { setting, tenant, tables, ignore, lapse });
+  const open = checkProtection(client, statements, config);
+  const problem = held?.sure ? held : (open ?? held);
   const refused = problem && reportTenant(runtime, context, hook, problem, tenant);
   return refused && blockedError(refused.ruleId, refused.reason);
 }
@@ -90,8 +94,9 @@ export function watchSetting(client: unknown, query: ConnectionQuery): Watched |
       const read = readSetting({ sql, setting, initial: track.initial, ...rest });
       const next = run(track.expected, read);
       [statements, ran] = [read, next];
+      noteText(client, statements, rest.values);
     }
-    refused = check(runtime, track, statements, ran, hook);
+    refused = check(runtime, client, track, statements, ran, hook);
   } catch (error) {
     runtime.onError(error);
   }

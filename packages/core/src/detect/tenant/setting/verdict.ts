@@ -31,15 +31,18 @@ const LAPSES = {
   alone: ': it was set for one transaction, with none open, so for that statement alone',
 };
 
-function checkedTable(lexemes: readonly Lexeme[], check: SettingCheck): TableRef | undefined {
+/** The tables of a statement that the row-level security of Postgres is asked to hold. */
+export function checkedTables(
+  lexemes: readonly Lexeme[],
+  { tables, ignore }: Pick<SettingCheck, 'tables' | 'ignore'>,
+): TableRef[] {
   const [first, second] = lexemes;
   const copies = isWord(first, 'copy') && isPunct(second, '(');
-  if (!copies && !isPunct(first, '(') && !READS.some((word) => isWord(first, word)))
-    return undefined;
-  return storedRefs(lexemes).find(
+  if (!copies && !isPunct(first, '(') && !READS.some((word) => isWord(first, word))) return [];
+  return storedRefs(lexemes).filter(
     (ref) =>
-      (!check.tables || isListed(check.tables, ref)) &&
-      !check.ignore?.some((entry) => `.${ref.path}`.endsWith(`.${entry}`)),
+      (!tables || isListed(tables, ref)) &&
+      !ignore?.some((entry) => `.${ref.path}`.endsWith(`.${entry}`)),
   );
 }
 
@@ -64,7 +67,7 @@ export function checkSetting(
     statements.map(({ lexemes }, i) => {
       const held = during[i];
       if (typeof held === 'string' && isTenant(held, tenant)) return undefined;
-      const table = checkedTable(lexemes, check);
+      const [table] = checkedTables(lexemes, check);
       if (!table) return undefined;
       const query = `the query on ${table.name}`;
       if (held === undefined)

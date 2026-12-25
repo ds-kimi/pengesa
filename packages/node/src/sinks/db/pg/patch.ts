@@ -1,5 +1,7 @@
 import { AsyncResource } from 'node:async_hooks';
 import { getRuntime } from '../../../runtime/runtime.ts';
+import { isOwnQuery } from '../../../tenant/protection/ask/own.ts';
+import { notePool } from '../../../tenant/protection/note/database.ts';
 import { type Watched, watchSetting } from '../../../tenant/setting/watch.ts';
 import { callValues } from '../../../tenant/values.ts';
 import { type AnyMethod, mark } from '../../patched.ts';
@@ -46,6 +48,7 @@ function watch(target: unknown, hook: string, args: unknown[]): Watched | undefi
  */
 export function wrapQuery(original: AnyMethod, hook: string, seen?: () => void): AnyMethod {
   return mark(function query(this: unknown, ...args: unknown[]) {
+    if (isOwnQuery(args[0])) return original.apply(this, args);
     seen?.();
     const text = queryText(args[0]);
     const options = { dialect: 'postgres', backslashEscapes: backslashEscapes(this) } as const;
@@ -70,13 +73,17 @@ export function wrapConnect(original: AnyMethod, onClient: (client: unknown) => 
       return typeof result?.then !== 'function'
         ? result
         : result.then((client) => {
+            notePool(client, this);
             onClient(client);
             return client;
           });
     }
     const bound = AsyncResource.bind(callback as AnyMethod);
     return original.call(this, (error: unknown, client: unknown, ...rest: unknown[]) => {
-      if (client) onClient(client);
+      if (client) {
+        notePool(client, this);
+        onClient(client);
+      }
       return bound(error, client, ...rest);
     });
   });

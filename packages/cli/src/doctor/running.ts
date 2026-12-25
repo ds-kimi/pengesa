@@ -10,6 +10,7 @@ import { notLoadedLines } from './setup/loaded.ts';
 import { openBelowLines, unseenPathLines } from './setup/paths.ts';
 import { allowLines, requestRuleLines, unwiredLines } from './setup/rules.ts';
 import { bareStartLines, unreadSwitchLines } from './setup/started.ts';
+import { protectionLines } from './setup/tenant/protection.ts';
 import type { Status } from './status.ts';
 
 function noStatus(status: Status, exec: string): Line[] {
@@ -59,6 +60,7 @@ export function runtimeSections(status: Status, project: Project): Section[] {
     : `pid ${snapshot.pid} has stopped; last update ${snapshot.updatedAt}`;
   const sections: Section[] = [
     [`Running app (pengesa ${snapshot.version}, ${age})`, appLines(status, snapshot, project)],
+    ['Row-level security', protectionLines(snapshot)],
     ['Hooks', [...hookLines(snapshot, project), ...clientLines(project, snapshot)]],
     ['Outbound hosts', outboundLines(snapshot)],
     ['Programs', programLines(snapshot)],
