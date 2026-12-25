@@ -20,7 +20,7 @@ export interface MapWay {
    */
   runsAs?: string[];
   calls: MapCall[];
-  /** Calls on the way whose name speaks of who the caller is. A guess. */
+  /** Calls on the way whose name speaks of who the caller is, a guess, or that the app named as checks. */
   checks: string[];
   /** Files of the app its code goes through, its own first. */
   files: string[];
@@ -47,6 +47,11 @@ export interface ForgeMap {
   ways: MapWay[];
   /** Next.js middleware: runs before the routes its matcher names. */
   proxies: Array<{ file: string; matcher: string[]; checks: string[] }>;
+  /**
+   * The checks named in `pengesa/forge.json`, with how many ways in go through
+   * each. Absent when the app names none.
+   */
+  named?: Array<{ name: string; ways: number; proxy?: true }>;
   /** Files read by so many ways in that every agent should know them. */
   shared: string[];
   units: WorkUnit[];

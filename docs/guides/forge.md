@@ -260,9 +260,9 @@ query or the command is put together with `${}` or `+`.
 
 It starts with the ways in where no call has a name that speaks of the caller
 (`auth()`, `requireUser()`, `canViewInvoice()`). That is a list of places to
-look at, not of holes: a public search page belongs on it, and a check with
-another name does not take a route off it. A name on the other side is no
-proof either: the map does not know whether the check is enough.
+look at, not of holes: a public search page belongs on it, and so does a route whose
+check has another name, until you [name it](#name-your-own-checks). A name on the other
+side is no proof either: the map does not know whether the check is enough.
 
 | Option | |
 |---|---|
@@ -282,6 +282,40 @@ parser on five applications is in
 
 For a script or an agent, `--units` cuts the ways in into pieces that can be
 read in one go, and `--unit unit-1` prints one of them with its files.
+
+### Name your own checks
+
+An app has its own words: `demand(who, 'invoice.edit')`, `gate`, `signedIn()`. List
+them in `pengesa/forge.json`, and commit it:
+
+```json
+{ "checks": ["demand", "gate", "access.check"] }
+```
+
+`demand` is any call of that name: a function, a method, middleware handed over by its
+name, an import under another one. `access.check` is only `check` of something called
+`access`, for a word too common to stand alone. The map follows your code, so a check
+called three functions down counts for the route. It then says how far each name goes:
+
+```text
+  Checks named in pengesa/forge.json: demand (29 ways in), gate (4 ways in), acess.check (none)
+```
+
+A name with `none` is misspelled, or the check is gone from the code.
+
+**List only what refuses a caller.** Read the function first: does it throw, redirect or
+answer 401 when the caller may not? These do not, and naming one hides the routes you are
+looking for:
+
+- a function that opens the data of an account, such as `withTenant(id, run)`: it keeps
+  accounts apart, and says nothing about who asked. With an `id` from the address,
+  anybody gets in;
+- one that only says who is there, such as `currentVisitor()`, when the route has to
+  look at the answer itself.
+
+Run `npx pengesa forge map --lock` after a change of the list. From then on
+`forge check --changed` fails when a route [loses one of them](#be-asked-about-what-changes),
+or when a name is taken off the list. Until you do, it reminds you.
 
 ## Prove a detector
 

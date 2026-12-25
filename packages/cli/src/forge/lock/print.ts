@@ -32,6 +32,15 @@ export function changedText(changes: readonly Watched[]): string {
   return parts.join('\n');
 }
 
+/** What to do about checks that were named after the lock was made; nothing when it holds them all. */
+export function unlockedText(names: readonly string[]): string {
+  if (!names.length) return '';
+  return `
+  ${LOCK_FILE} was made before these checks were named: ${names.join(', ')}
+  Run pengesa forge map --lock, or nothing tells you when one of them goes.
+`;
+}
+
 export interface ChangeJson extends Omit<Watched, 'ways'> {
   answered: boolean;
   /** `file:line` of each way in with this id. */

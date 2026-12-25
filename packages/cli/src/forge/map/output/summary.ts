@@ -1,6 +1,7 @@
+import { SETTINGS_FILE } from '../../settings.ts';
 import type { ForgeMap, MapCall, MapWay } from '../types.ts';
 import { heading } from './heading.ts';
-import { byInterest, plural, told } from './words.ts';
+import { byInterest, namedText, plural, told } from './words.ts';
 
 const FIRST = 8;
 const WIDTH = 46;
@@ -44,8 +45,12 @@ function lookFirst(ways: readonly MapWay[], all: boolean): string[] {
 
 /** The map for a terminal: what to look at first, then everything with `all`. */
 export function summary(map: ForgeMap, all: boolean): string {
-  const { ways, proxies, blind, units } = map;
-  const parts = [heading(map), ...lookFirst(ways, all)];
+  const { ways, proxies, named, blind, units } = map;
+  const first = lookFirst(ways, all);
+  const parts = [heading(map), ...first];
+  if (named) parts.push(`  Checks named in ${SETTINGS_FILE}: ${namedText(named)}\n`);
+  else if (first.length)
+    parts.push(`  Checks with names of your own? List them in ${SETTINGS_FILE}\n`);
   for (const { file, matcher, checks } of proxies) {
     const calls = checks.length ? ` and calls ${checks.slice(0, 3).join(', ')}` : '';
     parts.push(`  ${file} runs before ${matcher.join(', ') || 'every path'}${calls}\n`);

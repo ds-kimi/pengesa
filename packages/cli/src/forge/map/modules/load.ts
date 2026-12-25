@@ -1,3 +1,4 @@
+import { readSettings } from '../../settings.ts';
 import { type Chain, chainsOf } from '../read/chains.ts';
 import { type Decl, declarationsOf } from '../read/declare.ts';
 import type { Span } from '../read/expression.ts';
@@ -32,6 +33,8 @@ export interface App extends NextConfigs {
   tooLarge: string[];
   skipped: string[];
   stopped: boolean;
+  /** The names the app gives its own checks of the caller, from `pengesa/forge.json`. */
+  checks: readonly string[];
   /** Files left out by their name that nothing imports. */
   aside: ReadonlySet<string>;
 }
@@ -77,6 +80,7 @@ export function loadApp(root: string): App {
   return {
     ...{ root, modules, packages, locator, tooLarge, skipped, stopped: found.stopped },
     ...readConfigs(root, nextConfigs),
+    ...readSettings(root),
     aside: aside.files,
   };
 }

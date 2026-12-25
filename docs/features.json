@@ -147,7 +147,7 @@
   {
     "id": "forge",
     "name": "Forge",
-    "text": "Lists the ways into your app and the dangerous calls they may reach, proves the detectors you wrote, and asks about new routes in CI.",
+    "text": "Lists the ways into your app and the dangerous calls they may reach, proves the detectors you wrote, and asks in CI about new routes and checks that are gone, your own by name.",
     "since": "0.5.0",
     "guide": "docs/guides/forge.md",
     "commands": ["forge", "forge map", "forge check", "forge report"],

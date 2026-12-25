@@ -1,4 +1,4 @@
-import { accessCheck } from '../../calls/auth.ts';
+import { accessChecks } from '../../calls/auth.ts';
 import { type App, chainsIn, type Module } from '../../modules/load.ts';
 import { placeOf } from '../../reach/follow.ts';
 import type { Chain, Step } from '../../read/chains.ts';
@@ -53,10 +53,8 @@ function fromStep(app: App, module: Module, router: string, step: Step, at: numb
       if (child && child !== router) mounts.push({ parent: router, child, prefix, file, at });
     }
     if (ANSWERS.test(step.name)) middleware.push(arg);
-    for (const chain of checks ? chainsIn(module, arg) : []) {
-      const name = accessCheck(module.source, chain, true);
-      if (name) names.push(name);
-    }
+    for (const chain of checks ? chainsIn(module, arg) : [])
+      names.push(...accessChecks(app, module, chain, true));
   }
   const guards = names.length
     ? prefixes.map((prefix) => ({ router, file, at, names, prefix }))

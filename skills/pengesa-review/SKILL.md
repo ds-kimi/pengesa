@@ -37,7 +37,8 @@ folder, and is not a sandbox.
 
 5. **What was loosened.** In the diff of `pengesa/`: a detector gone or out of the
    index, fewer `routes`, a higher `limit`, a new exception, `unsure: true` added, a
-   shape added to `onlyQueries`, an attack case removed or made easier, a rule
+   shape added to `onlyQueries`, a name added to `checks` in `pengesa/forge.json` whose
+   function does not refuse a caller, an attack case removed or made easier, a rule
    reworded, an `app.` id gone from `rules`. Each needs a reason that the user gave,
    not the author of the change alone.
 

@@ -7,6 +7,7 @@ committed, and all of them belong to the user.
 |---|---|
 | `pengesa/RULES.md` | the rules of the app in plain words, confirmed by the user |
 | `pengesa/detectors/` | detectors, their cases, and the `index` the app loads |
+| `pengesa/forge.json` | the names of the app's own checks of the caller, if it has any |
 | `pengesa/map.lock.json` | the ways into the app as they are now, without source |
 | a block in `AGENTS.md` or `CLAUDE.md` | has every coding agent read the rules first |
 

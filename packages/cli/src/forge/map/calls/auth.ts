@@ -1,5 +1,7 @@
+import type { App, Module } from '../modules/load.ts';
 import type { Chain, Step } from '../read/chains.ts';
 import type { Source } from '../read/lex/tokens.ts';
+import { namedAt } from './named.ts';
 
 // A name says who is calling, or what they may do, in one of three ways.
 const OF_ACCESS = new Set(
@@ -44,23 +46,28 @@ function speaksOfAccess(source: Source, step: Step): boolean {
 }
 
 /**
- * The name of the call that looks like a check of who is calling, or of what
- * they may do: `auth()`, `requireUser()`, `jwt.verify()`, `canViewInvoice()`.
- * A guess from the name alone, for a person or an agent to confirm: the map
- * says which names it saw, not that they are enough. `passed` also takes
- * names handed over uncalled, as middleware is.
+ * The checks of who is calling, or of what they may do, that `chain` calls.
+ * First the one with a name that says so: `auth()`, `requireUser()`,
+ * `jwt.verify()`, `canViewInvoice()`. That is a guess, for a person or an agent
+ * to confirm: the map says which names it saw, not that they are enough. Then
+ * those the app named itself, each as it is written there, so that the lock
+ * holds one name whatever the import calls it. `passed` also takes names
+ * handed over uncalled, as middleware is.
  */
-export function accessCheck(source: Source, chain: Chain, passed = false): string | undefined {
-  if (chain.made) return undefined;
-  const names = [chain.root, ...chain.steps];
+export function accessChecks(app: App, module: Module, chain: Chain, passed = false): string[] {
+  const { source } = module;
+  const steps = [chain.root, ...chain.steps];
+  const runs = (i: number) =>
+    steps[i]?.call !== undefined || (passed && !chain.made && i === steps.length - 1);
+  // `new demand()` makes something. What is called on it later may be a check.
+  const named = steps.map((_, i) =>
+    runs(i) && !(chain.made && i === 0) ? namedAt(app, module, steps, i) : undefined,
+  );
   const isJwt = /^(?:jwt|jose|jsonwebtoken)$/i.test(chain.root.name);
-  const at = names.findIndex((step, i) => {
-    const runs = step.call !== undefined || (passed && i === names.length - 1);
-    return runs && (speaksOfAccess(source, step) || (isJwt && step.name === 'verify'));
-  });
-  if (at < 0) return undefined;
-  return names
-    .slice(0, at + 1)
-    .map(({ name }) => name)
-    .join('.');
+  const at = steps.findIndex(
+    (step, i) => runs(i) && (speaksOfAccess(source, step) || (isJwt && step.name === 'verify')),
+  );
+  const isGuess = at >= 0 && !chain.made && named[at] === undefined;
+  const guess = steps.slice(0, at + 1).map(({ name }) => name);
+  return [...(isGuess ? [guess.join('.')] : []), ...named.filter((name) => name !== undefined)];
 }

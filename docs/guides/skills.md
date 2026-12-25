@@ -32,7 +32,7 @@ installs the same files. Then tell your agent what you want:
 | Skill | Writes | Asks before |
 |---|---|---|
 | `pengesa-setup` | the `pengesa` dependency, the entry file, `pengesa/RULES.md` | every line outside `pengesa/`, such as the one that calls `setUser` |
-| `pengesa-forge` | `pengesa/RULES.md`, `pengesa/detectors/`, `pengesa/map.lock.json`, `pengesa/REPORT.md`, working files in `.pengesa/` | starting its agents; your rules, before they become detectors; the lines that load the detectors |
+| `pengesa-forge` | `pengesa/RULES.md`, `pengesa/detectors/`, `pengesa/forge.json`, `pengesa/map.lock.json`, `pengesa/REPORT.md`, working files in `.pengesa/` | starting its agents; your rules, before they become detectors; the lines that load the detectors |
 | `pengesa-code` | one detector and its cases, or a reason in `map.lock.json` why none is needed | adding a rule the app did not have |
 | `pengesa-review` | nothing: it reports | making the changes it proposes |
 | `pengesa-respond` | a detector and its cases | changing your code: it shows the fix |

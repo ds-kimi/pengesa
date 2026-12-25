@@ -3,7 +3,7 @@ import type { Signed } from '../map/build.ts';
 import { plural } from '../map/output/words.ts';
 import { signaturesOf } from './compare/signatures.ts';
 import { LOCK_FILE, type Lock, readLock, writeLock } from './lock.ts';
-import { changedJson, changedText } from './print.ts';
+import { changedJson, changedText, unlockedText } from './print.ts';
 import { changedWays } from './watched.ts';
 
 /** Past this share of changed ways in, one look at the whole app is worth more than many small ones. */
@@ -64,13 +64,15 @@ export async function showChanged(
   json: boolean,
   io: Io,
 ): Promise<number> {
-  const { changes, locked } = await changedWays(root, signed);
+  const { changes, locked, unlocked } = await changedWays(root, signed);
   const many = changes.length > Math.max(3, locked * MANY);
   if (json) {
-    io.out(`${JSON.stringify({ schema: 1, changes: changedJson(changes), many }, null, 2)}\n`);
+    const found = { schema: 1, changes: changedJson(changes), many, unlocked };
+    io.out(`${JSON.stringify(found, null, 2)}\n`);
     return 0;
   }
   io.out(changedText(changes));
+  io.out(unlockedText(unlocked));
   if (many)
     io.out('\n  More than a third of the app changed: worth a new look at the whole of it.\n');
   return 0;

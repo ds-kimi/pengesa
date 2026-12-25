@@ -6,6 +6,7 @@ import { writeInside } from '../../project/inside.ts';
 import { readManifest } from '../../project/manifest.ts';
 import { recordNone, showChanged, takeAsBase } from '../lock/command.ts';
 import { LOCK_FILE } from '../lock/lock.ts';
+import { SETTINGS_FILE } from '../settings.ts';
 import { buildSigned } from './build.ts';
 import { markdown } from './output/markdown.ts';
 import { summary } from './output/summary.ts';
@@ -37,6 +38,9 @@ Reads Next.js, Express, Fastify, Hono and Koa. Writes
   --units      List the units of work: ways in cut into pieces an agent can
                read in one go
   --unit       One of them, with its files, its ways in and their calls
+
+It knows a check of the caller by its name: requireUser(), canEdit(). List those
+with other names in ${SETTINGS_FILE}: { "checks": ["demand"] }.
 
 To be asked about what changes, commit ${LOCK_FILE}:
 

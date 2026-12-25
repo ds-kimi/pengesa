@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import type { Io } from '../../output.ts';
-import { changedJson, changedText } from '../lock/print.ts';
+import { changedJson, changedText, unlockedText } from '../lock/print.ts';
 import { DETECTORS } from './load/find.ts';
 import { resultsText } from './print.ts';
 import { proofOf } from './proof.ts';
@@ -48,17 +48,17 @@ export async function forgeCheck(argv: readonly string[], io: Io, cwd: string): 
     io.out(CHECK_HELP);
     return 0;
   }
-  const { results, changes, requests } = await proofOf(cwd, values);
+  const { results, changes, unlocked = [], requests } = await proofOf(cwd, values);
   const open = changes?.some(({ detectors }) => !detectors.length) ?? false;
   const failed = open || results.some(({ wired, verdict }) => wired && verdict !== 'proved');
   if (values.json) {
-    const changed = changes && { changes: changedJson(changes) };
+    const changed = changes && { changes: changedJson(changes), unlocked };
     io.out(
       `${JSON.stringify({ schema: 1, ok: !failed, detectors: results, ...changed }, null, 2)}\n`,
     );
     return failed ? 1 : 0;
   }
-  if (changes) io.out(`${changedText(changes)}\n`);
+  if (changes) io.out(`${changedText(changes)}${unlockedText(unlocked)}\n`);
   if (results.length) io.out(resultsText(results, requests));
   else if (!changes) io.out(`  No detector in ${DETECTORS}/\n`);
   return failed ? 1 : 0;

@@ -2,7 +2,9 @@ import { compileDetectors, type Detector } from '@pengesa/core';
 import { type Loaded, loadDetectors } from '../check/load/load.ts';
 import type { Signed } from '../map/build.ts';
 import type { MapWay } from '../map/types.ts';
+import { readSettings } from '../settings.ts';
 import { type Change, changesSince } from './compare/compare.ts';
+import { counts } from './compare/signatures.ts';
 import { LOCK_FILE, readLock } from './lock.ts';
 
 /** A change with the detectors that name its route. Without one it needs an answer. */
@@ -50,6 +52,11 @@ export interface Changes {
   changes: Watched[];
   /** The detectors of the app, loaded. */
   loaded: Loaded[];
+  /**
+   * Checks named in `pengesa/forge.json` that the code calls and the lock holds
+   * nowhere: until it is taken again, nothing tells when one of them goes.
+   */
+  unlocked: string[];
   /** How many ways in the lock holds. */
   locked: number;
 }
@@ -66,5 +73,8 @@ export async function changedWays(root: string, signed: readonly Signed[]): Prom
     );
     return { ...change, detectors: detectors.map(({ id }) => id) };
   });
-  return { changes, loaded, locked: Object.keys(lock.ways).length };
+  const held = new Set(Object.values(lock.ways).flatMap(({ checks }) => checks));
+  const seen = new Set(signed.flatMap(({ way }) => (counts(way) ? way.checks : [])));
+  const unlocked = readSettings(root).checks.filter((name) => seen.has(name) && !held.has(name));
+  return { changes, loaded, unlocked, locked: Object.keys(lock.ways).length };
 }
