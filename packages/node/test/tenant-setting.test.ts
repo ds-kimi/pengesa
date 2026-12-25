@@ -97,6 +97,37 @@ describe('what a client of pg was told about the tenant', () => {
     expect(await outcome(run)).toEqual(['block']);
   });
 
+  it('takes a function of the app for one that leaves the tenant as it is', async () => {
+    const run = async (c: FakeClient) => {
+      await c.query(SET);
+      await c.query("SELECT first_time('stripe', 'e1')");
+      return c.query(READ);
+    };
+    expect(await outcome(run)).toEqual([]);
+  });
+
+  it('is not slowed down by a long queue that fails', async () => {
+    const text = 'INSERT INTO invoices VALUES (1)';
+    const run = async (c: FakeClient) => {
+      await c.query('BEGIN');
+      await c.query(SET);
+      const refused = failing(new Error('denied'), '42501');
+      const all = Array.from({ length: 20_000 }, () => {
+        c.fails = refused;
+        return (c.query(text) as Promise<unknown>).catch(() => {});
+      });
+      const start = performance.now();
+      await Promise.all(all);
+      return performance.now() - start;
+    };
+    let took = Infinity;
+    await outcome(async (c) => {
+      took = (await run(c)) as number;
+    });
+    // Each failure working out the whole queue again takes many seconds.
+    expect(took).toBeLessThan(2_000);
+  });
+
   it('is unsure after a timeout, which does not say whether the text ran', async () => {
     const run = async (c: FakeClient) => {
       c.fails = failing(new Error('Query read timeout'));

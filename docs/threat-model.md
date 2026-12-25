@@ -112,7 +112,7 @@ Stated here and in `docs/limits.md`, because a security tool that implies more t
 
 | What | Why |
 |---|---|
-| Broken access control, IDOR (OWASP A01) | needs to know who may see what; only the app knows. Partly covered when configured: `tenant` reports SQL queries not scoped to the current tenant (`tenant.sink`, preview), and a [detector](guides/forge.md) of the app can check a rule of its own. On an app kept aside, such detectors stopped 6 of 10 planted attacks ([`forge-results.md`](forge-results.md)) |
+| Broken access control, IDOR (OWASP A01) | needs to know who may see what; only the app knows. Partly covered when configured: `tenant` reports SQL queries not scoped to the current tenant, or run while the row-level security of Postgres was told another tenant, or none (`tenant.sink`, preview), and a [detector](guides/forge.md) of the app can check a rule of its own. On an app kept aside, such detectors stopped 6 of 10 planted attacks ([`forge-results.md`](forge-results.md)) |
 | Business logic abuse (A06) | same, and same partial answer: detectors |
 | Security misconfiguration (A02) | `doctor` catches a few cases (vulnerable versions, proxy trust); the rest is the app's |
 | Supply-chain compromise (A03, A08) | a malicious dependency runs with the process's rights and can unhook anything |

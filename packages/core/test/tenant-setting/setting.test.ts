@@ -49,6 +49,17 @@ describe('the setting a connection holds', () => {
       expect([sql, held(sql)]).toEqual([sql, null]);
   });
 
+  it('keeps a value as a likely one once a function of the app ran', () => {
+    const likely = { likely: 't1' };
+    expect(held('BEGIN', SET, 'SELECT first_time($1)')).toEqual(likely);
+    expect(held("SET app.org = 't1'", 'CALL f()', 'SELECT * FROM login()')).toEqual(likely);
+    expect(held("SET app.org = 't1'", 'BEGIN', 'SELECT f()', 'ROLLBACK')).toBe('t1');
+    expect(held("SET app.org = 't1'", 'SELECT f()', 'BEGIN', SET)).toBe('t1');
+    expect(held("SET app.org = 't1'", 'SELECT f()', "SET app.org = 't2'")).toBe('t2');
+    const lock = 'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))';
+    expect(held('BEGIN', SET, lock)).toBe('t1');
+  });
+
   it('does not say what a query sees that sets the value itself', () => {
     const [state, both] = [after(newState(null), 'BEGIN'), `${SET}, id FROM invoices`];
     expect(run(state, read(both)).during).toEqual([undefined]);

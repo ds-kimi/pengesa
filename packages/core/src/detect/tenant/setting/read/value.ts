@@ -2,13 +2,15 @@ import { groupEnd, splitTop } from '../../lex/groups.ts';
 import type { Lexeme } from '../../lex/lexemes.ts';
 import { isName, isPunct, isWord } from '../../lex/scope.ts';
 import type { QueryValues } from '../../value.ts';
-import type { Held } from '../held.ts';
 
 /** A query with the values bound to it. */
 export interface Sent {
   sql: string;
   values: QueryValues;
 }
+
+/** A text as Postgres would have it, null for none, undefined when it cannot be told. */
+type Text = string | null | undefined;
 
 const INTEGER = /^(0|-?[1-9]\d{0,8})$/;
 const SAME = /^(text|varchar|character varying)$/;
@@ -20,7 +22,7 @@ const REWRITES: ReadonlyArray<[type: RegExp, same: RegExp]> = [
 ];
 
 /** A literal exactly as Postgres reads it, or undefined: an escape is not worked out. */
-export function literal(sql: string, { at, text }: Lexeme): Held {
+export function literal(sql: string, { at, text }: Lexeme): Text {
   if (/^\d/.test(text) && sql.startsWith(text, at)) return INTEGER.test(text) ? text : undefined;
   if (/^\$\w*\$/.test(sql.slice(at, at + 70))) return text;
   const start = /^e/i.test(sql[at] ?? '') ? at + 1 : at;
@@ -28,7 +30,7 @@ export function literal(sql: string, { at, text }: Lexeme): Held {
   return !text.includes('\\') && sql.startsWith(written, start) ? text : undefined;
 }
 
-function bound({ param }: Lexeme, values: QueryValues): Held {
+function bound({ param }: Lexeme, values: QueryValues): Text {
   if (!Array.isArray(values) || !param || !('index' in param)) return undefined;
   const value: unknown = values[param.index];
   if (value === null || value === undefined) return null;
@@ -38,20 +40,20 @@ function bound({ param }: Lexeme, values: QueryValues): Held {
 }
 
 /** `value` once cast to the type that `words` write. */
-function cast(value: Held, words: readonly Lexeme[]): Held {
+function cast(value: Text, words: readonly Lexeme[]): Text {
   const type = words.every(isName) ? words.map(({ text }) => text).join(' ') : '';
   if (typeof value !== 'string' || SAME.test(type)) return type ? value : undefined;
   return REWRITES.some(([name, same]) => name.test(type) && same.test(value)) ? value : undefined;
 }
 
 /** The text an argument stands for: a literal, a parameter or NULL, cast or not. */
-export function textOf(sent: Sent, side: readonly Lexeme[]): Held {
+export function textOf(sent: Sent, side: readonly Lexeme[]): Text {
   const [first, second] = side;
   const isCast = isWord(first, 'cast') && isPunct(second, '(');
   const open = isCast ? 1 : 0;
   const end = isPunct(side[open], '(') ? groupEnd(side, open) : 0;
   if (!first || end < 0) return undefined;
-  let value: Held;
+  let value: Text;
   if (isCast) {
     const [inner = [], type = []] = splitTop(side.slice(2, end), (l) => isWord(l, 'as'));
     value = cast(textOf(sent, inner), type);

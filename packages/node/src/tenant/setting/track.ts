@@ -105,8 +105,11 @@ export function settle(track: Track, sent: Sent, outcome: Outcome): void {
   let again = false;
   while (track.waiting[0]?.outcome) {
     const first = track.waiting.shift() as Sent;
-    track.confirmed = answered(track.confirmed, first);
-    again ||= first.outcome !== 'done';
+    const before = track.confirmed;
+    track.confirmed = answered(before, first);
+    // Thousands may fail one after the other, and most of them change nothing.
+    const changes = first.statements.some((statement) => statement.changes.length);
+    again ||= first.outcome !== 'done' && (changes || track.confirmed !== before);
   }
   if (!again) return;
   track.expected = track.waiting.reduce(

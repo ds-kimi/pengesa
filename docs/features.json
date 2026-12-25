@@ -119,7 +119,7 @@
   {
     "id": "tenants",
     "name": "Tenant isolation",
-    "text": "Once `setTenant` names the tenant, a SQL query on its tables that does not filter on it is reported.",
+    "text": "Once `setTenant` names the tenant, a SQL query on its tables that does not filter on it is reported. With the row-level security of Postgres: a query whose connection was not told that tenant, or a table no policy holds.",
     "since": "0.4.0",
     "guide": "docs/guides/configuration.md#tenant-isolation",
     "rules": ["tenant.sink"],

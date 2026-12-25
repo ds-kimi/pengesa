@@ -37,6 +37,13 @@ describe('checkSetting', () => {
     expect(verdict(sql, null)).toBeUndefined();
   });
 
+  it('says nothing of a likely value that is the tenant, and is unsure of another', () => {
+    const sql = 'SELECT take_ticket(); SELECT * FROM invoices';
+    expect(verdict(sql, 't1')).toBeUndefined();
+    expect(verdict(sql, 't2')).toMatchObject({ sure: false });
+    expect(verdict(sql, null)).toMatchObject({ sure: false });
+  });
+
   it('keeps to the tables of the configuration', () => {
     const sql = 'SELECT * FROM plans';
     expect(verdict(sql, null, { tables: ['invoices'] })).toBeUndefined();
