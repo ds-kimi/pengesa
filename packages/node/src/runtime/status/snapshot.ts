@@ -1,4 +1,5 @@
 import type { DetectorState, HookRecord, PengesaConfig } from '@pengesa/core';
+import type { ProtectionReport } from '../../tenant/protection/tell/report.ts';
 import type { RouteRecord } from '../routes/record.ts';
 import type { Runtime } from '../runtime.ts';
 
@@ -38,6 +39,8 @@ export interface StatusSnapshot {
   routes?: RouteRecord[];
   /** Request rules in use: none after `install()` alone. */
   requestRules?: number;
+  /** With `tenant.setting`: the row-level security of each database used, as far as it is known. */
+  protection?: ProtectionReport[];
   /** What the startup line warned of. */
   warnings?: readonly string[];
   /** The application's detectors, and whether one was switched off. */
