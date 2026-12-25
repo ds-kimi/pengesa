@@ -298,7 +298,7 @@ name, an import under another one. `access.check` is only `check` of something c
 called three functions down counts for the route. It then says how far each name goes:
 
 ```text
-  Checks named in pengesa/forge.json: demand (29 ways in), gate (4 ways in), acess.check (none)
+  Checks named in pengesa/forge.json: demand (29 ways in), gate (4 ways in), access.check (none)
 ```
 
 A name with `none` is misspelled, or the check is gone from the code.
