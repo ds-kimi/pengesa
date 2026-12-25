@@ -1,4 +1,5 @@
 import { AsyncResource } from 'node:async_hooks';
+import { type Watched, watchSetting } from '../../../tenant/setting/watch.ts';
 import { callValues } from '../../../tenant/values.ts';
 import { type AnyMethod, mark } from '../../patched.ts';
 import { checkSql } from '../../sql.ts';
@@ -20,6 +21,23 @@ function refuse(error: Error, args: unknown[]): unknown {
   return Promise.reject(error);
 }
 
+/** A `pg` pool has `connect` and counts its clients; a client does not. */
+export function isPool(db: unknown): boolean {
+  const { connect, totalCount } = (db ?? {}) as { connect?: unknown; totalCount?: unknown };
+  return typeof connect === 'function' && typeof totalCount === 'number';
+}
+
+/** What a client is told about the tenant. A pool hands its query over to a client. */
+function watch(target: unknown, hook: string, args: unknown[]): Watched | undefined {
+  if (isPool(target)) return undefined;
+  const [first] = args;
+  const sql = queryText(first);
+  // A `pg-query-stream` keeps its values with its text, in its cursor.
+  const own = typeof first === 'string' || (first as { text?: unknown } | null)?.text === sql;
+  const values = own ? callValues(args) : undefined;
+  return watchSetting(target, { sql, values, backslashEscapes: backslashEscapes(target), hook });
+}
+
 /**
  * Wraps a `query` method so the SQL is checked before the driver runs it,
  * and what the driver calls back stays in the request.
@@ -29,10 +47,13 @@ export function wrapQuery(original: AnyMethod, hook: string, seen?: () => void):
   return mark(function query(this: unknown, ...args: unknown[]) {
     seen?.();
     const text = queryText(args[0]);
-    if (text === undefined) return original.apply(this, keepQuery(args));
     const options = { dialect: 'postgres', backslashEscapes: backslashEscapes(this) } as const;
-    const blocked = checkSql(text, hook, options, callValues(args));
-    return blocked ? refuse(blocked, args) : original.apply(this, keepQuery(args));
+    const blocked = text === undefined ? text : checkSql(text, hook, options, callValues(args));
+    if (blocked) return refuse(blocked, args);
+    const watched = watch(this, hook, args);
+    if (watched?.refused) return refuse(watched.refused, args);
+    const kept = keepQuery(args);
+    return watched ? watched.send(original, this, kept) : original.apply(this, kept);
   });
 }
 

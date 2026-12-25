@@ -1,4 +1,5 @@
 import { state } from '../../../runtime/runtime.ts';
+import { watchConnection } from '../../../tenant/setting/watch.ts';
 import { type AnyMethod, mark } from '../../patched.ts';
 
 // Postgres reads a backslash in a plain string in one of two ways, and which
@@ -65,6 +66,7 @@ export function backslashEscapes(target: unknown): boolean | undefined {
 export function wrapClientConnect(original: AnyMethod): AnyMethod {
   return mark(function connect(this: unknown, ...args: unknown[]) {
     watchSettings(this);
+    watchConnection(this);
     return original.apply(this, args);
   });
 }

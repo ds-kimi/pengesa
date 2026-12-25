@@ -50,13 +50,14 @@ export function checkTenantQuery(
   if (last && isSame(last, query, tenant)) return last.refused;
   const column = config.column.toLowerCase();
   const problem = checkTenantSql(query.sql, { ...config, ...query, column, tenant });
-  const refused = problem && report(runtime, context, query.hook, problem, tenant);
+  const refused = problem && reportTenant(runtime, context, query.hook, problem, tenant);
   const { sql, values } = query;
   context.tenantChecked = { sql, values, held: heldBy(values), tenant, refused };
   return refused;
 }
 
-function report(
+/** Reports a query that does not keep to the tenant; returns the finding when it must not run. */
+export function reportTenant(
   runtime: Runtime,
   context: RequestContext,
   hook: string,
