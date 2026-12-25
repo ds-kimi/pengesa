@@ -43,7 +43,14 @@ async function serve(
   const rules = Object.fromEntries(detectors.map(({ id }) => [id, 'block' as const]));
   app = await startApp(
     { mode: 'block', rules },
-    { '/': (req, res) => run(attempt, () => readBody(req)).then(() => void res.end()) },
+    {
+      '/': async (req, res) => {
+        await run(attempt, () => readBody(req));
+        // An answer before the body has come resets the connection on Windows.
+        if (!req.readableEnded) await readBody(req);
+        res.end();
+      },
+    },
     { detectors },
   );
   const client = http.request(app.server.url, { method: 'POST' });
