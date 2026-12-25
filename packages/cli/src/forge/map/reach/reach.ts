@@ -1,4 +1,4 @@
-import { accessCheck } from '../calls/auth.ts';
+import { accessChecks } from '../calls/auth.ts';
 import { type Dangerous, dangerousCall } from '../calls/dangerous.ts';
 import { type App, chainsIn, type Module } from '../modules/load.ts';
 import { printOf } from '../print/print.ts';
@@ -46,8 +46,7 @@ function directOf(app: App, node: Node): Direct {
       direct.calls.push(call.made);
       direct.prints.push(call.print);
     }
-    const check = accessCheck(module.source, chain);
-    if (check) direct.checks.push(check);
+    direct.checks.push(...accessChecks(app, module, chain));
     // `const { find } = users` takes one method: `find` leads there, `users` to all of them.
     const isTaken = module.opened.has(chain.at) && !chain.steps.some((step) => step.call);
     if (isTaken && chain.root.call === undefined) continue;

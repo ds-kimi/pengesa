@@ -128,7 +128,11 @@ Reads the code, runs nothing, needs no set-up. Writes `.pengesa/forge/map.json`.
 | `--none <way in>` | record that it needs no detector. Needs `--reason` |
 | `--reason <text>` | why, in one sentence |
 
+It reads `pengesa/forge.json` when there is one: `checks` lists the functions of the app
+that refuse a caller, by name. `forge check --changed` and `forge report` go by it too.
+
 Guides: [the map](../guides/forge.md#see-what-your-app-exposes),
+[your own checks](../guides/forge.md#name-your-own-checks),
 [changes](../guides/forge.md#be-asked-about-what-changes).
 
 ## forge check

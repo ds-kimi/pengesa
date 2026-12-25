@@ -97,6 +97,7 @@ app writes: `packages/node/src/runtime/status.ts`.
 | a rate-limit store | `packages/core/src/stores/`, `packages/pengesa/src/stores.ts` | `packages/core/src/stores/kv.ts` | `packages/core/test/stores/` |
 | a CLI command | `packages/cli/src/index.ts`, `packages/cli/src/help.ts` | `packages/cli/src/routes/routes.ts` | `packages/cli/test/routes.test.ts`, `tests/docs.test.ts` |
 | what `forge map` finds | `packages/cli/src/forge/map/ways/` for ways in, `packages/cli/src/forge/map/calls/` for calls | `packages/cli/src/forge/map/ways/jobs.ts`, `packages/cli/src/forge/map/ways/tools/` | `packages/cli/test/forge/map.test.ts`, `packages/cli/test/forge/map-tools.test.ts` |
+| what counts as a check of the caller | `packages/cli/src/forge/map/calls/auth.ts` for the guess, `packages/cli/src/forge/map/calls/named.ts` and `packages/cli/src/forge/settings.ts` for the names an app gives | | `packages/cli/test/forge/map-named.test.ts` |
 | how `forge check` proves | `packages/cli/src/forge/check/prove.ts`, `packages/cli/src/forge/check/source/` | | `packages/cli/test/forge/check/proof.test.ts` |
 | `--changed` and the lock | `packages/cli/src/forge/lock/` | | `packages/cli/test/forge/lock.test.ts` |
 | the forge report | `packages/cli/src/forge/report/` | | `packages/cli/test/forge/report.test.ts` |

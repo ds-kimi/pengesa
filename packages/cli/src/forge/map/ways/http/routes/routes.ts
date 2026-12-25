@@ -45,6 +45,7 @@ function runs({ source }: Module, { from: start, to }: Span): boolean {
 
 /** `get('/x', a, b)`, `get(b)` after `route('/x')` or another path, `on('GET', '/x', b)`. */
 function asCall(
+  app: App,
   module: Module,
   step: Step,
   args: Span[],
@@ -66,7 +67,7 @@ function asCall(
   const methods = isOn ? textsOf(module, args[0] as Span, false) : [verb as string];
   // The last one is the handler, or an object that also holds what runs before it.
   const isObject = module.source.toks[last.from]?.v === '{';
-  const checks = checksIn(module, isObject ? code : code.slice(0, -1));
+  const checks = checksIn(app, module, isObject ? code : code.slice(0, -1));
   const span = { from: code[0].from, to: last.to };
   return { methods, paths, line: step.line, code: span, checks, module };
 }
@@ -88,7 +89,7 @@ export function routesIn(app: App, module: Module, chain: Chain): OwnRoute[] {
     }
     const route = isRoute
       ? asObject(app, module, step, args)
-      : asCall(module, step, args, base, isFixed);
+      : asCall(app, module, step, args, base, isFixed);
     if (!route) continue;
     found.push(route);
     // Hono: `app.get('/x', a).post(b)` answers both on `/x`.

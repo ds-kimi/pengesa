@@ -1,8 +1,18 @@
 import type { CallKind } from '../calls/tables.ts';
-import type { MapWay } from '../types.ts';
+import type { ForgeMap, MapWay } from '../types.ts';
 
 export function plural(n: number, word: string): string {
   return `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`;
+}
+
+/** `demand (38 ways in), access.staff (none)`: the checks the app named, and what goes through them. */
+export function namedText(named: NonNullable<ForgeMap['named']>): string {
+  return named
+    .map(({ name, ways, proxy }) => {
+      const through = [...(ways ? [`${plural(ways, 'way')} in`] : []), ...(proxy ? ['proxy'] : [])];
+      return `${name} (${through.join(', ') || 'none'})`;
+    })
+    .join(', ');
 }
 
 /** The kinds of call as the map names them, the most dangerous first. */
@@ -35,7 +45,7 @@ function weight({ calls, kind }: MapWay): number {
 
 /**
  * The ways in that may reach a dangerous call while no call on the way has
- * a name that speaks of the caller. Public routes are among them, rightly:
+ * a name that speaks of the caller, or that the app named as a check. Public routes are among them, rightly:
  * which ones are meant to be public is for the reader to say.
  */
 export function byInterest(ways: readonly MapWay[]): MapWay[] {

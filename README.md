@@ -244,7 +244,7 @@ Take another one when you need what pengesa does not have: bot reputation and em
 - **[Tenant isolation](docs/guides/configuration.md#tenant-isolation)**: Once `setTenant` names the tenant, a SQL query on its tables that does not filter on it is reported.
 - **[Attack waves](docs/guides/events-and-dashboard.md#attack-waves)**: Many probes from one address become one event, and `waves.block` refuses that address for a while.
 - **[Guards for Next.js](docs/guides/next.md#server-actions-and-route-handlers)**: `guardAction` and `guardRoute` add an origin check, a rate limit, your `auth` callback and a schema to one server action or route.
-- **[Forge](docs/guides/forge.md)**: Lists the ways into your app and the dangerous calls they may reach, proves the detectors you wrote, and asks about new routes in CI.
+- **[Forge](docs/guides/forge.md)**: Lists the ways into your app and the dangerous calls they may reach, proves the detectors you wrote, and asks in CI about new routes and checks that are gone, your own by name.
 - **[Detectors of your own](docs/guides/detectors.md)**: Ready-made ones for who owns a record, fields a client never sends, ids tried in turn and more, or one you write.
 - **[Skills for coding agents](docs/guides/skills.md)**: Your coding agent sets pengesa up, writes detectors and reads the events, with instructions copied into your project.
 - **[Setup and health](docs/guides/troubleshooting.md)**: `init` writes the entry file, and `doctor` says which hooks saw a real call and what protects nothing.

@@ -40,6 +40,11 @@ npx pengesa forge map
 npx pengesa forge map --units
 ```
 
+Checks of the caller with names of the app's own (`demand()`, `gate`) are not known to the
+map. Look for them behind the first ways in it lists, and read each one. Those that refuse
+a caller go in `pengesa/forge.json`, `{ "checks": ["demand"] }`; one that only opens the
+data of an account or says who is there does not. Show the list to the user, then map again.
+
 Tell the user, before any agent starts, how many and how much:
 
 - agents: 1 scout, 1 reader per unit, 1 smith per 5 detectors, 1 challenger per

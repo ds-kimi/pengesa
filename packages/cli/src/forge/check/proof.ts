@@ -14,14 +14,21 @@ interface Work {
   loaded: Loaded[];
   isChosen: (one: Loaded) => boolean;
   changes?: Watched[];
+  /** With `changes`; see there. */
+  unlocked?: string[];
 }
 
 /** What to prove: all of it, or what the changes touch. One that does not load may be either. */
 async function workOf(root: string, onlyChanged: boolean): Promise<Work> {
   if (!onlyChanged) return { loaded: await loadDetectors(root), isChosen: () => true };
-  const { changes, loaded } = await changedWays(root, mapApp(root).signed);
+  const { changes, loaded, unlocked } = await changedWays(root, mapApp(root).signed);
   const touched = new Set(changes.flatMap(({ detectors }) => detectors));
-  return { loaded, changes, isChosen: ({ id, detector }) => !detector || touched.has(id) };
+  return {
+    loaded,
+    changes,
+    unlocked,
+    isChosen: ({ id, detector }) => !detector || touched.has(id),
+  };
 }
 
 export interface ProofOptions {

@@ -39,6 +39,6 @@ export function asObject(
   };
   const paths = [...value('url'), ...value('path')];
   if (!paths.length || !members.has('handler')) return undefined;
-  const checks = checksIn(module, [first]);
+  const checks = checksIn(app, module, [first]);
   return { methods: value('method'), paths, line: step.line, code: first, checks, module };
 }

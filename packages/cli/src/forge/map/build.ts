@@ -1,4 +1,5 @@
 import { blindSpots, frameworksOf } from './blind.ts';
+import { uncalled, usesOf } from './calls/named.ts';
 import { type App, loadApp } from './modules/load.ts';
 import { reachOf } from './reach/reach.ts';
 import type { Known } from './reach/signature.ts';
@@ -10,10 +11,10 @@ import { runsAs } from './ways/guarded/runs-as.ts';
 import { httpWays } from './ways/http/http.ts';
 import { jobWays } from './ways/jobs.ts';
 import { nextWays } from './ways/next/next.ts';
-import { nextProxy } from './ways/next/proxy.ts';
+import { proxiesOf } from './ways/next/proxy.ts';
 import { patternOf } from './ways/pattern.ts';
 import { toolWays } from './ways/tools/tools.ts';
-import { nodeAt, type Way } from './ways/way.ts';
+import type { Way } from './ways/way.ts';
 
 const ORDER = ['route', 'action', 'page', 'job', 'tool'];
 
@@ -87,22 +88,21 @@ export function buildSigned(root: string, name: string): Built {
   const signed = waysOf(app, http.ways).map((way) => describe(app, way, known));
   const ways = signed.map(({ way }) => way);
   const modules = [...app.modules.values()];
-  const before = modules.flatMap((module) => {
-    const proxy = nextProxy(app, module);
-    if (!proxy) return [];
-    const whole = nodeAt(module, 'proxy', { from: 0, to: module.source.toks.length - 1 });
-    return [{ whole, proxy: { ...proxy, checks: reachOf(app, [whole], known).checks } }];
-  });
+  const before = proxiesOf(app, modules, known);
   http.middleware.push(...before.map(({ whole }) => whole));
   const shared = sharedFiles(ways);
   const lines = modules.reduce((sum, { source }) => sum + source.text.split('\n').length, 0);
-  const spots = [...unlisted(app, http, known), ...handedOver(ways), ...blindSpots(app)];
+  const proxies = before.map(({ proxy }) => proxy);
+  const named = usesOf(app, ways, proxies);
+  const missed = [...uncalled(named), ...unlisted(app, http, known), ...handedOver(ways)];
+  const spots = [...missed, ...blindSpots(app)];
   const map: ForgeMap = {
     schema: 1,
     app: { name, frameworks: frameworksOf(app) },
     read: { files: modules.length, lines, tooLarge: app.tooLarge, stopped: app.stopped },
     ways,
-    proxies: before.map(({ proxy }) => proxy),
+    proxies,
+    ...(named.length && { named }),
     shared,
     units: unitsOf(app, ways, shared),
     blind: spots.map(({ line }) => line),
