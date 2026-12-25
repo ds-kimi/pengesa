@@ -42,7 +42,7 @@ async function heldBy(client: pg.Client): Promise<string | null | undefined> {
 }
 
 async function play(client: pg.Client, steps: Step[], tally: Tally): Promise<void> {
-  let state: SettingState = newState();
+  let state: SettingState = newState(null);
   const sent: string[] = [];
   for (const step of steps) {
     const { sql, values } = step;
@@ -112,7 +112,7 @@ describe.skipIf(!postgresAvailable())('what the app told the connection, against
     await client.connect();
     const results = (await client.query(sql)) as unknown as pg.QueryResult[];
     const statements = readSetting({ sql, values: undefined, setting: SETTING });
-    const { during, after } = run(newState(), statements);
+    const { during, after } = run(newState(null), statements);
     const at = parts.flatMap((part, i) => (part === probe ? [i] : []));
     expect(at.map((i) => during[i])).toEqual(at.map((i) => results[i]?.rows[0].held));
     expect(after.now).toBe(await heldBy(client));

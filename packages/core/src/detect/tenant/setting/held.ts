@@ -31,8 +31,11 @@ export interface SettingState extends Values {
   tx: Transaction | undefined;
 }
 
-/** The state of a new connection. `undefined` for one that was used before it was watched. */
-export function newState(value: Held = null): SettingState {
+/**
+ * The state of a new connection: null, or undefined when it may begin with a
+ * value. No default, which would turn an unknown value into an empty one.
+ */
+export function newState(value: Held): SettingState {
   return { now: value, session: value, tx: undefined };
 }
 
