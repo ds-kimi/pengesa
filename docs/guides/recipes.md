@@ -476,8 +476,9 @@ A user of one company opens the projects of another.
 
 **In the config, before any detector:** the built-in
 [tenant isolation](configuration.md#tenant-isolation) checks that every query of a
-request with a tenant holds that tenant. A detector for the same thing is
-`redundant`.
+request with a tenant holds that tenant: with `column` in its `WHERE`, or with
+`setting` on its connection, when row level security does the filtering. A detector
+for the same thing is `redundant`.
 
 It does not look at a request where `setTenant` was never called. That is the new
 route where somebody forgot it, and this detector finds it:

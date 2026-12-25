@@ -58,7 +58,7 @@ const config: PengesaConfig = {
 | `waves.block` | not set | With `rules: { 'wave.scan': 'block' }`, refuses an address that ran an attack wave for this long (`'10m'`), in this instance only. See [attack waves](events-and-dashboard.md#attack-waves). |
 | `outbound.allow` | not set | Hosts the app may connect to (Node, and `fetch` from `pengesa/fetch`): names, `'*.example.com'` (subdomains, not the bare name) and `'host:port'`. A connection to any other host is reported under the stable rule `outbound.deny`, and refused before it opens when that rule blocks. Not set: no host is checked. `doctor` lists the hosts the app connected to. See below. |
 | `commands.allow` | not set | Programs the app may start while it serves a request or a job (Node): a name (`'ffmpeg'`) or an exact path (`'/usr/bin/git'`). Any other is reported under the preview rule `shell.deny`, and refused once you set that rule to `'block'`. `[]` for an app that starts none. Not set: no program is checked. `doctor` lists the programs the app started. See [below](#programs-the-app-may-start). |
-| `tenant` | not set | Tenant isolation (Node): `{ column: 'tenant_id', tables?: [...], ignore?: [...] }`. In a request where `setTenant(id)` was called, a query on a checked table that does not filter `column` on that id is reported under `tenant.sink` (preview). `tables` limits the check (every table when absent); `ignore` leaves tables out. A name may have its schema (`sales.invoices`). See below. |
+| `tenant` | not set | Tenant isolation (Node): `{ column: 'tenant_id', tables?: [...], ignore?: [...] }`, or `setting: 'app.tenant_id'` in place of `column` for an app that uses the row-level security of Postgres. In a request where `setTenant(id)` was called, a query on a checked table that does not filter `column` on that id, or that runs while the setting does not hold it, is reported under `tenant.sink` (preview). `tables` limits the check (every table when absent); `ignore` leaves tables out. A name may have its schema (`sales.invoices`). See below. |
 
 ### Rule levels
 
@@ -238,16 +238,37 @@ start-up or by a timer, is neither listed nor refused.
 
 ## Tenant isolation
 
-```js
-// pengesa config
-tenant: { column: 'tenant_id', tables: ['invoices', 'projects'], ignore: ['plans'] }
+There are two ways to keep the rows of one customer from another, and `tenant` checks
+either. Give it one of the two, not both:
 
-// once your auth code knows the account (Node; also from pengesa/express, fastify, hono, next)
+| Your app | Write | What is checked |
+|---|---|---|
+| puts `tenant_id = ...` in every query | [`column`](#a-column-in-every-query) | each query has that condition, with the tenant of the request |
+| tells Postgres who the tenant is, and the policies of the tables filter | [`setting`](#row-level-security) | the connection was told the right tenant, and the policies hold the app |
+
+With row-level security, `column` would report nearly every query, since none of them
+needs the condition. If you start from nothing on Postgres, row-level security is the
+safer of the two: a query somebody forgets to filter shows nothing.
+
+Both begin the same way, once your auth code knows the account:
+
+```js
+// also from pengesa/express, fastify, hono, next
 import { setTenant, withoutTenant } from 'pengesa/node';
 setTenant(session.accountId);
 
 // a query that spans accounts on purpose
 await withoutTenant(async () => await db.select().from(invoices));
+```
+
+Requests that never call `setTenant` (sign-in, public pages, health
+checks) are not checked. [Limits](../limits.md#tenant-isolation).
+
+### A column in every query
+
+```js
+// pengesa config
+tenant: { column: 'tenant_id', tables: ['invoices', 'projects'], ignore: ['plans'] }
 ```
 
 From `setTenant` on, each query the request makes through a hooked driver
@@ -268,8 +289,47 @@ MongoDB: the filter of `find`, `findOne`, `update*`, `delete*`,
 of `aggregate`, must hold `{ [column]: tenant }` (or `{ $eq: tenant }`) at
 the top level or in a top-level `$and`.
 
-Requests that never call `setTenant` (sign-in, public pages, health
-checks) are not checked. [Limits](../limits.md#tenant-isolation).
+### Row-level security
+
+For an app that opens a transaction, tells Postgres the tenant, and lets the policies filter:
+
+```js
+// the app
+await db.transaction(async (tx) => {
+  await tx.execute(sql`select set_config('app.tenant_id', ${session.accountId}, true)`);
+  return tx.select().from(invoices);
+});
+
+// pengesa config
+tenant: { setting: 'app.tenant_id', ignore: ['plans'] }
+```
+
+`setting` is the name your policies read with `current_setting('app.tenant_id')`. Two
+things are checked for each query of a request with a tenant.
+
+**The connection was told the right tenant.** pengesa follows what the app sends on each
+connection of `pg` (also under Drizzle, Prisma's `pg` adapter, and `Pool` and `Client` of
+Neon): `set_config`, `SET`, `RESET`, transactions and savepoints. A query on a checked
+table is reported when the setting holds another tenant, was never set there, or was set
+for a transaction that has ended. The last two are what a pooled connection does to an app
+that forgets one `set_config`. Subqueries, CTEs and `UNION` are fine here, as the policies
+hold inside them. When the value cannot be told, the reason says `unsure`, and the query is
+never refused.
+
+**The policies hold the app.** Row-level security does nothing for a table where it is off,
+for a superuser, for a role with `BYPASSRLS`, and for the owner of a table without `FORCE`.
+pengesa asks the database for this, and reports each query on a table left open. It is the
+only query pengesa ever sends, and it goes out only with `setting`: it reads the catalog,
+through the pool of your app and so with its role, a moment after the first query with a
+tenant, outside every request and transaction. No request waits for it. While something is
+wrong it asks again, at most once a minute, so a table you repair is no longer reported.
+`npx pengesa doctor` says which tables are held, what is open with the SQL that repairs it,
+and what could not be verified.
+
+What to put in `ignore`: tables with no tenant (plans, countries), tables of a library such
+as a job queue (`'pgboss.job'`), and tables whose policies read another setting, such as the
+sessions of a person. Without that, each query on one is reported. Then set
+`rules: { 'tenant.sink': 'block' }` to refuse what is sure.
 
 ## Rate-limit answer
 

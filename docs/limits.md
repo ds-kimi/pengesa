@@ -340,17 +340,34 @@ behind a proxy needs `trustProxy`, as for every address rule.
 
 ## Tenant isolation
 
+What holds for `column` and `setting`:
+
 - **Checked only where `setTenant` was called**, through a hooked driver, and only for the tables `tenant` names. A query from an ORM's own connection that pengesa does not hook is not seen.
+- **`withoutTenant` covers what runs inside it.** Lazy query builders (postgres.js, Drizzle) send the query when awaited: await them inside the callback.
+- **The tenant is a string.** A number set with `setTenant(42)` matches `42` and `'42'`; an `ObjectId`, a `UUID` or a `Long` in a MongoDB filter matches the text it prints. `setTenant` itself does nothing with an `ObjectId`, and reports it once to `onError`: give it the text.
+
+With `tenant.column`:
+
 - **What is read:** the `AND` chain at the top of `WHERE` and of each `ON`, through parentheses that wrap a whole term. The `ON` of an outer join counts for the table it removes rows of: `a LEFT JOIN b ON a.tenant_id = $1` returns every row of `a`. A test is `column = value` in either order, with an optional `::type` cast and brackets around the value (`($1)::uuid`), written with `=`, `==` or `<=>`; `IN`, `= ANY(...)`, `LIKE`, `<>` or a function around the column do not count. An unqualified column counts only when the statement names one table; with a join, qualify it (`i.tenant_id`). Names are compared without case, quoted or not.
 - **Unsure is never refused.** A column compared with a call (`tenant_id = CAST($1 AS uuid)`, `= current_setting('app.tenant')`), a column name bound with `??`, subqueries, CTEs, `UNION`/`INTERSECT`/`EXCEPT`, a top-level `OR` or MySQL `XOR` (`tenant_id = $1 AND a OR b` has one: `AND` binds tighter), a table in brackets (`FROM (a JOIN b ON ...)`), a `MERGE`, an `INSERT` with no column list, `INSERT ... SELECT`, a cell computed by an expression, and a parameter with no bound value are reported with `unsure` and run.
 - **Other statements are not read:** `TABLE invoices`, `TRUNCATE`, `COPY`, `EXPLAIN ANALYZE`, `CALL`, `CREATE TABLE ... AS`, `DECLARE ... CURSOR`, and a table name bound with `??`.
 - **Values written are not checked.** `UPDATE invoices SET tenant_id = 'other' WHERE tenant_id = 'mine'` moves rows to another tenant and passes; so does `ON CONFLICT DO UPDATE SET` on the column. MySQL's `INSERT ... SET` is unsure.
 - **Prepared statements in SQLite.** `better-sqlite3` and `node:sqlite` are checked when a statement is compiled, before its values are bound, so a parameter on the tenant column is accepted without comparing its value; a literal is compared. `mysql2`'s `prepare` is the same; `query` and `execute` are compared.
 - **postgres.js fragments.** A query built with fragments or helpers (`sql(object)`, `sql.unsafe` inside a template) has its parameters renumbered by the driver; its values are then not compared, as for a prepared statement.
-- **`tenant.setting` is checked on a connection of `pg`**, or of what is built on it: Drizzle on `node-postgres`, the `pg` adapter of Prisma, `Pool` and `Client` of `@neondatabase/serverless`. It is not checked for postgres.js, where a query does not say which connection it will run on, nor for what Neon sends over HTTP (`neon()`, its `transaction([...])`, `poolQueryViaFetch`). Nothing is reported there, right or wrong; `pengesa doctor` says so when such a driver is in use.
-- **`withoutTenant` covers what runs inside it.** Lazy query builders (postgres.js, Drizzle) send the query when awaited: await them inside the callback.
 - **MongoDB:** inserts, `bulkWrite` and change streams are not checked; an `aggregate` is read by its first `$match` only.
-- **The tenant is a string.** A number set with `setTenant(42)` matches `42` and `'42'`; an `ObjectId`, a `UUID` or a `Long` in a MongoDB filter matches the text it prints. `setTenant` itself does nothing with an `ObjectId`, and reports it once to `onError`: give it the text.
+
+With `tenant.setting` (Postgres only):
+
+- **`tenant.setting` is checked on a connection of `pg`**, or of what is built on it: Drizzle on `node-postgres`, the `pg` adapter of Prisma, `Pool` and `Client` of `@neondatabase/serverless`. It is not checked for postgres.js, where a query does not say which connection it will run on, nor for what Neon sends over HTTP (`neon()`, its `transaction([...])`, `poolQueryViaFetch`). Nothing is reported there, right or wrong; `pengesa doctor` says so when such a driver is in use.
+- **A policy is not judged.** The check is that row-level security is on, that it holds the role of the app, and that some policy may read the setting. A policy that compares the wrong column, or lets too much through with an `OR`, passes. A function of the app in a policy is taken to read the setting.
+- **Functions of the app.** What a function does inside is not seen: `SELECT * FROM access_of_person($1)` names no table and is not checked, also when it is `SECURITY DEFINER` and reads every tenant. A function called on its own (`SELECT first_time($1)`, `CALL f()`) is taken to leave the setting as it was, so one that changes the tenant is missed until the app sets the value itself. Where nothing was set before, it may have set it: later queries on that connection are `unsure`, and so they are for an app that sets the tenant only through a function of its own (`SELECT set_tenant($1)`). A function called in a query on a table is taken for a plain one.
+- **Unsure, and never refused:** a value that is computed in SQL, a `DO` block, `EXECUTE`, a prepared query sent by `{ name }` without its text, a connection that was open before pengesa started, one whose `options` name the setting, and what follows a client-side timeout. It is known again with the next readable `set_config` in a transaction the app opened.
+- **`ALTER ROLE ... SET` and `ALTER DATABASE ... SET`** give a connection a value from the start, which is not seen: the query is reported as if nothing was set.
+- **Not checked:** `EXPLAIN`, `TRUNCATE`, `COPY invoices`, `CREATE TABLE ... AS`. `TRUNCATE` and foreign keys pass by row-level security in Postgres itself.
+- **The protection is asked for once it is needed, and not watched.** Queries before the first answer are not judged on it. A policy or a table's row-level security that is removed after it was seen in order is noticed at the next start. No answer comes for a client made without a pool, when the pool is never free, or when the catalog refuses three times; `doctor` says so.
+- **A role that changes.** When the app sends `SET ROLE`, whether the policies hold the role is not judged. A role changed inside a function is not seen.
+- **How much is followed:** 100 databases, 500 names of tables used in each, 10,000 tables of a catalog. What is past that is not verified.
+- **Measured** against Postgres 17. `security_invoker`, which a view needs to keep to the policies of who reads it, exists since Postgres 15.
 
 ## Detectors of the application
 
