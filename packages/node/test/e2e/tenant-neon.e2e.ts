@@ -91,7 +91,8 @@ describe.skipIf(!postgresAvailable())('tenant.setting on Neon over WebSocket', (
   afterAll(async () => {
     await pool?.end();
     await app?.server.close();
-    proxy.close();
+    // `end` of Neon does not wait for its sockets, and one that sees Postgres stop throws.
+    await new Promise((resolve) => proxy.close(resolve));
     stop();
     expect(app.errors).toEqual([]);
   });
