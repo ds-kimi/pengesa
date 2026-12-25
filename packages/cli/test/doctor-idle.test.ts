@@ -104,6 +104,15 @@ describe('doctor on settings that nothing applies', () => {
     expect(named.stdout).not.toContain('in none of');
   });
 
+  it('says that the setting of Postgres does nothing for MongoDB', async () => {
+    const hooks = [{ name: 'mongodb', status: 'installed' as const, calls: 1 }];
+    const line = 'no MongoDB call is checked for its tenant';
+    const said = async (tenant: NonNullable<StatusSnapshot['config']['tenant']>) =>
+      (await doctor({ config: { tenant }, hooks })).stdout;
+    expect(await said({ setting: 'app.org' })).toContain(line);
+    expect(await said({ column: 'org' })).not.toContain(line);
+  });
+
   it('names a database client that has no hook', async () => {
     const said = async (dependencies: Record<string, string>) =>
       (await doctor({}, dependencies)).stdout;

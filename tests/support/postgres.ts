@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { localBin, startLocal } from './postgres-local.ts';
 
 const IMAGE = 'postgres:17-alpine';
 
@@ -14,6 +15,11 @@ export function dockerAvailable(): boolean {
   } catch {
     return false;
   }
+}
+
+/** True when a Postgres can be started: with Docker, or with the programs of this machine. */
+export function postgresAvailable(): boolean {
+  return dockerAvailable() || localBin() !== undefined;
 }
 
 async function waitUntilReady(name: string): Promise<void> {
@@ -35,10 +41,12 @@ export interface Postgres {
 }
 
 /**
- * Starts a real Postgres in Docker on a free local port and runs `seed`.
+ * Starts a real Postgres on a free local port and runs `seed`: in Docker, or
+ * without a daemon with the `initdb` and `pg_ctl` of this machine.
  * `serverArgs` go to the server itself (`-c name=value`).
  */
 export async function startPostgres(seed: string, serverArgs: string[] = []): Promise<Postgres> {
+  if (!dockerAvailable()) return startLocal(seed, serverArgs);
   const name = `pengesa-e2e-${process.pid}-${Date.now()}`;
   const publish = '127.0.0.1::5432';
   const env = ['-e', 'POSTGRES_PASSWORD=pw'];

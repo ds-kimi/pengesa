@@ -6,14 +6,14 @@ import { sinksOf } from './sinks.ts';
 
 export interface BuiltIn {
   rules: readonly Rule[];
-  /** Tenant isolation as the app set it up; not looked at otherwise. */
+  /** Tenant isolation as the app set it up. With `setting` it needs a connection, and a case has none. */
   tenant: PengesaConfig['tenant'];
 }
 
 const lower = (names: readonly string[] | undefined) => names?.map((name) => name.toLowerCase());
 
 function breaksTenant({ made, tenant }: Move, config: BuiltIn['tenant']): boolean {
-  if (made?.kind !== 'sql' || !config || tenant === undefined) return false;
+  if (made?.kind !== 'sql' || !config?.column || tenant === undefined) return false;
   const { text, dialect, values } = made.call;
   const problem = checkTenantSql(text, {
     dialect,

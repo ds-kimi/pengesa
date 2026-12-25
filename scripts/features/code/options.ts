@@ -16,10 +16,17 @@ const INTERNAL = ['env', 'now', 'countsFailures'];
 // biome-ignore format: a node of the syntax tree, of which only these fields are read
 interface Node { type: string; [key: string]: unknown }
 
-/** The object type behind a member: written in place, in a list, or declared in the same file. */
+/**
+ * The object type behind a member: written in place, in a list, or declared in
+ * the same file. One made of several, `A & (B | C)`, has the members of each.
+ */
 function objectOf(type: Node | undefined, declared: Map<string, Node[]>): Node[] | undefined {
   if (type?.type === 'TSTypeLiteral') return type.members as Node[];
   if (type?.type === 'TSTypeReference') return declared.get((type.typeName as Node).name as string);
+  if (type?.type === 'TSUnionType' || type?.type === 'TSIntersectionType') {
+    const all = (type.types as Node[]).flatMap((one) => objectOf(one, declared) ?? []);
+    return all.length ? all : undefined;
+  }
   const inner = type?.type === 'TSArrayType' ? type.elementType : type?.typeAnnotation;
   return inner ? objectOf(inner as Node, declared) : undefined;
 }

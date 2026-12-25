@@ -41,6 +41,8 @@ export interface Proof extends Omit<Work, 'isChosen'> {
   results: Result[];
   /** Recorded requests that were replayed. */
   requests: number;
+  /** `tenant.setting`, when the app has it: no case can be compared with it. */
+  setting: string | undefined;
 }
 
 /** Loads the detectors of the app at `root` and proves them. */
@@ -51,5 +53,6 @@ export async function proofOf(root: string, options: ProofOptions): Promise<Proo
   const traffic = recordedTraffic(root, options.traffic);
   const builtIn = { rules: rulesFor(installedVersions(root)), tenant: config.tenant };
   const results = await prove(work.loaded, isChosen, { builtIn, traffic });
-  return { ...work, results, requests: traffic?.moves.length ?? 0 };
+  const setting = config.tenant?.setting;
+  return { ...work, results, requests: traffic?.moves.length ?? 0, setting };
 }

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  dockerAvailable,
   type Postgres,
+  postgresAvailable,
   startPostgres,
 } from '../../../../tests/support/postgres.ts';
 import { type BuildOptions, type BuiltApp, buildApp } from './support/app.ts';
@@ -34,17 +34,17 @@ const VARIANTS: Array<{ name: string; options: BuildOptions; at?: string }> = [
   { name: 'Next 15, Edge middleware', options: { overlay: 'next15', without: ['proxy.ts'] } },
 ];
 
-const hasDocker = dockerAvailable();
-if (!hasDocker) console.warn('SKIPPED: the Next variant tests need Docker for Postgres');
+const hasPostgres = postgresAvailable();
+if (!hasPostgres) console.warn('SKIPPED: the Next variant tests need Docker or a local Postgres');
 
 let db: Postgres | undefined;
 beforeAll(async () => {
-  if (hasDocker) db = await startPostgres(SEED);
+  if (hasPostgres) db = await startPostgres(SEED);
 });
 afterAll(() => db?.stop());
 
 for (const variant of VARIANTS) {
-  describe.skipIf(!hasDocker)(variant.name, () => {
+  describe.skipIf(!hasPostgres)(variant.name, () => {
     let app: BuiltApp | undefined;
     const start = (env: Record<string, string>) => {
       if (!app || !db) throw new Error('fixture not built');

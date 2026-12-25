@@ -98,10 +98,15 @@ export interface PengesaConfig {
   /**
    * Tenant isolation (rule `tenant.sink`, Node): in a request with a tenant
    * set by `setTenant`, a query on a checked table must filter `column` on
-   * that tenant. `tables` limits the check (all tables when absent);
-   * `ignore` leaves tables out.
+   * that tenant. With `setting` in place of `column`, for apps whose isolation
+   * is the row-level security of Postgres: the connection must hold that
+   * tenant in this setting. `tables` limits the check (all tables when
+   * absent); `ignore` leaves tables out.
    */
-  tenant?: { column: string; tables?: readonly string[]; ignore?: readonly string[] };
+  tenant?: { tables?: readonly string[]; ignore?: readonly string[] } & (
+    | { column: string; setting?: undefined }
+    | { setting: string; column?: undefined }
+  );
 }
 
 export interface ResolvedRateLimit {

@@ -2,8 +2,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  dockerAvailable,
   type Postgres,
+  postgresAvailable,
   startPostgres,
 } from '../../../../tests/support/postgres.ts';
 import { type BuiltApp, buildApp } from './support/app.ts';
@@ -24,10 +24,10 @@ import { type NextServer, startNext } from './support/server.ts';
 // tarball. One build is run in block mode, in monitor mode and with the
 // `PENGESA_MODE=off` kill switch.
 
-const hasDocker = dockerAvailable();
-if (!hasDocker) {
+const hasPostgres = postgresAvailable();
+if (!hasPostgres) {
   console.warn(
-    'SKIPPED: the Next 16 end-to-end test needs Docker for Postgres, and it is not running',
+    'SKIPPED: the Next 16 end-to-end test needs Docker or a local Postgres, and there is neither',
   );
 }
 
@@ -50,7 +50,7 @@ function start(env: Record<string, string>): Promise<NextServer> {
   return startNext(app.dir, { DATABASE_URL: db.url, ...env });
 }
 
-describe.skipIf(!hasDocker)('Next 16 with pg', () => {
+describe.skipIf(!hasPostgres)('Next 16 with pg', () => {
   beforeAll(async () => {
     db = await startPostgres(SEED);
     app = buildApp('next16');

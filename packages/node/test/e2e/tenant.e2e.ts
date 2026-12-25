@@ -5,7 +5,7 @@ import pg from 'pg';
 import postgres from 'postgres';
 import postgres3 from 'postgres3';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { dockerAvailable, startPostgres } from '../../../../tests/support/postgres.ts';
+import { postgresAvailable, startPostgres } from '../../../../tests/support/postgres.ts';
 import { guard, setTenant, withoutTenant } from '../../src/index.ts';
 import { startApp, type TestApp } from '../support/app.ts';
 import type { Handler } from '../support/server.ts';
@@ -49,7 +49,7 @@ const routes: Record<string, Handler> = {
   '/cte': as(() => sql`WITH x AS (SELECT 1) SELECT * FROM invoices`),
 };
 
-describe.skipIf(!dockerAvailable())('tenant isolation against a real Postgres', () => {
+describe.skipIf(!postgresAvailable())('tenant isolation against a real Postgres', () => {
   beforeAll(async () => {
     const db = await startPostgres(SEED);
     stop = db.stop;
