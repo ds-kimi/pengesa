@@ -1,7 +1,7 @@
 import type { Io } from '../../output.ts';
 import type { Signed } from '../map/build.ts';
 import { plural } from '../map/output/words.ts';
-import { signaturesOf } from './compare/signatures.ts';
+import { COMMON, signaturesOf } from './compare/signatures.ts';
 import { LOCK_FILE, type Lock, readLock, writeLock } from './lock.ts';
 import { changedJson, changedText, unlockedText } from './print.ts';
 import { changedWays } from './watched.ts';
@@ -52,7 +52,11 @@ export function recordNone(
     throw new Error(
       `no way in named ${JSON.stringify(id)} that needs an answer. Names are as pengesa forge map --changed prints them.`,
     );
-  writeLock(root, { ...lock.ways, [id]: { ...way, none: text } });
+  // What is shared now may not be in the lock, which would ask about it again.
+  const shared = new Set(id === COMMON ? [] : lock.ways[COMMON]?.calls);
+  const made = signed.flatMap(({ way: { id: own }, signature }) => (own === id ? signature : []));
+  const calls = [...new Set([...way.calls, ...made])].filter((call) => !shared.has(call)).sort();
+  writeLock(root, { ...lock.ways, [id]: { ...way, calls, none: text } });
   io.out(`  ${id}: no detector needed, ${JSON.stringify(text)}\n  Written to ${LOCK_FILE}\n`);
   return 0;
 }

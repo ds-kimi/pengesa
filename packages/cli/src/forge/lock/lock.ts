@@ -11,7 +11,10 @@ export interface LockedWay {
    * is given. `uses findInvoice 6a5b4c3d2e1f` is a call that leads to one.
    */
   calls: string[];
-  /** The checks of the caller seen on the way. */
+  /**
+   * The checks of the caller seen on the way. When several ways in have this
+   * id, a check is there once for each of them that makes it.
+   */
   checks: string[];
   /** Why it needs no detector, in the words of whoever decided it. */
   none?: string;
