@@ -4,8 +4,10 @@ import {
   createEngine,
   type Detector,
   defineDetector,
+  neverFromClient,
   type SecurityEvent,
   sequence,
+  trap,
 } from '../src/index.ts';
 
 // What a client, or a function of the application, can do to a detector:
@@ -96,6 +98,18 @@ describe('sequence', () => {
     await send('{}');
     expect(promise.handled).toBe(true);
     expect(errors).toEqual([expect.stringContaining('key gave a promise')]);
+  });
+});
+
+describe('a secret the client sent', () => {
+  it.each([
+    neverFromClient({ id: 'app.n', routes: ['/x'], fields: ['passwordHash'] }),
+    trap({ id: 'app.t', fields: ['passwordHash'] }),
+  ])('is not in the event: $id', async (detector) => {
+    const { send, events } = start(detector);
+    await send('{"user":{"passwordHash":"hunter2"}}');
+    expect(events).toHaveLength(1);
+    expect(JSON.stringify(events)).not.toContain('hunter2');
   });
 });
 
