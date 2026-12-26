@@ -1,4 +1,5 @@
 import { web } from '../../../web.ts';
+import { listed } from '../listed.ts';
 import { binaryText } from './bytes.ts';
 import { utf7Decode } from './utf7.ts';
 import { charsetsToRead, wideText } from './wide.ts';
@@ -14,7 +15,7 @@ const ASCII_BASED = /^(?:utf-?8|us-ascii|ascii|iso-8859-\d+|latin-?1|binary|wind
  * be escaped.
  */
 export function charsetsOf(contentType: string): readonly string[] {
-  const names = [...contentType.matchAll(PARAM)].map(([, quoted, token]) =>
+  const names = listed(contentType, 'charset', PARAM).map(([, quoted, token]) =>
     (quoted?.replace(/\\(.)/g, '$1') ?? token ?? '').trim().toLowerCase(),
   );
   return charsetsToRead(names);

@@ -44,6 +44,26 @@ describe('the work a body asks for', () => {
   });
 });
 
+describe('a parameter between others in the quotes of a header', () => {
+  const quoted = (name: string) =>
+    `; x="${Array.from({ length: 9 }, (_, n) => `; ${name}=no${n}`).join('')}"`;
+  it('is read: the charset', () => {
+    const wide = [..."x' OR 1=1 --"].map((c) => `${c}\0`).join('');
+    const type = `text/plain${quoted('charset')}; charset=utf-16le${quoted('charset')}`;
+    expect(took(type, wide).values).toContain("x' OR 1=1 --");
+  });
+
+  it('is read: the boundary', () => {
+    const body = `--b\r\nContent-Disposition: form-data; name="a"\r\n\r\nx' OR 1=1 --\r\n--b--`;
+    const type = `multipart/form-data${quoted('boundary')}; boundary=b${quoted('boundary')}`;
+    expect(took(type, body).values).toContain("x' OR 1=1 --");
+  });
+
+  it('takes no longer for a long name', () => {
+    expect(took(`text/plain;${'a'.repeat(60_000)}`, 'a').ms).toBeLessThan(1_000);
+  });
+});
+
 describe('a field cut at one of many boundaries', () => {
   const others = Array.from({ length: 60 }, (_, n) => `; boundary=no${n}`).join('');
   const body = `--b
@@ -85,6 +105,13 @@ describe('entities of an XML body', () => {
     const body = document(big, `${'<b>&x;</b>'.repeat(50)}<b>&p;</b>`);
     const values = bodyValues(body, 'application/xml').map(({ value }) => value);
     expect(values).toContain("x' OR 1=1 --");
+  });
+
+  it('stay few in a text cut into many pieces', () => {
+    const big = `<!ENTITY x "${'y'.repeat(1_000)}">`;
+    const values = bodyValues(document(big, '&x;<!---->'.repeat(50_000)), 'application/xml');
+    const [text] = values.filter(({ key }) => key === 'a');
+    expect(text?.value.length).toBeLessThan(2_000_000);
   });
 
   it('are still put together in a short text behind that', () => {

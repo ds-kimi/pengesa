@@ -682,3 +682,4 @@ pengesa keeps 1,000 values of a body and reads a request with more of them again
 | `packages/core/test/body-growth.test.ts` | one part of a form whose head names 500 spellings of UTF-32 (`charset=u-tf32`, `charset=ut-f32`): each was decoded, 10 seconds for 300 kB, and 2,000 of them ended the process for want of memory. In 0.6.0 | Fixed |
 | the same file | 70 kB of XML that names one long entity 900 times: 50 MB of values, 1.5 seconds in the request rules | Fixed |
 | the same file | an entity behind 64 kB of text, or behind 65,000 short entities: it was never resolved, and what it held was not seen | Fixed |
+| `packages/node/test/hardening/padded-names.test.ts` | 150,000 names in the head of one part of a form: more values than a call takes as arguments, so reading the request threw, and a query with a value of another field ran in block mode. In 0.6.0 | Fixed |

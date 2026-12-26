@@ -1,4 +1,4 @@
-import { ends } from '../../types.ts';
+import { listed } from '../../listed.ts';
 
 /** One part as it was sent: its header lines, and what follows the blank line. */
 export interface Part {
@@ -18,14 +18,12 @@ const MAX_FOUND = 4;
  * it, so the lines that stand where a boundary does are tried as well.
  */
 function boundariesOf(body: string, contentType: string): Set<string> {
-  const found: string[] = [];
-  for (const [, quoted, token] of contentType.matchAll(BOUNDARY)) {
-    if (quoted) found.push(quoted.replace(/\\(.)/g, '$1'));
+  const named = new Set<string>();
+  for (const [, quoted, token] of listed(contentType, 'boundary', BOUNDARY)) {
+    if (quoted) named.add(quoted.replace(/\\(.)/g, '$1'));
     // In a list of types the next one is not part of the boundary.
-    else
-      for (const text of [token, token?.split(',')[0]]) if (text?.trim()) found.push(text.trim());
+    else for (const text of [token, token?.split(',')[0]]) if (text?.trim()) named.add(text.trim());
   }
-  const named = new Set(ends(found));
   if (!/boundary/i.test(contentType)) return named;
   const most = named.size + MAX_FOUND;
   for (const [, line] of body.matchAll(DELIMITER)) {

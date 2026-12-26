@@ -73,7 +73,9 @@ export function xmlValues(body: string, limit: Limit = MAX_FIELDS): UserValue[] 
   flush(reader);
   // What stands in one of them is still found where the application writes it out.
   if (reader.entities.cut)
-    for (const [key, value] of reader.entities.declared)
+    for (const [key, value] of reader.entities.declared) {
+      if (isReached(limit, reader.out.length)) break;
       reader.out.push({ source: 'body', key, value: htmlEntityDecode(value) });
+    }
   return reader.out;
 }

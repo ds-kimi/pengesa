@@ -1,3 +1,5 @@
+import { ends } from '../../types.ts';
+
 /** What the header lines of a part say, in every way a parser may read them. */
 export interface PartHead {
   names: string[];
@@ -15,22 +17,31 @@ const PARAMS = [
   /;\s*([^=;\s]+)\s*=\s*(?:"([^"]*)"|([^;]*))/g,
 ];
 
-/** The values of the parameter `name` in one header line, read one way. */
+/**
+ * The values of the parameter `name` in one header line, read one way. A line
+ * of a megabyte can hold 100,000, and no parser takes one from the middle.
+ */
 function param(line: string, how: RegExp, name: string): string[] {
-  return [...line.matchAll(how)]
-    .filter(([, key]) => key?.toLowerCase() === name)
-    .map(([, , quoted, token]) => quoted?.replace(/\\(["\\])/g, '$1') ?? (token ?? '').trim());
+  const found = [...line.matchAll(how)].filter(([, key]) => key?.toLowerCase() === name);
+  return ends(found).map(
+    ([, , quoted, token]) => quoted?.replace(/\\(["\\])/g, '$1') ?? (token ?? '').trim(),
+  );
 }
 
 /**
  * The lines of the header `name`, folded ones joined. A line that starts with
  * a blank is also one of its own, and blanks may stand before the colon: undici.
  */
-function linesOf(head: string, name: string): string[] {
+function linesOf(head: string, name: string): readonly string[] {
   const lines = head.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/);
   const indented = head.split(/\r?\n/).filter((line) => /^[ \t]/.test(line));
   const start = new RegExp(`^[ \\t]*${name}[ \\t]*:`, 'i');
-  return [...lines, ...indented].filter((line) => start.test(line));
+  return [lines, indented].flatMap((list) => [
+    ...ends(
+      list.filter((line) => start.test(line)),
+      4,
+    ),
+  ]);
 }
 
 /**

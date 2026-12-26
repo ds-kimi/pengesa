@@ -1,4 +1,5 @@
 import {
+  append,
   bodyValues,
   charsetForms,
   charsetsOf,
@@ -55,7 +56,7 @@ export function collectValues(req: Omit<NormalizedRequest, 'values'>): UserValue
     for (const name of nameParts(key)) out.push({ source: 'query', key, value: name, isKey: true });
     out.push({ source: 'query', key, value });
     // GraphQL over GET carries the document in `?query=`.
-    if (isGraphqlField(key, value)) out.push(...graphqlValues(value, 'query', MAX_HEAD_FIELDS));
+    if (isGraphqlField(key, value)) append(out, graphqlValues(value, 'query', MAX_HEAD_FIELDS));
   }
   for (const [key, value] of req.headers) {
     if (SKIP_HEADERS.has(key)) continue;
@@ -67,7 +68,7 @@ export function collectValues(req: Omit<NormalizedRequest, 'values'>): UserValue
     if (value !== undefined) out.push({ source: 'param', key, value });
   }
   for (const body of [req.body, ...req.bodyOthers])
-    if (body !== undefined) out.push(...bodyValues(body, req.contentType, req.bodyBytes));
+    if (body !== undefined) append(out, bodyValues(body, req.contentType, req.bodyBytes));
   return out;
 }
 
