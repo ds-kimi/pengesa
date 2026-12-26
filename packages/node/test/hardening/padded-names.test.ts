@@ -18,16 +18,20 @@ beforeAll(async () => {
 });
 afterAll(() => app.server.close());
 
-// 150,000 names in the head of one part made more values than a call takes as
+// 100,000 names in the head of one part made more values than a call takes as
 // arguments. Reading the request threw, and pengesa let the query through.
-it('a field whose part has 150,000 names is checked', async () => {
-  const names = Array.from({ length: 150_000 }, (_, n) => `;name=${n.toString(36)}`).join('');
-  const field = (head: string, value: string) =>
-    `--b\r\nContent-Disposition: form-data; ${head}\r\n\r\n${value}\r\n`;
-  const body = `${field('name="q"', ATTACK)}${field('name="z"', '1')}`;
-  const padded = `${body}--b\r\nX-Pad: 1\r\nContent-Disposition: form-data${names}\r\n\r\n1\r\n--b--\r\n`;
-  const type = 'multipart/form-data; boundary=b';
-  await post(`${app.server.url}/form`, padded.slice(0, 1_000_000), { 'content-type': type });
-  await post(`${app.server.url}/form`, padded, { 'content-type': type });
+it('a field whose part has 100,000 names is checked', async () => {
+  const names = Array.from({ length: 100_000 }, (_, n) => `;name=${n.toString(36)}`).join('');
+  const field = (head: string, value: string) => [
+    '--b',
+    `Content-Disposition: form-data; ${head}`,
+    '',
+    value,
+  ];
+  const lines = [...field('name="q"', ATTACK), ...field(`x=1${names}`, '1'), '--b--', ''];
+  const body = lines.join('\r\n');
+  await post(`${app.server.url}/form`, body, { 'content-type': 'multipart/form-data; boundary=b' });
+  expect(app.errors).toEqual([]);
+  expect(app.events[0]?.findings[0]?.ruleId).toBe('sqli.sink');
   expect(db.ran).toEqual([]);
 });

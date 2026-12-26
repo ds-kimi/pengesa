@@ -59,6 +59,14 @@ describe('a parameter between others in the quotes of a header', () => {
     expect(took(type, body).values).toContain("x' OR 1=1 --");
   });
 
+  it('makes the body one that was not read whole, when there are many', () => {
+    const cut = (type: string) =>
+      normalizeRequest({ method: 'POST', url: '/', headers: { 'content-type': type }, body: 'a' })
+        .bodyTruncated;
+    expect(cut(`text/plain${quoted('charset')}`)).toBe(true);
+    expect(cut('multipart/form-data; boundary=b; charset=utf-8')).toBe(false);
+  });
+
   it('takes no longer for a long name', () => {
     expect(took(`text/plain;${'a'.repeat(60_000)}`, 'a').ms).toBeLessThan(1_000);
   });
@@ -72,12 +80,11 @@ Content-Disposition: form-data; name="a"
 x' OR 1=1 --
 --b--`;
   const last = `${others}; boundary=b`;
-  it.each([`; boundary=b${others}`, last, `${others.slice(0, 65)}${last}${last}`])(
-    'is read: %s',
-    (listed) => {
-      expect(took(`multipart/form-data${listed}`, body).values).toContain("x' OR 1=1 --");
-    },
-  );
+  const none = '; boundary='.repeat(9);
+  const lists = [`; boundary=b${others}`, last, `${others.slice(0, 65)}${last}${last}`];
+  it.each([...lists, `${none}; boundary=b${none}`])('is read: %s', (listed) => {
+    expect(took(`multipart/form-data${listed}`, body).values).toContain("x' OR 1=1 --");
+  });
 });
 
 describe('entities of an XML body', () => {

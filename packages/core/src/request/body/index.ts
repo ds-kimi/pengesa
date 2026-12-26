@@ -12,6 +12,7 @@ import { charsetsOf } from './text/charset.ts';
 import { append, isReached, type Limit, MAX_FIELDS, type UserValue } from './types.ts';
 
 export { isMultipart, isTextual, mediaType, mediaTypes } from './content-type.ts';
+export { isCrowded } from './listed.ts';
 export { nameParts } from './parse/field-name.ts';
 export { graphqlValues, isGraphqlField } from './parse/graphql.ts';
 export { flattenJson } from './parse/json.ts';

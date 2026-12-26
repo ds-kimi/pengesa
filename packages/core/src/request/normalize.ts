@@ -5,6 +5,7 @@ import {
   charsetsOf,
   decodeBody,
   graphqlValues,
+  isCrowded,
   isGraphqlField,
   isTextual,
   keepsAscii,
@@ -34,7 +35,7 @@ function readBody(
   const { body } = req;
   if (body === undefined) return { unread: false };
   if (typeof body === 'string')
-    return body === '' ? { unread: false } : { text: body, unread: false };
+    return body === '' ? { unread: false } : { text: body, unread: isCrowded(contentType) };
   if (!body.length) return { unread: false };
   const charsets = charsetsOf(contentType);
   // A parser told to take every type still decodes the charset it is given. An
@@ -45,7 +46,7 @@ function readBody(
   return {
     text,
     others: charsetForms(body, charsets).filter((form) => form !== text),
-    unread: text === undefined,
+    unread: text === undefined || isCrowded(contentType),
   };
 }
 

@@ -36,5 +36,12 @@ export function charsetsToRead(charsets: readonly string[]): readonly string[] {
     return /^(?:utf16|ucs2|utf32)(?:le|be)?$|^utf7(?:imap)?$/.test(plain) ? plain : name;
   });
   // Cut by place, repeats included: one named early and again at the end is at the end.
-  return [...new Set(ends(names.filter((name) => name && !/^utf-?8$/.test(name))))];
+  return [
+    ...new Set(
+      ends(
+        names.filter((name) => name && !/^utf-?8$/.test(name)),
+        12,
+      ),
+    ),
+  ];
 }
