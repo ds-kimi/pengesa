@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 
 // These tests read what `pnpm build` wrote: what a search engine gets, not what the code means.
 export const out = join(import.meta.dirname, '../out');
@@ -38,7 +38,7 @@ function readPage(file: string): Built {
 /** Every page of the build but the ones for a mistyped address. */
 export const pages: Built[] = readdirSync(out, { recursive: true, encoding: 'utf8' })
   .filter((file) => file.endsWith('.html') && !/^(?:404|_not-found)/.test(file))
-  .map(readPage);
+  .map((file) => readPage(file.replaceAll(sep, '/')));
 
 /** The address of each page of the sitemap, with its date. */
 export const sitemap = new Map(

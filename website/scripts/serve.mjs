@@ -2,7 +2,7 @@
 // `next start` refuses a static export, and the budgets need compressed answers.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { readHeaders } from './headers/read.mjs';
@@ -27,7 +27,8 @@ const COMPRESSED = /^(?:text|application)\/|svg/;
 
 /** The files an address may stand for, best first. */
 export function candidates(pathname, accept = '') {
-  const path = normalize(decodeURIComponent(pathname)).replace(/^(?:\.\.(?:\/|$))+/, '');
+  // An address has the same parts on every system. Windows would also climb with `\`.
+  const path = posix.normalize(decodeURIComponent(pathname).replaceAll('\\', '/'));
   const name = path === '/' ? '/index' : path;
   // An agent that asks for Markdown gets it at the address of the page.
   const files = accept.includes('text/markdown')

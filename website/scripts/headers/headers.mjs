@@ -1,6 +1,6 @@
 // Writes `headers.json`, beside `out/` and never in it: what a host has to send with each page.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { policyOf } from './policy.mjs';
 
 const site = join(import.meta.dirname, '../..');
@@ -14,12 +14,18 @@ const always = {
   'permissions-policy': 'camera=(), geolocation=(), microphone=(), payment=(), usb=()',
 };
 
-/** `policies` has one content security policy for each page, by file name in `out/`. */
+/**
+ * `policies` has one content security policy for each page, by file name in `out/`, with `/` on
+ * Windows too: under another name, a page would be sent without its policy.
+ */
 export function headersOf(out) {
   const pages = readdirSync(out, { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.html'))
     .toSorted();
-  const policies = pages.map((file) => [file, policyOf(readFileSync(join(out, file), 'utf8'))]);
+  const policies = pages.map((file) => [
+    file.replaceAll(sep, '/'),
+    policyOf(readFileSync(join(out, file), 'utf8')),
+  ]);
   return { always, policies: Object.fromEntries(policies) };
 }
 
