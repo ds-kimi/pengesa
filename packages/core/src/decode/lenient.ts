@@ -1,4 +1,5 @@
 import { web } from '../web.ts';
+import { decodeWhole } from './percent.ts';
 
 // `ignoreBOM` keeps the mark: see `percentDecode`.
 const loose = new web.TextDecoder('utf-8', { fatal: false, ignoreBOM: true });
@@ -45,7 +46,7 @@ function asBytes(sent: string): string {
  * value every decoder agrees on. With `plus`, `+` is a space.
  */
 export function lenientForms(input: string, plus = false): string[] {
-  if (!DOUBTFUL.test(input)) return [];
+  if (!DOUBTFUL.test(input) || decodeWhole(input) !== undefined) return [];
   const sent = plus ? input.replace(/\+/g, ' ') : input;
   let broken = STRAY.test(sent);
   const partly = sent.replace(RUN, (run) => {
