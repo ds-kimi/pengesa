@@ -1,3 +1,4 @@
+import { isUnawaited } from '../../../unawaited.ts';
 import type { DetectorRequest } from '../../types.ts';
 import { refuse } from '../options.ts';
 import { oneSpelling } from './text/same.ts';
@@ -7,10 +8,25 @@ export type SequenceKey = string | ((request: DetectorRequest) => unknown);
 
 const PLACES = ['params', 'query', 'body', 'headers', 'cookies'] as const;
 
+/**
+ * Where the empty or numbered brackets at the end of `name` begin. A loop and
+ * no `(?:\[\d*\])+$`: tried again from each bracket, that takes minutes for a
+ * name of a megabyte.
+ */
+function listStart(name: string): number {
+  let end = name.length;
+  while (name[end - 1] === ']') {
+    const open = name.lastIndexOf('[', end - 1);
+    if (open === -1 || !/^\d*$/.test(name.slice(open + 1, end - 1))) break;
+    end = open;
+  }
+  return end;
+}
+
 /** `coupon[]` and `coupon[0]` are `coupon`; `order[coupon]` is `order.coupon`. */
 function spelled(name: string): string {
-  const list = name.replace(/(?:\[\d*\])+$/, '');
-  return list
+  return name
+    .slice(0, listStart(name))
     .split(/[[\].]+/)
     .filter(Boolean)
     .join('.');
@@ -57,10 +73,11 @@ const PLAIN: ReadonlySet<string> = new Set(['string', 'number', 'boolean', 'bigi
  */
 export function valuesAt(id: string, key: SequenceKey): (request: DetectorRequest) => string[] {
   const read = reader(id, key);
-  return (request) =>
-    [read(request)]
-      // A list in a list with one value is that value to `==` and to a template.
-      .flat(NESTED)
-      .filter((value) => PLAIN.has(typeof value))
-      .map((value) => oneSpelling(String(value)));
+  return (request) => {
+    const found = read(request);
+    if (isUnawaited(found)) throw new Error('key gave a promise; it must be synchronous');
+    // A list in a list with one value is that value to `==` and to a template.
+    const values = [found].flat(NESTED).filter((value) => PLAIN.has(typeof value));
+    return values.map((value) => oneSpelling(String(value)));
+  };
 }

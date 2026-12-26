@@ -22,6 +22,8 @@ describe('redaction', () => {
       'session_id',
       'card_number',
       'pin',
+      'pwd',
+      'credentials',
     ]) {
       expect(redactValue('body', key, 'hunter2')).toBe(MASK);
     }
@@ -44,6 +46,21 @@ describe('redaction', () => {
     expect(maskSecrets('key sk_live_abcdefgh1234 end')).toBe(`key ${MASK} end`);
     expect(maskSecrets('AKIAABCDEFGHIJKLMNOP')).toBe(MASK);
     expect(maskSecrets("' OR 1=1 --")).toBe("' OR 1=1 --");
+  });
+
+  it('masks the login of an address, and keeps its host', () => {
+    expect(maskSecrets('http://bob:hun@ter2@10.0.0.1/a')).toBe(`http://${MASK}@10.0.0.1/a`);
+    expect(maskSecrets('https://a.example/x?b=c:d@e')).toBe('https://a.example/x?b=c:d@e');
+  });
+
+  it('finds a token wherever it stands, in a time that grows with the text', () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig';
+    for (const before of ['x-', 'examples.long-name.', 'a.b.', 'eyJ-', '/'])
+      expect(maskSecrets(`${before}${jwt}`)).not.toContain('eyJzdWIi');
+    const started = performance.now();
+    maskSecrets('eyJ-'.repeat(20_000));
+    // Five seconds before.
+    expect(performance.now() - started).toBeLessThan(500);
   });
 
   it('leaves the shape of a query as it is, to be pasted into a detector', () => {
@@ -108,6 +125,25 @@ describe('createEvent', () => {
     });
     expect(event.findings[0]?.value).toBe(MASK);
     expect(event.findings[1]).not.toHaveProperty('value');
+  });
+
+  it('masks a secret in a name, in a path and in an error', () => {
+    const finding = { ruleId: 'r', level: 'preview', action: 'flag', wouldBlock: false } as const;
+    const key = '{"password":"hunter2","q":"x';
+    const sent = { method: 'GET', url: '/a;jsessionid=hunter2/b' };
+    const event = createEvent(
+      { action: 'flag', findings: [{ ...finding, reason: 'r', key }], error: 'x token=hunter2' },
+      normalizeRequest(sent),
+      'monitor',
+    );
+    expect(JSON.stringify(event)).not.toContain('hunter2');
+    expect(event.request.path).toBe(`/a;jsessionid=${MASK}/b`);
+  });
+
+  it('leaves an action in a path, which an allow entry is made from', () => {
+    const request = normalizeRequest({ method: 'POST', url: '/v1/tokens:revoke' });
+    const event = createEvent({ action: 'flag', findings: [] }, request, 'monitor');
+    expect(event.request.path).toBe('/v1/tokens:revoke');
   });
 
   it('types errors and flags', () => {

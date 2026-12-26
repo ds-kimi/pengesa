@@ -76,6 +76,8 @@ export function createQueue(
     queue.sending ??= drain(queue, send, max, onError).finally(() => {
       queue.sending = undefined;
       reportDrops(name, queue, onError);
+      // Written after the last look at the queue: `run` was told that a send is under way.
+      if (queue.events.length) void run();
     });
     return queue.sending;
   };

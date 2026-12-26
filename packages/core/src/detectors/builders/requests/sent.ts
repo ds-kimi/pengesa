@@ -1,3 +1,5 @@
+import { isSensitiveKey, MASK } from '../../../events/mask.ts';
+
 /** A field the client sent, under the name it was looked for. */
 export interface SentField {
   name: string;
@@ -66,7 +68,9 @@ export function sentField(
     }
     if (!first) continue;
     const { name, value } = first;
-    return { name, value: typeof value === 'object' && value !== null ? undefined : String(value) };
+    if (typeof value === 'object' && value !== null) return { name, value: undefined };
+    // The event names no field for it, so nothing later would know that it is one to hide.
+    return { name, value: isSensitiveKey(name) ? MASK : String(value) };
   }
   return undefined;
 }

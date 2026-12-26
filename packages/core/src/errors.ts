@@ -1,3 +1,5 @@
+import { isUnawaited } from './unawaited.ts';
+
 /** Error codes. Code is the contract; never test errors with `instanceof`. */
 export type PengesaErrorCode =
   | 'PENGESA_BLOCKED'
@@ -51,12 +53,13 @@ export function isBlockedError(error: unknown): boolean {
 
 /**
  * `onError` as pengesa calls it: from timers and promises nobody awaits,
- * where an error reporter that throws would end the process.
+ * where an error reporter that throws, or an async one that rejects, would
+ * end the process.
  */
 export function safely(onError: (error: unknown) => void): (error: unknown) => void {
   return (error) => {
     try {
-      onError(error);
+      isUnawaited(onError(error));
     } catch {
       // Nobody is left to tell.
     }

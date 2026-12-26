@@ -2,7 +2,8 @@ import type { Mode } from '../config/types.ts';
 import type { NormalizedRequest } from '../request/types.ts';
 import type { Decision, Finding } from '../rules/decision.ts';
 import { VERSION } from '../version.ts';
-import { maskSecrets, redactValue, truncate } from './redact.ts';
+import { maskFields, maskSecrets } from './mask.ts';
+import { redactText, redactValue, truncate } from './redact.ts';
 
 /** Version of the event JSON. Changes follow semver (D15). */
 export const EVENT_SCHEMA = 1;
@@ -56,7 +57,8 @@ function eventFinding(finding: Finding): EventFinding {
     reason: truncate(finding.reason),
   };
   if (finding.source !== undefined) out.source = finding.source;
-  if (finding.key !== undefined) out.key = truncate(finding.key, 100);
+  // JSON sent as a form is one name that holds the text up to the first `=`.
+  if (finding.key !== undefined) out.key = redactText(finding.key, 100);
   if (finding.value !== undefined)
     out.value = redactValue(finding.source, finding.key, finding.value);
   if (finding.at !== undefined) out.at = truncate(finding.at);
@@ -74,7 +76,7 @@ export function createEvent(
   const type = decision.error ? 'error' : decision.action === 'block' ? 'block' : 'flag';
   const info: SecurityEvent['request'] = {
     method: request.method,
-    path: truncate(maskSecrets(request.rawPath)),
+    path: truncate(maskFields(maskSecrets(request.rawPath), true)),
   };
   if (decision.ip) info.ip = decision.ip;
   const ua = request.headers.get('user-agent');
@@ -90,6 +92,6 @@ export function createEvent(
   };
   if (decision.user !== undefined) event.user = { id: truncate(decision.user, 100) };
   if (decision.timedOut) event.timedOut = true;
-  if (decision.error) event.error = truncate(decision.error);
+  if (decision.error) event.error = redactText(decision.error);
   return event;
 }

@@ -6,6 +6,8 @@ import type { RestrictCheck } from '../ip/restrict.ts';
 import type { RateLimitWho } from '../ratelimit/key.ts';
 import { type CompiledRateLimit, checkRateLimits } from '../ratelimit/limiter.ts';
 import type { RateLimitStore } from '../ratelimit/store.ts';
+import { callsOf } from '../request/readings/guarded.ts';
+import { pathReadings } from '../request/readings/readings.ts';
 import type { NormalizedRequest } from '../request/types.ts';
 import { isSkipped, type Skips } from '../rules/allow.ts';
 import type { Finding } from '../rules/decision.ts';
@@ -44,12 +46,15 @@ export function denyFinding(
  */
 export function restrictFinding(
   checks: EngineChecks,
-  paths: readonly string[],
+  request: NormalizedRequest,
   ip: ParsedIp | null,
   ipText: string | undefined,
   skips: Skips,
 ): Finding | undefined {
-  if (!ip || isSkipped(skips, ENGINE_RULES.ipRestrict.id)) return undefined;
+  // Most applications have no `restrict`: the readings of the path are not made for nothing.
+  if (!ip || !checks.config.restrict.length || isSkipped(skips, ENGINE_RULES.ipRestrict.id))
+    return undefined;
+  const paths = [...pathReadings(request.rawPath), ...callsOf(request).paths];
   const broken = checks.restrict(paths, ip);
   if (!broken) return undefined;
   return toFinding(checks.config, ENGINE_RULES.ipRestrict, {
@@ -61,14 +66,14 @@ export function restrictFinding(
 /** `deny.ips`, then `restrict`: the checks on the client address alone. */
 export function addressFinding(
   checks: EngineChecks,
-  paths: readonly string[],
+  request: NormalizedRequest,
   ip: ParsedIp | null,
   ipText: string | undefined,
   skips: Skips,
 ): Finding | undefined {
   if (ipText === undefined) tellNoAddress(checks.config);
   return (
-    denyFinding(checks, ip, ipText, skips) ?? restrictFinding(checks, paths, ip, ipText, skips)
+    denyFinding(checks, ip, ipText, skips) ?? restrictFinding(checks, request, ip, ipText, skips)
   );
 }
 

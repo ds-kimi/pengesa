@@ -1,3 +1,6 @@
+import { notTold } from '../../told.ts';
+import { isUnawaited } from '../../unawaited.ts';
+import { web } from '../../web.ts';
 import { type RateLimitRetry, rateLimitHeaders } from './limited.ts';
 import { isUsable } from './usable.ts';
 
@@ -81,10 +84,20 @@ export function defaultBlockedResponse(request: BlockedRequest): BlockedResponse
   return { status, contentType: 'text/html; charset=utf-8', body, headers };
 }
 
+/** Says once that an answer of the application was not used. `problem` is never a text of a client. */
+function tellUnused(problem: string): void {
+  try {
+    const text = `blockResponse ${problem}: blocked requests get the default answer. This is said once.`;
+    for (const news of notTold([text])) web.console.error(`[pengesa] ${news}`);
+  } catch {
+    // The block matters more than the message.
+  }
+}
+
 /**
- * The answer `responder` chose, or the default when there is none, it
- * returns nothing, it throws or no server could send it: a broken responder must not turn a block
- * into a 500 or let the request through.
+ * The answer `responder` chose, or the default when there is none, it returns
+ * nothing, it throws or no server could send it: a broken responder must not
+ * turn a block into a 500 or let the request through.
  */
 export function blockedResponse(
   request: BlockedRequest,
@@ -99,8 +112,10 @@ export function blockedResponse(
       responseHeaders: { ...fallback.headers },
     });
     if (isUsable(chosen)) return chosen;
+    if (isUnawaited(chosen)) tellUnused('gave a promise, and nothing waits for it');
+    else if (chosen) tellUnused('gave an answer that no server can send');
   } catch {
-    // Fall through to the default answer.
+    tellUnused('threw an error');
   }
   return fallback;
 }

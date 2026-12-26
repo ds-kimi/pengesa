@@ -4,13 +4,11 @@ import { resolveClientIp } from '../ip/client.ts';
 import { parseIp } from '../ip/parse.ts';
 import { countFailures } from '../ratelimit/limiter.ts';
 import { normalizeRequest } from '../request/normalize.ts';
-import { callsOf } from '../request/readings/guarded.ts';
-import { pathReadings } from '../request/readings/readings.ts';
 import type { NormalizedRequest, RequestLike } from '../request/types.ts';
-import type { Skips } from '../rules/allow.ts';
+import { isSkipped, type Skips } from '../rules/allow.ts';
 import { type Decision, decide, type Finding } from '../rules/decision.ts';
 import { createRuleContext, type EvaluateOptions, evaluateRules } from '../rules/evaluate.ts';
-import type { Phase, Rule } from '../rules/rule.ts';
+import { ENGINE_RULES, type Phase, type Rule } from '../rules/rule.ts';
 import { waveBlockFinding, waveFinding } from '../waves/finding.ts';
 import type { WaveTracker } from '../waves/tracker.ts';
 import { createBudget } from './budget.ts';
@@ -74,10 +72,9 @@ export async function inspectRequest(
 ): Promise<Decision> {
   const ip = clientIp(request, inspector.config.trustProxy);
   const parsed = ip === undefined ? null : parseIp(ip);
-  const paths = [...pathReadings(request.rawPath), ...callsOf(request).paths];
   const skips = inspector.allow(request, parsed);
   const denied =
-    addressFinding(inspector, paths, parsed, ip, skips) ?? waveBlockFinding(inspector, ip, skips);
+    addressFinding(inspector, request, parsed, ip, skips) ?? waveBlockFinding(inspector, ip, skips);
   const findings = denied ? [denied] : [];
   const counts = phases.includes('request');
   const limited = counts ? await rateLimitFinding(inspector, request, { ip }, skips) : {};
@@ -124,6 +121,8 @@ export async function inspectUser(
 /**
  * Counts a failed response (status 400 or more) against the `failures`
  * limits: under the address and function keys, and the user's when known.
+ * One that `allow` takes out of the limits is not counted: the missing files
+ * of a page would lock its visitors out of the login.
  */
 export async function recordFailure(
   inspector: Inspector,
@@ -133,6 +132,8 @@ export async function recordFailure(
   if (inspector.config.mode === 'off') return;
   const normalized = normalizeRequest(request);
   const ip = clientIp(normalized, inspector.config.trustProxy);
+  const skips = inspector.allow(normalized, ip === undefined ? null : parseIp(ip));
+  if (isSkipped(skips, ENGINE_RULES.rateLimit.id)) return;
   const { limits, store } = inspector;
   await countFailures(limits, store, normalized, { ip }, inspector.now());
   if (user !== undefined)

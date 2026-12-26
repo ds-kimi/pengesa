@@ -1,7 +1,8 @@
 import { clientKey } from '../../ratelimit/key.ts';
 import type { NormalizedRequest } from '../../request/types.ts';
 import type { Level } from '../../rules/rule.ts';
-import type { DetectorCalls, DetectorKind, DetectorMatch } from '../types.ts';
+import type { DetectorCalls, DetectorKind } from '../types.ts';
+import { answerOf } from '../view/answer.ts';
 import { requestView } from '../view/request.ts';
 import type { Compiled, Detectors } from './compile.ts';
 import { routerPaths } from './routes.ts';
@@ -37,17 +38,6 @@ function paramsOf({ matches }: Compiled, { request, job }: Subject) {
   return undefined;
 }
 
-/** Reads what a check returned; throws when it is not an answer. */
-function answerOf(raw: unknown): DetectorMatch | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  const answer = raw as Partial<DetectorMatch> & { then?: unknown };
-  if (typeof answer.then === 'function')
-    throw new Error('check returned a promise; it must be synchronous');
-  if (typeof answer.reason !== 'string' || !answer.reason)
-    throw new Error('check must return nothing or { reason }');
-  return answer as DetectorMatch;
-}
-
 /** What the counts of a subject go by; nothing for a job without a user, or an address nobody knows. */
 function clientOf({ ip, user }: Subject): string | undefined {
   if (user !== undefined) return `user ${user}`;
@@ -76,9 +66,9 @@ function check<K extends DetectorKind>(
     );
     faults.passed();
     if (!found) return undefined;
-    const value = found.value === undefined ? undefined : String(found.value);
     const rule = { id: detector.id, level: 'preview' } as const;
-    return { rule, match: { reason: found.reason, value }, unsure: found.unsure === true };
+    const { reason, value, unsure } = found;
+    return { rule, match: { reason, value }, unsure };
   } catch (error) {
     faults.failed(error);
     return undefined;

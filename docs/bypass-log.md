@@ -710,3 +710,11 @@ What Windows does was tried on Windows 11 with Node 24, `cmd.exe` and Windows Po
 | Test | Attempt | Outcome |
 |---|---|---|
 | `packages/core/test/detect-shell.test.ts` | `spawn('sh', ['-c', '-', line])` and `spawn('bash', ['-oc', 'pipefail', line])`: the word before the line was read in its place, and `shell.sink` did not see the line. Run in `sh`, `dash`, `bash`, `zsh` and `ksh`; the second runs in bash only. In 0.4.0 | Fixed |
+
+## Detectors, read again (2026-12-26)
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/core/test/detectors-hostile.test.ts` | `{"role":{"toString":1,"valueOf":1}}`, or a list 20,000 levels deep, to a detector that returns the field as `value`: writing the value as text threw, and the find was lost with it, in block mode | Fixed |
+| the same file | a field name `coupon[][][]...x` of 64 kB to a route with `sequence` on a field of the body: five seconds in one regular expression, and four times as long for twice the size | Fixed |
+| none | an upsert on the id of a row of somebody else, under `ownedBy` | Open: see `limits.md` |
