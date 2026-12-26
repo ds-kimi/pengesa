@@ -2,7 +2,7 @@ import { web } from '../../../../web.ts';
 import { bytesOf, textsOf } from '../../text/bytes.ts';
 import { charsetForms } from '../../text/charset.ts';
 import { isReached, type Limit, MAX_FIELDS } from '../../types.ts';
-import { type PartHead, readHead } from './head.ts';
+import { headReader, type PartHead } from './head.ts';
 import { fileNames, unescapedName } from './names.ts';
 import { partsOf } from './parts.ts';
 
@@ -35,6 +35,7 @@ export function parseMultipart(
   limit: number = MAX_FIELDS,
 ): Pairs {
   const out: Pairs = [];
+  const readHead = headReader();
   for (const { head, content } of partsOf(body, contentType)) {
     if (out.length >= limit) break;
     const { names, files, field } = readHead(head);
@@ -56,6 +57,7 @@ export function multipartForms(
   limit: Limit = MAX_FIELDS,
 ): Pairs {
   const out: Pairs = [];
+  const readHead = headReader();
   for (const { head, content } of partsOf(body, contentType)) {
     if (isReached(limit, out.length)) break;
     const read = readHead(head);

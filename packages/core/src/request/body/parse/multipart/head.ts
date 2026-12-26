@@ -1,3 +1,4 @@
+import { charsetsToRead } from '../../text/wide.ts';
 import { ends } from '../../types.ts';
 
 /** What the header lines of a part say, in every way a parser may read them. */
@@ -15,8 +16,9 @@ export interface PartHead {
 const PARAMS = [
   /;\s*([^=;\s]+)\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;]*))/g,
   /;\s*([^=;\s]+)\s*=\s*(?:"([^"]*)"|([^;]*))/g,
-  // To undici the `;` can be left out, after a value in quotes or a blank.
-  /(?:;\s*|(?<=["\s]))([^=;"\s]+)\s*=\s*(?:"([^"]*)"|([^; \r\n]*))/g,
+  // To undici the `;` can be left out, after a value in quotes or a blank;
+  // a tab ends no encoded value.
+  /(?:;\s*|(?<=["\s]))([^=;"\s]+)\s*=\s*(?:"([^"]*)"|((?<=\*=[ \t]*)[^; \r\n]*|[^;\s]*))/g,
 ];
 
 /** The patterns that can make a difference for a line. */
@@ -55,7 +57,7 @@ function linesOf(head: string, name: string): readonly string[] {
  * Reads the head of a part. A part with two `Content-Disposition` lines is a
  * file to one parser and a field to the next, so all of them count.
  */
-export function readHead(head: string): PartHead {
+function readHead(head: string): PartHead {
   const out: PartHead = { names: [], files: [], field: false, charsets: [], base64: false };
   const lines = linesOf(head, 'content-disposition');
   for (const line of lines.length ? lines : ['']) {
@@ -74,4 +76,25 @@ export function readHead(head: string): PartHead {
     out.charsets.push(...param(line, PARAMS[0] as RegExp, 'charset').map((c) => c.toLowerCase()));
   out.base64 = linesOf(head, 'content-transfer-encoding').some((line) => /base64/i.test(line));
   return out;
+}
+
+/** No form has a head like that. */
+const LONG_HEAD = 2_048;
+
+/**
+ * Reads the heads of one body, each once: one can be that of every part after
+ * it. A long one says the next time what kind of part it is, and its name when
+ * that is not what makes it long: it could be a megabyte each time.
+ */
+export function headReader(): (head: string) => PartHead {
+  const known = new Map<string, PartHead>();
+  return (head) => {
+    const again = known.get(head);
+    if (again) return again;
+    const read = readHead(head);
+    const charsets = [...charsetsToRead(read.charsets)];
+    const names = read.names.slice(0, 1).filter((name) => name.length < LONG_HEAD);
+    known.set(head, head.length < LONG_HEAD ? read : { ...read, names, files: [], charsets });
+    return read;
+  };
 }

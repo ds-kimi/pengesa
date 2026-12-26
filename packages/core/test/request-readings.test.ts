@@ -82,6 +82,7 @@ describe('multipart, as busboy and undici read it', () => {
       `--b\r\n${FIELD}; filename="q"\r\n\r\n--b\r\n${FIELD}\r\n--b.\r\na\r\n--b\r\n${FIELD}\r\n\r\n--b\r\n${FIELD}; filename="q"; z=${PAY}\r\n--b--\r\n`,
       `${FIELD}; filename="q"; z=${PAY}`,
     ],
+    ['a tab after a name, then a file name', part(`${FIELD}; name=y\tfilename="${PAY}"`, 'v'), PAY],
     [
       'a tab in an encoded file name',
       part(`${FIELD}; filename*=UTF-8''x%27\t||1||%27 z`, 'v'),

@@ -26,6 +26,9 @@ export function wideText(bytes: Uint8Array, size: 2 | 4, order: string | undefin
   return (big ? ['be', 'le'] : ['le', 'be']).map(read);
 }
 
+/** A client can send a name of a megabyte. One like that is a charset nobody here knows. */
+const LONG_NAME = 64;
+
 /**
  * The charsets to read a text in, UTF-8 left out. `utf-32` can be spelled in
  * as many ways as there are places for a dash, and each would be read.
@@ -33,7 +36,9 @@ export function wideText(bytes: Uint8Array, size: 2 | 4, order: string | undefin
 export function charsetsToRead(charsets: readonly string[]): readonly string[] {
   const names = charsets.map((name) => {
     const plain = name.replace(/[^\da-z]/g, '');
-    return /^(?:utf16|ucs2|utf32)(?:le|be)?$|^utf7(?:imap)?$/.test(plain) ? plain : name;
+    const isWide = /^(?:utf16|ucs2|utf32)(?:le|be)?$|^utf7(?:imap)?$/.test(plain);
+    if (isWide) return plain;
+    return name.length < LONG_NAME ? name : 'unknown';
   });
   // Cut by place, repeats included: one named early and again at the end is at the end.
   return [

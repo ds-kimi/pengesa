@@ -41,6 +41,20 @@ describe('the work a body asks for', () => {
     expect(took('multipart/form-data; boundary=b', body).ms).toBeLessThan(3_000);
   });
 
+  it.each([
+    ['parameters', `filename="q"${'; a=b'.repeat(90_000)}`],
+    ['no name', `filename*=${'; a=b'.repeat(90_000)}`],
+    ['two kilobytes', `filename*=${'; a=b'.repeat(400)}`],
+    ['a long charset', `name=q\r\nContent-Type: a; charset=${'-'.repeat(400_000)}`],
+    ['a long name', `name="${'a[.'.repeat(120_000)}"`],
+  ])('does not grow with a head that is that of every part: %s', (_, head) => {
+    const parts = '--b\r\n\r\n\r\nv\r\n'.repeat(40_000);
+    const body = `--b\r\nContent-Disposition: form-data; ${head}\r\n${parts}--b--`;
+    const { ms, values } = took('multipart/form-data; boundary=b', body);
+    expect(ms).toBeLessThan(3_000);
+    expect(values.reduce((sum, value) => sum + value.length, 0)).toBeLessThan(10_000_000);
+  });
+
   it('does not grow with the charsets of the content type', () => {
     const { ms } = took(`text/plain${spellings(400)}`, 'a'.repeat(900_000));
     expect(ms).toBeLessThan(3_000);
@@ -76,6 +90,10 @@ describe('a parameter between others in the quotes of a header', () => {
         .bodyTruncated;
     expect(cut(`text/plain${quoted('charset')}`)).toBe(true);
     expect(cut('multipart/form-data; boundary=b; charset=utf-8')).toBe(false);
+    // iconv skips the dashes and knows the charset; nothing here does.
+    const bytesOf = { method: 'POST', url: '/', body: bytes('a') };
+    const headers = { 'content-type': `text/plain; charset=cp037${'-'.repeat(80)}` };
+    expect(normalizeRequest({ ...bytesOf, headers }).bodyTruncated).toBe(true);
   });
 
   it('takes no longer for a long name', () => {

@@ -44,7 +44,8 @@ function boundariesOf(body: string, contentType: string): Set<string> {
  */
 function partsBetween(pieces: string[], boundary: string, eol: string): Part[] {
   const parts: Part[] = [];
-  // The first head without its blank line, and the last: one may be of a file, the other of a field.
+  // The first head without its blank line, and the last: one may be of a file, the other of a
+  // field. An empty one, which is a field, stands for those between them.
   let open: string[] = [];
   let isPast = false;
   for (const piece of pieces) {
@@ -54,7 +55,11 @@ function partsBetween(pieces: string[], boundary: string, eol: string): Part[] {
       for (const content of [`--${boundary}${piece}`, piece.replace(/^[\r\n]+/, ''), ...own])
         parts.push({ head, content });
     for (const content of own) parts.push({ head: piece.slice(0, blank), content });
-    if (!own.length) open = isPast ? [piece] : [...open.slice(0, 1), piece];
+    if (!own.length)
+      open =
+        isPast || !open.length
+          ? [piece]
+          : [open[0] as string, ...(open.length > 1 ? [''] : []), piece];
     isPast = own.length > 0;
   }
   return parts;
