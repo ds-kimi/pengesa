@@ -18,7 +18,7 @@ export interface Found {
   nextConfigs: string[];
   /** Code left out by its name or its folder: read only when code of the app imports it. */
   aside: string[];
-  /** Links to code, and files that may not be read. */
+  /** Links to code, and files and folders that may not be read. */
   skipped: string[];
   stopped: boolean;
 }

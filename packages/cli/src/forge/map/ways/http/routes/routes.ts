@@ -19,6 +19,10 @@ const VERBS: Readonly<Record<string, string>> = {
   any: 'ANY',
 };
 
+/** Methods with names that other objects have too: only `search('/x', show)` is one, not `db.query(sql, done)`. */
+const RARE =
+  /^(?:query|search|trace|copy|lock|unlock|move|merge|link|unlink|mkcol|propfind|proppatch|report|purge)$/;
+
 /** A route as the router that holds it knows it. */
 export interface OwnRoute {
   methods: string[];
@@ -53,7 +57,9 @@ function asCall(
   isFixed: boolean,
 ): OwnRoute | undefined {
   const isOn = step.name === 'on' && args.length > 2;
-  const verb = Object.hasOwn(VERBS, step.name) ? VERBS[step.name] : undefined;
+  const isRare =
+    RARE.test(step.name) && textsOf(module, args[0] as Span, false)[0]?.startsWith('/');
+  const verb = isRare ? step.name : Object.hasOwn(VERBS, step.name) ? VERBS[step.name] : undefined;
   const last = args.at(-1);
   if ((!verb && !isOn) || !last || !runs(module, last)) return undefined;
   const given = args.map((arg) => textsOf(module, arg));

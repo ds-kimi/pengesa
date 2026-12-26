@@ -6,7 +6,10 @@ import { reachOf } from './reach/reach.ts';
 import type { Known, Node } from './reach/signature.ts';
 import type { MapWay } from './types.ts';
 import type { HttpWays } from './ways/http/http.ts';
-import { serversIn } from './ways/servers.ts';
+import { answers } from './ways/next/address.ts';
+import { nextWays } from './ways/next/next.ts';
+import { insideNext } from './ways/next/root.ts';
+import { serversIn } from './ways/servers/servers.ts';
 import { unnamedTools } from './ways/tools/tools.ts';
 import { lineAt } from './ways/way.ts';
 
@@ -25,6 +28,23 @@ function middlewareOf(app: App, middleware: readonly Node[], known: Known): Spot
     'Middleware is not listed as a way in, and some of it may reach a dangerous call',
     found,
   );
+}
+
+/**
+ * `routes/public/x.ts`: a folder that is mostly no code, in one that is loaded
+ * by the names of its files. Tests are left out of it without a word.
+ */
+const ROUTES_ASIDE =
+  /(?:^|\/)(?:routes|routers|controllers|handlers)\/(?:.*\/)?(?:public|static|examples?|vendor|build|out)\/(?!.*\.(?:test|spec)\.)/;
+
+/** Files that Next.js answers a route with, and in which no handler was found. */
+function unreadRoutes(app: App): string[] {
+  return [...app.modules.values()].flatMap((module) => {
+    const path = insideNext(app, module);
+    const kind = path === undefined ? undefined : answers(path)?.kind;
+    const isRoute = kind === 'route' || kind === 'api';
+    return isRoute && !nextWays(app, module).length ? [module.source.path] : [];
+  });
 }
 
 /** What answers requests and is not among the ways in. */
@@ -48,6 +68,11 @@ export function unlisted(app: App, http: HttpWays, known: Known): Spot[] {
       unnamedTools(app),
     ),
     ...spotAt('What a server without a framework answers is not read', serversIn(app)),
+    ...spotAt('Routes of Next.js in which no handler was found', unreadRoutes(app)),
+    ...spotAt(
+      'Left out for the name of its folder, as nothing imports it',
+      [...app.aside].filter((path) => ROUTES_ASIDE.test(path)),
+    ),
   ];
 }
 

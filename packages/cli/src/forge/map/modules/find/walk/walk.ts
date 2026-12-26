@@ -8,10 +8,11 @@ const NOT_CODE =
 
 const NOT_READ = /\.(?:d\.[cm]?ts|min\.[cm]?js)$/;
 
-function list(root: string, dir: string): Dirent[] {
+function list(root: string, dir: string, found: Found): Dirent[] {
   try {
     return readdirSync(join(root, dir), { withFileTypes: true });
   } catch {
+    found.skipped.push(dir || '.');
     return [];
   }
 }
@@ -34,7 +35,7 @@ export function findFiles(root: string): Found {
     stopped: false,
   };
   const visit = (dir: string, isAside: boolean): void => {
-    const entries = list(root, dir);
+    const entries = list(root, dir, found);
     // `packages/app/dist` is build output, `app/api/build` a route.
     const isPackage = entries.some(({ name }) => name === 'package.json');
     for (const entry of entries) {

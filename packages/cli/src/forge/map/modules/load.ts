@@ -53,22 +53,34 @@ export function readModule(path: string, text: string): Module {
   return { source, decls, chains: chainsOf(source), opened, ...links, ...directive };
 }
 
+/**
+ * The text of a file that looked like it could be read. Windows says so of one
+ * that its rights keep closed or another program holds, and a file can be gone.
+ */
+function textAt(root: string, path: string, skipped: string[]): string | undefined {
+  try {
+    return readText(root, path);
+  } catch {
+    skipped.push(path);
+    return undefined;
+  }
+}
+
 /** Reads every source file under `root`. */
 export function loadApp(root: string): App {
   const found = findFiles(root);
   const { files, manifests, nextConfigs, tooLarge, skipped } = found;
   const packages = packagesOf(root, manifests);
-  const aliases = aliasesOf(
-    root,
-    packages.map(({ dir }) => dir),
-  );
+  const dirs = packages.map(({ dir }) => dir);
   const modules = new Map<string, Module>();
-  const locator = { files: new Set(files), packages, aliases };
+  const locator = { files: new Set(files), packages, aliases: aliasesOf(root, dirs) };
   const aside = { ...locator, files: new Set(found.aside) };
   // Grows while it is read: a file left out by its name is code when code imports it.
   for (const path of files) {
+    const text = textAt(root, path, skipped);
+    if (text === undefined) continue;
     const own = packageOf(packages, path);
-    const module = { ...readModule(path, readText(root, path)), ...(own && { package: own }) };
+    const module = Object.assign(readModule(path, text), own && { package: own });
     modules.set(path, module);
     for (const more of importedFrom(module, locator, aside)) {
       aside.files.delete(more);

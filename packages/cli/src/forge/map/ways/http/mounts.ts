@@ -39,7 +39,7 @@ export interface Guard {
 }
 
 // Take code that may answer a request on a path the map cannot name.
-const ANSWERS = /^(use|addHook|setNotFoundHandler|setErrorHandler|notFound|onError)$/;
+const ANSWERS = /^(use|param|addHook|setNotFoundHandler|setErrorHandler|notFound|onError)$/;
 
 function fromStep(app: App, module: Module, router: string, step: Step, at: number): Placed {
   const args = takenBy(module, step);
@@ -88,6 +88,11 @@ export function placedBy(app: App, module: Module, chain: Chain): Placed {
   );
   const router = takes.length ? keyIn(app, module, chain) : undefined;
   for (const step of router ? takes : []) {
+    if (step.name === 'param') {
+      // `param('id', load)` runs before every route with an `:id`, and takes no router.
+      found.middleware.push(...takenBy(module, step).slice(1));
+      continue;
+    }
     const placed = fromStep(app, module, router as string, step, chain.at);
     found.mounts.push(...placed.mounts);
     found.guards.push(...placed.guards);
