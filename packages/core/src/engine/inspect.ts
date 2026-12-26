@@ -4,8 +4,6 @@ import { resolveClientIp } from '../ip/client.ts';
 import { parseIp } from '../ip/parse.ts';
 import { countFailures } from '../ratelimit/limiter.ts';
 import { normalizeRequest } from '../request/normalize.ts';
-import { callsOf } from '../request/readings/guarded.ts';
-import { pathReadings } from '../request/readings/readings.ts';
 import type { NormalizedRequest, RequestLike } from '../request/types.ts';
 import { isSkipped, type Skips } from '../rules/allow.ts';
 import { type Decision, decide, type Finding } from '../rules/decision.ts';
@@ -74,10 +72,9 @@ export async function inspectRequest(
 ): Promise<Decision> {
   const ip = clientIp(request, inspector.config.trustProxy);
   const parsed = ip === undefined ? null : parseIp(ip);
-  const paths = [...pathReadings(request.rawPath), ...callsOf(request).paths];
   const skips = inspector.allow(request, parsed);
   const denied =
-    addressFinding(inspector, paths, parsed, ip, skips) ?? waveBlockFinding(inspector, ip, skips);
+    addressFinding(inspector, request, parsed, ip, skips) ?? waveBlockFinding(inspector, ip, skips);
   const findings = denied ? [denied] : [];
   const counts = phases.includes('request');
   const limited = counts ? await rateLimitFinding(inspector, request, { ip }, skips) : {};
