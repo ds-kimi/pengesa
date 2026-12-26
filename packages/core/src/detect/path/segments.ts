@@ -15,6 +15,14 @@ export function segmentsOf(path: string, separator: string | RegExp = EITHER): s
 }
 
 /**
+ * `C:..\key` is a relative path of Windows, which `resolve(base, value)` applies
+ * to `base` when that is on the same drive. As a name, `C:..` would pay for a `..`.
+ */
+function withoutDrive(value: string): string {
+  return value.replace(/^[a-z]:(?![\\/])/i, '');
+}
+
+/**
  * What is left of a relative path once its `..` segments are applied, when
  * it climbs above the directory it starts in; undefined when it never does.
  * `../../etc/passwd` gives `etc/passwd`, `a/../b` gives undefined.
@@ -22,7 +30,7 @@ export function segmentsOf(path: string, separator: string | RegExp = EITHER): s
 export function escapedTail(value: string, separator?: string | RegExp): string[] | undefined {
   const kept: string[] = [];
   let escaped = false;
-  for (const segment of segmentsOf(value, separator)) {
+  for (const segment of segmentsOf(withoutDrive(value), separator)) {
     if (segment === '' || segment === '.') continue;
     if (segment !== '..') kept.push(segment);
     else if (kept.length) kept.pop();
@@ -52,7 +60,7 @@ export function normalForm(path: string, separator?: string | RegExp): string {
 export function levelsUp(value: string, separator: string | RegExp): number {
   let depth = 0;
   let lowest = 0;
-  for (const segment of segmentsOf(value, separator)) {
+  for (const segment of segmentsOf(withoutDrive(value), separator)) {
     if (segment === '' || segment === '.') continue;
     depth += segment === '..' ? -1 : 1;
     lowest = Math.min(lowest, depth);

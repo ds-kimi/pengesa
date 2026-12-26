@@ -167,6 +167,38 @@ describe('a path the application or its platform reads in its own way', () => {
   });
 });
 
+describe('a secret file under another spelling of its name', () => {
+  const found = (path: string, value: string) => detectPathTraversal(path, candidates(value));
+
+  it.each([
+    ['/srv/app/files/.env', '.env/'],
+    ['/srv/app/files/.env/', '.env/'],
+    ['/srv/app/files/.env', '.env/x/..'],
+    ['/srv/app/files/.env', `.env${'/.'.repeat(200)}`],
+    ['C:\\app\\files\\.env::$DATA', '.env::$DATA'],
+    ['C:\\app\\files\\.env::$data', '.env::$data'],
+    ['C:\\app\\.git::$INDEX_ALLOCATION\\config', '.git::$INDEX_ALLOCATION/config'],
+    ['C:\\app\\.git:$I30:$INDEX_ALLOCATION\\config', '.git:$I30:$INDEX_ALLOCATION/config'],
+  ])('%s, asked for as %s', (path, value) => {
+    expect(found(path, value)).toBeDefined();
+  });
+
+  it('leaves a name that only begins like one', () => {
+    for (const name of ['.env.example/', '.env/x', '.env::$DATA/x', '.gitignore', 'id_rsa.pub'])
+      expect(found(`/srv/app/files/${name}`, name), name).toBeUndefined();
+  });
+});
+
+describe('a relative path with a drive, on Windows', () => {
+  it('climbs where `resolve` applies it', () => {
+    const key = 'C:\\key.txt';
+    for (const value of ['C:..\\..\\key.txt', 'c:../../key.txt'])
+      expect(detectPathTraversal(key, candidates(value)), value).toBeDefined();
+    expect(detectPathTraversal('C:\\', candidates('C:..\\..'))).toBeDefined();
+    expect(detectPathTraversal('C:\\app\\a.txt', candidates('C:a.txt'))).toBeUndefined();
+  });
+});
+
 describe('a single ".." and the name of the file, as two values', () => {
   const found = (path: string, ...values: UserValue[]) =>
     detectPathTraversal(path, buildCandidates(values))?.reason;

@@ -101,6 +101,10 @@ it.each([
   ['/resolver', 'files.example.com', 'ssrf.sink'],
   ['/file', '.env', 'path.sink'],
   ['/file', './.env.local', 'path.sink'],
+  ['/file', '.env/x/..', 'path.sink'],
+  // Windows opens `.env` for both.
+  ['/file', '.env/', 'path.sink'],
+  ['/file', '.env::$DATA', 'path.sink'],
 ])('%s refuses %s', async (path, value, rule) => {
   expect(await get(path, value)).toEqual([403, [rule]]);
 });
