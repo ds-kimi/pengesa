@@ -9,17 +9,19 @@ export function sides(part: string): [name: string, value: string] {
 
 /**
  * The target whole, for a log, with what stands after a `#` and before the
- * path; and its path as `new URL()` writes it, where `"` is `%22`.
+ * path; and its path as `new URL()` writes it, where `"` is `%22`, with each
+ * segment a handler may cut out of that.
  */
 export function ofTarget(url: string): UserValue[] {
   if (!url.includes("'")) return [];
-  const texts = [url];
+  const texts = new Set([url]);
   try {
-    texts.push(new web.URL(url.startsWith('/') ? `http://h${url}` : url).pathname);
+    const { pathname } = new web.URL(url.startsWith('/') ? `http://h${url}` : url);
+    for (const text of [pathname, ...pathname.split('/')]) if (text.includes("'")) texts.add(text);
   } catch {
     // No URL to the application either.
   }
-  return texts.map((value) => ({ source: 'path', key: '', value }));
+  return [...texts].map((value) => ({ source: 'path', key: '', value }));
 }
 
 /** Names and values of the query that are another text before they are decoded. */

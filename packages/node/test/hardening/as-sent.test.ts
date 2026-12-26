@@ -22,6 +22,8 @@ beforeAll(async () => {
     '/header-name': (req, res) => find(res, Object.keys(req.headers)[0]),
     '/log': (req, res) => find(res, req.url),
     '/by-hand': (req, res) => find(res, req.url?.split('q=')[1]),
+    '/segment/': (req, res) =>
+      find(res, new URL(req.url ?? '/', 'http://x').pathname.split('/')[2]),
     '/tenant': (req, res) => find(res, req.headers.host?.split('.')[0]),
     '/site': (req, res) => find(res, req.headers.host?.replace('.app.test', '')),
     '/number': (req, res) =>
@@ -60,6 +62,8 @@ describe('the head of a request, used without decoding it', () => {
     ["/log?a=+'||(1)||'", {}],
     ["/log?%41'||(1)||'", {}],
     ["/by-hand?q=%41'||(1)||'", {}],
+    [`/segment/"'||1||'`, {}],
+    [`/segment/%41'||(1)||'`, {}],
     ['/tenant', { host: "a'||(1)||'.app.test" }],
     ['/site', { host: "a.b'||(1)||'.app.test" }],
   ])('is checked: %s %o', async (path, headers) => {
@@ -72,6 +76,7 @@ describe('the head of a request, used without decoding it', () => {
     ['/cookie-name', { cookie: 'wp-settings[1]=1' }],
     ['/log?q=caf%C3%A9+au+lait&sort=-name', {}],
     ['/log?q=%27quoted%27', {}],
+    ['/segment/caf%C3%A9', {}],
     ['/tenant', { host: 'acme.app.test:3000' }],
   ])('passes when it is ordinary: %s %o', async (path, headers) => {
     expect(await get(path, headers as Record<string, string>)).toBe(200);

@@ -683,3 +683,4 @@ pengesa keeps 1,000 values of a body and reads a request with more of them again
 | the same file | 70 kB of XML that names one long entity 900 times: 50 MB of values, 1.5 seconds in the request rules | Fixed |
 | the same file | an entity behind 64 kB of text, or behind 65,000 short entities: it was never resolved, and what it held was not seen | Fixed |
 | `packages/node/test/hardening/padded-names.test.ts` | 100,000 names in the head of one part of a form: more values than a call takes as arguments, so reading the request threw, and a query with a value of another field ran in block mode. In 0.6.0 | Fixed |
+| `packages/node/test/hardening/as-sent.test.ts` | `/files/"'||1||'`, for a handler that cuts the segment out of `new URL(req.url).pathname` and does not decode it: there `"` is `%22`, and only the path as a whole was looked for so | Fixed |
