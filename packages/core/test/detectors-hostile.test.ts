@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createEngine,
   type Detector,
+  defineDetector,
   type SecurityEvent,
   sequence,
 } from '../src/index.ts';
@@ -31,6 +32,38 @@ function start(detector: Detector, onError?: (error: unknown) => void) {
     });
   return { send, events, errors };
 }
+
+describe('a find whose value the client chose', () => {
+  const role = defineDetector({
+    id: 'app.role',
+    on: 'request',
+    why: 'test',
+    check: ({ request }) => {
+      const sent = (request.body as { role?: string } | undefined)?.role;
+      return sent === undefined ? undefined : { reason: 'a role was sent', value: sent };
+    },
+  });
+  const deep = `{"role":${'['.repeat(20_000)}${']'.repeat(20_000)}}`;
+
+  it.each([
+    ['a text', '{"role":"admin"}'],
+    ['an object without a text', '{"role":{"toString":1,"valueOf":1}}'],
+    ['a list too deep to print', deep],
+  ])('blocks for %s', async (_, body) => {
+    const { send, errors } = start(role);
+    expect((await send(body)).action).toBe('block');
+    expect(errors).toEqual([]);
+  });
+
+  it('blocks when the check hands over the fields of a form', async () => {
+    const check = ({ request }: { request: { body: unknown } }) => ({
+      reason: 'a form was sent',
+      value: request.body as string,
+    });
+    const { send } = start(defineDetector({ id: 'app.form', on: 'request', why: 'test', check }));
+    expect((await send('a=1', 'application/x-www-form-urlencoded')).action).toBe('block');
+  });
+});
 
 describe('sequence', () => {
   it('reads the name of a field in a time that grows with its length', async () => {
