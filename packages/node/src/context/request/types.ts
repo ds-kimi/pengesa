@@ -5,6 +5,10 @@ export interface CapturedBody {
   chunks: Buffer[];
   bytes: number;
   truncated: boolean;
+  /** True while more is to come, where that is known. */
+  arriving?: boolean;
+  /** Time taken to read it before it was whole. */
+  readMs?: number;
 }
 
 /** Every value of a request that has more than are kept, and the time left to compare them. */

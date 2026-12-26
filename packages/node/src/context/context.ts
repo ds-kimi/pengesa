@@ -66,6 +66,8 @@ export interface RequestContext {
     /** True when the request holds input that nothing here can read. */
     incomplete: boolean;
   };
+  /** True while part of the body waits to be read: it arrives in too many pieces. */
+  behind?: boolean;
   /** Set once the request was reported for carrying untracked input. */
   untrackedReported?: { refused: Finding | undefined };
   /**

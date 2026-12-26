@@ -1,10 +1,28 @@
 import type { Candidate } from '@pengesa/core';
 import { hiddenLines } from './capture/repeated.ts';
-import type { RequestContext } from './context.ts';
+import type { RequestContext, RequestPart } from './context.ts';
 import { markedValues } from './marked.ts';
+import { clocked, isTooSoon } from './request/growing.ts';
 import { requestPart } from './request/part.ts';
 
 type Cache = NonNullable<RequestContext['cache']>;
+
+/** The request itself, read again when more of it is there. */
+function baseOf(context: RequestContext, hidden: number): RequestPart {
+  const { body } = context;
+  const known = context.cache?.base;
+  const { bytes, truncated } = known ?? {};
+  if (known && bytes === body.bytes && truncated === body.truncated && known.hidden === hidden)
+    return known;
+  const waits = known !== undefined && isTooSoon(body, known);
+  // A job reads no body, and keeps what it was told of its request.
+  if (body.arriving !== undefined) context.behind = waits;
+  if (known && waits) return known;
+  const base = clocked(body, () => requestPart(context, hidden));
+  // One time for every reading of a body that arrives. Whole, it is compared anew.
+  if (body.arriving && known?.past) base.past = { leftMs: known.past.leftMs };
+  return base;
+}
 
 /**
  * Normalises the head with the body captured so far, and adds the values
@@ -12,16 +30,12 @@ type Cache = NonNullable<RequestContext['cache']>;
  * that marks rows one by one does not read the request again.
  */
 export function refresh(context: RequestContext): Cache {
-  const { body, incoming } = context;
+  const { incoming } = context;
   const cached = context.cache;
   const hidden = incoming ? hiddenLines(incoming) : 0;
   const version = context.storedVersion ?? 0;
-  const same =
-    cached?.base.bytes === body.bytes &&
-    cached.base.truncated === body.truncated &&
-    cached.base.hidden === hidden;
-  if (same && cached.stored === version) return cached;
-  const base = same ? cached.base : requestPart(context, hidden);
+  const base = baseOf(context, hidden);
+  if (cached?.base === base && cached.stored === version) return cached;
   const marked = markedValues(context);
   const full = Boolean(context.storedFull);
   let all: readonly Candidate[] | undefined;
@@ -31,7 +45,9 @@ export function refresh(context: RequestContext): Cache {
     request: base.request,
     values: marked.values.length ? [...base.values, ...marked.values] : base.values,
     get candidates() {
-      all ??= marked.values.length ? [...base.candidates, ...marked.candidates] : base.candidates;
+      all ??= clocked(context.body, () =>
+        marked.values.length ? [...base.candidates, ...marked.candidates] : base.candidates,
+      );
       return all;
     },
     get incomplete() {

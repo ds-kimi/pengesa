@@ -32,6 +32,8 @@ function limitMet(runtime: Runtime, context: RequestContext, looked: Looked): st
   if (base?.request.bodyTruncated || base?.truncated)
     return `the body is longer than the ${runtime.config.maxBodyBytes} bytes read (option body.maxBytes)`;
   if (base?.unread) return 'the body is in an encoding that could not be read';
+  if (context.behind)
+    return 'its body arrives in more pieces than can be read one after the other (a fixed limit)';
   if (looked === 'some')
     return 'it has more values than could be compared in the time there is (a fixed limit)';
   const [source, count] = fullest(context);
