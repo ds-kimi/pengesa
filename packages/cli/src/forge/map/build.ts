@@ -34,7 +34,9 @@ function guardsOf(app: App, { kind, path, starts, guard }: Way): string[] {
 
 function describe(app: App, way: Way, known: Known): Signed {
   const { calls, checks, files, signature } = reachOf(app, way.starts, known);
-  const { kind, method, path, file, line, answeredBy } = way;
+  const { kind, method, file, line, answeredBy } = way;
+  // A line break in the name of a route would write a line of its own in every list.
+  const path = way.path.replace(/\s+/g, ' ');
   const pattern = patternOf(way);
   const guards = guardsOf(app, way);
   const described: MapWay = {

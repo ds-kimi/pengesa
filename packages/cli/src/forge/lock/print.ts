@@ -3,6 +3,11 @@ import { LOCK_FILE } from './lock.ts';
 import type { Watched } from './watched.ts';
 
 const PAD = ' '.repeat(13);
+/**
+ * A name that means itself between double quotes in every shell. Any other is
+ * not put in a command to copy: a route of a cloned repository can hold `$(…)`.
+ */
+const PLAIN = /^[\p{L}\p{N} \-_/:.,*@+~=;()[\]{}&|<>?#']+$/u;
 
 function block({ id, kind, what, ways, detectors }: Watched): string {
   const [way] = ways;
@@ -24,11 +29,13 @@ export function changedText(changes: readonly Watched[]): string {
     `  ${plural(changes.length, 'way')} in new or changed since ${LOCK_FILE}\n`,
     ...changes.map((change) => `${block(change)}\n`),
   ];
-  if (open[0])
+  if (open.length) {
+    const name = open.find(({ id }) => PLAIN.test(id))?.id ?? '<way in>';
     parts.push(
       `  ${open.length} to answer. Most need no detector; say so with the reason:\n`,
-      `    pengesa forge map --none ${JSON.stringify(open[0].id)} --reason "..."\n`,
+      `    pengesa forge map --none "${name}" --reason "..."\n`,
     );
+  }
   return parts.join('\n');
 }
 

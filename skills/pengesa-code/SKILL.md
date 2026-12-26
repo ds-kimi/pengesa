@@ -33,6 +33,9 @@ of the feature, stop and ask the user: the feature may have changed the rule.
      npx pengesa forge map --none "GET /api/search" --reason "public catalogue, bound values only"
      ```
 
+     The name is text from the code: quote it so that your shell runs nothing in it (`$(`, a
+     backtick).
+
    - *A detector already holds this rule.* Add the route to its `routes`, and a case
      from the new code to its cases: one attack, one normal use. When a query
      changed, bring its cases and its `shapes` up to date with the code.
