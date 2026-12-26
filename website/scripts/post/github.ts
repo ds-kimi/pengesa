@@ -1,7 +1,9 @@
+import { isDay } from '../../lib/blog/post/dates.ts';
 import { site } from '../../lib/site.ts';
 
 const API = site.repository.replace('github.com', 'api.github.com/repos');
-const POST = /^website\/content\/blog\/([^/_][^/]*)\/index\.mdx$/;
+// Only a name that a post can have: it is printed, and a stranger writes it.
+const POST = /^website\/content\/blog\/([a-z0-9][a-z0-9-]*)\/index\.mdx$/;
 
 /** A day that somebody asked for in an open pull request. */
 export interface Claim {
@@ -37,7 +39,8 @@ async function claimsOf({ number, user }: Pull, get: Get): Promise<Claim[]> {
   return files.flatMap(({ filename, status, patch = '' }) => {
     const slug = filename.match(POST)?.[1];
     const day = patch.match(/^\+date:\s*["']?(\d{4}-\d\d-\d\d)["']?\s*$/m)?.[1];
-    if (!slug || !day || status === 'removed') return [];
+    // A stranger writes the day too: one that does not exist would stop the check of everybody.
+    if (!slug || !day || !isDay(day) || status === 'removed') return [];
     return [{ day, slug, pull: number, by: user?.login ?? 'somebody' }];
   });
 }

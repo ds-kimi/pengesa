@@ -24,16 +24,25 @@ export function comingDays(posts: PostRead[], claims: Claim[], now: Date, count 
   });
 }
 
+/** The pull request that CI checks, by its ref. 0 for a branch: what is merged came first. */
+export function ownPull(ref: string | undefined): number | undefined {
+  return ref === undefined ? undefined : Number(ref.match(/^refs\/pull\/(\d+)\//)?.[1] ?? 0);
+}
+
 /**
  * Posts of this copy whose day belongs to another pull request. `own` is the number of the
- * pull request being checked: a later one has to move, an earlier one keeps its day.
+ * pull request being checked: a later one has to move, an earlier one keeps its day. Only the
+ * posts it adds can lose theirs: the others are merged, and anybody can open a pull request.
  */
-export function lostDays(posts: PostRead[], claims: Claim[], own = Number.POSITIVE_INFINITY) {
+export function lostDays(posts: PostRead[], claims: Claim[], own?: number) {
+  const added = claims.filter(({ pull }) => pull === own).map(({ slug }) => slug);
   const here = daysTaken(posts);
   return claims
-    .filter(({ day, slug, pull }) => pull < own && here.has(day) && !here.get(day)?.includes(slug))
-    .map(({ day, slug, pull }) => {
-      const mine = here.get(day)?.join(', ');
-      return `${mine}: ${day} is taken by ${slug}, in pull request #${pull}. See pnpm post dates`;
+    .filter(({ pull }) => own === undefined || pull < own)
+    .flatMap(({ day, slug, pull }) => {
+      const all = here.get(day) ?? [];
+      const mine = own === undefined ? all : all.filter((one) => added.includes(one));
+      if (!mine.length || all.includes(slug)) return [];
+      return `${mine.join(', ')}: ${day} is taken by ${slug}, in pull request #${pull}. See pnpm post dates`;
     });
 }
