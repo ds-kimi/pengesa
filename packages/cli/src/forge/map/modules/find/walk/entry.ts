@@ -1,4 +1,4 @@
-import { accessSync, constants, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const CODE: RegExp = /\.(?:[cm]?[jt]s|[jt]sx)$/;
@@ -29,10 +29,9 @@ export function leadsToCode(root: string, path: string): boolean {
   return to?.isDirectory() === true || (to?.isFile() === true && CODE.test(path));
 }
 
-/** Puts a file of code where it belongs: to read, too large, or not allowed to be read. */
+/** Puts a file of code where it belongs: to read, too large, or gone. Whether it may be read shows when it is. */
 export function sort(root: string, path: string, found: Found): void {
   try {
-    accessSync(join(root, path), constants.R_OK);
     if (found.files.length >= MAX_FILES) found.stopped = true;
     else if (statSync(join(root, path)).size > MAX_BYTES) found.tooLarge.push(path);
     else found.files.push(path);

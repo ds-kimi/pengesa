@@ -27,7 +27,8 @@ function along<T extends Given>(
   );
 }
 
-function byRouter<T>(list: readonly T[], routerOf: (one: T) => string): Map<string, T[]> {
+/** `list` by the router that `routerOf` says each of it belongs to. */
+export function byRouter<T>(list: readonly T[], routerOf: (one: T) => string): Map<string, T[]> {
   const found = new Map<string, T[]>();
   for (const one of list) {
     const together = found.get(routerOf(one)) ?? [];

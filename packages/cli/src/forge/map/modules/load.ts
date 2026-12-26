@@ -54,8 +54,8 @@ export function readModule(path: string, text: string): Module {
 }
 
 /**
- * The text of a file that looked like it could be read. Windows says so of one
- * that its rights keep closed or another program holds, and a file can be gone.
+ * The text of a file, unless its rights keep it closed, another program holds
+ * it, or it is gone. Asking first is no use: Windows says that all can be read.
  */
 function textAt(root: string, path: string, skipped: string[]): string | undefined {
   try {

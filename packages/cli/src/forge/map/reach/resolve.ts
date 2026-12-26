@@ -4,6 +4,7 @@ import type { App, Module } from '../modules/load.ts';
 import type { Chain } from '../read/chains.ts';
 import type { Decl } from '../read/declare.ts';
 import { declaredAs } from './inside/around.ts';
+import { once } from './inside/nearest.ts';
 
 /** What a name stands for: something the app wrote, a whole module, or a package. */
 export type Target =
@@ -45,6 +46,9 @@ export function exported(
   return undefined;
 }
 
+/** The file behind each import, looked for once and not at every use of the name. */
+const located = new WeakMap<Module, Map<string, string | undefined>>();
+
 /** What an import leads to. A file that cannot be found counts as a package. */
 export function imported(
   app: App,
@@ -53,7 +57,9 @@ export function imported(
   hops = 0,
   asked: Asked = new Map(),
 ): Target | undefined {
-  const path = locate(app.locator, spec, from.source.path);
+  const known = once(located, from, () => new Map<string, string | undefined>());
+  if (!known.has(spec)) known.set(spec, locate(app.locator, spec, from.source.path));
+  const path = known.get(spec);
   const module = path === undefined ? undefined : app.modules.get(path);
   if (!module) return { package: spec, name };
   if (name === '*') return { module };
