@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import type { Server } from 'node:http';
 import { runningApp } from '../doctor/status.ts';
+import { endOf } from '../events/read/cursor.ts';
 import { readEvents } from '../events/read/files.ts';
-import { endOf, follow } from '../events/read/follow.ts';
+import { follow } from '../events/read/follow.ts';
 import { startServer } from './server/http.ts';
 import { createStore, type EventStore } from './server/store.ts';
 
