@@ -94,3 +94,18 @@ it('checks a request written from the socket of an event, and no event written f
   send(first);
   expect(app.events).toEqual([]);
 });
+
+it('follows a redirect that is answered on the socket of an event', async () => {
+  app.events.length = 0;
+  later = undefined;
+  await (await app.get('/?v=http%3A%2F%2Ffiles.example.com')).text();
+  const headers = [Buffer.from('Location'), Buffer.from('http://localhost/')];
+  const second = { origin: 'http://localhost' };
+  quietStore().run(true, () => {
+    publish('request:headers', { request: first, response: { statusCode: 302, headers } });
+    publish('request:trailers', { request: first, trailers: [] });
+    publish('request:create', { request: second });
+    publish('client:sendHeaders', { request: second, headers: '', socket });
+  });
+  expect(app.events.map((event) => event.findings[0]?.ruleId)).toEqual(['ssrf.sink']);
+});
