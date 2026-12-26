@@ -3,13 +3,13 @@ import {
   classifyHost,
   detectSsrf,
   ENGINE_RULES,
-  type NormalizedRequest,
   type OutboundAllow,
   type RuleMatch,
   SINK_RULES,
   type SinkMatch,
 } from '@pengesa/core';
-import { type Compared, lookPast, newCompared } from './past.ts';
+import type { Compared } from './compare/compared.ts';
+import { lookPast } from './compare/past.ts';
 import { isSelf, type Target } from './target.ts';
 
 /** The rule a call is refused or reported for. */
@@ -23,13 +23,9 @@ export interface Verdict {
 // same origin is not the client's choice because of them.
 const SITE_HEADERS = new Set(['host', 'x-forwarded-host', 'origin', 'referer']);
 
-const known = new WeakMap<NormalizedRequest, Compared>();
-
-/** What the calls made for `request` are compared with. */
-export function comparedOf(request: NormalizedRequest): Compared {
-  const compared = known.get(request) ?? newCompared(request);
-  known.set(request, compared);
-  return compared;
+/** False for a header that names the site, whoever sends the request. */
+function isChosen({ source, key }: Candidate): boolean {
+  return source !== 'header' || !SITE_HEADERS.has(key);
 }
 
 /** The value that named the file, whatever the application wrote after it. */
@@ -51,8 +47,7 @@ function steeredBy(compared: Compared, target: Target): SinkMatch | 'unsure' | u
   const self = file === undefined && isSelf(request, target);
   const detect = (all: readonly Candidate[]) => {
     if (file !== undefined) return namesFile(file, all);
-    const own = (c: Candidate) => c.source === 'header' && SITE_HEADERS.has(c.key);
-    return detectSsrf(target, self ? all.filter((c) => !own(c)) : all);
+    return detectSsrf(target, self ? all.filter(isChosen) : all);
   };
   const kept = detect(compared.candidates);
   if (kept) return kept;

@@ -3,9 +3,9 @@ import {
   type Decision,
   type Engine,
   type NormalizedRequest,
-  normalizeRequest,
   type RequestLike,
 } from '@pengesa/core';
+import { createParsed } from './parsed.ts';
 import { requestLikeOf } from './read.ts';
 
 /**
@@ -30,15 +30,8 @@ export interface Inspection {
  */
 export function createInspection(engine: Engine, onError: (error: unknown) => void): Inspection {
   const seen = new WeakMap<Request, RequestLike>();
-  const early = new WeakMap<Request, Promise<RequestLike>>();
-  const parsed = new WeakMap<RequestLike, NormalizedRequest>();
   const { maxBodyBytes: max, mode } = engine.config;
-  // An application makes several calls for one request, and a body of 1 MB takes long to parse.
-  const parse = (like: RequestLike): NormalizedRequest => {
-    const request = parsed.get(like) ?? normalizeRequest(like);
-    parsed.set(like, request);
-    return request;
-  };
+  const parsed = createParsed((request) => requestLikeOf(request, max, undefined, onError));
   return {
     async inspect(request, address) {
       // Switched off, it must not hold the request until its body is there.
@@ -54,13 +47,7 @@ export function createInspection(engine: Engine, onError: (error: unknown) => vo
         return { action: 'allow', findings: [], error: String((error as Error)?.message ?? error) };
       }
     },
-    normalized(request) {
-      const like = seen.get(request);
-      if (like) return parse(like);
-      const reading = early.get(request) ?? requestLikeOf(request, max, undefined, onError);
-      early.set(request, reading);
-      return reading.then(parse);
-    },
+    normalized: (request) => parsed(request, seen.get(request)),
     read: (request) => seen.get(request),
   };
 }

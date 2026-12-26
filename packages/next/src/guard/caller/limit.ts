@@ -108,12 +108,8 @@ export function rateLimiter(
   const windowMs = parseDuration(options.window);
   const id = options.id ?? fallbackId;
   const { limit, count } = options;
-  if (
-    !windowMs ||
-    !Number.isInteger(limit) ||
-    limit < 1 ||
-    (count && count !== 'all' && count !== 'failures')
-  )
+  const known = !count || count === 'all' || count === 'failures';
+  if (!windowMs || !Number.isInteger(limit) || limit < 1 || !known)
     throw new PengesaError('PENGESA_CONFIG', `Invalid rate limit for ${id}`);
   const spec = {
     id,

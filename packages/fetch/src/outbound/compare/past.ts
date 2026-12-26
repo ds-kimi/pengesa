@@ -13,38 +13,13 @@ import {
   newPast,
   openClosed,
   type PastValues,
-  pathSegments,
   type Standing,
   valuesIn,
 } from '@pengesa/core';
+import type { Compared } from './compared.ts';
 
-/** The limits of the same second look on Node: time in all, and values, which hold where no clock runs. */
-const TOTAL_MS = 50;
+/** As on Node. It holds where no clock runs during the work, as on Workers. */
 const MAX_VALUES = 300_000;
-
-/** What the outbound calls of one request are compared with, computed once. */
-export interface Compared {
-  readonly request: NormalizedRequest;
-  readonly candidates: readonly Candidate[];
-  /** Every value of a request that has more than are kept, once a call asked for them. */
-  past?: PastValues;
-  leftMs: number;
-  /** Set once the request was reported for input that was not compared; the ruling holds for the next call. */
-  untracked?: { ruleId: string; reason: string } | false;
-}
-
-export function newCompared(request: NormalizedRequest): Compared {
-  let built: readonly Candidate[] | undefined;
-  return {
-    request,
-    // Most of the cost, and a call to a public host needs none of it.
-    get candidates() {
-      built ??= buildCandidates([...request.values, ...pathSegments(request.rawPath)]);
-      return built;
-    },
-    leftMs: TOTAL_MS,
-  };
-}
 
 /** True when some values may be in none of the candidates. */
 function isOver({ request, candidates }: Compared): boolean {

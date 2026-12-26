@@ -4,9 +4,10 @@ import {
   type OutboundAllow,
   SINK_RULES,
 } from '@pengesa/core';
+import { comparedOf } from './compare/compared.ts';
 import type { SinkReporter } from './report.ts';
 import { targetOf } from './target.ts';
-import { comparedOf, verdictOf } from './verdict.ts';
+import { verdictOf } from './verdict.ts';
 
 /** The shape of `fetch`, without the extras some runtimes add to it. */
 export type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
