@@ -127,6 +127,24 @@ describe('a path the application or its platform reads in its own way', () => {
     expect(found('/srv/app/files/a.txt', 'a.txt?x=../..')).toBeUndefined();
   });
 
+  it('reads a drive without a slash after it, and the other name of a content, as Windows does', () => {
+    expect(found('C:\\Windows\\win.ini', 'C:Windows/win.ini')).toBeDefined();
+    expect(found('C:\\work\\key.txt', 'C:key.txt')).toBeDefined();
+    expect(found('D:\\app\\public\\.env::$DATA', '.env::$DATA')).toBeDefined();
+    expect(found('C:\\work\\key.txt.json', 'C:key.txt')).toBeDefined();
+    expect(found('C:\\work\\key', 'C:key/')).toBeDefined();
+    expect(found('C:\\', 'C:..')).toBeDefined();
+    expect(found('C:\\work\\key', 'file:///C:key')).toBeDefined();
+    expect(found('file:///C:key', 'file:///C:key')).toBeDefined();
+    expect(
+      found('D:\\a\\.git::$INDEX_ALLOCATION\\config', '.git::$INDEX_ALLOCATION/config'),
+    ).toBeDefined();
+    // Elsewhere these are names of files like others.
+    expect(found('/srv/cache/a:12', 'a:12')).toBeUndefined();
+    expect(found('a:12', 'a:12')).toBeUndefined();
+    expect(found('D:\\app\\public\\key.txt', 'C:key.txt')).toBeUndefined();
+  });
+
   it('takes a backslash for a letter too, as every system but Windows does', () => {
     const value = 'x\\x\\x\\x/../../../etc/key';
     expect(found('/srv/etc/key', value)).toBeDefined();
@@ -200,7 +218,10 @@ describe('a relative path with a drive, on Windows', () => {
     for (const value of ['C:..\\..\\key.txt', 'c:../../key.txt'])
       expect(detectPathTraversal(key, candidates(value)), value).toBeDefined();
     expect(detectPathTraversal('C:\\', candidates('C:..\\..'))).toBeDefined();
-    expect(detectPathTraversal('C:\\app\\a.txt', candidates('C:a.txt'))).toBeUndefined();
+    // No climb. The drive decides, since the folder the application gave is not known here.
+    expect(detectPathTraversal('C:\\app\\a.txt', candidates('C:a.txt'))?.reason).toBe(
+      'value names a file of a drive',
+    );
     const beside = [...candidates('..'), ...candidates('C:report.pdf')];
     expect(detectPathTraversal('C:\\srv\\report.pdf', beside)).toBeDefined();
   });

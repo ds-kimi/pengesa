@@ -2,6 +2,7 @@ import type { Candidate } from '../candidates.ts';
 import type { SinkMatch } from '../match.ts';
 import { besideFolder } from './climb/beside.ts';
 import { climbs } from './climb/climb.ts';
+import { namesDrive } from './climb/drive.ts';
 import { isAbsolute } from './reading/absolute.ts';
 import { pathInUrl, withoutFileScheme } from './reading/url.ts';
 import { secretNames } from './secret.ts';
@@ -41,7 +42,8 @@ function namesSecret(path: string, value: string): string | undefined {
 /** Why `value` decides where `path` points, or undefined. */
 function decides(path: string, value: string | undefined): string | undefined {
   if (value === undefined || value.length < 2) return undefined;
-  return climbs(path, value) ?? replacesRoot(path, value) ?? namesSecret(path, value);
+  const away = climbs(path, value) ?? replacesRoot(path, value) ?? namesDrive(path, value);
+  return away ?? namesSecret(path, value);
 }
 
 /**

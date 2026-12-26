@@ -1,5 +1,6 @@
 import { subscribe } from 'node:diagnostics_channel';
 import { currentContext, type RequestContext } from '../../../context/context.ts';
+import { isQuiet } from '../../../detectors/quiet.ts';
 
 /** The incoming request each undici request is made for. */
 const contexts = new WeakMap<object, RequestContext>();
@@ -10,10 +11,12 @@ const contexts = new WeakMap<object, RequestContext>();
  * once, from the callback of a socket that may have been opened for somebody
  * else.
  */
-let ending: { owner: RequestContext | undefined; during: RequestContext | undefined } | undefined;
+let ending:
+  | { owner: RequestContext | undefined; during: RequestContext | undefined; quiet: boolean }
+  | undefined;
 
 function onEnd({ request }: { request: object }): void {
-  ending = { owner: contexts.get(request), during: currentContext() };
+  ending = { owner: contexts.get(request), during: currentContext(), quiet: isQuiet() };
   queueMicrotask(() => {
     ending = undefined;
   });
@@ -26,8 +29,11 @@ function onEnd({ request }: { request: object }): void {
  * request can run before `ending` is cleared: it has a context of its own.
  */
 function onCreate({ request }: { request: object }): void {
-  const current = currentContext();
-  const context = (ending?.during === current ? ending?.owner : undefined) ?? current;
+  const [current, quiet] = [currentContext(), isQuiet()];
+  const follows = ending?.during === current && ending?.quiet === quiet;
+  // An event on its way out is nobody's. What follows a request of the
+  // application is not one, also when the socket was opened to send an event.
+  const context = (follows ? ending?.owner : undefined) ?? (quiet ? undefined : current);
   if (context) contexts.set(request, context);
 }
 

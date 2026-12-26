@@ -98,6 +98,7 @@ So thousands of values before the payload do not hide it. What still can:
 - **Time.** A client could ask for this second look with every request, so it gets 50 ms for one request in all, and 4 ms for each call after the first. A body built to be slow to read (a megabyte of values that each have to be decoded, a form of broken escapes) uses them up, and what was not compared by then is not. One step is never cut in the middle, and parsing a megabyte of JSON made of small objects is one, so such a request can cost more than that. On a busy server an ordinary large body can do the same.
 - **Size.** Anything past the body cap. A body of more than 2 MB, where `body.maxBytes` lets it in, and the values after the first 300,000, get no second look either.
 - **Checks by name.** `nosqli.sink`, on MongoDB and on Prisma filters, compares the names of fields with the 1,000 values kept only, so padding the body still hides an operator from it. So does padding with JSON in the text of a parameter: 8,000 fields are read from those of a request, and 8,000 more from those percent-encoded once more.
+- **Many pieces.** A call made while the body still arrives has it read again. After 250 ms of that for one request, it is read again only when it has grown by a quarter, and once more when it is whole. A call made in between is compared with what was read before.
 - **Two values that matter only together**, such as a `;` and the word after it, when more than 200 values of the body are found in the same call.
 
 When a call could not be compared with everything the request held, the request is reported under the rule `input.untracked`; for file paths it is not, since a server opens files all the time. It is `preview`, so it only logs unless the configuration sets it to `block`. Setting it to `block` closes the gap at the price of refusing large legitimate uploads on routes that query the database.
@@ -294,6 +295,10 @@ These rules look at the request alone. All of them are `preview`.
 - **An address that tRPC does not compare.** The standalone server with a `basePath`, and `fetchRequestHandler`, cut as many letters off the address as theirs has, without a look at them: `/zzz/zzzz/auth.login` runs `auth.login` like `/api/trpc/auth.login`, and nothing set on the second sees the first. In Next.js, Express, Fastify or Hono the route in front refuses it. Without one, answer 404 to what does not start with your address before you call the handler. The Express adapter of tRPC 11 looks at the last segment only: `/api/trpc/x/auth.login` is seen as `auth.login`, `/rpc/x/auth.login` is not.
 - **Calls over the WebSocket of tRPC** (`wsLink`) are messages, not addresses: what is set on `/api/trpc/auth.login` does not see them.
 - **It is a request-layer check.** It does not replace authentication on the restricted routes.
+
+## Users on the deny list
+
+- **`setUser` throws, and that is the refusal.** A handler that catches the error goes on, and what it does without a hook is done: it can write to a cache or send a mail over a connection that is open. Its queries, commands, files and connections are refused, except a statement prepared before the user was named, a call on a model of Prisma or on a MongoDB collection without a filter that is checked (`insertOne`).
 
 ## User-agent deny list
 

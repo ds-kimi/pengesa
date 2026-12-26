@@ -1,42 +1,31 @@
 import { subscribe } from 'node:diagnostics_channel';
 import type { ClientRequest, IncomingMessage } from 'node:http';
-import type { Socket } from 'node:net';
 import { currentContext, type RequestContext } from '../../../context/context.ts';
-import { detectOutbound } from '../../../detectors/calls/outbound.ts';
-import { checkOutbound } from '../check.ts';
+import { isQuiet } from '../../../detectors/quiet.ts';
 import { noteRedirect } from '../redirect.ts';
-import { originOf, portOf, proxyOf, throughProxy } from './dialled.ts';
+import { checkAsked, originOf, portOf } from './asked.ts';
+import { proxyOf } from './dialled.ts';
 
 const contexts = new WeakMap<ClientRequest, RequestContext>();
 
-/** `host` of a request is what the application asked for, without the port. */
-function check(request: ClientRequest, socket: Socket | null): void {
-  // No remote address yet: the socket is still connecting, and the connect
-  // hook decides.
-  if (!socket?.remoteAddress) return;
-  const context = contexts.get(request);
-  const target = { host: request.host, address: socket.remoteAddress, port: socket.remotePort };
-  const blocked =
-    detectOutbound(context, target.host, target.port) ??
-    checkOutbound(context, throughProxy(socket, target, portOf(request)));
-  if (blocked) request.destroy(blocked);
-}
+/** Nobody's for an event on its way out: a client that names the host of the webhook would stop it. */
+const ownerHere = () => (isQuiet() ? undefined : currentContext());
 
 function onCreated({ request }: { request: ClientRequest }): void {
-  const context = currentContext();
+  const context = ownerHere();
   if (!context) return;
   contexts.set(request, context);
   // Emitted before anything is written to a socket the agent kept open.
-  request.once('socket', (socket) => check(request, socket));
+  request.once('socket', (socket) => checkAsked(request, socket, context));
 }
 
 /** Node before 22.12 has no `created` channel: the check comes later there. */
 function onStart({ request }: { request: ClientRequest }): void {
   if (contexts.has(request)) return;
-  const context = currentContext();
+  const context = ownerHere();
   if (!context) return;
   contexts.set(request, context);
-  check(request, request.socket);
+  checkAsked(request, request.socket, context);
 }
 
 function onResponse(message: { request: ClientRequest; response: IncomingMessage }): void {

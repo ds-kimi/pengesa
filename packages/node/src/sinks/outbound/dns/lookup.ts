@@ -1,7 +1,7 @@
 import dns from 'node:dns';
 import { classifyHost } from '@pengesa/core';
 import type { RequestContext } from '../../../context/context.ts';
-import { checkOutbound } from '../check.ts';
+import { checkOutbound, isHere } from '../check.ts';
 
 type Callback = (error: Error | null, address?: unknown, family?: number) => void;
 export type Lookup = (hostname: string, options: unknown, callback: Callback) => void;
@@ -36,7 +36,9 @@ export function checkedLookup(
       // The socket may dial any address of the answer, so one that is not
       // public decides for all of them, and the answer is reported once.
       const addresses = addressesOf(answer);
-      const address = addresses.find((a) => classifyHost(a) !== 'public') ?? addresses[0];
+      const inside = addresses.filter((a) => classifyHost(a) !== 'public');
+      // The application may call itself: beside its own address, another one decides.
+      const address = inside.find((a) => !isHere(context, a)) ?? inside[0] ?? addresses[0];
       const blocked = address && checkOutbound(context, { ...target, address }, addresses);
       return blocked ? callback(blocked) : callback(null, answer, family);
     });

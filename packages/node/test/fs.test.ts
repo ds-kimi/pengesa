@@ -1,7 +1,7 @@
 import fs, { readFileSync as importedReadFileSync } from 'node:fs';
 import { readFile as importedReadFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { hookReport, isBlockedError } from '../src/index.ts';
@@ -14,6 +14,7 @@ const secret = join(root, 'secret.txt');
 fs.mkdirSync(pub);
 fs.writeFileSync(join(pub, 'notes.txt'), 'notes');
 fs.writeFileSync(secret, 'SECRET');
+fs.writeFileSync(join(pub, '.env'), 'KEY');
 let app: TestApp;
 
 const text =
@@ -61,6 +62,8 @@ const routes: Record<string, Handler> = {
   ),
   '/based': text((f) => fs.readFileSync(new URL(f, pathToFileURL(`${pub}/`)))),
   '/absolute': text((f) => fs.readFileSync(f)),
+  '/from-z': text((f) => fs.readFileSync(resolve('Z:\\public', f))),
+  '/from-y': text((f) => fs.readFileSync(resolve('Y:\\public', f))),
   '/url': text((f) => fs.readFileSync(new URL(f))),
   '/write': text((f) => fs.writeFileSync(join(pub, f), 'written')),
   '/copy': text((f) => fs.copyFileSync(join(pub, 'notes.txt'), join(pub, f))),
@@ -158,6 +161,18 @@ describe('fs: path traversal', () => {
   it('blocks an absolute path and a file: URL taken from the request', async () => {
     expect((await get('/absolute', secret)).status).toBe(403);
     expect((await get('/url', `file://${secret}`)).status).toBe(403);
+  });
+
+  it.runIf(process.platform === 'win32')('blocks a drive without a slash after it', async () => {
+    // From another drive, `resolve` finds it in the folder open on this one.
+    const [drive, rest] = [secret.slice(0, 2), secret.slice(3)];
+    process.env[`=${drive}`] = `${drive}\\`;
+    const away = drive.toUpperCase() === 'Z:' ? 'y' : 'z';
+    expect((await get(`/from-${away}`, `${drive}${rest}`)).status).toBe(403);
+    const isOpen = process.cwd().slice(0, 2).toUpperCase() === drive.toUpperCase();
+    const raw = isOpen ? relative(process.cwd(), secret) : rest;
+    expect((await get('/absolute', `${drive}${raw}`)).status).toBe(403);
+    expect(await (await get('/sync', '.env::$DATA')).text()).not.toContain('KEY');
   });
 
   it('blocks an absolute path in a route parameter, where the slashes were encoded', async () => {

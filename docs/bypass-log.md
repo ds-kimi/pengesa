@@ -718,6 +718,7 @@ What Windows does was tried on Windows 11 with Node 24, `cmd.exe` and Windows Po
 | `packages/core/test/detectors-hostile.test.ts` | `{"role":{"toString":1,"valueOf":1}}`, or a list 20,000 levels deep, to a detector that returns the field as `value`: writing the value as text threw, and the find was lost with it, in block mode | Fixed |
 | the same file | a field name `coupon[][][]...x` of 64 kB to a route with `sequence` on a field of the body: five seconds in one regular expression, and four times as long for twice the size | Fixed |
 | none | an upsert on the id of a row of somebody else, under `ownedBy` | Open: see `limits.md` |
+
 ## Third review: SQL, MongoDB and values past those kept (2026-12-26)
 
 | Test | Attempt | Outcome |
@@ -728,6 +729,7 @@ What Windows does was tried on Windows 11 with Node 24, `cmd.exe` and Windows Po
 | the same file, `sqli-x-033` | `a%0Ab' OR 1=1 --` escaped as MySQL drivers do it, in SQLite, where a backslash escapes nothing. Without the line break it was found: the driver writes that one as `\n`, and the value was not looked for that way | Fixed. The same gap blocked ordinary text in MySQL: a value that starts with a quote and a line break |
 | `packages/core/test/nosql-json.test.ts`, `nosqli-x-039`, `nosqli-x-040` | `?filter=%20{"role":{"$ne":"x"}}`, for `find(JSON.parse(filter))`: with a blank before it the text was not taken for JSON. The same encoded twice, in base64 of percent escapes, and in base64 with a broken byte in one of its texts | Fixed |
 | `packages/core/test/past-values.test.ts` | past the 1,000 values kept: a lone backslash or `#`; a value with half of a surrogate pair, which `JSON.stringify` writes as an escape; a value with `U+0390`, which is three characters in capitals, in an application that writes it in capitals | Fixed: each was dropped before the check |
+
 ## How a request is decoded, read again (2026-12-26)
 
 | Test | Attempt | Outcome |
@@ -740,6 +742,7 @@ What Windows does was tried on Windows 11 with Node 24, `cmd.exe` and Windows Po
 | `packages/node/test/hardening/padded-names.test.ts` | 100,000 names in the head of one part of a form: more values than a call takes as arguments, so reading the request threw, and a query with a value of another field ran in block mode. In 0.6.0 | Fixed |
 | `packages/node/test/hardening/as-sent.test.ts` | `/files/"'||1||'`, for a handler that cuts the segment out of `new URL(req.url).pathname` and does not decode it: there `"` is `%22`, and only the path as a whole was looked for so | Fixed |
 | `packages/core/test/request-readings.test.ts` | multipart, found by comparing 400,000 random bodies with undici and busboy: two parameters with no `;` between them, a blank after `filename*=`, a folded line that undici does not join; for busboy, a name or a last head with a delimiter in it, and a field that goes on behind a part it skips. The name of a file, or the value, was not looked for | Fixed |
+
 ## The adapters, read again (2026-12-26)
 
 The Fetch entry and `safeFetch` on Edge, in block mode with `ssrf.sink` set to `block`. All of them passed in 0.6.0.
@@ -751,3 +754,16 @@ The Fetch entry and `safeFetch` on Edge, in block mode with `ssrf.sink` set to `
 | the same file | `//169.254.169.254/x` given to a fetcher that takes relative addresses, such as `event.fetch` of SvelteKit: taken for no address, with `outbound.allow` as well | Fixed |
 | the same file | `file:///etc/passwd`, which `fetch` of Bun and Deno opens. Not run there: the test looks at what is handed to `fetch` | Fixed |
 | `packages/next/test/guard-holds.test.ts` | `guardAction` with a `count: 'failures'` limit: three posts that a page of another site makes its visitor send, all refused, locked the visitor out of the sign-in | Fixed |
+
+## Files, programs and connections, read again (2026-12-26)
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/queued-requests.test.ts` | an agent of `node:http` with `maxSockets`, and a server that closes each connection: the request that waited gets a connection opened from the end of the one before it, which was checked for that one, or for nobody. An internal host the client named was reached | Fixed |
+| `packages/node/test/hardening/undici-redirect.test.ts` | a request that undici writes from the callback of a socket opened to send an event was taken for the event, and not checked. The other way round, an event written from the socket of a request could be refused | Fixed |
+| `packages/node/test/detectors/file-paths.test.ts` | the text `file:/../key` as the path of a file, on Windows: `fs` reads `key`, and the `file` detectors of the application were not asked | Fixed |
+| `packages/node/test/fs.test.ts`, `packages/core/test/detect-web.test.ts` | `C:key`, a drive with no slash after it, on Windows: `resolve('D:/public', value)` is a file of the other drive | Fixed |
+| the same files | `.env::$DATA`, the name Windows has for the content of `.env` | Fixed |
+| `packages/node/test/user-calls.test.ts` | a user on `deny.users`, in a handler that catches what `setUser` throws: commands were refused, while queries, files and connections by name were made | Fixed, but for what `limits.md` names |
+| `packages/node/test/hardening/dns-answers.test.ts` | the application calls itself by the name in `Host`, and the DNS of the client answers with the address of the server and, behind it, one inside the network: only the first was looked at, and the socket dials the second when the first does not answer | Fixed |
+| `packages/node/test/hardening/pieces.test.ts` | an upload in thousands of pieces, to an application that opens a file for each part: the body was read again for each, and the process stood still for as long as that took, which grew with the square of the pieces | Fixed |

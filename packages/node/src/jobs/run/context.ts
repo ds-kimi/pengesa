@@ -5,7 +5,7 @@ import { isGenerator, keepContext } from './generator.ts';
 
 type Handed = Pick<
   RequestContext,
-  'inherited' | 'inheritedPart' | 'markedBefore' | 'storedFull' | 'startedBy'
+  'inherited' | 'inheritedPart' | 'markedBefore' | 'storedFull' | 'startedBy' | 'behind'
 >;
 
 /**
@@ -36,6 +36,7 @@ function handedOver(): Handed {
     markedBefore: marked,
     // Not from job to job: in a chain of them every one would be reported for the first.
     ...(isRequest && parent.storedFull && { storedFull: true }),
+    ...(part && parent.behind && { behind: true }),
   };
 }
 

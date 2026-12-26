@@ -22,5 +22,5 @@ export function candidatesOf(context: RequestContext): readonly Candidate[] {
 
 /** True when the request holds input that no sink check can read, whatever the time. */
 export function isIncomplete(context: RequestContext): boolean {
-  return refresh(context).incomplete;
+  return refresh(context).incomplete || context.behind === true;
 }

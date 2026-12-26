@@ -42,6 +42,7 @@ export function tapBody(req: Source, body: CapturedBody, max: number, onEnd?: ()
   req.push = function tapped(this: Source, chunk: unknown, encoding?: BufferEncoding) {
     try {
       if (chunk && !body.truncated) capture(body, chunk, encoding, max);
+      body.arriving = chunk !== null;
       if (chunk === null) onEnd?.();
     } catch {
       // Capturing must never break the read.
