@@ -177,11 +177,11 @@ The parts, measured on 2026-12-22: on Node, importing the module takes 32 ms, an
 
 | Entry | Minified | gzip |
 |---|---|---|
-| `pengesa/next` (Edge build) | 96.0 kB | 35.7 kB |
-| `pengesa/hono` (Edge build) | 97.3 kB | 36.3 kB |
-| `pengesa/fetch` | 96.1 kB | 35.8 kB |
+| `pengesa/next` (Edge build) | 101.7 kB | 37.9 kB |
+| `pengesa/hono` (Edge build) | 111.0 kB | 41.5 kB |
+| `pengesa/fetch` | 109.8 kB | 41.0 kB |
 
-Measured on 2026-12-23. They were 19.1 to 19.5 kB on 2026-12-19, and 34.0 to 34.5 kB before the features added last in 0.5.0.
+Measured on 2026-12-26. They were 19.1 to 19.5 kB on 2026-12-19, and 36.3 to 36.8 kB in 0.6.0: comparing every value of a large request with the calls it leads to, as on Node, is most of the difference.
 
 **What CI holds.** The job `budgets` runs `pnpm bench`, whose files assert the limits quoted above, then `pnpm budgets` on the built package: 60 kB gzip per Edge entry, 75 ms to start on Node and 60 ms on Edge, about twice what the laptop measures. A shared runner is slower and uneven: it measured the benchmarks above three to six times slower than the laptop. So when `CI` is set, the time limits are held at three times the value quoted: 1.5 ms at p99 for an ordinary request, 0.3 ms for the first query of a request, 225 ms and 180 ms to start. They catch a change that doubles a cost, not one that adds a tenth; the limits quoted are checked on a laptop by running `pnpm bench` there.
 
