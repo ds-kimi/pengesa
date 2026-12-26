@@ -7,8 +7,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
  * and read the dashboard; checking `Host` is what stops that.
  */
 export function isLocalHost(req: IncomingMessage, port: number): boolean {
-  const host = req.headers.host ?? '';
-  return [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`].includes(host.toLowerCase());
+  const host = (req.headers.host ?? '').toLowerCase();
+  // A browser leaves out the port of `http:`.
+  const named = port === 80 && !/:\d+$/.test(host) ? `${host}:80` : host;
+  return [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`].includes(named);
 }
 
 /** Hashing first makes the comparison constant-time whatever the lengths. */

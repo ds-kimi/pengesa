@@ -1,12 +1,24 @@
 import { existsSync, lstatSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { dirname, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
-/** The nearest folder above `path` that exists, with links followed. */
-function realParent(path: string): string {
+/** The nearest folder above `path` that exists, with links followed. Undefined below a link to nothing. */
+function realParent(path: string): string | undefined {
   if (existsSync(path)) return realpathSync(path);
   // `lstat`: a link to nothing is there too, and would be written through. It is inside no folder.
-  if (lstatSync(path, { throwIfNoEntry: false })) return '';
+  if (lstatSync(path, { throwIfNoEntry: false })) return undefined;
   return realParent(dirname(path));
+}
+
+/**
+ * Whether `path` is `root` or below it, links followed. Asked of `relative`
+ * and not of the texts: on Windows a link may write `E:` where the terminal
+ * says `e:`, and the root of a disk ends with a separator of its own.
+ */
+function isBelow(root: string, path: string): boolean {
+  const [from, to] = [realParent(root), realParent(path)];
+  if (from === undefined || to === undefined) return false;
+  const way = relative(from, to);
+  return way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way);
 }
 
 /**
@@ -15,7 +27,7 @@ function realParent(path: string): string {
  */
 export function insideProject(root: string, path: string): string {
   const full = resolve(root, path);
-  if (`${realParent(full)}${sep}`.startsWith(`${realParent(root)}${sep}`)) return full;
+  if (isBelow(root, full)) return full;
   const name = relative(root, full).split(sep).join('/');
   throw new Error(
     `${name} is a link that leads out of this project. Remove it, or name another folder.`,
@@ -27,7 +39,7 @@ export function insideProject(root: string, path: string): string {
  * the project, or the folder itself when it is somewhere else.
  */
 export function boundsOf(root: string, folder: string): string {
-  return `${realParent(folder)}${sep}`.startsWith(`${realParent(root)}${sep}`) ? root : folder;
+  return isBelow(root, folder) ? root : folder;
 }
 
 /** Writes a file of the project, and its folder, unless a link leads it elsewhere. */

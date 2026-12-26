@@ -2,6 +2,7 @@ import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } fro
 import { resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import type { SecurityEvent } from '@pengesa/core';
+import { encodingAt, encodingOf } from './encoding.ts';
 import { parseEvents } from './parse.ts';
 
 /** Above this a file is read in parts: Node cannot hold 512 MB in one text. */
@@ -21,13 +22,14 @@ export function withRotated(path: string): string[] {
 function readParts(file: string, size: number, left: number): SecurityEvent[] {
   const events: SecurityEvent[][] = [];
   const buffer = Buffer.alloc(size);
-  const decoder = new StringDecoder('utf8');
   const fd = openSync(file, 'r');
   let rest = '';
+  let at = 0;
   try {
-    const next = () => readSync(fd, buffer, 0, Math.min(size, left), null);
+    const decoder = new StringDecoder(encodingAt(fd));
+    const next = () => readSync(fd, buffer, 0, Math.min(size, left - at), at);
     for (let read = next(); read > 0; read = next()) {
-      left -= read;
+      at += read;
       const text = rest + decoder.write(buffer.subarray(0, read));
       const end = text.lastIndexOf('\n') + 1;
       events.push(parseEvents(text.slice(0, end)));
@@ -54,7 +56,8 @@ export function readEvents(
     .flatMap((file) => {
       const size = ends?.get(file) ?? statSync(file).size;
       if (size > whole) return readParts(file, whole, size);
-      return parseEvents(readFileSync(file).toString('utf8', 0, size));
+      const bytes = readFileSync(file);
+      return parseEvents(bytes.toString(encodingOf(bytes), 0, size));
     });
   // Two servers write two files over the same hours: one after the other, the
   // "latest" events would be those of the file named last.

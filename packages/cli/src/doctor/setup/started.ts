@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { StatusSnapshot } from '@pengesa/node/internal';
 import { applyEntry } from '../../init/apply.ts';
@@ -6,8 +6,14 @@ import { entryFiles } from '../../init/files.ts';
 import type { Line } from '../../output.ts';
 import type { Project } from '../../project/detect.ts';
 
-const textOf = (root: string, name: string): string =>
-  existsSync(join(root, name)) ? readFileSync(join(root, name), 'utf8') : '';
+/** Empty when the file cannot be read: Docker makes a folder named `.env` for a file that is not there to mount. */
+function textOf(root: string, name: string): string {
+  try {
+    return readFileSync(join(root, name), 'utf8');
+  } catch {
+    return '';
+  }
+}
 
 const RUNS_NODE = /(?:^|[\s"'[/&;])(?:node|nodemon|tsx|ts-node)(?=[\s"',]|$)/;
 

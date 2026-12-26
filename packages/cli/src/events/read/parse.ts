@@ -57,6 +57,8 @@ export function parseEvents(text: string): SecurityEvent[] {
     return trimmed.split('\n').flatMap((line) => {
       const start = line.indexOf('{');
       if (start < 0) return [];
+      // The other lines of a log are most of it: parsing them took most of the time.
+      if (!line.startsWith('{"pengesa":', start) && !line.includes('"findings"', start)) return [];
       try {
         return asEvent(JSON.parse(line.slice(start))) ?? [];
       } catch {

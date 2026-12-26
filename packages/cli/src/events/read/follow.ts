@@ -1,15 +1,8 @@
-import { closeSync, openSync, readSync, statSync } from 'node:fs';
+import { closeSync, openSync, readSync } from 'node:fs';
 import type { SecurityEvent } from '@pengesa/core';
+import { type Cursor, endOf, look } from './cursor.ts';
+import { encodingAt } from './encoding.ts';
 import { parseEvents } from './parse.ts';
-
-/** How far a file was read. */
-export interface Cursor {
-  offset: number;
-  /** Bytes after the last newline: a text could end inside a letter. */
-  rest: Buffer;
-  /** Inode of the file read so far; a new one means it was rotated. */
-  ino: number;
-}
 
 // A line is parsed only once its newline is written: the file sink appends
 // whole lines, but another writer (a shell redirect) may not.
@@ -17,27 +10,30 @@ function readTo(path: string, cursor: Cursor, size: number): string {
   const buffer = Buffer.alloc(size - cursor.offset);
   const fd = openSync(path, 'r');
   let read: number;
+  let encoding: 'utf16le' | 'utf8';
   try {
+    encoding = encodingAt(fd);
     read = readSync(fd, buffer, 0, buffer.length, cursor.offset);
   } finally {
     closeSync(fd);
   }
   cursor.offset += read;
   const bytes = Buffer.concat([cursor.rest, buffer.subarray(0, read)]);
-  const end = bytes.lastIndexOf(10) + 1;
+  const last = bytes.lastIndexOf('\n', bytes.length, encoding);
+  const end = last < 0 ? 0 : last + Buffer.byteLength('\n', encoding);
   cursor.rest = bytes.subarray(end);
-  return bytes.toString('utf8', 0, end);
+  return bytes.toString(encoding, 0, end);
 }
 
 /** What was written to the file before the sink renamed it, after the last look. */
 function lastLines(path: string, cursor: Cursor): string {
-  const old = statSync(`${path}.1`, { throwIfNoEntry: false });
+  const old = look(`${path}.1`);
   if (old?.ino !== cursor.ino || old.size <= cursor.offset) return '';
   return readTo(`${path}.1`, cursor, old.size);
 }
 
 function newLines(path: string, cursor: Cursor): string {
-  const now = statSync(path, { throwIfNoEntry: false });
+  const now = look(path);
   if (!now) return '';
   let before = '';
   // Another file (the sink renamed the old one away) or a smaller one
@@ -47,12 +43,6 @@ function newLines(path: string, cursor: Cursor): string {
     Object.assign(cursor, { offset: 0, rest: Buffer.alloc(0), ino: now.ino });
   }
   return now.size === cursor.offset ? before : before + readTo(path, cursor, now.size);
-}
-
-/** The end of the file as it is now; its start when it is not written yet. */
-export function endOf(path: string): Cursor {
-  const now = statSync(path, { throwIfNoEntry: false });
-  return { offset: now?.size ?? 0, rest: Buffer.alloc(0), ino: now?.ino ?? 0 };
 }
 
 /**

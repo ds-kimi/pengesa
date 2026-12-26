@@ -1,6 +1,8 @@
 import { appendFileSync, renameSync } from 'node:fs';
+import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { isLocalHost } from '../../src/dashboard/server/guard.ts';
 import { type Dashboard, startDashboard } from '../../src/dashboard/start.ts';
 import { call, line, sample, until } from '../support/events.ts';
 import { project } from '../support/project.ts';
@@ -48,6 +50,13 @@ describe('dashboard page', () => {
     const { dashboard } = await open();
     const res = await call(dashboard.url, { headers: { host: 'evil.example' } });
     expect(res.status).toBe(421);
+  });
+
+  it('answers on port 80, which a browser leaves out of Host', () => {
+    const from = (host: string) => ({ headers: { host } }) as IncomingMessage;
+    expect(isLocalHost(from('localhost'), 80)).toBe(true);
+    expect(isLocalHost(from('evil.example'), 80)).toBe(false);
+    expect(isLocalHost(from('localhost'), 4319)).toBe(false);
   });
 
   it('goes on after a request it cannot read', async () => {
