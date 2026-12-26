@@ -24,3 +24,17 @@ export function tellLeft(targets: readonly EventEmitter[], emit: () => boolean):
     return emit();
   };
 }
+
+/**
+ * Keeps an error of `target` from ending the process while the request layer
+ * is asking a store: nobody listens before the handover, and a client that
+ * resets its HTTP/2 stream, or breaks its socket, is enough to cause one.
+ */
+export function holdErrors(target: EventEmitter, emit: () => boolean): () => boolean {
+  const ignore = () => {};
+  target.on('error', ignore);
+  return () => {
+    target.off('error', ignore);
+    return emit();
+  };
+}

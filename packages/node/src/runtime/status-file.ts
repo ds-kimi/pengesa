@@ -16,7 +16,10 @@ const { closeSync, mkdirSync, openSync, renameSync, unlinkSync, writeSync } = fs
  * under a name both the app and the CLI derive from the same folder.
  */
 export function statusFileFor(root: string): string {
-  const hash = createHash('sha256').update(resolve(root)).digest('hex').slice(0, 16);
+  const folder = resolve(root);
+  // One folder there, but `c:` or `C:` as the shell or the editor that started the process wrote it.
+  const name = process.platform === 'win32' ? folder.toLowerCase() : folder;
+  const hash = createHash('sha256').update(name).digest('hex').slice(0, 16);
   return join(tmpdir(), `pengesa-status-${hash}.json`);
 }
 
@@ -51,4 +54,16 @@ export function replaceFile(file: string, body: string): void {
     unlinkSync(draft);
     throw error;
   }
+}
+
+const HELD = new Set(['EPERM', 'EACCES', 'EBUSY']);
+
+/**
+ * True when Windows did not let the file be replaced, as it does while
+ * another process has it open: `pengesa doctor`, the dashboard, a virus
+ * scanner, or another worker that writes it too.
+ */
+export function isHeld(error: unknown): boolean {
+  const { code = '', syscall } = error as NodeJS.ErrnoException;
+  return syscall === 'rename' && HELD.has(code);
 }

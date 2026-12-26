@@ -65,7 +65,6 @@ function routeOf(request: NormalizedRequest, failed: boolean): RouteRecord | und
 /** Adds a finished request to its route. */
 export function recordRoute(context: RequestContext, status: number): void {
   const { body, head } = context;
-  const text = body.bytes && !body.truncated ? Buffer.concat(body.chunks).toString('utf8') : '';
   const request = normalizeRequest({ ...head, body: undefined });
   const route = routeOf(request, status >= 400 && status < 500);
   if (!route) return;
@@ -78,8 +77,10 @@ export function recordRoute(context: RequestContext, status: number): void {
     route.params,
     request.query.map(([name]) => fieldName(name)),
   );
-  const json = /json/i.test(request.contentType);
-  for (const [path, type] of json && text ? jsonKeys(text, MAX_KEYS) : []) {
+  // Asked first: an upload of a megabyte is not made a text for nothing.
+  const isJson = body.bytes > 0 && !body.truncated && /json/i.test(request.contentType);
+  const text = isJson ? Buffer.concat(body.chunks).toString('utf8') : '';
+  for (const [path, type] of text ? jsonKeys(text, MAX_KEYS) : []) {
     if (Object.keys(route.body).length >= MAX_KEYS && !(path in route.body)) break;
     route.body[path] = type;
   }

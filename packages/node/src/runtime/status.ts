@@ -4,10 +4,12 @@ import { recordCalls } from './routes/calls.ts';
 import type { Runtime } from './runtime.ts';
 import { type Live, live } from './status/live.ts';
 import type { StatusSnapshot } from './status/snapshot.ts';
-import { replaceFile, statusTarget } from './status-file.ts';
+import { isHeld, replaceFile, statusTarget } from './status-file.ts';
 
 /** How often the snapshot is refreshed. It is only rewritten when it changed. */
 const INTERVAL_MS = 2000;
+/** Times in a row that another process may have the file open before it is given up. */
+const MAX_HELD = 15;
 
 type Fixed = Omit<StatusSnapshot, 'updatedAt' | keyof Live>;
 
@@ -18,16 +20,20 @@ type Fixed = Omit<StatusSnapshot, 'updatedAt' | keyof Live>;
  */
 function startStatus(runtime: Runtime, fixed: Fixed, file: string): void {
   let last = '';
+  let held = 0;
   const timer = setInterval(write, INTERVAL_MS);
   timer.unref();
   function write(): void {
     try {
       const current = JSON.stringify(live());
       if (current === last) return;
+      const head = JSON.stringify({ ...fixed, updatedAt: new Date().toISOString() });
+      // The two objects as one: the inventory can be a megabyte, and is written out once.
+      replaceFile(file, `${head.slice(0, -1)},${current.slice(1)}`);
       last = current;
-      const body = JSON.stringify({ ...fixed, updatedAt: new Date().toISOString(), ...live() });
-      replaceFile(file, body);
+      held = 0;
     } catch (error) {
+      if (isHeld(error) && ++held < MAX_HELD) return;
       clearInterval(timer);
       runtime.onError(
         new Error(

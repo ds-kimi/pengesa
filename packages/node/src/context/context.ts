@@ -93,6 +93,8 @@ export interface RequestContext {
   /** The user id whose deny-list check was reported, and its finding when it blocks. */
   userChecked?: string;
   userDenied?: Finding | undefined;
+  /** The user whose rate limits this request was counted against, settled once it was. */
+  userCounted?: { id: string; done: Promise<void> };
   /** Set by `setTenant`: the tenant queries must stay within. */
   tenant?: string;
   /** Of a job: the user and the tenant of what it was started from. They are its own in a tool only. */

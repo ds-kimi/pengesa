@@ -44,5 +44,9 @@ export function setUser(user: PengesaUser): Promise<void> {
   count(state(), 'user.named');
   const denied = deniedUser(runtime, context);
   if (denied?.action === 'block') throw blockedError(denied.ruleId, denied.reason);
-  return denied ? Promise.resolve() : countUser(runtime, context, id);
+  if (denied) return Promise.resolve();
+  // Named by a middleware and by a guard, a user made one request, not two.
+  if (context.userCounted?.id !== id)
+    context.userCounted = { id, done: countUser(runtime, context, id) };
+  return context.userCounted.done;
 }

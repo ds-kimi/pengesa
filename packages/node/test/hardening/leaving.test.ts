@@ -12,7 +12,7 @@ afterEach(async () => {
 
 it('a handler is told that the client left while a slow store was asked', async () => {
   const heard: string[] = [];
-  const counts = { current: 1, previous: 0 };
+  const counts = { current: 1, previous: 0, windowStart: Date.now() };
   let isAsked = false;
   const hit = () => {
     isAsked = true;
