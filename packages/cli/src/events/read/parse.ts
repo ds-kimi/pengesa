@@ -41,11 +41,6 @@ function isFinding(value: unknown): boolean {
   return texts(value, 'level', 'action', 'source', 'key', 'value', 'at');
 }
 
-/** False for the other lines of a log, which are most of it: parsing them took most of the time. */
-function mayBeEvent(line: string, start: number): boolean {
-  return line.startsWith('{"pengesa":', start) || line.includes('"findings"', start);
-}
-
 /**
  * Events in a text: JSON Lines (the file sink, or captured stdout where
  * other log lines are skipped), or one JSON body from the webhook sink
@@ -61,7 +56,9 @@ export function parseEvents(text: string): SecurityEvent[] {
   } catch {
     return trimmed.split('\n').flatMap((line) => {
       const start = line.indexOf('{');
-      if (start < 0 || !mayBeEvent(line, start)) return [];
+      if (start < 0) return [];
+      // The other lines of a log are most of it: parsing them took most of the time.
+      if (!line.startsWith('{"pengesa":', start) && !line.includes('"findings"', start)) return [];
       try {
         return asEvent(JSON.parse(line.slice(start))) ?? [];
       } catch {
