@@ -67,6 +67,18 @@ describe('forge report, on a repository that is not friendly', () => {
     expect(text).not.toMatch(/(?<!\\)<img|(?<!\\)\[y\]/);
   });
 
+  it('keeps the stars of a route, and makes no link of an address in a name', async () => {
+    const root = project({
+      ...APP,
+      'src/secret-server.js': `${APP['src/secret-server.js']}app.get('/__a__/snake_case/*', (q, r) => db.query('SELECT 3'));\n`,
+    });
+    const name = 'https://a.test www.a.test &lt;b';
+    await cli(root, 'forge', 'report', '--details', '--name', name);
+    const [, text = ''] = reported(root);
+    expect(text).toContain('# https\\://a.test www\\.a.test \\&lt;b');
+    expect(text).toContain('GET /\\_\\_a\\_\\_/snake_case/\\*');
+  });
+
   it('nor does a backslash in the name take the escape away', async () => {
     const root = project(APP);
     await cli(root, 'forge', 'report', '--name', 'x \\<img src=//a.test/x> \\[y](//a.test)');
