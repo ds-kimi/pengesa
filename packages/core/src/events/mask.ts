@@ -21,10 +21,22 @@ const JWT = /(?<![\w-])(?=[\w-]+\.[\w-]{5,}\.)([\w-]*?)\beyJ[\w-]{5,}\.[\w-]{5,}
 /** The name and password in an address; a password may hold an `@`. */
 const URL_LOGIN = /(:\/\/)[^/\s:@]*:[^/\s?#]*@/g;
 
-/** A named field inside a text: a form (`user[password]=` too), JSON, a cookie, a line of a log. */
-const FIELD = /([\w-]{1,64})((?:\]|%5D)?["']?\s{0,8}[:=]\s{0,8})("(?:[^"\\]|\\.)*"?|[^\s&;,}]+)/gi;
+/** What a secret stands behind, and how far it goes from there. */
+interface Fields {
+  name: RegExp;
+  value: RegExp;
+}
+
+/**
+ * The name of a field inside a text: a form (`user[password]=` too), JSON, a cookie, a line of a log.
+ * In JSON that is a text in other JSON, a value ends at a quote with as many `\` as it began with.
+ */
+const IN_TEXT: Fields = {
+  name: /([\w-]{1,64})(?:\]|%5D)?\\{0,7}["']?\s{0,8}[:=]\s{0,8}/gi,
+  value: /"(?:[^"\\]|\\.)*"?|(\\{1,7})"[\s\S]*?(?:(?<!\\)\1"|$)|[^\s&;,}]+/y,
+};
 /** The same in a path, `;jsessionid=x`. No `:`, which `/v1/tokens:revoke` has for an action. */
-const PATH_FIELD = /([\w-]{1,64})(=)([^/;&]+)/g;
+const IN_PATH: Fields = { name: /([\w-]{1,64})=/g, value: /[^/;&]+/y };
 
 /** The shape of a query holds `?` for its data, and is pasted into `onlyQueries` from an event. */
 const PLACEHOLDER = /^[(?)]+$/;
@@ -41,11 +53,23 @@ export function maskSecrets(value: string): string {
   return out;
 }
 
-/** Replaces the values of the fields in `text`, or in a path, whose name says that they are secret. */
+/**
+ * Replaces the values of the fields in `text`, or in a path, whose name says
+ * that they are secret. The value of any other is searched too: it can be an
+ * object, or a text, with a secret inside.
+ */
 export function maskFields(text: string, isPath = false): string {
-  return text.replace(
-    isPath ? PATH_FIELD : FIELD,
-    (all, name: string, between: string, value: string) =>
-      isSensitiveKey(name) && !PLACEHOLDER.test(value) ? `${name}${between}${MASK}` : all,
-  );
+  const { name, value } = isPath ? IN_PATH : IN_TEXT;
+  let out = '';
+  let from = 0;
+  for (const found of text.matchAll(name)) {
+    if (found.index < from || !isSensitiveKey(found[1] as string)) continue;
+    value.lastIndex = found.index + found[0].length;
+    const start = value.lastIndex;
+    const secret = value.exec(text)?.[0];
+    if (!secret || PLACEHOLDER.test(secret)) continue;
+    out += text.slice(from, start) + MASK;
+    from = start + secret.length;
+  }
+  return out + text.slice(from);
 }

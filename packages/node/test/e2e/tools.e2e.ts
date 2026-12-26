@@ -19,12 +19,14 @@ const SERVER = join(import.meta.dirname, '..', 'support', 'mcp-server.ts');
 const V1 = '@modelcontextprotocol/sdk';
 const V2 = '@modelcontextprotocol/server';
 const started: ChildProcess[] = [];
+// `npm` is a `.cmd` file on Windows, which only a shell starts.
+const shell = process.platform === 'win32';
 
 beforeAll(() => {
   writeFileSync(join(root, 'package.json'), '{"private":true}');
   const names = [`${V1}@1.32.3`, `${V2}@2.6.0`, 'ai@7.1.18', 'zod@4'];
   const flags = ['--no-audit', '--no-fund', '--prefer-offline', '--ignore-scripts'];
-  execFileSync('npm', ['install', ...flags, ...names], { cwd: root });
+  execFileSync('npm', ['install', ...flags, ...names], { cwd: root, shell });
 });
 
 afterAll(() => {

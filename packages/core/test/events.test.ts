@@ -35,9 +35,43 @@ describe('redaction', () => {
     'user[password]=hunter2&q=1',
     "/login?user%5Bpassword%5D=hunter2&q='",
     '{"password":"hunter2"}',
+    'note="x&password=hunter2"',
+    '{"user":{"password":"hunter2"}}',
+    'error: password=hunter2',
+    'https://example.com/?token=hunter2',
+    String.raw`note=\"x&password=hunter2`,
+    String.raw`{"a":"{\"note\":\"x&password=hunter2`,
   ])('masks a field inside a text that is logged whole: %s', (text) =>
     expect(redactValue('body', '', text)).not.toContain('hunter2'),
   );
+
+  it('masks a field of JSON that is a text in other JSON, and leaves the rest', () => {
+    let text = JSON.stringify({ user: 'ann', password: 'x", \\hunter2, {y', q: "' OR 1=1" });
+    for (let depth = 0; depth < 3; depth++) {
+      text = depth % 2 ? JSON.stringify(text) : JSON.stringify({ note: text });
+      const shown = redactValue('body', 'payload', text);
+      expect(shown).not.toMatch(/hunter2|y\\*"/);
+      expect(shown).toContain('ann');
+      expect(shown).toContain("' OR 1=1");
+    }
+  });
+
+  it('masks a hostile text in little time', () => {
+    for (const unit of [
+      'a:\\"',
+      'a:"b:\\"c:\\\\\\"',
+      '\\',
+      'a\\":\\"',
+      'a:"\\"',
+      'a=',
+      'token:\\"',
+      'token=',
+    ]) {
+      const began = performance.now();
+      redactValue('body', 'payload', unit.repeat(4_096 / unit.length));
+      expect(performance.now() - began, unit).toBeLessThan(200);
+    }
+  });
 
   it('masks token shapes inside values', () => {
     const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig_value';

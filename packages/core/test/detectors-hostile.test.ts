@@ -139,3 +139,50 @@ describe('an async function where nothing waits', () => {
     expect(said).toEqual([expect.stringContaining('blockResponse gave a promise')]);
   });
 });
+
+describe('a field behind thousands of others', () => {
+  const FORM = 'application/x-www-form-urlencoded';
+  const part = (name: string, value: string) =>
+    `--b
+content-disposition: form-data; name="${name}"
+
+${value}
+`;
+  const detectors = [
+    neverFromClient({ id: 'app.role', routes: ['/x'], fields: ['role'], why: 'test' }),
+    trap({ id: 'app.role', fields: ['role'], why: 'test' }),
+    sequence({
+      id: 'app.role',
+      routes: ['/x'],
+      key: 'body.role',
+      limit: 1,
+      window: '1m',
+      why: 'test',
+    }),
+  ];
+
+  // Fastify, Hono and `request.formData()` take a form of any length.
+  it.each(detectors)('is seen in a form of either kind', async (detector) => {
+    for (const [type, body] of [
+      [FORM, (value: string) => `${'a=1&'.repeat(3_000)}r%6Fle=${value}`],
+      [
+        'multipart/form-data; boundary=b',
+        (value: string) => `${part('a', '1').repeat(3_000)}${part('role', value)}--b--
+`,
+      ],
+    ] as const) {
+      const { send } = start(detector);
+      await send(body('first'), type);
+      expect((await send(body('second'), type)).action, type).toBe('block');
+    }
+  });
+
+  it('costs no more than the form is long', async () => {
+    const { send } = start(detectors[0] as Detector);
+    for (const unit of ['%=%&', '%41=%&', 'a[b=c]=%&', '&', 'role[=%&']) {
+      const began = performance.now();
+      await send(unit.repeat(1e6 / unit.length), FORM);
+      expect(performance.now() - began, unit).toBeLessThan(1_500);
+    }
+  });
+});

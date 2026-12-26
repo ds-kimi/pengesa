@@ -15,6 +15,7 @@ interface WebGlobals {
   URL: new (
     input: string,
   ) => { hostname: string; pathname: string };
+  URLSearchParams: new (init: string) => Iterable<[string, string]>;
   /** Used only by stores and event sinks that speak HTTP, and only when called. */
   fetch?: unknown;
   setTimeout(callback: () => void, ms: number): unknown;

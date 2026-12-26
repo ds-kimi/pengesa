@@ -22,6 +22,13 @@ const internal = http.createServer((req, res) => {
 const call = (sink: string, value: string) =>
   fetch(`${server.url}/api/builtins?sink=${sink}&v=${encodeURIComponent(value)}`);
 
+// `cmd.exe` joins two commands with `&`, prints `;` as text and ends a line with CRLF.
+const INJECTION = `x${process.platform === 'win32' ? '&' : ';'} echo INJECTED`;
+const printed = async (value: string) => {
+  const { out } = (await (await call('exec', value)).json()) as { out: string };
+  return out.replaceAll('\r\n', '\n');
+};
+
 /** Median and 99th percentile, in milliseconds, of `count` sequential requests. */
 async function timeRequests(url: string, count: number): Promise<{ p50: number; p99: number }> {
   const times: number[] = [];
@@ -55,13 +62,13 @@ describe('builtin sinks in Next 16, block mode', () => {
   afterAll(() => server.stop());
 
   it('runs the three calls for ordinary values', async () => {
-    expect(await (await call('exec', 'hello')).json()).toEqual({ out: 'hello\n' });
+    expect(await printed('hello')).toBe('hello\n');
     expect(await (await call('read', 'notes.txt')).json()).toEqual({ out: 'notes\n' });
     expect(server.sinkEvents()).toEqual([]);
   });
 
   it('blocks a shell injection before the command runs', async () => {
-    const res = await call('exec', 'x; echo INJECTED');
+    const res = await call('exec', INJECTION);
     expect(res.status).toBe(403);
     expect(await res.text()).not.toContain('INJECTED');
   });
@@ -103,9 +110,7 @@ describe('builtin sinks in Next 16, monitor mode', () => {
   it('reports and lets the calls through', async () => {
     server = await startNext(app.dir, {});
     try {
-      expect(await (await call('exec', 'x; echo INJECTED')).json()).toEqual({
-        out: 'x\nINJECTED\n',
-      });
+      expect(await printed(INJECTION)).toBe('x\nINJECTED\n');
       expect((await call('read', '../package.json')).status).toBe(200);
       expect(await (await call('fetch', `${internalUrl}/admin`)).json()).toEqual({
         out: 'INTERNAL',

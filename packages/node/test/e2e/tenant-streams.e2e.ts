@@ -85,7 +85,9 @@ describe.skipIf(!postgresAvailable())('tenant.setting on cursors, streams and pg
     root = mkdtempSync(join(tmpdir(), 'pengesa-streams-'));
     writeFileSync(join(root, 'package.json'), '{"private":true}');
     const args = ['install', '--no-audit', '--no-fund', '--prefer-offline', ...PACKAGES];
-    execFileSync('npm', args, { cwd: root, stdio: 'pipe' });
+    // `npm` is a `.cmd` file on Windows, which only a shell starts.
+    const shell = process.platform === 'win32';
+    execFileSync('npm', args, { cwd: root, stdio: 'pipe', shell });
     const db = await startPostgres(SEED);
     stop = db.stop;
     const config = { setting: 'app.tenant_id' };

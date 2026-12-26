@@ -5,6 +5,7 @@ import { answerFor, type BlockCause } from './answer/page.ts';
 import { endWith, refuse } from './answer/refuse.ts';
 import { makeInert, makeStreamInert } from './inert.ts';
 import { readRestFirst } from './layer/socket/linger.ts';
+import { discardStream } from './layer/socket/stream.ts';
 
 export type { BlockCause } from './answer/page.ts';
 
@@ -36,6 +37,7 @@ export function respondBlocked(context: RequestContext, cause?: BlockCause): boo
     for (const [name, value] of Object.entries(answer.headers ?? {})) res.setHeader(name, value);
     endWith(res, answer.body);
     makeInert(res);
+    if ('stream' in res) discardStream(res.stream as ServerHttp2Stream);
   };
   return refuse(context, write, () => res.req.destroy());
 }
@@ -63,6 +65,7 @@ export function respondStreamBlocked(
     });
     stream.end(answer.body);
     makeStreamInert(stream);
+    discardStream(stream);
   };
   return refuse(context, write, () => stream.destroy());
 }

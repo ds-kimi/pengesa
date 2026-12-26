@@ -767,3 +767,11 @@ The Fetch entry and `safeFetch` on Edge, in block mode with `ssrf.sink` set to `
 | `packages/node/test/user-calls.test.ts` | a user on `deny.users`, in a handler that catches what `setUser` throws: commands were refused, while queries, files and connections by name were made | Fixed, but for what `limits.md` names |
 | `packages/node/test/hardening/dns-answers.test.ts` | the application calls itself by the name in `Host`, and the DNS of the client answers with the address of the server and, behind it, one inside the network: only the first was looked at, and the socket dials the second when the first does not answer | Fixed |
 | `packages/node/test/hardening/pieces.test.ts` | an upload in thousands of pieces, to an application that opens a file for each part: the body was read again for each, and the process stood still for as long as that took, which grew with the square of the pieces | Fixed |
+
+## The fixes of this review, read together (2026-12-26)
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/core/test/detectors-hostile.test.ts` | `a=1&` 3,000 times in front of `role=admin` in a form, or as many parts in front of it: `neverFromClient`, `trap` and `sequence` were given the first 1,000 fields only, and nothing was reported. In 0.6.0 | Fixed |
+| `packages/node/test/hardening/queued-requests.test.ts` | not a bypass, but a way to harm others: a request names an internal host that the application calls itself, through an agent with `maxSockets`. It was refused, and so were the calls of everybody who waited for its connection. In 0.6.0 | Fixed: the connection of one that waited is opened, and checked, as its own |
+| `packages/node/test/hardening/refused-stream.test.ts` | the same over HTTP/2, where a proxy puts many clients on one connection: Node keeps the body of a refused upload that nobody reads, and past 10 MB it refused every new request of that connection. In 0.6.0 | Fixed: the rest is read and thrown away, within the limits of HTTP/1.1 |
