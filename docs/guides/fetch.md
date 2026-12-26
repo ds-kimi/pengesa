@@ -38,7 +38,10 @@ Each one is built and attacked by `packages/fetch/test/e2e/recipes.e2e.ts`.
 
 React Router runs root middleware only when some route matches, so add a
 splat route or a scanner's probes go unseen. Astro pages that are
-prerendered never reach middleware at request time.
+prerendered never reach middleware at request time. In Nuxt, and in any app on
+h3 1, call `readRawBody` before `toWebRequest`, as the recipe does: h3 hands a
+body out once, and a route that calls `readBody()` after the guard would wait
+for ever.
 
 ## The sink layer on Node
 
