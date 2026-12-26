@@ -11,6 +11,13 @@ export interface SinkMatch {
 const HARMLESS = /^[A-Za-z0-9_]+$/;
 
 /**
+ * The values of one character that change a query by themselves: a backslash,
+ * which has no business there, a `#`, which starts a MySQL comment, and NUL,
+ * where SQLite stops reading.
+ */
+export const ALONE: RegExp = /^[\\#\0]$/;
+
+/**
  * True for a value that cannot matter at any sink: one character, which
  * would match every delimiter the developer wrote, or a run of letters,
  * digits and underscores, which is one word wherever it lands.

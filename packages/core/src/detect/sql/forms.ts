@@ -9,6 +9,16 @@
 const NEEDS_ESCAPING = /['"`\\%_]|[^ -\ud7ff\ue000-\uffff]/;
 const LIKE_SPECIAL = /[%_\\]/g;
 
+/** What the escaping of MySQL drivers (`sqlstring`) writes for control characters. */
+const CONTROLS: Readonly<Record<string, string>> = {
+  '\0': '\\0',
+  '\b': '\\b',
+  '\t': '\\t',
+  '\n': '\\n',
+  '\r': '\\r',
+  '\x1a': '\\Z',
+};
+
 const doubled = (text: string, quote: string) => text.replaceAll(quote, quote + quote);
 const backslashesDoubled = (text: string) => text.replaceAll('\\', '\\\\');
 
@@ -24,7 +34,7 @@ export const inJson = (text: string): string => JSON.stringify(text).slice(1, -1
  * then with quotes doubled (single, double, and the backtick of a MySQL or
  * SQLite name), with quotes and backslashes doubled (what `pg`
  * `escapeLiteral` writes), with a backslash before quotes and backslashes,
- * as JSON holds it, and with a backslash before the LIKE wildcards. The last one matters when
+ * also with control characters as MySQL drivers write them, as JSON holds it, and with a backslash before the LIKE wildcards. The last one matters when
  * a search escapes `%` and `_` and nothing else: without it, one `%` in the
  * payload would be enough to hide the rest of it from the check. Only forms
  * that differ from the value are added.
@@ -32,12 +42,14 @@ export const inJson = (text: string): string => JSON.stringify(text).slice(1, -1
 export function writtenForms(text: string): string[] {
   if (!NEEDS_ESCAPING.test(text)) return [text];
   const slashed = backslashesDoubled(text);
+  const quoted = slashed.replaceAll("'", "\\'").replaceAll('"', '\\"');
   const forms = new Set([
     text,
     doubled(text, "'"),
     doubled(slashed, "'"),
     slashed.replaceAll("'", "\\'"),
-    slashed.replaceAll("'", "\\'").replaceAll('"', '\\"'),
+    quoted,
+    quoted.replace(/[^ -\uffff]/g, (c) => CONTROLS[c] ?? c),
     inJson(text),
     doubled(text, '"'),
     doubled(text, '`'),

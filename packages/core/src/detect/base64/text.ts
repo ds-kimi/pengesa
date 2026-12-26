@@ -1,4 +1,5 @@
 import { web } from '../../web.ts';
+import { scanBase64 } from './scan.ts';
 
 const utf8 = new web.TextDecoder('utf-8', { fatal: false });
 /** What `Buffer.from(value, 'base64')` skips, wherever it stands. */
@@ -10,8 +11,8 @@ const STRAY = /[^A-Za-z0-9+/_-]+/g;
 const MIN_LENGTH = 6;
 /** From this length on, what a value decodes to is also looked for transformed. */
 const MIN_TRANSFORMED = 8;
-/** Up to this many bytes, text is recognised without a readable stretch. */
-const SHORT = 64;
+/** Up to this many digits, 64 bytes, text is recognised without a readable stretch. */
+const SHORT = 86;
 
 export interface Base64Texts {
   /** Text the client encoded, which the application may go on to unpack. */
@@ -30,14 +31,11 @@ function isBinary(text: string): boolean {
 }
 
 /** The bytes, one character each. Everything after the first `=` is dropped, as Node does. */
-function bytesOf(value: string): { binary: string; strays: boolean } | undefined {
+function bytesOf(value: string): string {
   const equals = value.indexOf('=');
-  const head = equals < 0 ? value : value.slice(0, equals);
-  const sent = head.replace(STRAY, '');
-  if (sent.length < MIN_LENGTH) return undefined;
+  const sent = (equals < 0 ? value : value.slice(0, equals)).replace(STRAY, '');
   const whole = sent.length % 4 === 1 ? sent.slice(0, -1) : sent;
-  const binary = web.atob(whole.replace(/-/g, '+').replace(/_/g, '/'));
-  return { binary, strays: sent.length !== head.length };
+  return web.atob(whole.replace(/-/g, '+').replace(/_/g, '/'));
 }
 
 /**
@@ -49,14 +47,11 @@ function bytesOf(value: string): { binary: string; strays: boolean } | undefined
  * would refuse, or all prose would count.
  */
 export function base64Texts(value: string): Base64Texts {
-  const read = bytesOf(value);
-  if (!read) return { texts: [], asIs: [] };
-  const { binary, strays } = read;
-  const readable = strays ? /[ -~]{8}/ : /[ -~]{3}/;
+  const { digits, readable, binary: isData } = scanBase64(value);
   // Before anything that costs more: a body can hold a megabyte of prose.
-  // Control characters are the same before and after the decoder, which costs most here.
-  if ((binary.length > SHORT || isBinary(binary)) && !readable.test(binary))
+  if (digits < MIN_LENGTH || ((digits > SHORT || isData) && !readable))
     return { texts: [], asIs: [] };
+  const binary = bytesOf(value);
   const ascii = !/[\x80-\xff]/.test(binary);
   const text = ascii ? binary : utf8.decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
   // `atob` and `toString('latin1')` give the bytes, `toString()` the text.
@@ -65,5 +60,5 @@ export function base64Texts(value: string): Base64Texts {
     return value.length < MIN_TRANSFORMED
       ? { texts: [], asIs: readings }
       : { texts: [text], asIs: readings.slice(1) };
-  return { texts: [], asIs: readable.test(binary) ? readings : [] };
+  return { texts: [], asIs: readable ? readings : [] };
 }

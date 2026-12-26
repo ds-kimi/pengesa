@@ -1,4 +1,5 @@
 import type { Candidate } from '../../candidates.ts';
+import { ALONE } from '../../match.ts';
 import type { Finder } from '../../occurrences/finder.ts';
 import { untouchedRun, writtenForms } from '../forms.ts';
 import { endsInQuote } from './moved/quotes.ts';
@@ -34,12 +35,10 @@ const known = new WeakMap<Candidate, Written>();
 /**
  * True for values that can only ever be part of one word or number. A value
  * of one character is left out too: it would match every quote or operator
- * the developer wrote. A lone backslash is the exception, because it has no
- * business in a query at all, and so is `#`: where it is more than an
- * operator it starts a MySQL comment, and drops the rest of the query.
+ * the developer wrote, but for those that do something alone.
  */
 function cannotInject(text: string): boolean {
-  return (text.length < 2 && text !== '\\' && text !== '#') || HARMLESS.test(text);
+  return (text.length < 2 && !ALONE.test(text)) || HARMLESS.test(text);
 }
 
 function writtenOf(candidate: Candidate): Written {

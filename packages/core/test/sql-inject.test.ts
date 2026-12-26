@@ -199,6 +199,25 @@ describe('detectSqlInjection: values that move the quotes for each other', () =>
     expect(found(update(double(body), double(id)), body, id)).toBeUndefined();
   });
 
+  // Run on `node:sqlite` for the first two: every row is written.
+  it.each([
+    ['another column', "UPDATE notes SET body='x'', seen=1 WHERE id=''7'"],
+    ['a text put together', "UPDATE notes SET body='x'' WHERE key=prefix||''7'"],
+    ['a cast', "UPDATE notes SET body='x''::text WHERE id=''7'"],
+    ['a typed literal', "UPDATE notes SET body='x'' WHERE day = date ''7'"],
+    ['a national string', "UPDATE notes SET body='x'' WHERE id=N''7'"],
+  ])('finds a clause turned into text with %s in it', (_, sql) => {
+    expect(found(sql, "x'", "'7")).toBeDefined();
+  });
+
+  it('leaves values with quotes that the application joins in one text', () => {
+    expect(
+      found("SELECT * FROM t WHERE a='The ''X'' - ''Round Midnight'", "The 'X'", "'Round Midnight"),
+    ).toBeUndefined();
+    expect(found("SELECT * FROM t WHERE a='size=5'', color='", "5'", 'x')).toBeUndefined();
+    expect(found("SELECT * FROM t WHERE a='5'' = tall'", "5'", 'tall')).toBeUndefined();
+  });
+
   it('leaves the two characters of a CSV setting, and an operator next to a quote', () => {
     expect(found("INSERT INTO csv (quote, comma) VALUES ('''',',')", "'", ',')).toBeUndefined();
     expect(found("SELECT 'a'||'|'||'b' FROM t WHERE q=''''", "'", '|')).toBeUndefined();
@@ -218,5 +237,42 @@ describe('detectSqlInjection: a value sent to two places', () => {
   it.each(['postgres', 'mysql', 'sqlite'] as const)('is found in %s', (dialect) => {
     const sql = `SELECT * FROM users WHERE name='${sent}' OR email='${sent}'`;
     expect(detectSqlInjection(sql, buildCandidates(values(sent)), { dialect })).toBeDefined();
+  });
+
+  it('is found when its second copy looks like a whole string', () => {
+    const [name, email] = [`'" OR email='`, "'"];
+    const sql = `SELECT * FROM users WHERE name="${name}" OR email='${email}'`;
+    const sent = buildCandidates(values(name, email));
+    expect(detectSqlInjection(sql, sent, { dialect: 'mysql' })).toBeDefined();
+  });
+});
+
+// SQLite reads a query up to a NUL, and a comment may run to the end of it:
+// run on `node:sqlite` and `better-sqlite3`, both give the rows of every owner.
+describe('detectSqlInjection: a NUL in a comment', () => {
+  const find = (sql: string, sent: string) =>
+    detectSqlInjection(sql, buildCandidates(values(sent)), { dialect: 'sqlite' });
+  it.each(['a\0', '\0', 'a\0b'])('is found: %j', (sent) => {
+    expect(find(`SELECT * FROM t -- by ${sent}\n WHERE owner = 1`, sent)).toBeDefined();
+    expect(find(`SELECT * FROM t /* ${sent} */ WHERE owner = 1`, sent)).toBeDefined();
+    expect(find(`SELECT * FROM t WHERE name = '${sent}' AND owner = 1`, sent)).toBeUndefined();
+  });
+});
+
+describe('detectSqlInjection: text a MySQL driver escaped', () => {
+  // What `sqlstring` writes, which `mysql` and `mysql2` use.
+  const NAMES: Record<string, string> = { '\n': '\\n', '\t': '\\t', '\0': '\\0' };
+  const driver = (text: string) => text.replace(/[\\'"]|[^ -\uffff]/g, (c) => NAMES[c] ?? `\\${c}`);
+  const find = (sent: string, dialect: 'mysql' | 'sqlite') =>
+    detectSqlInjection(quoted(driver(sent)), buildCandidates(values(sent)), { dialect });
+
+  it('is found where a backslash escapes nothing, also with a line break in it', () => {
+    expect(find("x' OR 1=1 --", 'sqlite')).toBeDefined();
+    expect(find("a\nb' OR 1=1 --", 'sqlite')).toBeDefined();
+    expect(find("a\tb' OR 1=1 --", 'sqlite')).toBeDefined();
+  });
+
+  it.each(["'\n", "'\t5", "it's\n'fine'", '"\n', "\\'\n"])('is left alone in MySQL: %j', (sent) => {
+    expect(find(sent, 'mysql')).toBeUndefined();
   });
 });

@@ -718,3 +718,13 @@ What Windows does was tried on Windows 11 with Node 24, `cmd.exe` and Windows Po
 | `packages/core/test/detectors-hostile.test.ts` | `{"role":{"toString":1,"valueOf":1}}`, or a list 20,000 levels deep, to a detector that returns the field as `value`: writing the value as text threw, and the find was lost with it, in block mode | Fixed |
 | the same file | a field name `coupon[][][]...x` of 64 kB to a route with `sequence` on a field of the body: five seconds in one regular expression, and four times as long for twice the size | Fixed |
 | none | an upsert on the id of a row of somebody else, under `ownedBy` | Open: see `limits.md` |
+## Third review: SQL, MongoDB and values past those kept (2026-12-26)
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/core/test/sql-inject.test.ts`, `sqli-x-031` | `ann%00` in a comment of an SQLite query (`-- by ${name}` above the `WHERE`): SQLite stops at the NUL, inside the comment, and the rest of the query is gone. Run on `node:sqlite` and `better-sqlite3`. `onlyQueries` saw the shape it knew | Fixed: reported, and such a query has no shape |
+| the same file | MySQL, a value in `"..."` and one in `'...'`: `'" OR email='` closes the first string, and its second copy, made with the text of the application after it, is a whole string, which excused the first | Fixed: a value that overlaps itself in the same form is no accident |
+| the same file, `sqli-x-032` | `x'` and `'7` again, in `UPDATE notes SET body='${body}', seen=1 WHERE id='${id}'`: the clause between them starts with a comma. The same after a cast (`'${body}'::text`), before `date '...'` or `N'...'`, and after `\|\|`. The first and the last were run on SQLite: every row is written | Fixed |
+| the same file, `sqli-x-033` | `a%0Ab' OR 1=1 --` escaped as MySQL drivers do it, in SQLite, where a backslash escapes nothing. Without the line break it was found: the driver writes that one as `\n`, and the value was not looked for that way | Fixed. The same gap blocked ordinary text in MySQL: a value that starts with a quote and a line break |
+| `packages/core/test/nosql-json.test.ts`, `nosqli-x-039`, `nosqli-x-040` | `?filter=%20{"role":{"$ne":"x"}}`, for `find(JSON.parse(filter))`: with a blank before it the text was not taken for JSON. The same encoded twice, in base64 of percent escapes, and in base64 with a broken byte in one of its texts | Fixed |
+| `packages/core/test/past-values.test.ts` | past the 1,000 values kept: a lone backslash or `#`; a value with half of a surrogate pair, which `JSON.stringify` writes as an escape; a value with `U+0390`, which is three characters in capitals, in an application that writes it in capitals | Fixed: each was dropped before the check |
