@@ -2,6 +2,7 @@ import { STATUS_CODES } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { RequestContext } from '../../../context/context.ts';
 import { answerFor, type BlockCause } from '../../respond.ts';
+import { holdErrors } from '../leave.ts';
 
 /** Answers on the socket itself, since a handshake has no response object, and closes it. */
 export function refuseSocket(
@@ -28,16 +29,10 @@ export function refuseSocket(
 }
 
 /**
- * Hands the handshake over once the request layer is done with it. Until
- * then nobody listens on the socket, and an error without a listener ends
- * the process. A client that has left by then has nothing to be upgraded.
+ * Hands the handshake over once the request layer is done with it. A client
+ * that has left by then has nothing to be upgraded.
  */
 export function handOver(socket: Duplex, emit: () => boolean): () => boolean {
-  const ignore = () => {};
-  socket.on('error', ignore);
-  return () => {
-    if (socket.destroyed) return true;
-    socket.off('error', ignore);
-    return emit();
-  };
+  const next = holdErrors(socket, emit);
+  return () => socket.destroyed || next();
 }

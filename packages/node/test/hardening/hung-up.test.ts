@@ -64,9 +64,24 @@ async function hangUp(name: string, current: number, code: number): Promise<void
   await settle(40);
 }
 
-const { NGHTTP2_CANCEL } = http2.constants;
+const { NGHTTP2_CANCEL, NGHTTP2_INTERNAL_ERROR } = http2.constants;
 
 it.each(Object.keys(servers))('over its limit, it does not reach the handler: %s', async (name) => {
   await hangUp(name, 99, NGHTTP2_CANCEL);
   expect(reached).toEqual([]);
+});
+
+it.each(Object.keys(servers).slice(1))('a reset with an error ends nothing: %s', async (name) => {
+  const uncaught: unknown[] = [];
+  const others = process.listeners('uncaughtException');
+  const note = (error: unknown) => void uncaught.push(error);
+  process.removeAllListeners('uncaughtException').on('uncaughtException', note);
+  try {
+    await hangUp(name, 1, NGHTTP2_INTERNAL_ERROR);
+  } finally {
+    process.off('uncaughtException', note);
+    for (const other of others) process.on('uncaughtException', other);
+  }
+  expect(uncaught).toEqual([]);
+  expect(reached).toHaveLength(1);
 });
