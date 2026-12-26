@@ -32,7 +32,7 @@ The check looks for each request value as it was sent and in the forms an applic
 - trimmed, lowercased, uppercased;
 - each path segment on its own, and its pieces of four characters or more for a route such as `/:id.json` or `/:from-:to` (a fixed part that ends in a letter or a digit, `/v:id`, is not told apart);
 - as `JSON.stringify` writes it, in a query or a command;
-- escaped the usual ways: quotes doubled, quotes and backslashes doubled, a backslash before quotes, a backslash before `%` and `_`.
+- escaped the usual ways: quotes doubled, quotes and backslashes doubled, a backslash before quotes, also with control characters as `\n` and `\0` as the MySQL drivers write them, a backslash before `%` and `_`.
 
 A value the application changes in another way before the query is not found, and the query passes. Known examples, each with a test in `packages/core/test/bypass/transformed.test.ts`:
 

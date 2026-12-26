@@ -258,3 +258,21 @@ describe('detectSqlInjection: a NUL in a comment', () => {
     expect(find(`SELECT * FROM t WHERE name = '${sent}' AND owner = 1`, sent)).toBeUndefined();
   });
 });
+
+describe('detectSqlInjection: text a MySQL driver escaped', () => {
+  // What `sqlstring` writes, which `mysql` and `mysql2` use.
+  const NAMES: Record<string, string> = { '\n': '\\n', '\t': '\\t', '\0': '\\0' };
+  const driver = (text: string) => text.replace(/[\\'"]|[^ -\uffff]/g, (c) => NAMES[c] ?? `\\${c}`);
+  const find = (sent: string, dialect: 'mysql' | 'sqlite') =>
+    detectSqlInjection(quoted(driver(sent)), buildCandidates(values(sent)), { dialect });
+
+  it('is found where a backslash escapes nothing, also with a line break in it', () => {
+    expect(find("x' OR 1=1 --", 'sqlite')).toBeDefined();
+    expect(find("a\nb' OR 1=1 --", 'sqlite')).toBeDefined();
+    expect(find("a\tb' OR 1=1 --", 'sqlite')).toBeDefined();
+  });
+
+  it.each(["'\n", "'\t5", "it's\n'fine'", '"\n', "\\'\n"])('is left alone in MySQL: %j', (sent) => {
+    expect(find(sent, 'mysql')).toBeUndefined();
+  });
+});
