@@ -7,7 +7,8 @@ const MAX_DEPTH = 8;
 
 const OTHER_SYNTAX = /(?:^|[\\/])(?:fish|t?csh|cmd|powershell|pwsh)(?:\.exe)?$/i;
 /** Signs that these shells read in another way than `sh`: what is quoted for one is not for the other. */
-const READ_OTHERWISE = /['^%\\`!#]/;
+const READ_OTHERWISE = /['^%\\`!#\u2018-\u201e]/;
+const CMD = /(?:^|[\\/])cmd(?:\.exe)?$/i;
 
 const ASSIGNMENT = /^\w+\+?=/;
 
@@ -40,6 +41,9 @@ function read(line: string, shell: string, depth: number): string[] | undefined 
 function follow(file: string, args: readonly string[], depth: number): string[] | undefined {
   const line = isShell(file) ? shellLineOf(file, args) : undefined;
   if (line === undefined) return [file];
+  // Node writes the `"` of an argument as `\"`, which ends the quotes for `cmd`:
+  // `calc` runs in `['/c', 'ffmpeg', 'a" & calc "b']`.
+  if (CMD.test(file) && line.includes('"')) return undefined;
   const inside = read(line, file, depth + 1);
   return inside && [...new Set([file, ...inside])];
 }
