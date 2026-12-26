@@ -1,5 +1,5 @@
 import type { UserValue } from '../../request/body/types.ts';
-import { isInert } from '../match.ts';
+import { ALONE, isInert } from '../match.ts';
 import { hostPattern } from './hosts.ts';
 import { readableText } from './open/base64.ts';
 import { markOf, NAMES, piecesOf, WRITTEN } from './pieces.ts';
@@ -52,9 +52,9 @@ function matcher(past: PastValues, argument: string, how: Standing): (at: number
   };
 }
 
-/** True for a value that is one word, and base64 of nothing. */
+/** True for a value that does nothing alone: one word, and base64 of nothing. */
 function isWord(value: string): boolean {
-  return isInert(value) && !readableText(value);
+  return isInert(value) && !ALONE.test(value) && !readableText(value);
 }
 
 /**

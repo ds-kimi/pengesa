@@ -81,6 +81,23 @@ describe('the values past those kept', () => {
     expect(heldOf(['reboot', ';'], 'ping 1 ; reboot').sort()).toEqual([';', 'reboot']);
   });
 
+  it('are found when one character does something alone', () => {
+    expect(heldOf(['\\'], "a = '\\' AND b = ' OR 1=1'")).toEqual(['\\']);
+    expect(heldOf(['#'], 'a = 5 # AND b = 1')).toEqual(['#']);
+    expect(heldOf(['\0'], 'SELECT 1 -- \0')).toEqual(['\0']);
+  });
+
+  it('are found when a character of them is written in another way', () => {
+    // `JSON.stringify` escapes half of a surrogate pair.
+    const half = "\ud800abc' OR 1=1 --";
+    expect(heldOf([half], `SELECT '${JSON.stringify(half)}'`)).toEqual([half]);
+    // In capitals this letter is three characters.
+    const greek = "\u0390abc' or 1=1 --";
+    expect(heldOf([greek], `SELECT '${greek.toUpperCase()}'`)).toEqual([greek]);
+    const coded = encodeURIComponent(greek);
+    expect(heldOf([coded], `SELECT '${greek.toUpperCase()}'`)).toEqual([coded]);
+  });
+
   it('are found in a path by the names that are left of them', () => {
     const at = (value: string, path: string) => heldOf([value], path, 'names').length === 1;
     expect(at('../../etc/passwd', '/etc/passwd')).toBe(true);

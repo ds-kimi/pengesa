@@ -14,7 +14,8 @@ export type Breaks = Uint8Array;
 /**
  * Blanks are collapsed and trimmed, and the others are escaped in a query or
  * a command. From U+0080 to U+036F are the letters whose case or accents
- * change how long a text is; no piece holds one of these either.
+ * change how long a text is; no piece holds one of these either, nor half of
+ * a surrogate pair, which JSON escapes when it stands alone.
  */
 export const WRITTEN: Breaks = breaksOf('\'"`\\%_');
 /** The same for a path, cut into the names it is made of. */
@@ -61,7 +62,7 @@ export function markOf(text: string, breaks: Breaks, pieces?: Pieces): number {
   let mark = 0;
   for (let i = 0, run = 0, a = 0, b = 0; i < text.length; i++) {
     const code = text.charCodeAt(i);
-    if (code < 0x370 && breaks[code]) {
+    if (code < 0x370 ? breaks[code] : (code & 0xf800) === 0xd800) {
       run = 0;
       continue;
     }

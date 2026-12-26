@@ -9,11 +9,20 @@ const MAY_BE_JSON = /^[\s[{"j]/i;
 /** From here on, a normal form can make another text of a character, also an ASCII one. */
 const FOLDED = /[\u0370-\uffff]/;
 
+/**
+ * The text in capitals when they do not lead back to it: those of U+0390 are
+ * three characters, and an application may write a value in capitals.
+ */
+function capitals(text: string): string[] {
+  const upper = text.toUpperCase();
+  return upper.toLowerCase() === text.toLowerCase() ? [] : [upper];
+}
+
 /** The forms of a text in other scripts, or full-width ones; nothing when it has to be decoded. */
 function folded(value: string): string[] | undefined {
   const plain = value.normalize('NFKC');
   if (CODED.test(plain)) return undefined;
-  return [...new Set([value, plain, value.normalize('NFC')])];
+  return [...new Set([value, plain, value.normalize('NFC'), ...capitals(value)])];
 }
 
 /**
@@ -36,6 +45,7 @@ export function openedTexts(value: string): string[] {
   const { forms, asIs } = unpack(value);
   for (const form of [...forms])
     if (form.length <= MAX_TRANSFORM_LENGTH && FOLDED.test(form))
-      forms.add(form.normalize('NFKC')).add(form.normalize('NFC'));
+      for (const other of [form.normalize('NFKC'), form.normalize('NFC'), ...capitals(form)])
+        forms.add(other);
   return [...forms.add(value), ...asIs];
 }
