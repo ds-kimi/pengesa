@@ -73,6 +73,10 @@ describe('status file for pengesa doctor', () => {
     expect(existsSync(statusFileFor(dir))).toBe(false);
   });
 
+  it.runIf(process.platform === 'win32')('is one file for a folder of Windows, c: or C:', () => {
+    expect(statusFileFor(dir.toLowerCase())).toBe(statusFileFor(dir.toUpperCase()));
+  });
+
   it('is written without passing through the fs hook', () => {
     const child = join(import.meta.dirname, 'support', 'status-child.ts');
     const { NODE_ENV: _runner, ...env } = process.env;
