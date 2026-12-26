@@ -476,6 +476,8 @@ Where each build has been run:
 
 In block mode the query is not sent, the command is not started, the file is not opened and the connection is not made. The response is a 403 when nothing has been written yet: JSON for API clients (`/api` paths, `accept` with JSON, server action calls), a short HTML page for browsers, or what `blockResponse` returns. Where the response has already started (a server component that streams, a handler that wrote its headers), the status cannot change; the dangerous call still does not happen.
 
+A client that is still sending its body when it is refused over HTTP/1.1 gets the answer, and the rest of its body is read and thrown away before the connection is closed. That ends after 30 seconds, after 5 seconds without a byte or after 100 MB, and is done for 100 connections of a process at once. Past one of these the connection is closed while the client still writes, and it may see a connection error in place of the answer.
+
 The application sees an error with `code: 'PENGESA_BLOCKED'`, delivered the way the call reports its own failures:
 
 - a query: through the callback, or as a rejected promise. `mysql2` without a callback throws at the call, as do `better-sqlite3` and `node:sqlite`, which are synchronous. A `mysql` query without a callback emits `error`. `@libsql/client` and `neon()` queries reject. `sqlite3` without a callback, and its `prepare`, throw at the call. A postgres.js query rejects where it is awaited. MongoDB methods reject, except `find`, `aggregate` and `watch`, which return a cursor and throw instead;

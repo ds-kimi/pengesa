@@ -11,6 +11,7 @@ export interface BlockCause {
 import type { RequestContext } from '../context/context.ts';
 import { getRuntime } from '../runtime/runtime.ts';
 import { makeInert, makeStreamInert } from './inert.ts';
+import { readRestFirst } from './layer/socket/linger.ts';
 
 const HOP =
   /^(?:connection|keep-alive|proxy-connection|transfer-encoding|upgrade|http2-settings)$/i;
@@ -51,7 +52,10 @@ export function respondBlocked(context: RequestContext, cause?: BlockCause): boo
   res.setHeader('content-type', answer.contentType);
   res.setHeader('cache-control', 'no-store');
   // HTTP/2 has no such header, and Node warns about it on the console.
-  if (!('stream' in res)) res.setHeader('connection', 'close');
+  if (!('stream' in res)) {
+    res.setHeader('connection', 'close');
+    readRestFirst(res.req);
+  }
   for (const [name, value] of Object.entries(answer.headers ?? {})) res.setHeader(name, value);
   res.end(answer.body);
   makeInert(res);
