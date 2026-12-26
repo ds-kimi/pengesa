@@ -52,6 +52,16 @@ describe('resolveClientIp', () => {
     expect(resolveClientIp({})).toBeUndefined();
   });
 
+  it('follows a list of proxies the application changes', () => {
+    const proxies = ['10.0.0.0/8'];
+    expect(resolveClientIp(src, proxies)).toBe('1.1.1.1');
+    expect(resolveClientIp(src, proxies)).toBe('1.1.1.1');
+    proxies[0] = '192.168.0.0/16';
+    expect(resolveClientIp(src, proxies)).toBe('10.0.0.2');
+    proxies.push('10.0.0.0/8', '1.1.1.1');
+    expect(resolveClientIp(src, proxies)).toBe('6.6.6.6');
+  });
+
   it('walks a hop count', () => {
     expect(resolveClientIp(src, 1)).toBe('10.0.0.1');
     expect(resolveClientIp(src, 2)).toBe('1.1.1.1');
