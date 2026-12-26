@@ -37,6 +37,16 @@ export function answerFor(
 }
 
 /**
+ * What to say of a refused request whose client has left. There is nobody to
+ * answer, and it is refused all the same: a client that hung up while a
+ * shared store was asked would otherwise reach the handler past its limit.
+ */
+function refusedForNobody(context: RequestContext): boolean {
+  context.refused = true;
+  return true;
+}
+
+/**
  * Answers a blocked request and closes the response for good: JSON for API
  * clients, a short page for browsers, 429 with retry headers on a rate limit, or what `blockResponse` chose.
  * Returns false when the response has already started, in which case
@@ -44,7 +54,8 @@ export function answerFor(
  */
 export function respondBlocked(context: RequestContext, cause?: BlockCause): boolean {
   const res: ServerResponse | undefined = context.res;
-  if (!res || res.headersSent || res.writableEnded || res.destroyed) return false;
+  if (!res || res.headersSent || res.writableEnded) return false;
+  if (res.destroyed) return refusedForNobody(context);
   const answer = answerFor(context, cause);
   context.refused = true;
   for (const name of res.getHeaderNames()) res.removeHeader(name);
@@ -64,14 +75,15 @@ export function respondBlocked(context: RequestContext, cause?: BlockCause): boo
 
 /**
  * The same answer on an HTTP/2 stream. False
- * when the stream already answered or closed.
+ * when the stream already answered.
  */
 export function respondStreamBlocked(
   stream: ServerHttp2Stream,
   context: RequestContext,
   cause?: BlockCause,
 ): boolean {
-  if (stream.headersSent || stream.destroyed || stream.closed) return false;
+  if (stream.headersSent) return false;
+  if (stream.destroyed || stream.closed) return refusedForNobody(context);
   const answer = answerFor(context, cause);
   // HTTP/2 has no such headers, and Node throws on them.
   const own = Object.entries(answer.headers ?? {}).filter(([name]) => !HOP.test(name));
