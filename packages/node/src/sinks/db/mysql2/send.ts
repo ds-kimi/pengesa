@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import type { QueryValues } from '@pengesa/core';
 import { callValues } from '../../../tenant/values.ts';
 import { type AnyMethod, standIn } from '../../patched.ts';
 import { checkSqlOn } from '../classes.ts';
@@ -51,14 +52,21 @@ function refuse(error: Error, args: unknown[]): unknown {
 }
 
 /**
- * Wraps `query`, `execute` or `prepare` so the SQL is checked before it is
- * sent. A statement is prepared before its values are known.
+ * The values the driver binds. A statement is prepared before they are known.
+ * Given twice, `query` takes those beside the object, `execute` those in it.
  */
+function valuesOf(method: string, args: unknown[]): QueryValues {
+  if (method === 'prepare') return undefined;
+  const [first] = args as [{ values?: unknown }];
+  return callValues(method === 'execute' && first.values ? [first] : args);
+}
+
+/** Wraps `query`, `execute` or `prepare` so the SQL is checked before it is sent. */
 export function wrapSend(original: AnyMethod, method: string): AnyMethod {
   return standIn(function send(this: unknown, ...args: unknown[]) {
     const text = textOf(args[0]);
     if (text === undefined) return sendKept(original, method, this, args);
-    const values = method === 'prepare' ? undefined : callValues(args);
+    const values = valuesOf(method, args);
     // Only `query` fills the values in here; `execute` sends them apart.
     const named = (args[0] as { namedPlaceholders?: unknown }).namedPlaceholders;
     const sent = method === 'query' ? filledText(this, text, values, named) : undefined;
