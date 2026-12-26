@@ -44,7 +44,9 @@ export function pengesa(config: PengesaConfig = {}, options: HonoNodeOptions = {
   install(config, { ...options, rules });
   // On Node the detectors run with the hooks `install` put in place.
   const { detectors: _, ...rest } = options;
-  const guard = createGuard(config, { ...rest, rules });
+  // The answers are seen at dispatch, and a limit on failures counts them there.
+  const countsFailures = options.hooks?.dispatch !== false;
+  const guard = createGuard(config, { countsFailures, ...rest, rules });
   return createMiddleware(guard, options, {
     inspected: () => currentContext() !== undefined,
     run: continueInContext(guard),
