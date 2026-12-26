@@ -678,3 +678,4 @@ pengesa keeps 1,000 values of a body and reads a request with more of them again
 | Test | Attempt | Outcome |
 |---|---|---|
 | `packages/core/test/sql-inject.test.ts`, `sqli-x-031` | `ann%00` in a comment of an SQLite query (`-- by ${name}` above the `WHERE`): SQLite stops at the NUL, inside the comment, and the rest of the query is gone. Run on `node:sqlite` and `better-sqlite3`. `onlyQueries` saw the shape it knew | Fixed: reported, and such a query has no shape |
+| the same file | MySQL, a value in `"..."` and one in `'...'`: `'" OR email='` closes the first string, and its second copy, made with the text of the application after it, is a whole string, which excused the first | Fixed: a value that overlaps itself in the same form is no accident |

@@ -219,7 +219,13 @@ describe('detectSqlInjection: a value sent to two places', () => {
     const sql = `SELECT * FROM users WHERE name='${sent}' OR email='${sent}'`;
     expect(detectSqlInjection(sql, buildCandidates(values(sent)), { dialect })).toBeDefined();
   });
-});
+
+  it('is found when its second copy looks like a whole string', () => {
+    const [name, email] = [`'" OR email='`, "'"];
+    const sql = `SELECT * FROM users WHERE name="${name}" OR email='${email}'`;
+    const sent = buildCandidates(values(name, email));
+    expect(detectSqlInjection(sql, sent, { dialect: 'mysql' })).toBeDefined();
+  });
 });
 
 // SQLite reads a query up to a NUL, and a comment may run to the end of it:

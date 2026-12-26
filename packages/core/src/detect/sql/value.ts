@@ -7,6 +7,8 @@ import type { Token, TokenKind } from './token.ts';
 interface Occurrence {
   start: number;
   end: number;
+  /** The text found there: one of the forms of the value. */
+  form: string;
   /** Why this occurrence changes the structure; undefined when it is inert. */
   reason: string | undefined;
 }
@@ -41,7 +43,7 @@ function occurrences(
     const end = from + text.length - after;
     const kind = hasNul ? tokens[tokenAt(tokens, start)]?.kind : undefined;
     const cut = kind && !HOLDS_NUL.has(kind) ? 'value ends the SQL query' : undefined;
-    return { start, end, reason: structureChange(sql, tokens, start, end) ?? cut };
+    return { start, end, form: text, reason: structureChange(sql, tokens, start, end) ?? cut };
   });
 }
 
@@ -81,6 +83,11 @@ function overlaps(inert: Occurrence[]): (o: Occurrence) => boolean {
  * closed. A value that really swallowed a delimiter shifts every quote after
  * it and leaves the last string open, and then every occurrence counts.
  *
+ * The accident is one form of the value inside another. A value that overlaps
+ * itself, in the same form, was made to: it holds what the application writes
+ * after it, and the second copy is the one that looks harmless. Only a run of
+ * quotes, backslashes or `$` overlaps itself wherever it stands.
+ *
  * Nor does a comment excuse anything. A value sent to two places of a query
  * can hold what stands between them, and then overlaps its own copy in the
  * comment that it opened.
@@ -97,6 +104,12 @@ export function checkValue(
   const lenient = tokens.every((token) => token.closed);
   const excuses = (o: Occurrence) =>
     o.reason === undefined && tokens[tokenAt(tokens, o.start)]?.kind !== 'comment';
-  const accident = overlaps(lenient ? found.filter(excuses) : []);
-  return found.find((o) => o.reason !== undefined && !accident(o))?.reason;
+  const inert = lenient ? found.filter(excuses) : [];
+  for (const form of forms) {
+    const isRun = /^['"`\\$]+$/.test(form);
+    const accident = overlaps(inert.filter((o) => isRun || o.form !== form));
+    const own = found.find((o) => o.form === form && o.reason !== undefined && !accident(o));
+    if (own) return own.reason;
+  }
+  return undefined;
 }
