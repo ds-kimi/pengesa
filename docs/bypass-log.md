@@ -667,6 +667,13 @@ The request layer waits for the rate-limit store. What a client can do in that t
 | `packages/node/test/hardening/hung-up.test.ts` | reset an HTTP/2 stream with an error code at that moment: nobody listened for the error, and the process ended | Fixed |
 | none | the same two with the store in memory, the request and the reset in one packet | Held: the answer of the store is there first |
 
+## A refusal that cannot be written (2026-12-26)
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/refused-head.test.ts` | a refused `HEAD` request on a server made with `rejectNonStandardBodyWrites: true`: Node throws on the body of the 403, and the handler ran | Fixed |
+| the same file | an app whose own `writeHead`, or a listener of `on-headers`, throws on the answer to a refused call: the call was made | Fixed: refused, and the connection is closed |
+
 ## Tools given to a model, read again (2026-12-23)
 
 `guardTool` was tried with what a tool can return and with what can stand in its first argument. It was in no published version; `guardJob` had the first gap in 0.4.0.

@@ -1,7 +1,7 @@
 import { STATUS_CODES } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { RequestContext } from '../../../context/context.ts';
-import { answerFor, type BlockCause } from '../../respond.ts';
+import { answerFor, type BlockCause } from '../../answer/page.ts';
 import { holdErrors } from '../leave.ts';
 
 /** Answers on the socket itself, since a handshake has no response object, and closes it. */
