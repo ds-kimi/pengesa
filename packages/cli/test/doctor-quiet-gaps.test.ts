@@ -25,6 +25,15 @@ async function doctor(over: Partial<StatusSnapshot>, root = app({ start: LOADED 
   return cli(root, 'doctor', '--status', 's.json');
 }
 
+it('doctor goes on when .env and Dockerfile are folders, as Docker leaves them', async () => {
+  const { stdout, stderr } = await doctor(
+    {},
+    app({ start: LOADED }, { 'pengesa.mjs': PRELOAD, '.env/x': '', 'Dockerfile/x': '' }),
+  );
+  expect(stderr).toBe('');
+  expect(stdout).toContain('mode monitor');
+});
+
 describe('doctor on a path that no request takes', () => {
   const config: StatusSnapshot['config'] = {
     rateLimits: [
