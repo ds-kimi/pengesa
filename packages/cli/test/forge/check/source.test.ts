@@ -116,6 +116,22 @@ describe('what a detector file may import', () => {
     expect(bad.reasons).toContain('pengesa/detectors/lib/names.ts:2: `fetch` reaches outside');
   });
 
+  it('a file two of them share, which is held against both', async () => {
+    const helper = 'export const table = "invoices";\nprocess.exit(1);\n';
+    const twin = OWNER.replace('app.invoice-owner', 'app.twin');
+    const line = "import { table } from './lib/names';\nvoid table;\n";
+    const found = await check({
+      ...{ 'a.ts': line + OWNER, 'a.cases.ts': cases('a'), 'lib/names.ts': helper },
+      ...{ 'b.ts': line + twin, 'b.cases.ts': cases('b') },
+    });
+    expect(found.json.detectors).toMatchObject(
+      ['a', 'b'].map(() => ({
+        verdict: 'rejected',
+        reasons: [expect.stringContaining('names.ts:2: `process` reaches outside')],
+      })),
+    );
+  });
+
   it('nor may its cases file', async () => {
     const own = importing('');
     const found = await check({ ...own, 'a.cases.ts': `process.exit(1);\n${own['a.cases.ts']}` });

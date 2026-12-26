@@ -36,6 +36,32 @@ function importProblem(
   return CASES.test(next) && !CASES.test(path) ? 'a detector may not read cases' : undefined;
 }
 
+/** One file as it was read: what is wrong with it, and the files it imports. */
+interface FileRead {
+  problems: string[];
+  next: string[];
+}
+
+/** The files read so far, by path: a helper is read once, however many detectors import it. */
+export type Known = Map<string, FileRead>;
+
+function readOne(root: string, folder: string, real: string, path: string): FileRead {
+  if (path.endsWith('.json')) return { problems: [], next: [] };
+  const name = relative(root, join(folder, relative(real, path)))
+    .split(sep)
+    .join('/');
+  const { source, problems } = wordsRefused(name, readFileSync(path, 'utf8'));
+  const next: string[] = [];
+  for (const named of modulesNamed(source)) {
+    const { spec, line } = named;
+    const file = fileNamed(path, spec);
+    const problem = importProblem(real, path, named, file);
+    if (problem) problems.push(`${name}:${line}: imports "${spec}"; ${problem}`);
+    else if (file) next.push(file);
+  }
+  return { problems, next };
+}
+
 export interface FilesRead {
   problems: string[];
   /** The files that were read, with links followed. */
@@ -47,7 +73,7 @@ export interface FilesRead {
  * `wordsRefused`. It may import `pengesa` and files of `folder`, and those
  * are read in turn. Nothing is run.
  */
-export function readFiles(root: string, folder: string, file: string): FilesRead {
+export function readFiles(root: string, folder: string, file: string, known: Known): FilesRead {
   const real = realpathSync(folder);
   const first = realpathSync(file);
   if (!first.startsWith(join(real, sep)))
@@ -58,19 +84,10 @@ export function readFiles(root: string, folder: string, file: string): FilesRead
   const queue = new Set([first]);
   const problems: string[] = [];
   for (const path of queue) {
-    const name = relative(root, join(folder, relative(real, path)))
-      .split(sep)
-      .join('/');
-    if (path.endsWith('.json')) continue;
-    const { source, problems: found } = wordsRefused(name, readFileSync(path, 'utf8'));
-    problems.push(...found);
-    for (const named of modulesNamed(source)) {
-      const { spec, line } = named;
-      const next = fileNamed(path, spec);
-      const problem = importProblem(real, path, named, next);
-      if (problem) problems.push(`${name}:${line}: imports "${spec}"; ${problem}`);
-      else if (next) queue.add(next);
-    }
+    const read = known.get(path) ?? readOne(root, folder, real, path);
+    known.set(path, read);
+    problems.push(...read.problems);
+    for (const next of read.next) queue.add(next);
   }
   return { problems, read: queue };
 }

@@ -1,7 +1,7 @@
 import type { Detector } from '@pengesa/core';
 import { changesSince, outdated } from '../../lock/compare/compare.ts';
 import { readLock } from '../../lock/lock.ts';
-import { watches } from '../../lock/watched.ts';
+import { watches } from '../../lock/watches.ts';
 import type { Signed } from '../../map/build.ts';
 import type { MapWay } from '../../map/types.ts';
 
