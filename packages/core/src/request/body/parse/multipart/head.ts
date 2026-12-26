@@ -15,7 +15,16 @@ export interface PartHead {
 const PARAMS = [
   /;\s*([^=;\s]+)\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;]*))/g,
   /;\s*([^=;\s]+)\s*=\s*(?:"([^"]*)"|([^;]*))/g,
+  // To undici the `;` can be left out, after a value in quotes or a blank.
+  /(?:;\s*|(?<=["\s]))([^=;"\s]+)\s*=\s*(?:"([^"]*)"|([^; \r\n]*))/g,
 ];
+
+/** The patterns that can make a difference for a line. */
+function waysToRead(line: string): RegExp[] {
+  const [escaped, plain, joined] = PARAMS as [RegExp, RegExp, RegExp];
+  const isJoined = /"[^\s;="]+\s*=|[^;:\s]\s+[^\s;]/.test(line);
+  return [...(line.includes('\\') ? [escaped] : []), plain, ...(isJoined ? [joined] : [])];
+}
 
 /**
  * The values of the parameter `name` in one header line, read one way. A line
@@ -29,19 +38,17 @@ function param(line: string, how: RegExp, name: string): string[] {
 }
 
 /**
- * The lines of the header `name`, folded ones joined. A line that starts with
- * a blank is also one of its own, and blanks may stand before the colon: undici.
+ * The lines of the header `name`, with folded ones joined and, for undici, not:
+ * there a line that starts with a blank is one of its own. Blanks may stand
+ * before the colon.
  */
 function linesOf(head: string, name: string): readonly string[] {
-  const lines = head.replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/);
-  const indented = head.split(/\r?\n/).filter((line) => /^[ \t]/.test(line));
   const start = new RegExp(`^[ \\t]*${name}[ \\t]*:`, 'i');
-  return [lines, indented].flatMap((list) => [
-    ...ends(
-      list.filter((line) => start.test(line)),
-      4,
-    ),
-  ]);
+  const whole = head.replace(/\r?\n[ \t]+/g, ' ');
+  return (whole === head ? [head] : [whole, head]).flatMap((text) => {
+    const lines = text.split(/\r?\n/).filter((line) => start.test(line));
+    return [...ends(lines, 4)];
+  });
 }
 
 /**
@@ -52,7 +59,7 @@ export function readHead(head: string): PartHead {
   const out: PartHead = { names: [], files: [], field: false, charsets: [], base64: false };
   const lines = linesOf(head, 'content-disposition');
   for (const line of lines.length ? lines : ['']) {
-    for (const how of line.includes('\\') ? PARAMS : PARAMS.slice(1)) {
+    for (const how of waysToRead(line)) {
       const files = param(line, how, 'filename');
       const extended = param(line, how, 'filename*').map((text) =>
         text.replace(/^[^']*'[^']*'/, ''),

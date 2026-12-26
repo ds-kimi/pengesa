@@ -19,6 +19,8 @@ const FIELD = 'Content-Disposition: form-data; name="a"';
 const part = (head: string, value: string, boundary = 'b') =>
   `--${boundary}\r\n${head}\r\n\r\n${value}\r\n--${boundary}--\r\n`;
 const MULTI = 'multipart/form-data; boundary=b';
+/** `PAY` in the escapes of `filename*`. */
+const ESCAPED = 'x%27%20OR%201=1%20--';
 const FORM = 'application/x-www-form-urlencoded';
 
 describe('multipart, as busboy and undici read it', () => {
@@ -50,6 +52,51 @@ describe('multipart, as busboy and undici read it', () => {
     ],
     ['a blank in the boundary', part(FIELD, PAY, ' b'), PAY, `${MULTI.slice(0, -1)}" b"`],
     ['two file names, the first one empty', part(`${FIELD}; filename=""; filename="q"`, PAY), PAY],
+    [
+      'two parameters with no `;` between them, to undici',
+      part(`${FIELD}filename="${PAY}"`, 'v'),
+      PAY,
+    ],
+    [
+      'a blank after an encoded file name, to undici',
+      part(`${FIELD}; filename*=UTF-8''${ESCAPED} z`, 'v'),
+      PAY,
+    ],
+    [
+      'a line that starts with a blank after a name, to undici',
+      part(`${FIELD}; name=x'||1||'\r\n Z: w`, 'v'),
+      "x'||1||'",
+    ],
+    [
+      'a name with the delimiter in it, which busboy drops',
+      part(`${FIELD.slice(0, -2)}x' OR\r\n--b 1=1 --"`, 'v'),
+      PAY,
+    ],
+    [
+      'a name cut in two, and a piece like the one between them at the end',
+      `--b\r\n${FIELD.slice(0, -2)}x' OR\r\n--b 1=1 --\r\n--b"\r\n\r\nv\r\n--b--\r\n--b 1=1 --`,
+      PAY,
+    ],
+    [
+      'a file, something else and a field without blank lines, to busboy',
+      `--b\r\n${FIELD}; filename="q"\r\n\r\n--b\r\n${FIELD}\r\n--b.\r\na\r\n--b\r\n${FIELD}\r\n\r\n--b\r\n${FIELD}; filename="q"; z=${PAY}\r\n--b--\r\n`,
+      `${FIELD}; filename="q"; z=${PAY}`,
+    ],
+    [
+      'a tab in an encoded file name',
+      part(`${FIELD}; filename*=UTF-8''x%27\t||1||%27 z`, 'v'),
+      "x'\t||1||'",
+    ],
+    [
+      'a file name in the last head, without a blank line, to busboy',
+      `${part(FIELD, 'v').slice(0, -7)}--b\r\n${FIELD}; filename="${PAY}"\r\n\r\n--b\r\n\r\n--b--\r\n`,
+      PAY,
+    ],
+    [
+      'a file after a part busboy skips, the value of a field before it',
+      `--b\r\n${FIELD}\r\n\r\n--b\r\n--c\r\n${FIELD}\r\n\r\nv\r\n--b\r\n${FIELD}; filename="q"; z=${PAY}\r\n\r\nv\r\n--b--\r\n`,
+      `${FIELD}; filename="q"; z=${PAY}\r\n\r\nv`,
+    ],
     ['base64 with line breaks', part(encoded, folded), PAY],
     ['a delimiter that does not start a line', `z${part(FIELD, PAY)}`, PAY],
     [

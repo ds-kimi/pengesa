@@ -30,6 +30,17 @@ describe('the work a body asks for', () => {
     expect(took('multipart/form-data; boundary=b', body).ms).toBeLessThan(2_000);
   });
 
+  it.each([
+    ['quotes', '"'],
+    ['blanks', ' '],
+    ['parameters', ' a="'],
+    ['delimiters', '\r\n--b\r\n'],
+  ])('does not grow faster than the head of a part: %s', (_, unit) => {
+    const line = unit.repeat(900_000 / unit.length);
+    const body = `--b\r\nContent-Disposition: form-data; name=a b${line}\r\n\r\nv\r\n--b--`;
+    expect(took('multipart/form-data; boundary=b', body).ms).toBeLessThan(3_000);
+  });
+
   it('does not grow with the charsets of the content type', () => {
     const { ms } = took(`text/plain${spellings(400)}`, 'a'.repeat(900_000));
     expect(ms).toBeLessThan(3_000);
