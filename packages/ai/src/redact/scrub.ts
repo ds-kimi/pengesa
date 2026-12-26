@@ -15,7 +15,7 @@ const JSON_FIELD = /("([\w-]{1,64})"\s{0,8}:\s{0,8})"(?:[^"\\]|\\.)*"?/g;
  * backslash. A quote of the value has three, and does not end it.
  */
 const INNER_FIELD =
-  /(\\"([\w-]{1,64})\\"\s{0,8}:\s{0,8})\\"(?:[^"\\]|\\\\(?:\\["\\]|[^"\\])|\\[^"\\])*(?:\\")?/g;
+  /(\\"([\w-]{1,64})\\"\s{0,8}:\s{0,8})\\"(?:[^"\\]|\\\\(?:\\[\s\S]|[^"\\])|\\[^"\\])*(?:\\")?/g;
 /** A PIN or a password of digits. `"code": 500` is no secret, so fewer names count. */
 const NUMBER_FIELD = /("([\w-]{1,64})\\?"\s{0,8}:\s{0,8})-?\d[\d.]*/g;
 /** The name and password of an address, which an outbound call can hold; a password may have an `@`. */

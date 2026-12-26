@@ -22,6 +22,9 @@ describe('secrets in JSON that an event repeats', () => {
       expect(clean).not.toContain('er2');
       expect(clean).toContain('page');
     }
+    // As PHP writes it: `json_encode` puts a backslash before each slash.
+    const php = inner({ password: 'hunt/er2' }).replaceAll('/', '\\\\\\/');
+    expect(scrub(php)).not.toContain('er2');
     expect(scrub('{"pwd": 12345678, "code": 500}')).toBe('{"pwd": [redacted], "code": 500}');
   });
 
