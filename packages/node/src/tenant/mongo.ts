@@ -38,11 +38,24 @@ function isTenant(test: unknown, tenant: string): boolean {
   return idText(equal) === tenant;
 }
 
-/** The filter the call matches documents with: a pipeline's first `$match`. */
-function filterOf(call: TenantFilter): unknown {
-  if (call.method !== 'aggregate') return call.filter;
-  const first = Array.isArray(call.filter) ? call.filter[0] : undefined;
-  return (first as { $match?: unknown } | undefined)?.$match;
+interface Stage {
+  $match?: unknown;
+  $geoNear?: { query?: unknown };
+  $vectorSearch?: { filter?: unknown };
+  $search?: unknown;
+}
+
+/**
+ * The filters every matched document passes. A pipeline is read by its first
+ * `$match`. The server takes a search only as the first stage, so there it is
+ * the filter of the search, or a `$match` right behind it.
+ */
+function filtersOf(call: TenantFilter): unknown[] {
+  if (call.method !== 'aggregate') return [call.filter];
+  const [first, second] = (Array.isArray(call.filter) ? call.filter : []) as (Stage | undefined)[];
+  const { $match, $geoNear, $vectorSearch, $search } = first ?? {};
+  const search = $geoNear ?? $vectorSearch ?? $search;
+  return search ? [$geoNear?.query, $vectorSearch?.filter, second?.$match] : [$match];
 }
 
 /**
@@ -62,9 +75,10 @@ export function checkTenantFilter(
   if (!config?.column || tenant === undefined) return undefined;
   if (!(config.tables?.includes(name) ?? true)) return undefined;
   if (config.ignore.includes(name)) return undefined;
-  const tests = conditionsOf(filterOf(call), config.column);
+  const { column } = config;
+  const tests = filtersOf(call).flatMap((filter) => conditionsOf(filter, column));
   if (tests.some((test) => isTenant(test, tenant))) return undefined;
   const what = tests.length ? 'compared with another tenant' : 'not in the filter';
-  const reason = `tenant isolation (${call.hook}): ${call.collection}.${config.column} is ${what} of ${call.method}`;
+  const reason = `tenant isolation (${call.hook}): ${call.collection}.${column} is ${what} of ${call.method}`;
   return reportSinkMatch(runtime, context, SINK_RULES.tenant, { reason, value: tenant });
 }

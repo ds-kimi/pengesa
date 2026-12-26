@@ -354,7 +354,7 @@ With `tenant.column`:
 - **Values written are not checked.** `UPDATE invoices SET tenant_id = 'other' WHERE tenant_id = 'mine'` moves rows to another tenant and passes; so does `ON CONFLICT DO UPDATE SET` on the column. MySQL's `INSERT ... SET` is unsure.
 - **Prepared statements in SQLite.** `better-sqlite3` and `node:sqlite` are checked when a statement is compiled, before its values are bound, so a parameter on the tenant column is accepted without comparing its value; a literal is compared. `mysql2`'s `prepare` is the same; `query` and `execute` are compared.
 - **postgres.js fragments.** A query built with fragments or helpers (`sql(object)`, `sql.unsafe` inside a template) has its parameters renumbered by the driver; its values are then not compared, as for a prepared statement.
-- **MongoDB:** inserts, `bulkWrite` and change streams are not checked; an `aggregate` is read by its first `$match` only.
+- **MongoDB:** inserts, `bulkWrite` and change streams are not checked; an `aggregate` is read by its first stage only: a `$match`, or a `$geoNear`, `$vectorSearch` or `$search`, each with the `$match` right behind it. What a `$lookup` or a `$unionWith` later reads is not looked at.
 
 With `tenant.setting` (Postgres only):
 

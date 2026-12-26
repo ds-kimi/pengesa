@@ -285,9 +285,11 @@ top-level `OR`, `INSERT ... SELECT`) is reported with `unsure` in the reason
 and never refused.
 
 MongoDB: the filter of `find`, `findOne`, `update*`, `delete*`,
-`count*`, `distinct`, `replaceOne` and `findOneAnd*`, or the first `$match`
-of `aggregate`, must hold `{ [column]: tenant }` (or `{ $eq: tenant }`) at
-the top level or in a top-level `$and`.
+`count*`, `distinct`, `replaceOne` and `findOneAnd*`, or the `$match` that
+begins an `aggregate`, must hold `{ [column]: tenant }` (or `{ $eq: tenant }`) at
+the top level or in a top-level `$and`. For a pipeline that begins with
+`$geoNear`, `$vectorSearch` or `$search`, it is the `query` or `filter` of that
+stage, or a `$match` right behind it.
 
 ### Row-level security
 
