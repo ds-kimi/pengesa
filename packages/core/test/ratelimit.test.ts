@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkRateLimits,
+  clientKey,
   compileRateLimits,
   countFailures,
   MemoryStore,
@@ -8,6 +9,14 @@ import {
   rollWindow,
   slidingCount,
 } from '../src/index.ts';
+
+describe('who is counted', () => {
+  it('is an IPv6 /64, and one address where a gateway translates IPv4', () => {
+    expect(clientKey('2001:db8::1')).toBe(clientKey('2001:db8::2:3'));
+    expect(clientKey('64:ff9b::c000:201')).not.toBe(clientKey('64:ff9b::c000:202'));
+    expect(clientKey('64:ff9b:0:0:1::1')).toBe(clientKey('64:ff9b:0:0:1::2'));
+  });
+});
 
 describe('sliding window', () => {
   it('weights the previous window by the time left in it', () => {

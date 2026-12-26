@@ -1,19 +1,25 @@
 import { PengesaError } from '../errors.ts';
+import { type Cidr, cidrContains, parseCidr } from '../ip/cidr.ts';
 import { formatIp } from '../ip/format.ts';
 import { parseIp } from '../ip/parse.ts';
 import type { NormalizedRequest } from '../request/types.ts';
 import type { CompiledRateLimit } from './limiter.ts';
 
+/** `64:ff9b::/96`: a gateway writes each IPv4 client of a server that speaks IPv6 alone in the last four bytes. */
+const FROM_IPV4 = parseCidr('64:ff9b::/96') as Cidr;
+
 /**
  * What a client is counted under: its IPv4 address, or its IPv6 /64. A
  * network hands a subscriber at least a /64, so a client can send each
  * request from a new address inside it; counted one by one, those addresses
- * would never reach a limit.
+ * would never reach a limit. Those of a gateway from IPv4 are all in one /64,
+ * where one client would use up the limit of every other.
  */
 export function clientKey(ip: string): string {
   if (!ip.includes(':')) return ip;
   const parsed = parseIp(ip);
   if (!parsed || parsed.version !== 6) return ip;
+  if (cidrContains(FROM_IPV4, parsed)) return ip;
   const network = new Uint8Array(16);
   network.set(parsed.bytes.subarray(0, 8));
   return `${formatIp({ version: 6, bytes: network })}/64`;
