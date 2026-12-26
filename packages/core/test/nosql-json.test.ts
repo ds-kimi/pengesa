@@ -50,3 +50,20 @@ describe('a filter in the text of a parameter', () => {
     expect(find(filter, '100% {"name":"Ann"}')).toBeUndefined();
   });
 });
+
+describe('a list of values looked at again', () => {
+  it('gives the same answer for the same call, and another for another', () => {
+    const sent: UserValue[] = [
+      { source: 'query', key: 'filter', value: TEXT },
+      { source: 'body', key: 'name[$gt]', value: '' },
+      { source: 'body', key: 'field', value: '$comment' },
+    ];
+    const reasons = [{ role: { $ne: 'x' } }, { role: { $ne: 'y' } }, { name: { $gt: '' } }].concat({
+      $comment: '$comment',
+    } as never);
+    const ask = () => reasons.map((filter) => detectNoSqlInjection(filter, sent)?.value.key);
+    expect(ask()).toEqual(['filter.role.$ne', undefined, 'name[$gt]', 'field']);
+    expect(ask()).toEqual(['filter.role.$ne', undefined, 'name[$gt]', 'field']);
+    expect(detectNoSqlInjection({ role: { $ne: 'x' } }, sent.slice(1))).toBeUndefined();
+  });
+});

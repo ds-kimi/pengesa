@@ -2,7 +2,7 @@ import type { UserValue } from '../../request/body/types.ts';
 import { buildCandidates } from '../candidates.ts';
 import { detectCodeInjection } from '../code/inject.ts';
 import { folded, leaves } from './leaves.ts';
-import { CODE_OPERATORS, isOperator, namesOperator, operatorsIn } from './operators.ts';
+import { CODE_OPERATORS, isOperator, suppliedIn } from './operators.ts';
 import { withParsedJson } from './values.ts';
 
 export interface NoSqlInjection {
@@ -25,9 +25,9 @@ function suppliedBy(
   operand: unknown,
   values: readonly UserValue[],
 ): NoSqlInjection | undefined {
-  const named = values.filter((v) => operatorsIn(v).includes(operator));
-  const asValue = values.find((v) => namesOperator(v, operator));
-  if (asValue) named.push(asValue);
+  const { named: byName, sent: byValue } = suppliedIn(values);
+  const asValue = byValue.get(operator);
+  const named = [...(byName.get(operator) ?? []), ...(asValue ? [asValue] : [])];
   if (!named.length) return undefined;
   // The operand of an operator sent as a value came under a name of its own.
   const sent = new Set((asValue ? values : named).flatMap((v) => [v.value, folded(v.value)]));

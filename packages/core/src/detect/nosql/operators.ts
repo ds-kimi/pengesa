@@ -35,14 +35,37 @@ const IN_PLACE_OF_FIELD: ReadonlySet<string> = new Set([
   ...['$and', '$or', '$nor'],
 ]);
 
-/**
- * True when a value is itself such an operator, for `{ [field]: value }`
- * with the field from the request too: `{ $comment: 'x' }` matches every
- * document. The others are left alone, because a filter form that sends
- * `$gt` as a value is one the application wrote.
- */
-export function namesOperator(value: UserValue, operator: string): boolean {
-  return value.value === operator && IN_PLACE_OF_FIELD.has(operator);
+/** The values that supply each operator, by its name. */
+export interface Supplied {
+  /** Those with the operator in the name of their field. */
+  named: ReadonlyMap<string, readonly UserValue[]>;
+  /**
+   * The first that is itself such an operator, for `{ [field]: value }` with
+   * the field from the request too: `{ $comment: 'x' }` matches every
+   * document. The others are left alone, because a filter form that sends
+   * `$gt` as a value is one the application wrote.
+   */
+  sent: ReadonlyMap<string, UserValue>;
+}
+
+// Asked for each operator of a call: a bulk write has one in each of its rows.
+const supplied = new WeakMap<readonly UserValue[], Supplied>();
+
+export function suppliedIn(values: readonly UserValue[]): Supplied {
+  const known = supplied.get(values);
+  if (known) return known;
+  const named = new Map<string, UserValue[]>();
+  const sent = new Map<string, UserValue>();
+  for (const value of values) {
+    for (const operator of new Set(operatorsIn(value))) {
+      const list = named.get(operator);
+      if (list) list.push(value);
+      else named.set(operator, [value]);
+    }
+    if (IN_PLACE_OF_FIELD.has(value.value) && !sent.has(value.value)) sent.set(value.value, value);
+  }
+  supplied.set(values, { named, sent });
+  return { named, sent };
 }
 
 /** Operators that take JavaScript source as their operand. */

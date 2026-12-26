@@ -44,6 +44,9 @@ function fieldsOf(texts: Iterable<string>, room: number): UserValue[] {
   return fields;
 }
 
+// The list of a request does not change, and one request makes many calls.
+const read = new WeakMap<readonly UserValue[], readonly UserValue[]>();
+
 /**
  * The request values, plus the fields of every value that is a JSON object:
  * `?filter={"role":{"$ne":"x"}}` reaches the driver through `JSON.parse`,
@@ -51,7 +54,9 @@ function fieldsOf(texts: Iterable<string>, room: number): UserValue[] {
  * name that is still percent-encoded is added decoded as well, for the
  * application that decodes a second time.
  */
-export function withParsedJson(values: readonly UserValue[]): UserValue[] {
+export function withParsedJson(values: readonly UserValue[]): readonly UserValue[] {
+  const known = read.get(values);
+  if (known) return known;
   const out = [...values];
   const room = { sent: MAX_PARSED_FIELDS, decoded: MAX_PARSED_FIELDS };
   for (const entry of values) {
@@ -66,5 +71,6 @@ export function withParsedJson(values: readonly UserValue[]): UserValue[] {
     for (const field of [...sent, ...decoded])
       out.push({ ...field, key: `${above}${field.key}`, source: entry.source });
   }
+  read.set(values, out);
   return out;
 }
