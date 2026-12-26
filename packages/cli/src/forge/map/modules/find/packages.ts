@@ -17,7 +17,9 @@ export interface Package {
 function readPackage(root: string, path: string): Package {
   const dir = posix.dirname(path) === '.' ? '' : posix.dirname(path);
   try {
-    const json = JSON.parse(readText(root, path)) as Record<string, unknown>;
+    // npm takes a file that starts with a byte order mark, as some Windows editors write it.
+    const text = readText(root, path).replace(/^\uFEFF/, '');
+    const json = JSON.parse(text) as Record<string, unknown>;
     const uses = { ...(json.devDependencies as object), ...(json.dependencies as object) };
     const { name, main, exports, imports } = json;
     return {

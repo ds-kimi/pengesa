@@ -1,7 +1,6 @@
 import { readSettings } from '../../settings.ts';
 import { type Chain, chainsOf } from '../read/chains.ts';
 import { type Decl, declarationsOf } from '../read/declare.ts';
-import type { Span } from '../read/expression.ts';
 import { readSource, type Source } from '../read/lex/tokens.ts';
 import { addExportedValues } from './exported.ts';
 import { aliasesOf } from './find/aliases.ts';
@@ -54,22 +53,34 @@ export function readModule(path: string, text: string): Module {
   return { source, decls, chains: chainsOf(source), opened, ...links, ...directive };
 }
 
+/**
+ * The text of a file, unless its rights keep it closed, another program holds
+ * it, or it is gone. Asking first is no use: Windows says that all can be read.
+ */
+function textAt(root: string, path: string, skipped: string[]): string | undefined {
+  try {
+    return readText(root, path);
+  } catch {
+    skipped.push(path);
+    return undefined;
+  }
+}
+
 /** Reads every source file under `root`. */
 export function loadApp(root: string): App {
   const found = findFiles(root);
   const { files, manifests, nextConfigs, tooLarge, skipped } = found;
   const packages = packagesOf(root, manifests);
-  const aliases = aliasesOf(
-    root,
-    packages.map(({ dir }) => dir),
-  );
+  const dirs = packages.map(({ dir }) => dir);
   const modules = new Map<string, Module>();
-  const locator = { files: new Set(files), packages, aliases };
+  const locator = { files: new Set(files), packages, aliases: aliasesOf(root, dirs) };
   const aside = { ...locator, files: new Set(found.aside) };
   // Grows while it is read: a file left out by its name is code when code imports it.
   for (const path of files) {
+    const text = textAt(root, path, skipped);
+    if (text === undefined) continue;
     const own = packageOf(packages, path);
-    const module = { ...readModule(path, readText(root, path)), ...(own && { package: own }) };
+    const module = Object.assign(readModule(path, text), own && { package: own });
     modules.set(path, module);
     for (const more of importedFrom(module, locator, aside)) {
       aside.files.delete(more);
@@ -97,19 +108,4 @@ function importedFrom(module: Module, read: Locator, aside: Locator): Set<string
   const from = source.path;
   const missing = [...specs].filter((spec) => spec && locate(read, spec, from) === undefined);
   return new Set(missing.flatMap((spec) => locate(aside, spec, from) ?? []));
-}
-
-/** The chains that start inside `span`, found without going through the whole file. */
-export function chainsIn({ chains }: Module, { from, to }: Span): Chain[] {
-  let low = 0;
-  let high = chains.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if ((chains[middle] as Chain).at < from) low = middle + 1;
-    else high = middle;
-  }
-  const found: Chain[] = [];
-  for (let i = low; i < chains.length && (chains[i] as Chain).at <= to; i++)
-    found.push(chains[i] as Chain);
-  return found;
 }

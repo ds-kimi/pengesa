@@ -4,7 +4,7 @@ import { type App, loadApp } from './modules/load.ts';
 import { reachOf } from './reach/reach.ts';
 import type { Known } from './reach/signature.ts';
 import type { ForgeMap, MapWay } from './types.ts';
-import { sharedFiles, unitsOf } from './units.ts';
+import { linesOf, sharedFiles, unitsOf } from './units.ts';
 import { handedOver, unlisted } from './unlisted.ts';
 import { actionWays } from './ways/actions.ts';
 import { runsAs } from './ways/guarded/runs-as.ts';
@@ -93,7 +93,7 @@ export function buildSigned(root: string, name: string): Built {
   const before = proxiesOf(app, modules, known);
   http.middleware.push(...before.map(({ whole }) => whole));
   const shared = sharedFiles(ways);
-  const lines = modules.reduce((sum, { source }) => sum + source.text.split('\n').length, 0);
+  const lines = modules.reduce((sum, { source }) => sum + linesOf(source), 0);
   const proxies = before.map(({ proxy }) => proxy);
   const named = usesOf(app, ways, proxies);
   const missed = [...uncalled(named), ...unlisted(app, http, known), ...handedOver(ways)];

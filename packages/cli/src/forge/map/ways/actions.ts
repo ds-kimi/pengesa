@@ -1,6 +1,6 @@
 import type { App, Module } from '../modules/load.ts';
+import { declarationAt } from '../reach/inside/around.ts';
 import { exported } from '../reach/resolve.ts';
-import type { Decl } from '../read/declare.ts';
 import type { Span } from '../read/expression.ts';
 import { lineAt, nodeAt, type Way } from './way.ts';
 
@@ -13,13 +13,7 @@ function action(module: Module, name: string, span: Span): Way {
 
 /** The smallest named function around the token `at`, or the bare block when it has no name. */
 function functionAround(module: Module, at: number): { name: string; span: Span } {
-  let best: Decl | undefined;
-  for (const list of module.decls.values()) {
-    for (const decl of list) {
-      const holds = decl.from <= at && at <= decl.to;
-      if (holds && (!best || decl.to - decl.from < best.to - best.from)) best = decl;
-    }
-  }
+  const best = declarationAt(module, at);
   const { source } = module;
   const open = source.parent[at] as number;
   const block = { from: open, to: source.match[open] as number };
@@ -40,7 +34,8 @@ export function actionWays(app: App, module: Module): Way[] {
   if (module.directive === 'use server') {
     const found: Way[] = [];
     for (const [name, link] of module.exports) {
-      const own = 'local' in link ? module.decls.get(link.local)?.[0] : undefined;
+      const own =
+        'local' in link ? module.decls.get(link.local)?.find(({ scope }) => !scope) : undefined;
       const target = own ? { module, decl: own } : exported(app, module, name);
       if (!target || 'package' in target || !target.decl) continue;
       // Handed on from a file that is one of actions too: listed there.

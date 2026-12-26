@@ -61,8 +61,11 @@ export function refers(source: Source, i: number): boolean {
 
 /** `const router = module.exports = Router()`: past the names that are given the same value. */
 export function pastAssigned({ toks }: Source, init: number): number {
-  let i = init;
-  while (toks[i]?.k === 'w' && toks[i + 1]?.v === '.') i += 2;
-  const isSet = toks[i]?.k === 'w' && toks[i + 1]?.v === '=' && toks[i + 2]?.v !== '=';
-  return isSet ? pastAssigned({ toks } as Source, i + 2) : init;
+  let start = init;
+  for (let i = init; toks[i]?.k === 'w'; i += 2) {
+    if (toks[i + 1]?.v === '.') continue;
+    if (toks[i + 1]?.v !== '=' || toks[i + 2]?.v === '=') break;
+    start = i + 2;
+  }
+  return start;
 }

@@ -52,16 +52,7 @@ export function addExportedValues(source: Source, decls: Map<string, Decl[]>, li
     if (list.some((decl) => isExported(source, decl))) links.exports.set(name, { local: name });
 }
 
-/** True for `decl` of an `export const a = 1, b = 2`: the statement is read backwards to its start. */
-function isExported({ toks, match, parent }: Source, { name, kind, scope, from }: Decl): boolean {
-  if (kind !== 'value' || scope || /[. ]/.test(name)) return false;
-  for (let i = from - 1; i >= 0; i--) {
-    const v = toks[i]?.v ?? '';
-    if (/^(const|let|var)$/.test(v) && toks[i - 1]?.v === 'export') return parent[i] === -1;
-    if (v === ';' && toks[i]?.k === 'p') return false;
-    if (toks[i]?.first && /^(const|let|var|function|class)$/.test(v)) return false;
-    const partner = match[i] as number;
-    if (partner >= 0 && partner < i) i = partner;
-  }
-  return false;
+/** True for `decl` of an `export const a = 1, b = 2`. */
+function isExported({ toks, parent }: Source, { said }: Decl): boolean {
+  return said !== undefined && toks[said - 1]?.v === 'export' && parent[said] === -1;
 }

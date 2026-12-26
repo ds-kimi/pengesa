@@ -1,4 +1,5 @@
-import { type App, chainsIn, type Module } from '../../modules/load.ts';
+import type { App, Module } from '../../modules/load.ts';
+import { firstIn } from '../../modules/within.ts';
 import { placeOf } from '../../reach/follow.ts';
 import type { Step } from '../../read/chains.ts';
 import { argumentsOf, type Span } from '../../read/expression.ts';
@@ -13,33 +14,13 @@ export function prefixIn(app: App, from: Module, options: Span | undefined): str
   return (span && memberTexts(module, span)[0]) ?? '';
 }
 
-/** The text a name such as `API` or `config.prefix` stands for: `use(API, users)`. */
-function namedText(app: App, from: Module, span: Span): string[] {
-  const [chain] = chainsIn(from, { from: span.from, to: span.from });
-  const isName = chain && chain.to === span.to && from.source.match[chain.to] === -1;
-  const place = isName ? placeOf(app, from, chain) : undefined;
-  if (!place || 'package' in place) return [];
-  const { module, decl, value } = place;
-  return value || decl.init !== undefined ? textsOf(module, value ?? decl, false) : [];
-}
-
-/** The paths `step` places its arguments under, at least one: `use(['/v1', '/v2'], users)`. */
-export function prefixesOf(app: App, module: Module, step: Step, args: readonly Span[]): string[] {
-  if (step.name === 'register') return [prefixIn(app, module, args[1])];
-  const [first] = args;
-  // The first text of `addHook` names a moment, not a path.
-  const given = first && step.name !== 'addHook' ? textsOf(module, first, false) : [];
-  const texts = given.length || !first || args.length < 2 ? given : namedText(app, module, first);
-  return (texts.length ? texts : ['']).map((text) => text.replace(/\/?\*$/, ''));
-}
-
 /** `mount('/v1', users)` of `koa-mount`. */
 export function mountedBy(
   app: App,
   module: Module,
   arg: Span,
 ): { router: Span; prefix: string } | undefined {
-  const [chain] = chainsIn(module, { from: arg.from, to: arg.from });
+  const chain = firstIn(module, { from: arg.from, to: arg.from });
   if (chain?.root.call === undefined) return undefined;
   const place = placeOf(app, module, { ...chain, steps: [] });
   if (!place || !('package' in place) || place.package !== 'koa-mount') return undefined;

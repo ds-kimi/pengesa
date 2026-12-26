@@ -1,4 +1,5 @@
 import type { App } from './modules/load.ts';
+import type { Source } from './read/lex/tokens.ts';
 import type { MapWay, WorkUnit } from './types.ts';
 
 /** What an agent reads in one go, with room left to think. */
@@ -21,13 +22,25 @@ export function sharedFiles(ways: readonly MapWay[]): string[] {
     .sort();
 }
 
+const counted = new WeakMap<Source, number>();
+
+/** The lines of a file, counted once: it is asked for again for every way in that goes through it. */
+export function linesOf(source: Source): number {
+  const known = counted.get(source);
+  if (known !== undefined) return known;
+  let lines = 1;
+  for (let at = source.text.indexOf('\n'); at >= 0; at = source.text.indexOf('\n', at + 1)) lines++;
+  counted.set(source, lines);
+  return lines;
+}
+
 function sizeOf(app: App, files: Iterable<string>): { lines: number; tokens: number } {
   let lines = 0;
   let chars = 0;
   for (const file of files) {
-    const text = app.modules.get(file)?.source.text ?? '';
-    lines += text.split('\n').length;
-    chars += text.length;
+    const source = app.modules.get(file)?.source;
+    lines += source ? linesOf(source) : 1;
+    chars += source?.text.length ?? 0;
   }
   return { lines, tokens: Math.ceil(chars / 4) };
 }

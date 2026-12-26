@@ -1,6 +1,8 @@
-import { chainsIn, type Module } from '../../modules/load.ts';
+import type { Module } from '../../modules/load.ts';
+import { chainsIn } from '../../modules/within.ts';
 import type { Decl } from '../../read/declare.ts';
 import { argumentsOf, expressionEnd, type Span } from '../../read/expression.ts';
+import { once } from './nearest.ts';
 
 /** `name: value` and `name = value` without the name; in a class, what is after `:` is only a type. */
 export function writtenAt({ source }: Module, decl: Decl, { from, to }: Span): Span {
@@ -13,19 +15,20 @@ export function writtenAt({ source }: Module, decl: Decl, { from, to }: Span): S
   return { from: mark + 1, to };
 }
 
-/** The value of `this.name = value` somewhere in the class `decl`. */
-function assignedIn(module: Module, decl: Decl, name: string): Span | undefined {
+const assigned = new WeakMap<Decl, Map<string, Span>>();
+
+/** The first `this.name = value` of each name in the class `decl`. */
+function assignedIn(module: Module, decl: Decl): Map<string, Span> {
   const { source } = module;
   const { toks } = source;
-  const set = chainsIn(module, decl).find(
-    ({ root, steps, to }) =>
-      root.name === 'this' &&
-      steps.length === 1 &&
-      steps[0]?.name === name &&
-      toks[to + 1]?.v === '=' &&
-      toks[to + 2]?.v !== '=',
-  );
-  return set && { from: set.to + 2, to: expressionEnd(source, set.to + 2) };
+  const found = new Map<string, Span>();
+  for (const { root, steps, to } of chainsIn(module, decl)) {
+    const [{ name } = { name: '' }] = steps;
+    const isSet = toks[to + 1]?.v === '=' && toks[to + 2]?.v !== '=';
+    if (root.name === 'this' && steps.length === 1 && isSet && !found.has(name))
+      found.set(name, { from: to + 2, to: expressionEnd(source, to + 2) });
+  }
+  return found;
 }
 
 /** The type of `constructor(private readonly name: Type)`, which declares the field as well. */
@@ -44,7 +47,8 @@ function takenByConstructor({ source }: Module, decl: Decl, name: string): Span 
 /** What the class `decl` keeps as `name` without a value next to the name, the best answer first. */
 export function fieldValues(module: Module, decl: Decl, name: string): Span[] {
   if (decl.kind !== 'class' || !name) return [];
-  const found = [assignedIn(module, decl, name), takenByConstructor(module, decl, name)];
+  const values = once(assigned, decl, () => assignedIn(module, decl));
+  const found = [values.get(name), takenByConstructor(module, decl, name)];
   return found.filter((span) => span !== undefined);
 }
 

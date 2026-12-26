@@ -1,4 +1,5 @@
-import { type App, chainsIn, type Module } from '../../modules/load.ts';
+import type { App, Module } from '../../modules/load.ts';
+import { chainsIn, firstIn } from '../../modules/within.ts';
 import { type Place, placeOf } from '../../reach/follow.ts';
 import type { Chain } from '../../read/chains.ts';
 import { expressionEnd, type Span } from '../../read/expression.ts';
@@ -6,7 +7,11 @@ import { QUERY_METHODS } from '../tables.ts';
 import { databasePackage, declaresDatabase, type Family } from './declared.ts';
 
 const MAX_DEPTH = 5;
-const known = new WeakMap<Span, Family | null>();
+/**
+ * What was found, and how deep the question came from: `undefined` past five
+ * wrappers is no answer for who asks from nearer.
+ */
+const known = new WeakMap<Span, { family?: Family; depth: number }>();
 
 /** True when the chain sends a query: what comes out is rows, not a handle. */
 function queries({ root, steps }: Chain): boolean {
@@ -21,8 +26,11 @@ function placesIn(module: Module, { from, to }: Span): Span[][] {
   const { toks } = module.source;
   const given: Span[] = [];
   for (let i = from; i < to; i++) {
-    if (toks[i]?.v === 'return')
-      given.push({ from: i + 1, to: expressionEnd(module.source, i + 1) });
+    if (toks[i]?.v !== 'return') continue;
+    const value = { from: i + 1, to: expressionEnd(module.source, i + 1) };
+    given.push(value);
+    // A `return` inside this one is part of it already.
+    i = value.to;
   }
   const whole = { from, to };
   const asks = given.length > 0 && chainsIn(module, whole).some(queries);
@@ -50,14 +58,14 @@ function familyIn(app: App, module: Module, spans: Span[], depth: number): Famil
  */
 function handleOf(app: App, module: Module, decl: Span, depth: number): Family | undefined {
   const cached = known.get(decl);
-  if (cached !== undefined) return cached ?? undefined;
+  if (cached && (cached.family || cached.depth <= depth)) return cached.family;
   if (depth > MAX_DEPTH) return undefined;
   // A handle that is made from itself (`globalThis.db ?? db`) must not turn in circles.
-  known.set(decl, null);
+  known.set(decl, { depth });
   const found = placesIn(module, decl)
     .map((spans) => familyIn(app, module, spans, depth))
     .find((family) => family !== undefined);
-  known.set(decl, found ?? null);
+  known.set(decl, { depth, ...(found && { family: found }) });
   return found;
 }
 
@@ -67,7 +75,7 @@ export function databaseOf(app: App, place: Place | undefined, depth = 0): Famil
   if ('package' in place) return databasePackage(place.package);
   const { module, decl, span, value, rest } = place;
   // `this.db = createPool()`: a field holds what the call gives.
-  const [made] = value ? chainsIn(module, { from: value.from, to: value.from + 1 }) : [];
+  const made = value ? firstIn(module, { from: value.from, to: value.from + 1 }) : undefined;
   if (value && made && made.to >= value.to && depth <= MAX_DEPTH)
     return familyIn(app, module, [value], depth);
   // `Database.getInstance().query(…)`: the method gives the handle.

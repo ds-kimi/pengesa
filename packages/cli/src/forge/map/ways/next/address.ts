@@ -14,6 +14,12 @@ const METADATA: Readonly<Record<string, string>> = {
   'twitter-image': 'twitter-image',
 };
 
+/** What the file `name` answers. There may be more than one image: `icon1`, `icon2`. */
+function metadata(name: string): string | undefined {
+  if (/^(?:icon|apple-icon|(?:opengraph|twitter)-image)\d$/.test(name)) return name;
+  return Object.hasOwn(METADATA, name) ? METADATA[name] : undefined;
+}
+
 /** `(shop)/[id]/@modal/[...rest]` as the address it answers: `/:id/*`. */
 function address(folders: string): string {
   const parts = folders.split('/').filter((part) => !/^(?:\([^.)][^)]*\)|@.*)$/.test(part));
@@ -42,7 +48,7 @@ export function answers(path: string): Answers | undefined {
     if (name === 'route') return { kind: 'route', path: address(folders), names: [] };
     const names = ['default', 'generateMetadata'];
     if (name === 'page') return { kind: 'page', path: address(folders), names };
-    const file = Object.hasOwn(METADATA, name) ? METADATA[name] : undefined;
+    const file = metadata(name);
     return file ? { kind: 'page', path: joinPath(address(folders), file), names } : undefined;
   }
   const old = OLD.exec(path)?.[1]?.replace(/(?:^|\/)index$/, '');

@@ -1,5 +1,6 @@
 import { accessChecks } from '../../../calls/auth.ts';
-import { type App, chainsIn, type Module } from '../../../modules/load.ts';
+import type { App, Module } from '../../../modules/load.ts';
+import { chainsIn } from '../../../modules/within.ts';
 import type { Span } from '../../../read/expression.ts';
 import { membersOf } from '../../../read/members.ts';
 

@@ -1,5 +1,7 @@
-import { type App, chainsIn, type Module } from '../modules/load.ts';
+import type { App, Module } from '../modules/load.ts';
+import { chainsIn, firstIn } from '../modules/within.ts';
 import { placeOf } from '../reach/follow.ts';
+import type { Decl } from '../read/declare.ts';
 import { expressionEnd, type Span } from '../read/expression.ts';
 import { pastBody } from './skip.ts';
 
@@ -13,7 +15,7 @@ export interface Value extends Span {
 
 /** The text, object or list that the imported name at `at` stands for: `FIND`, `filters.own`. Anything else is code of its own. */
 function importedValue(app: App, module: Module, at: number): Value[] {
-  const [chain] = chainsIn(module, { from: at, to: at });
+  const chain = firstIn(module, { from: at, to: at });
   if (!chain || !module.imports.has(chain.root.name) || chain.root.call !== undefined) return [];
   const place = placeOf(app, module, chain);
   if (!place || 'package' in place || (!place.value && place.decl.init === undefined)) return [];
@@ -51,6 +53,8 @@ function addedTo(module: Module, name: string, scope: Span | undefined): Value[]
 export function valuesNamed(app: App, { module, from, to }: Value): Value[] {
   const { source, decls } = module;
   const found: Value[] = [];
+  // Written a second time, a name stands for the same: `[a, a]`.
+  const seen = new Set<Decl>();
   for (let i = from; i <= to; i = pastBody(module, i) + 1) {
     const { k, v } = source.toks[i] as Module['source']['toks'][number];
     if (k !== 'w' || ['.', '?.'].includes(source.toks[i - 1]?.v ?? '')) continue;
@@ -59,6 +63,8 @@ export function valuesNamed(app: App, { module, from, to }: Value): Value[] {
       ?.findLast(
         ({ kind, scope }) => kind === 'value' && (!scope || (scope.from < i && i < scope.to)),
       );
+    if (near && seen.has(near)) continue;
+    if (near) seen.add(near);
     // A helper at the top of the file is code of its own, not what the call is given.
     if (near && (near.scope || !isFunction(source, near)))
       found.push({ module, from: near.from, to: near.to }, ...addedTo(module, v, near.scope));

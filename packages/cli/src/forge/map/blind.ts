@@ -64,7 +64,7 @@ function unreadFiles({ modules, tooLarge, skipped }: App): Spot[] {
   const lists: Array<[string, readonly string[], string]> = [
     ['Too large to read', tooLarge, 'too large to read'],
     [
-      'Links and files that could not be opened, not read',
+      'Links, and what could not be opened, not read',
       skipped,
       'not read: a link, or it could not be opened',
     ],

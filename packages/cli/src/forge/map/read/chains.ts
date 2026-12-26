@@ -57,9 +57,9 @@ function pastGroup({ toks, match, parent }: Source, at: number, i: number): numb
   const before = toks[open - 1];
   if (before && !toks[open]?.first && !GROUPS.test(before.v)) return undefined;
   // `(await x)`, `(new X())` and `(<Pool>db)` are the value; `(a ?? b)` is not only `b`.
-  const inside = toks.slice(open + 1, at).map(({ v }) => v);
-  const isValue = !inside.length || inside.join(' ') === 'await' || inside.join(' ') === 'new';
-  return isValue || (inside[0] === '<' && inside.at(-1) === '>') ? close + 1 : undefined;
+  const [first, last] = [toks[open + 1]?.v ?? '', toks[at - 1]?.v];
+  const isValue = at === open + 1 || (at === open + 2 && /^(?:await|new)$/.test(first));
+  return isValue || (first === '<' && last === '>') ? close + 1 : undefined;
 }
 
 function chainAt(source: Source, at: number): Chain {

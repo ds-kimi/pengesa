@@ -1,10 +1,21 @@
 import { accessChecks } from '../calls/auth.ts';
 import { type Dangerous, dangerousCall } from '../calls/dangerous.ts';
-import { type App, chainsIn, type Module } from '../modules/load.ts';
+import type { App, Module } from '../modules/load.ts';
+import { chainsIn } from '../modules/within.ts';
 import { printOf } from '../print/print.ts';
 import type { Chain } from '../read/chains.ts';
 import { type Place, placeOf } from './follow.ts';
-import { type Direct, type Known, keyOf, type Lead, type Node, signatureOf } from './signature.ts';
+import { once } from './inside/nearest.ts';
+import {
+  type Direct,
+  type Known,
+  keyOf,
+  type Lead,
+  type Node,
+  type Step,
+  signatureOf,
+  viaOf,
+} from './signature.ts';
 
 /** What a way into the app may reach. */
 export interface Reach {
@@ -36,24 +47,37 @@ function leadTo(
   return { module: there, name, from: code.from, to: code.to, ...print };
 }
 
+/** What one chain does and where it leads. */
+interface Part {
+  call?: { made: Dangerous; print: string } | undefined;
+  checks: string[];
+  lead?: Lead | undefined;
+}
+
+const parts = new WeakMap<Chain, Part>();
+
+function partOf(app: App, module: Module, chain: Chain): Part {
+  const place = placeOf(app, module, chain);
+  const call = dangerousCall(app, module, chain, place);
+  const checks = accessChecks(app, module, chain);
+  // `const { find } = users` takes one method: `find` leads there, `users` to all of them.
+  const isTaken = module.opened.has(chain.at) && !chain.steps.some((step) => step.call);
+  const leads = !(isTaken && chain.root.call === undefined);
+  const isOurs = place && !('package' in place) && runsHere(place.module);
+  return { call, checks, lead: leads && isOurs ? leadTo(app, module, chain, place) : undefined };
+}
+
+/** Of a function in a function in a function, each chain is looked up once and not for all of them. */
 function directOf(app: App, node: Node): Direct {
-  const { module } = node;
   const direct: Direct = { calls: [], prints: [], checks: [], leads: [] };
-  for (const chain of chainsIn(module, node)) {
-    const place = placeOf(app, module, chain);
-    const call = dangerousCall(app, module, chain, place);
+  for (const chain of chainsIn(node.module, node)) {
+    const { call, checks, lead } = once(parts, chain, () => partOf(app, node.module, chain));
     if (call) {
       direct.calls.push(call.made);
       direct.prints.push(call.print);
     }
-    direct.checks.push(...accessChecks(app, module, chain));
-    // `const { find } = users` takes one method: `find` leads there, `users` to all of them.
-    const isTaken = module.opened.has(chain.at) && !chain.steps.some((step) => step.call);
-    if (isTaken && chain.root.call === undefined) continue;
-    if (place && !('package' in place) && runsHere(place.module)) {
-      const lead = leadTo(app, module, chain, place);
-      if (lead) direct.leads.push(lead);
-    }
+    direct.checks.push(...checks);
+    if (lead) direct.leads.push(lead);
   }
   return direct;
 }
@@ -64,24 +88,25 @@ function directOf(app: App, node: Node): Direct {
  * taken counts, which is why the map says "may".
  */
 export function reachOf(app: App, starts: readonly Node[], known: Known): Reach {
-  const queue = starts.map((node) => ({ node, via: [] as string[] }));
+  const queue: Step[] = starts.map((node) => ({ node }));
   const seen = new Set(starts.map(keyOf));
   const calls = new Map<string, Dangerous & { via: string[] }>();
   const checks = new Set<string>();
-  for (const { node, via } of queue) {
+  for (const step of queue) {
+    const { node } = step;
     const key = keyOf(node);
     const direct = known.get(key) ?? directOf(app, node);
     known.set(key, direct);
     for (const call of direct.calls) {
       const id = `${call.file}:${call.line}:${call.call}`;
-      if (!calls.has(id)) calls.set(id, { ...call, via });
+      if (!calls.has(id)) calls.set(id, { ...call, via: viaOf(step) });
     }
     for (const name of direct.checks) checks.add(name);
     for (const lead of direct.leads) {
       const next = keyOf(lead);
       if (seen.has(next)) continue;
       seen.add(next);
-      queue.push({ node: lead, via: [...via, lead.name] });
+      queue.push({ node: lead, before: step });
     }
   }
   const files = new Set(queue.map(({ node }) => node.module.source.path));

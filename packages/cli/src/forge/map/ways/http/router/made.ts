@@ -1,51 +1,60 @@
-import { type App, chainsIn, type Module } from '../../../modules/load.ts';
+import type { App, Module } from '../../../modules/load.ts';
+import { firstIn } from '../../../modules/within.ts';
 import { type Place, placeOf } from '../../../reach/follow.ts';
 import { startOf } from '../../../reach/inside/field.ts';
 import type { Chain } from '../../../read/chains.ts';
 import type { Span } from '../../../read/expression.ts';
-import { choicesOf, givenBack } from './choices.ts';
-import { routerKey } from './router.ts';
+import { choicesOf, givenBack } from './given/choices.ts';
+import { copiesIn, isFresh } from './given/fresh.ts';
+import { isBased, routerKey } from './router.ts';
 
 /** Packages whose objects take routes. */
 const ROUTERS =
   /^(express|express-promise-router|fastify|hono|hono\/(tiny|quick|base|factory)|@hono\/zod-openapi|koa|koa-router|@koa\/router|router|restify|polka|elysia|itty-router|find-my-way)$/;
 const MAX_DEPTH = 6;
 
-/** `app.basePath('/api')` is another router than `app`. */
-export const isBased = ({ steps }: Chain): boolean => steps.some(({ name }) => name === 'basePath');
-
 /** The router that the value at `span` makes, takes from a function, or is another name of. */
 function madeBy(app: App, module: Module, span: Span, depth: number): string | undefined {
   if (depth > MAX_DEPTH) return undefined;
   for (const from of choicesOf(module.source, span.from)) {
     const start = startOf(module, { from, to: from });
-    const [chain] = chainsIn(module, { from: start, to: start });
+    const chain = firstIn(module, { from: start, to: start });
     if (!chain) continue;
     if (isBased(chain)) return `${module.source.path}:${start}`;
-    const own = routerKey(app, module, chain, depth + 1);
-    const key = own ?? returned(app, placeOf(app, module, chain), depth + 1);
+    const key = routerKey(app, module, chain, depth + 1) ?? givenAt(app, module, chain, depth + 1);
     if (key) return key;
   }
   return undefined;
 }
 
-const gives = new WeakMap<Span, string | null>();
+/** The router that the function `chain` calls gives, or this call's own when it makes one each time. */
+export function givenAt(app: App, module: Module, chain: Chain, depth: number): string | undefined {
+  const place = placeOf(app, module, chain);
+  const key = returned(app, place, depth);
+  if (!key || !place || 'package' in place || !gives.get(place.span)?.fresh) return key;
+  const copy = `${module.source.path}:${chain.at}`;
+  copiesIn(app).set(copy, key);
+  return copy;
+}
+
+/** As in `handle.ts`: nothing found from far away is no answer for who asks from nearer. */
+const gives = new WeakMap<Span, { key?: string; fresh?: boolean; depth: number }>();
 
 /** The router a function of the app gives back: `const make = () => { … return router; }`. */
 export function returned(app: App, place: Place | undefined, depth = 0): string | undefined {
   if (!place || 'package' in place || depth > MAX_DEPTH) return undefined;
   const { module, span } = place;
   const known = gives.get(span);
-  if (known !== undefined) return known ?? undefined;
+  if (known && (known.key || known.depth <= depth)) return known.key;
   // A function that returns itself, many times over, is asked once.
-  gives.set(span, null);
-  let key: string | undefined;
+  gives.set(span, { depth });
   for (const from of givenBack(module.source, span)) {
-    key ??= madeBy(app, module, { from, to: from }, depth + 1);
-    if (key) break;
+    const key = madeBy(app, module, { from, to: from }, depth + 1);
+    if (!key) continue;
+    gives.set(span, { depth, key, fresh: isFresh(module, span, from, key) });
+    return key;
   }
-  gives.set(span, key ?? null);
-  return key;
+  return undefined;
 }
 
 /** The router that `place` holds. `at` is the token that led there. */
@@ -61,7 +70,7 @@ export function madeAt(
   const { module, decl, value, span } = place;
   if (decl.base !== undefined && span === decl) {
     // `class Api extends Hono`: every one of them has the routes the class adds.
-    const [base] = chainsIn(module, { from: decl.base, to: decl.base });
+    const base = firstIn(module, { from: decl.base, to: decl.base });
     const above = base && placeOf(app, module, base);
     return above && 'package' in above && ROUTERS.test(above.package)
       ? `${module.source.path}:${decl.from}`
