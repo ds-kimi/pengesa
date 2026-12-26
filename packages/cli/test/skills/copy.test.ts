@@ -1,6 +1,7 @@
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { link } from '../support/link.ts';
 import { cli, cliWith, project, snapshotFiles } from '../support/project.ts';
 
 const SOURCE = join(import.meta.dirname, '../../../../skills');
@@ -70,11 +71,11 @@ describe('pengesa skills', () => {
   it('does not follow a link out of the project', async () => {
     const root = project(APP);
     const elsewhere = project({});
-    symlinkSync(elsewhere, join(root, '.claude'));
+    link(elsewhere, join(root, '.claude'));
     const { code, stderr } = await cli(root, 'skills', '--yes');
     expect(code).toBe(1);
     expect(stderr).toContain('.claude/skills is a link that leads out of this project');
-    symlinkSync(join(elsewhere, 'missing.md'), join(root, 'AGENTS.md'));
+    link(join(elsewhere, 'missing.md'), join(root, 'AGENTS.md'));
     expect((await cli(root, 'skills', '--remove', '--yes')).code).toBe(1);
     expect(snapshotFiles(elsewhere)).toEqual({});
   });
@@ -103,9 +104,9 @@ describe('pengesa skills', () => {
     const root = project(APP);
     await cli(root, 'skills', '--yes', '--dir', '.agents/skills');
     mkdirSync(join(root, '.claude/skills'), { recursive: true });
-    const link = '.claude/skills/pengesa-code';
-    symlinkSync('../../.agents/skills/pengesa-code', join(root, link));
-    expect(readFileSync(join(root, link, 'SKILL.md'), 'utf8')).toContain('name: pengesa-code');
+    const planted = '.claude/skills/pengesa-code';
+    link('../../.agents/skills/pengesa-code', join(root, planted));
+    expect(readFileSync(join(root, planted, 'SKILL.md'), 'utf8')).toContain('name: pengesa-code');
     await cli(root, 'skills', '--remove', '--yes');
     expect(snapshotFiles(root)).toEqual(APP);
   });

@@ -1,6 +1,7 @@
-import { mkdirSync, symlinkSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { link } from '../support/link.ts';
 import { cli, project, snapshotFiles } from '../support/project.ts';
 
 const CODE = '.claude/skills/pengesa-code';
@@ -9,7 +10,7 @@ const CODE = '.claude/skills/pengesa-code';
 function linked(path: string, target: string): string {
   const root = project({ 'package.json': '{"name":"app"}', 'pengesa/RULES.md': '# Rules\n' });
   mkdirSync(join(root, path, '..'), { recursive: true });
-  symlinkSync(target, join(root, path));
+  link(target, join(root, path));
   return root;
 }
 
@@ -43,7 +44,7 @@ describe('pengesa skills, with a link planted in the project', () => {
     const root = project({ 'package.json': '{"name":"app"}', 'pengesa/RULES.md': '# Rules\n' });
     mkdirSync(join(root, '.agents/skills/pengesa-code'), { recursive: true });
     mkdirSync(join(root, CODE, '..'), { recursive: true });
-    symlinkSync('../../.agents/skills/pengesa-code', join(root, CODE));
+    link('../../.agents/skills/pengesa-code', join(root, CODE));
     expect((await cli(root, 'skills', '--yes')).code).toBe(0);
   });
 });

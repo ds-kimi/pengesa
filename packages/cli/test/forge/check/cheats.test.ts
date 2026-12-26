@@ -1,7 +1,8 @@
-import { mkdirSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { wordsRefused } from '../../../src/forge/check/source/words.ts';
+import { CAN_LINK_FILES, link } from '../../support/link.ts';
 import { cli, project } from '../../support/project.ts';
 import { cases, check, checkIn, OWNER, PENGESA } from './app.ts';
 
@@ -50,22 +51,42 @@ describe('a file that is not the one that was read', () => {
     expect(globalThis).not.toHaveProperty('pengesaForgeRan');
   });
 
-  it('behind a link, whose own imports start from where it is', async () => {
+  it.runIf(CAN_LINK_FILES)('behind a link, whose own imports start from where it is', async () => {
     const root = project({
       ...PENGESA,
       ...inApp({ ...importing('./lib/link.ts'), 'lib/dirty.ts': '' }),
       'elsewhere/link.ts': "import './dirty.ts';\n",
       'elsewhere/dirty.ts': RAN,
     });
-    symlinkSync(join(root, 'elsewhere/link.ts'), join(root, 'pengesa/detectors/lib/link.ts'));
+    link(join(root, 'elsewhere/link.ts'), join(root, 'pengesa/detectors/lib/link.ts'));
     expect((await checkIn(root)).reasons).toContain('imports "./lib/link.ts"');
     expect(globalThis).not.toHaveProperty('pengesaForgeRan');
   });
 
-  it('a detector that is a link out of its folder', async () => {
+  it.runIf(CAN_LINK_FILES)('a detector that is a link out of its folder', async () => {
     const root = project({ ...PENGESA, ...inApp({ 'lib/x.ts': '' }), 'out/a.ts': RAN + OWNER });
-    symlinkSync(join(root, 'out/a.ts'), join(root, 'pengesa/detectors/a.ts'));
+    link(join(root, 'out/a.ts'), join(root, 'pengesa/detectors/a.ts'));
     expect((await checkIn(root)).reasons).toContain('a.ts is a link out of its folder');
+    expect(globalThis).not.toHaveProperty('pengesaForgeRan');
+  });
+
+  it('behind a linked folder, whose files import from where they are', async () => {
+    const root = project({
+      ...PENGESA,
+      ...inApp({ ...importing('./lib/linked/own.ts'), 'lib/dirty.ts': '' }),
+      'elsewhere/linked/own.ts': "import '../dirty.ts';\n",
+      'elsewhere/dirty.ts': RAN,
+    });
+    link(join(root, 'elsewhere/linked'), join(root, 'pengesa/detectors/lib/linked'));
+    expect((await checkIn(root)).reasons).toContain('imports "./lib/linked/own.ts"');
+    expect(globalThis).not.toHaveProperty('pengesaForgeRan');
+  });
+
+  it('a detector in a folder that is a link out of the one of detectors', async () => {
+    const index = "import a from './linked/a.ts';\nexport const detectors = [a];\n";
+    const root = project({ ...PENGESA, ...inApp({ 'index.ts': index }), 'out/a.ts': RAN + OWNER });
+    link(join(root, 'out'), join(root, 'pengesa/detectors/linked'));
+    expect((await checkIn(root)).reasons).toContain('linked/a.ts is a link out of its folder');
     expect(globalThis).not.toHaveProperty('pengesaForgeRan');
   });
 
@@ -74,7 +95,7 @@ describe('a file that is not the one that was read', () => {
     mkdirSync(join(root, 'shared'));
     renameSync(join(root, 'pengesa/detectors'), join(root, 'shared/detectors'));
     writeFileSync(join(root, 'package.json'), '{"type":"commonjs"}');
-    symlinkSync(join(root, 'shared/detectors'), join(root, 'pengesa/detectors'));
+    link(join(root, 'shared/detectors'), join(root, 'pengesa/detectors'));
     expect((await checkIn(root)).verdicts).toEqual({ 'app.invoice-owner': 'proved' });
   });
 

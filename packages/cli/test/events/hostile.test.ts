@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import type { SecurityEvent } from '@pengesa/core';
@@ -9,6 +9,7 @@ import { follow } from '../../src/events/read/follow.ts';
 import { asEvent } from '../../src/events/read/parse.ts';
 import { code } from '../../src/report/markdown.ts';
 import { line, sample, until } from '../support/events.ts';
+import { link } from '../support/link.ts';
 import { cli, json, project } from '../support/project.ts';
 
 describe('events of a wrong shape', () => {
@@ -80,8 +81,8 @@ describe('what the command line prints and writes', () => {
   it('writes no file through a link that leads out of the project', async () => {
     const away = project({});
     const root = project({ 'package.json': json({ dependencies: { next: '16.5.3' } }) });
-    symlinkSync(away, join(root, 'src'));
-    symlinkSync(join(away, 'report.md'), join(root, 'report.md'));
+    link(away, join(root, 'src'));
+    link(join(away, 'report.md'), join(root, 'report.md'));
     writeFileSync(join(away, 'x'), '');
     const { code: exit } = await cli(root, 'report', '--out', 'report.md');
     expect(exit).toBe(1);

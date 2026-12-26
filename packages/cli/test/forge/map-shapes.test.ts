@@ -1,8 +1,9 @@
-import { chmodSync, symlinkSync } from 'node:fs';
+import { chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildMap } from '../../src/forge/map/build.ts';
 import type { ForgeMap } from '../../src/forge/map/types.ts';
+import { link } from '../support/link.ts';
 import { json, project } from '../support/project.ts';
 
 // Ways to write an app that once hid a route, its path, its calls or its checks.
@@ -264,8 +265,8 @@ app.get('/e', () => new Users().find());`,
       'broken.js': 'function f() { if (a) {',
       'elsewhere/b.js': '',
     });
-    symlinkSync(join(root, 'elsewhere'), join(root, 'linked'));
-    symlinkSync(join(root, 'nowhere'), join(root, 'dead.js'));
+    link(join(root, 'elsewhere'), join(root, 'linked'));
+    link(join(root, 'nowhere'), join(root, 'dead.js'));
     chmodSync(join(root, 'elsewhere/b.js'), 0);
     const blind = buildMap(root, 'x').blind.join('\n');
     expect(blind).toContain('GraphQL Yoga');

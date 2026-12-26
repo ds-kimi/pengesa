@@ -1,7 +1,8 @@
-import { mkdirSync, readFileSync, symlinkSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { html } from '../../src/dashboard/view/html.ts';
+import { CAN_LINK_FILES, link } from '../support/link.ts';
 import { cli, json, project, snapshotFiles } from '../support/project.ts';
 
 const APP: Record<string, string> = {
@@ -27,13 +28,15 @@ function reported(root: string): string[] {
 describe('forge report, on a repository that is not friendly', () => {
   it('names no file in the page to share, whatever the map could not read', async () => {
     const root = project(APP);
-    symlinkSync(join(root, 'src/secret-broken.js'), join(root, 'src/secret-link.js'));
+    link(join(root, 'src/secret-broken.js'), join(root, 'src/secret-link.js'));
+    link(join(root, 'src'), join(root, 'secret-folder'));
     expect((await cli(root, 'forge', 'report')).code).toBe(0);
     for (const text of reported(root)) {
       expect(text).not.toContain('secret-');
       expect(text).toMatch(/7 files too large/i);
       expect(text).toMatch(/Middleware/);
       expect(text).toMatch(/only in part/i);
+      expect(text).toMatch(CAN_LINK_FILES ? /2 files not read: a link/ : /1 file not read: a link/);
       expect(text).toMatch(/not be opened/);
     }
     await cli(root, 'forge', 'report', '--details');
@@ -50,9 +53,9 @@ describe('forge report, on a repository that is not friendly', () => {
     const root = project(APP);
     mkdirSync(join(root, '.pengesa/forge'), { recursive: true });
     mkdirSync(join(root, 'pengesa'));
-    symlinkSync(join(elsewhere, 'report.html'), join(root, '.pengesa/forge/report.html'));
-    symlinkSync(join(elsewhere, 'map.json'), join(root, '.pengesa/forge/map.json'));
-    symlinkSync(join(elsewhere, 'map.lock.json'), join(root, 'pengesa/map.lock.json'));
+    link(join(elsewhere, 'report.html'), join(root, '.pengesa/forge/report.html'));
+    link(join(elsewhere, 'map.json'), join(root, '.pengesa/forge/map.json'));
+    link(join(elsewhere, 'map.lock.json'), join(root, 'pengesa/map.lock.json'));
     for (const args of [['report'], ['map'], ['map', '--lock', '--no-write']]) {
       const ran = await cli(root, 'forge', ...args);
       expect(ran.stderr).toContain('is a link that leads out of this project');

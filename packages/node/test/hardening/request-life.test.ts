@@ -21,6 +21,16 @@ afterEach(async () => {
   sharedState(VERSION).slots.clear();
 });
 
+/** Windows refuses a symbolic link to most users, and lets anybody make a junction: a link there too. */
+function leftLink(target: string, path: string): void {
+  try {
+    fs.symlinkSync(target, path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EPERM') throw error;
+    fs.symlinkSync(target, path, 'junction');
+  }
+}
+
 const refuseBad: Rule = {
   id: 'test.bad',
   level: 'stable',
@@ -250,7 +260,7 @@ describe('installed twice', () => {
     const folder = fs.mkdtempSync(join(tmpdir(), 'pengesa-life-'));
     const status = join(folder, 's.json');
     fs.writeFileSync(join(folder, 'mine'), 'mine');
-    fs.symlinkSync(join(folder, 'mine'), `${status}.tmp`);
+    leftLink(join(folder, 'mine'), `${status}.tmp`);
     app = await startApp({}, {}, { status });
     expect(fs.readFileSync(join(folder, 'mine'), 'utf8')).toBe('mine');
     expect(fs.readdirSync(folder).sort()).toEqual(['mine', 's.json', 's.json.tmp']);
