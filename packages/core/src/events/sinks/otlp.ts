@@ -58,7 +58,9 @@ function logsBody(resource: KeyValue[], events: SecurityEvent[]): unknown {
  * that is not http(s). A failed send goes to `onError` and never blocks.
  */
 export function otlpSink(options: OtlpSinkOptions): BatchedSink {
-  const base = options.url.endsWith('/') ? options.url.slice(0, -1) : options.url;
+  // From a variable that is not set, it is refused below like any other text that is no address.
+  const given = String(options.url);
+  const base = given.endsWith('/') ? given.slice(0, -1) : given;
   const url = base.endsWith('/v1/logs') ? base : `${base}/v1/logs`;
   const entries = Object.entries({ 'service.name': 'pengesa', ...options.resource });
   const resource = entries.flatMap(([key, value]) => attr(key, value));

@@ -106,5 +106,6 @@ describe('otlpSink', () => {
 
   it('refuses a url that is not http(s)', () => {
     expect(() => otlpSink({ url: 'ftp://x' })).toThrow(/http/);
+    expect(() => otlpSink({ url: undefined as never })).toThrow(/must start with http/);
   });
 });
