@@ -58,6 +58,16 @@ describe('tenant check: SELECT, UPDATE, DELETE', () => {
     expect(check(`${join} WHERE tenant_id = 't1'`)?.sure).toBe(false);
   });
 
+  it('ends the WHERE where MySQL locks the rows or keeps them', () => {
+    const mysql = (sql: string) => check(sql, { dialect: 'mysql' });
+    const own = "SELECT * FROM invoices WHERE tenant_id = 't1'";
+    for (const end of ['LOCK IN SHARE MODE', 'FOR SHARE', 'INTO @a'])
+      expect(mysql(`${own} ${end}`), end).toBeUndefined();
+    expect(mysql(`${own} OR lock IN (1) LOCK IN SHARE MODE`)?.reason).toMatch(/no filter/);
+    expect(mysql('SELECT * FROM invoices LOCK IN SHARE MODE')?.sure).toBe(true);
+    expect(mysql(`${own} AND lock IN (1)`)).toBeUndefined();
+  });
+
   it('counts the ON of an outer join for the side it filters only', () => {
     const query = (join: string, on: string) =>
       `SELECT * FROM invoices i ${join} JOIN lines l ON l.invoice_id = i.id AND ${on}`;
