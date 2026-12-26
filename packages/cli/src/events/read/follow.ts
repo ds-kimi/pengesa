@@ -1,5 +1,6 @@
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
 import type { SecurityEvent } from '@pengesa/core';
+import { encodingAt } from './encoding.ts';
 import { parseEvents } from './parse.ts';
 
 /** How far a file was read. */
@@ -17,16 +18,19 @@ function readTo(path: string, cursor: Cursor, size: number): string {
   const buffer = Buffer.alloc(size - cursor.offset);
   const fd = openSync(path, 'r');
   let read: number;
+  let encoding: 'utf16le' | 'utf8';
   try {
+    encoding = encodingAt(fd);
     read = readSync(fd, buffer, 0, buffer.length, cursor.offset);
   } finally {
     closeSync(fd);
   }
   cursor.offset += read;
   const bytes = Buffer.concat([cursor.rest, buffer.subarray(0, read)]);
-  const end = bytes.lastIndexOf(10) + 1;
+  const last = bytes.lastIndexOf('\n', bytes.length, encoding);
+  const end = last < 0 ? 0 : last + Buffer.byteLength('\n', encoding);
   cursor.rest = bytes.subarray(end);
-  return bytes.toString('utf8', 0, end);
+  return bytes.toString(encoding, 0, end);
 }
 
 /** What was written to the file before the sink renamed it, after the last look. */
