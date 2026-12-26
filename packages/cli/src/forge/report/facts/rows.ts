@@ -10,6 +10,8 @@ export interface Row {
   verdict: Verdict;
   wired: boolean;
   attacks: number;
+  /** Attacks it only reports, also in block mode. */
+  unsure: number;
   onlyHere: number;
   normal: number;
   /** Recorded requests it would report. */

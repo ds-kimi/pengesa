@@ -44,10 +44,11 @@ function outcome(detector: Detector, cases: DetectorCases) {
   const attacks = distinct(detector, cases.attacks);
   const usual = distinct(detector, cases.normal);
   const normal = normalProblems(detector, usual);
-  const reasons = [...attackProblems(detector, attacks), ...normal.problems];
+  const caught = attackProblems(detector, attacks);
+  const reasons = [...caught.problems, ...normal.problems];
   if (reasons.length) reasons.push(...dialectHint(detector.on, [...attacks, ...cases.normal]));
   else reasons.push(...wrongAgain(detector, attacks, usual));
-  return { attacks, normal: normal.count, reasons };
+  return { attacks, unsure: caught.unsure, normal: normal.count, reasons };
 }
 
 /** Runs the cases of one detector on it alone. It is rejected when one goes wrong or they are too few. */
@@ -55,12 +56,12 @@ function tryCases(one: Loaded): Tried {
   const { id, file, wired, detector, cases, problems } = one;
   const result: Result = {
     ...{ id, file, wired, verdict: 'rejected', reasons: problems },
-    ...{ attacks: 0, onlyHere: 0, normal: 0, traffic: [] },
+    ...{ attacks: 0, unsure: 0, onlyHere: 0, normal: 0, traffic: [] },
   };
   if (problems.length || !detector || !cases) return { one, attacks: [], result };
   try {
-    const { attacks, normal, reasons } = outcome(detector, cases);
-    return { one, attacks, result: { ...result, attacks: attacks.length, normal, reasons } };
+    const { attacks, ...found } = outcome(detector, cases);
+    return { one, attacks, result: { ...result, ...found, attacks: attacks.length } };
   } catch (error) {
     // A body that JSON cannot write. The other detectors are still to be tried.
     const reasons = [`a case cannot be played: ${error instanceof Error ? error.message : error}`];

@@ -14,16 +14,18 @@ export const PRIVATE =
 
 /** What a detector showed, or that it did not. */
 export function proofOfRow(row: Row): string {
-  const { verdict, attacks, onlyHere, normal, traffic, wired, fails } = row;
+  const { verdict, attacks, unsure, onlyHere, normal, traffic, wired, fails } = row;
   const text =
     verdict === 'proved'
       ? `${plural(attacks, 'attack')} caught, ${onlyHere} that nothing else refuses; ${plural(normal, 'normal case')} let through`
       : verdict === 'redundant'
         ? 'its attacks are refused without it'
         : 'its proof does not hold';
+  const passed =
+    verdict === 'proved' && unsure ? `; ${unsure} of the attacks only reported, never blocked` : '';
   const hits = traffic ? `; would report ${plural(traffic, 'recorded request')}` : '';
   const error = fails ? '; its check fails on a recorded request' : '';
-  return `${text}${hits}${error}${wired ? '' : '; not in use'}`;
+  return `${text}${passed}${hits}${error}${wired ? '' : '; not in use'}`;
 }
 
 /** The totals under the detectors table. */

@@ -6,8 +6,15 @@ import { play } from '../play.ts';
 export const MIN_ATTACKS = 2;
 export const MIN_NORMAL = 5;
 
-/** Why the attacks do not prove `detector`: too few, or one it does not find. */
-export function attackProblems(detector: Detector, attacks: readonly DetectorCase[]): string[] {
+/**
+ * Why the attacks do not prove `detector`: too few, or one it does not find.
+ * `unsure` counts those it finds and would let through all the same.
+ */
+export function attackProblems(
+  detector: Detector,
+  attacks: readonly DetectorCase[],
+): { problems: string[]; unsure: number } {
+  let unsure = 0;
   const few =
     attacks.length < MIN_ATTACKS
       ? [`${attacks.length} attack case${attacks.length === 1 ? '' : 's'}, ${MIN_ATTACKS} needed`]
@@ -15,11 +22,12 @@ export function attackProblems(detector: Detector, attacks: readonly DetectorCas
   const missed = attacks.flatMap((entry) => {
     const { hits, error, asked } = play([detector], movesOf(detector.on, stepsOf(entry)));
     if (error) return [`attack "${entry.name}": ${error}`];
+    if (hits.length && hits.every((hit) => hit.unsure)) unsure++;
     if (hits.length) return [];
     const why = asked ? '' : ': its routes do not match';
     return [`attack "${entry.name}" is not caught${why}`];
   });
-  return [...few, ...missed];
+  return { problems: [...few, ...missed], unsure };
 }
 
 /**
