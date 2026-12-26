@@ -94,7 +94,35 @@ describe('the body a schema reads', () => {
   });
 });
 
+// arktype makes a schema that can be called, as `guardAction(action)` takes its action.
+const callable = Object.assign((value: unknown) => value, nameSchema);
+
+it('takes a schema that is a function for a schema, not for the action', async () => {
+  let signedIn = false;
+  const greet = guardAction(callable, async ({ name }) => `hello ${name}`, {
+    auth: () => signedIn,
+  });
+  await expect(greet({ name: 'ada' })).rejects.toMatchObject({ code: 'PENGESA_UNAUTHORIZED' });
+  signedIn = true;
+  expect(await greet({ name: 'ada' })).toBe('hello ada');
+  await expect(greet({ name: 1 })).rejects.toMatchObject({ code: 'PENGESA_INVALID_INPUT' });
+});
+
 describe('the rate limit of a guard', () => {
+  it('counting failures: a page of another site cannot lock its visitor out', async () => {
+    const rateLimit = { limit: 2, window: '1m', count: 'failures' as const };
+    const ok = async () => new Response('ok');
+    const route = guardRoute(ok, { rateLimit });
+    const from = async (origin: string) => {
+      const headers = { host: 'app.test', origin, 'x-forwarded-for': '192.0.2.44' };
+      const request = new Request('http://app.test/sign-in', { method: 'POST', headers });
+      return ((await route(request, {})) as Response).status;
+    };
+    const evil = 'https://evil.test';
+    expect([await from(evil), await from(evil), await from(evil)]).toEqual([403, 403, 403]);
+    expect(await from('http://app.test')).toBe(200);
+  });
+
   const down = async () => {
     throw new Error('store down');
   };

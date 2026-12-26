@@ -683,3 +683,4 @@ The Fetch entry and `safeFetch` on Edge, in block mode with `ssrf.sink` set to `
 | the same file | the address after 1.1 MB of text, past the part of the body that is read: the call went out and nothing was reported | Reported under `input.untracked`, as on Node |
 | the same file | `//169.254.169.254/x` given to a fetcher that takes relative addresses, such as `event.fetch` of SvelteKit: taken for no address, with `outbound.allow` as well | Fixed |
 | the same file | `file:///etc/passwd`, which `fetch` of Bun and Deno opens. Not run there: the test looks at what is handed to `fetch` | Fixed |
+| `packages/next/test/guard-holds.test.ts` | `guardAction` with a `count: 'failures'` limit: three posts that a page of another site makes its visitor send, all refused, locked the visitor out of the sign-in | Fixed |
