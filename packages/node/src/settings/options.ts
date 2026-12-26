@@ -12,6 +12,15 @@ const OPTIONS: ReadonlySet<string> = new Set([
 
 type Hooks = NonNullable<InstallOptions['hooks']>;
 
+const HOOKS: ReadonlySet<string> = new Set([
+  'dispatch',
+  'childProcess',
+  'outbound',
+  'fs',
+  'code',
+  'eval',
+]);
+
 /** The rules that are never asked when a hook is turned off. */
 const NEEDS: Readonly<Partial<Record<keyof Hooks, string>>> = {
   childProcess: 'shell.sink',
@@ -37,7 +46,7 @@ function listWarnings(
 
 /**
  * Warnings for the second argument of `install()`: a name nothing reads, such
- * as `detector`, and a hook turned off under a rule that is set to block.
+ * as `detector` or `hooks.http`, and a hook turned off under a rule that is set to block.
  */
 function optionWarnings(
   options: InstallOptions,
@@ -46,13 +55,16 @@ function optionWarnings(
   const unknown = Object.keys(options)
     .filter((key) => !OPTIONS.has(key))
     .map((key) => `unknown option "${key}" in the second argument: it is ignored`);
+  const strange = Object.keys(options.hooks ?? {})
+    .filter((key) => !HOOKS.has(key))
+    .map((key) => `unknown hook "hooks.${key}": it is ignored`);
   const deaf = Object.entries(NEEDS)
     .filter(([hook, id]) => options.hooks?.[hook as keyof Hooks] === false && rules[id] === 'block')
     .map(
       ([hook, id]) =>
         `rules["${id}"] is set to 'block', but hooks.${hook} is false: it is never asked and blocks nothing`,
     );
-  return [...unknown, ...deaf];
+  return [...unknown, ...strange, ...deaf];
 }
 
 /** Asked once, before the hooks. A file that cannot be read says nothing. */

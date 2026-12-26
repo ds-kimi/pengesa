@@ -5,7 +5,7 @@ it('warns of an option nothing reads and of a rule whose hook is off', () => {
   const lines: string[] = [];
   const options = {
     log: (line: string) => lines.push(line),
-    hooks: { fs: false, childProcess: false },
+    hooks: { fs: false, childProcess: false, http: false },
     detector: [],
     clientIp: () => undefined,
   };
@@ -14,6 +14,7 @@ it('warns of an option nothing reads and of a rule whose hook is off', () => {
   expect(config.warnings).toEqual([
     expect.stringContaining('rules["app.owner"] is set to \'block\', but no detector'),
     expect.stringContaining('unknown option "detector" in the second argument'),
+    expect.stringContaining('unknown hook "hooks.http"'),
     expect.stringContaining('rules["path.sink"] is set to \'block\', but hooks.fs is false'),
     expect.stringContaining('commands.allow is set, but hooks.childProcess is false'),
   ]);
