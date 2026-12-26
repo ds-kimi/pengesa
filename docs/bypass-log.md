@@ -767,3 +767,9 @@ The Fetch entry and `safeFetch` on Edge, in block mode with `ssrf.sink` set to `
 | `packages/node/test/user-calls.test.ts` | a user on `deny.users`, in a handler that catches what `setUser` throws: commands were refused, while queries, files and connections by name were made | Fixed, but for what `limits.md` names |
 | `packages/node/test/hardening/dns-answers.test.ts` | the application calls itself by the name in `Host`, and the DNS of the client answers with the address of the server and, behind it, one inside the network: only the first was looked at, and the socket dials the second when the first does not answer | Fixed |
 | `packages/node/test/hardening/pieces.test.ts` | an upload in thousands of pieces, to an application that opens a file for each part: the body was read again for each, and the process stood still for as long as that took, which grew with the square of the pieces | Fixed |
+
+## The fixes of this review, read together (2026-12-26)
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/core/test/detectors-hostile.test.ts` | `a=1&` 3,000 times in front of `role=admin` in a form, or as many parts in front of it: `neverFromClient`, `trap` and `sequence` were given the first 1,000 fields only, and nothing was reported. In 0.6.0 | Fixed |

@@ -1,6 +1,6 @@
 import type { NormalizedRequest } from '../../request/types.ts';
 import type { DetectorRequest } from '../types.ts';
-import { byName, parseBody } from './fields.ts';
+import { byName, parseBody } from './body/fields.ts';
 
 type Shared = Pick<DetectorRequest, 'query' | 'headers' | 'cookies' | 'body'>;
 

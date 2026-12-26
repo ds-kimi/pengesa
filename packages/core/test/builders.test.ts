@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileDetectors } from '../src/detectors/run/compile.ts';
 import { type DetectorHit, runDetectors } from '../src/detectors/run/run.ts';
-import { parseBody } from '../src/detectors/view/fields.ts';
+import { parseBody } from '../src/detectors/view/body/fields.ts';
 import {
   type Detector,
   type DetectorCalls,
