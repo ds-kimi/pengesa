@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { checkPosts } from '../../lib/blog/check/post.ts';
 import { readPosts } from '../../lib/blog/post/read.ts';
 import { createPost, freeKit } from '../../scripts/post/create.ts';
-import { comingDays, lostDays } from '../../scripts/post/days.ts';
+import { comingDays, lostDays, ownPull } from '../../scripts/post/days.ts';
 import { type Get, openClaims } from '../../scripts/post/github.ts';
 import { blogWith, postText } from '../support/blog.ts';
 
@@ -45,10 +45,35 @@ test('the coming days say who has them', () => {
 
 test('the pull request opened first keeps the day', () => {
   const other = { ...claim, day: '2027-01-12' };
-  assert.match(lostDays(posts, [other], 50).join(), /mine: 2027-01-12 is taken by a-stranger/);
-  assert.deepEqual(lostDays(posts, [other], 40), []);
+  const own = { ...claim, day: '2027-01-12', slug: 'mine', pull: 50 };
+  assert.match(lostDays(posts, [other, own], 50).join(), /mine: 2027-01-12 is taken by a-stranger/);
+  assert.deepEqual(lostDays(posts, [other, { ...own, pull: 40 }], 40), []);
   assert.equal(lostDays(posts, [other]).length, 1, 'not opened yet: it comes last');
   assert.deepEqual(lostDays(posts, [{ ...other, slug: 'mine' }]), [], 'the same post');
+});
+
+test('a post that is merged keeps its day, whatever a pull request asks for', () => {
+  const other = { ...claim, day: '2027-01-12' };
+  assert.deepEqual(lostDays(posts, [other], ownPull('refs/heads/main')), []);
+  // Somebody else's, opened later: the merged post is in its copy too.
+  assert.deepEqual(lostDays(posts, [other], ownPull('refs/pull/50/merge')), []);
+  assert.equal(ownPull(undefined), undefined, 'not in CI');
+});
+
+test('the name of a file cannot write a line of its own in the log of CI', async () => {
+  const filename = 'website/content/blog/a\n::error::b/index.mdx';
+  const files = [{ filename, status: 'added', patch: '+date: 2027-01-13' }];
+  const get: Get = async (address) =>
+    Response.json(address.includes('/files') ? files : [{ number: 41, user: null }]);
+  assert.deepEqual(await openClaims(get), []);
+});
+
+test('a day that does not exist is not a claim, and stops nobody else', async () => {
+  const filename = 'website/content/blog/a-stranger/index.mdx';
+  const files = [{ filename, status: 'added', patch: '+date: 2027-99-99' }];
+  const get: Get = async (address) =>
+    Response.json(address.includes('/files') ? files : [{ number: 41, user: null }]);
+  assert.deepEqual(await openClaims(get), []);
 });
 
 test('a new post has a free day, a look of its own, and passes the check', () => {

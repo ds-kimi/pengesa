@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { serve } from '../scripts/serve.mjs';
 
@@ -43,11 +43,10 @@ test('an unknown address gets the 404 page with its status', async () => {
   assert.deepEqual(await get('/nothing'), [404, 'lost']);
 });
 
-test('a path cannot leave the built folder', async () => {
-  // fetch() resolves the dots before it sends them.
-  const status = await new Promise((resolve, reject) => {
+/** fetch() resolves the dots before it sends them. */
+const statusOf = (path: string) =>
+  new Promise((resolve, reject) => {
     const { hostname, port } = new URL(server.url);
-    const path = '/%2e%2e/%2e%2e/%2e%2e/%2e%2e/%2e%2e/%2e%2e/etc/hosts.txt';
     request({ hostname, port, path }, (response) => {
       response.resume();
       resolve(response.statusCode);
@@ -55,5 +54,29 @@ test('a path cannot leave the built folder', async () => {
       .on('error', reject)
       .end();
   });
-  assert.equal(status, 404);
+
+test('a path cannot leave the built folder', async () => {
+  writeFileSync(`${out}.txt`, 'beside it');
+  const beside = `${basename(out)}.txt`;
+  try {
+    for (const up of ['%2e%2e/', '%2e%2e%5c', '%5c%2e%2e%5c', 'docs%5c..%5c..%5c'])
+      assert.equal(await statusOf(`/${up}${beside}`), 404, up);
+  } finally {
+    rmSync(`${out}.txt`);
+  }
+});
+
+test('a page in a folder is sent with its policy', async () => {
+  const policy = "default-src 'none'";
+  const site = join(out, 'site');
+  mkdirSync(join(site, 'out/docs'), { recursive: true });
+  writeFileSync(join(site, 'out/docs/a.html'), 'a');
+  writeFileSync(
+    join(site, 'headers.json'),
+    JSON.stringify({ policies: { 'docs/a.html': policy } }),
+  );
+  const nested = await serve({ out: join(site, 'out') });
+  const response = await fetch(`${nested.url}/docs/a`);
+  nested.close();
+  assert.equal(response.headers.get('content-security-policy'), policy);
 });

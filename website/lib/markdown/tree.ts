@@ -16,6 +16,8 @@ export interface Node {
   value?: string;
   url?: string;
   alt?: string | null;
+  /** The name of the definition that a reference points at. */
+  label?: string | null;
   lang?: string | null;
   /** What follows the language of a code block. */
   meta?: string | null;

@@ -1,7 +1,7 @@
 // What the measurement of `pengesa forge map` knows of an app, read with a
 // real parser: none of the map's own code is used, or it would agree with itself.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { parseSync } from 'oxc-parser';
 
 const SKIP =
@@ -15,7 +15,9 @@ function list(root, dir = root) {
     // Scripts at the root are run by a developer, not by the app.
     const isTool = dir === root && name === 'scripts';
     if (statSync(path).isDirectory()) return isTool || SKIP.test(name) ? [] : list(root, path);
-    return CODE.test(name) && !NOT_CODE.test(name) ? [relative(root, path)] : [];
+    return CODE.test(name) && !NOT_CODE.test(name)
+      ? [relative(root, path).replaceAll(sep, '/')]
+      : [];
   });
 }
 

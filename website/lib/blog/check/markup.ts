@@ -45,6 +45,12 @@ export function markupProblems(node: Node, imported: ReadonlyMap<string, string>
   if (/^mdx(?:Flow|Text)Expression$/.test(node.type)) {
     return isDataProgram(node.data?.estree) ? [] : ['braces hold data or a comment, not code'];
   }
+  // Its address is elsewhere in the text, where it looks like the one of a link.
+  if (node.type === 'imageReference') {
+    return [
+      `![${node.alt ?? ''}][${node.label}] has to have its address beside it: ![text](./name.png)`,
+    ];
+  }
   if (node.type === 'heading' && node.depth === 1) {
     return ['the title is in the first lines: headings of the text start with ##'];
   }

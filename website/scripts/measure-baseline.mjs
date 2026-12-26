@@ -16,8 +16,8 @@ const LAYOUT = `export default function Layout({ children }) {
 const PAGE = 'export default function Page() {\n  return <p>Empty</p>;\n}\n';
 
 // The same options as the site, so that only its content makes a difference.
-const CONFIG = `import config from '../next.config.ts';
-export default config;
+const CONFIG = `import { options } from '../scripts/next/options.ts';
+export default options;
 `;
 
 try {
@@ -26,7 +26,9 @@ try {
   writeFileSync(join(folder, 'app/page.jsx'), PAGE);
   writeFileSync(join(folder, 'package.json'), '{ "private": true, "type": "module" }\n');
   writeFileSync(join(folder, 'next.config.ts'), CONFIG);
-  execFileSync(join(site, 'node_modules/.bin/next'), ['build'], { cwd: folder, stdio: 'inherit' });
+  // Not `.bin/next`: on Windows that is a script for a shell, which Node does not start.
+  const next = join(site, 'node_modules/next/dist/bin/next');
+  execFileSync(process.execPath, [next, 'build'], { cwd: folder, stdio: 'inherit' });
 
   const out = join(folder, 'out');
   const scriptBytes = gzipBytes(out, scriptsIn(readFileSync(join(out, 'index.html'), 'utf8')));

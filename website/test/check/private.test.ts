@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { test } from 'node:test';
 
 const root = join(import.meta.dirname, '..', '..');
@@ -18,7 +18,7 @@ function reached(entry: string, seen = new Map<string, string>()): Map<string, s
 const files = reached(join(root, 'components/check/check.tsx'));
 
 test('the live check has no way to send what is typed', () => {
-  assert.ok([...files.keys()].some((file) => file.endsWith('sql/inject.ts')));
+  assert.ok([...files.keys()].some((file) => file.endsWith(join(sep, 'sql', 'inject.ts'))));
   const send = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|new Image|<form/;
   for (const [file, source] of files) assert.doesNotMatch(source, send, file);
 });

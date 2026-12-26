@@ -1,9 +1,10 @@
 // pnpm post dates | new "Title" | check. No dependency, no account, nothing is sent: it reads
 // this copy of the repository and the public list of pull requests.
 import { checkPosts } from '../../lib/blog/check/post.ts';
+import { goesLive } from '../../lib/blog/post/dates.ts';
 import { readPosts } from '../../lib/blog/post/read.ts';
 import { createPost } from './create.ts';
-import { comingDays, lostDays } from './days.ts';
+import { comingDays, lostDays, ownPull } from './days.ts';
 import { type Claim, openClaims } from './github.ts';
 
 const LOCAL =
@@ -14,7 +15,8 @@ const [command, ...words] = process.argv.slice(2);
 async function claims(): Promise<Claim[]> {
   const found = await openClaims();
   if (!found) console.log(LOCAL);
-  return found ?? [];
+  // A day that has passed cannot be asked for: its post is live.
+  return (found ?? []).filter(({ day }) => goesLive(day) > new Date());
 }
 
 async function dates(): Promise<void> {
@@ -36,8 +38,7 @@ async function check(): Promise<void> {
   const problems = checkPosts(root);
   // The build has no need of the network, and must give the same result without it.
   if (!words.includes('--local')) {
-    const own = process.env.GITHUB_REF?.match(/^refs\/pull\/(\d+)\//)?.[1];
-    problems.push(...lostDays(readPosts(root), await claims(), own ? Number(own) : undefined));
+    problems.push(...lostDays(readPosts(root), await claims(), ownPull(process.env.GITHUB_REF)));
   }
   for (const problem of problems) console.error(problem);
   console.log(problems.length ? `${problems.length} to correct` : 'Posts are in order');

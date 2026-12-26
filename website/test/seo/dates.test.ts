@@ -81,3 +81,20 @@ test('a post and the lists that show it take the day it goes live', () => {
   assert.deepEqual(due.map(postChanged), ['2027-01-12', '2027-01-10']);
   assert.equal(postChanged({ date: '2027-01-12', updated: '2027-02-01' }), '2027-02-01');
 });
+
+test('a worker of the build takes the days that the main process read', async () => {
+  const read = await import('../../lib/seo/dates.ts');
+  const day = read.filesChanged(['website/lib/seo/pages.ts']);
+  const none = read.filesChanged(['website/not-committed.ts']);
+  // A file that has a day of its own shows that the history was not asked again.
+  const days = [...read.knownDays, ['only/given.ts', '2020-01-01']];
+  process.env.SITE_DAYS = JSON.stringify(days);
+  try {
+    const worker: typeof read = await import(`../../lib/seo/dates.ts?${'worker'}`);
+    assert.equal(worker.filesChanged(['website/lib/seo/pages.ts']), day);
+    assert.equal(worker.filesChanged(['website/not-committed.ts']), none);
+    assert.equal(worker.filesChanged(['only/given.ts']), '2020-01-01');
+  } finally {
+    delete process.env.SITE_DAYS;
+  }
+});
