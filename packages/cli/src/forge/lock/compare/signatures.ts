@@ -28,18 +28,18 @@ function commonIn(lists: ReadonlyArray<ReadonlySet<string>>): Set<string> {
 
 /** What the lock keeps of every way in that counts, by id. Two with one id are one. */
 export function signaturesOf(signed: readonly Signed[]): Record<string, LockedWay> {
-  const found = new Map<string, { calls: Set<string>; checks: Set<string> }>();
+  const found = new Map<string, { calls: Set<string>; checks: string[] }>();
   for (const { way, signature } of signed) {
     if (!counts(way)) continue;
-    const { calls, checks } = found.get(way.id) ?? { calls: new Set(), checks: new Set() };
+    const { calls, checks } = found.get(way.id) ?? { calls: new Set(), checks: [] };
     for (const call of signature) calls.add(call);
-    for (const check of way.checks) checks.add(check);
+    checks.push(...new Set(way.checks));
     found.set(way.id, { calls, checks });
   }
   const common = commonIn([...found.values()].map(({ calls }) => calls));
   const entries = [...found].map(([id, { calls, checks }]): [string, LockedWay] => {
     const own = [...calls].filter((call) => !common.has(call));
-    return [id, { calls: own.sort(), checks: [...checks].sort() }];
+    return [id, { calls: own.sort(), checks: checks.sort() }];
   });
   if (common.size) entries.push([COMMON, { calls: [...common].sort(), checks: [] }]);
   return Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : Number(a > b))));

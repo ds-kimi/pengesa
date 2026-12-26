@@ -5,12 +5,14 @@ const SHOWN = 10;
 const PAD = ' '.repeat(13);
 
 function block(result: Result) {
-  const { id, file, wired, verdict, reasons, attacks, onlyHere, normal, traffic } = result;
+  const { id, file, wired, verdict, reasons, attacks, unsure, onlyHere, normal, traffic } = result;
   const lines = verdict === 'proved' ? [] : [...reasons];
   if (verdict === 'proved')
     lines.push(
       `${plural(attacks, 'attack')} caught, ${onlyHere} that nothing else refuses; ${plural(normal, 'normal case')} let through`,
     );
+  if (verdict === 'proved' && unsure)
+    lines.push(`${unsure} of the attacks it only reports, also when it is set to block (unsure)`);
   if (traffic.length)
     lines.push(
       `${plural(traffic.length, 'recorded request')} it would report; read them before you block:`,

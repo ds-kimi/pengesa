@@ -324,7 +324,8 @@ Each detector is one file in `pengesa/detectors/`, with its cases next to it in
 and no query is made: the detector is shown the calls the cases describe. It is
 **proved** when all of this holds:
 
-1. it catches every attack case, of which there are at least 2;
+1. it catches every attack case, of which there are at least 2. When it only reports some
+   of them, because its match says `unsure`, the result says how many: those are never blocked;
 2. it lets every normal case through, of which at least 5 reach its check;
 3. at least one attack gets through without it, with every built-in rule in
    block mode and the other detectors of the app in place;
@@ -338,7 +339,8 @@ and no query is made: the detector is shown the calls the cases describe. It is
 It is **redundant** when only the third is missing: delete it. Otherwise it is
 **rejected**, with the reason. The exit code is 1 when a detector in use is not
 proved, so the command can run in CI. With a `pengesa/detectors/index.ts`, "in
-use" means that this file imports it and does something with it; without one, every detector is. Give each
+use" means that this file imports it and does something with it; without one, every detector is,
+those in folders below included. Give each
 detector a file of its own: one written inside the index, or in a file the index
 takes it from by name, has no cases next to it, and is rejected.
 

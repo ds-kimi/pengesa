@@ -11,7 +11,10 @@ export interface LockedWay {
    * is given. `uses findInvoice 6a5b4c3d2e1f` is a call that leads to one.
    */
   calls: string[];
-  /** The checks of the caller seen on the way. */
+  /**
+   * The checks of the caller seen on the way. When several ways in have this
+   * id, a check is there once for each of them that makes it.
+   */
   checks: string[];
   /** Why it needs no detector, in the words of whoever decided it. */
   none?: string;
@@ -30,7 +33,8 @@ export function readLock(root: string): Lock | undefined {
   const wrong = `${LOCK_FILE} cannot be read. Restore it from git, or delete it and run pengesa forge map --lock.`;
   let lock: Partial<Lock> | null;
   try {
-    lock = JSON.parse(readFileSync(file, 'utf8')) as Partial<Lock> | null;
+    // Some editors on Windows put a mark in front of the file.
+    lock = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) as Partial<Lock> | null;
   } catch {
     throw new Error(wrong);
   }

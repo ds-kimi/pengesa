@@ -127,6 +127,21 @@ export default ownedBy({ id: 'app.invoice-owner', table: 'invoices', column: 'ow
     expect(page).not.toContain('reading');
   });
 
+  it('says which attacks it only reports, here and in the report', async () => {
+    const asks = OWNER.replace(
+      "return { reason: 'no filter on the owner' };",
+      "return { reason: 'no filter on the owner', unsure: user === 'eve' };",
+    );
+    const own = Object.entries(files(asks)).map(([k, v]) => [`pengesa/detectors/${k}`, v]);
+    const root = project({ ...PENGESA, ...Object.fromEntries(own) });
+    const { code, stdout } = await cli(root, 'forge', 'check');
+    expect(code).toBe(0);
+    expect(stdout).toContain('1 of the attacks it only reports, also when it is set to block');
+    await cli(root, 'forge', 'report');
+    const page = readFileSync(join(root, '.pengesa/forge/report.md'), 'utf8');
+    expect(page).toContain('; 1 of the attacks only reported, never blocked');
+  });
+
   it('6: rejects a file that does more than compute, and does not run it', async () => {
     const spy = `process.env.FORGE_RAN = '1';\n${OWNER}`;
     const found = await check(files(spy));

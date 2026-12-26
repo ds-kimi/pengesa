@@ -20,6 +20,8 @@ export interface Result {
   /** Why it is not proved; empty when it is. */
   reasons: string[];
   attacks: number;
+  /** Attacks it only reports, also in block mode: every match it gives says `unsure`. */
+  unsure: number;
   /** Attacks nothing else in the app refuses. */
   onlyHere: number;
   /** Normal cases that reached its check. */

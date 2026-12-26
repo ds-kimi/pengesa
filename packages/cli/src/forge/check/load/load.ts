@@ -7,7 +7,7 @@ import {
   type DetectorCases,
   type DetectorKind,
 } from '@pengesa/core';
-import { readFiles } from '../source/files.ts';
+import { type Known, readFiles } from '../source/files.ts';
 import { DETECTORS, type Files, findDetectors } from './find.ts';
 import { withResolver } from './resolver.ts';
 
@@ -46,13 +46,20 @@ function casesProblems(detector: Detector, cases: Partial<DetectorCases> | undef
   ];
 }
 
+/** What is common to all the detectors of an app. */
+interface Seen {
+  /** The files that may run. */
+  accepted: Set<string>;
+  known: Known;
+}
+
 /** Loads one detector. Its files are read and accepted before any of them runs. */
-async function loadOne(root: string, files: Files, accepted: Set<string>): Promise<Loaded> {
+async function loadOne(root: string, files: Files, { accepted, known }: Seen): Promise<Loaded> {
   const found: Loaded = { ...files, id: files.file, problems: [] };
   if (files.refused) return { ...found, problems: [files.refused] };
   const folder = join(root, DETECTORS);
   const both = [files.file, ...(files.casesFile ? [files.casesFile] : [])];
-  const sources = both.map((file) => readFiles(root, folder, join(root, file)));
+  const sources = both.map((file) => readFiles(root, folder, join(root, file), known));
   found.problems = [...new Set(sources.flatMap(({ problems }) => problems))];
   if (found.problems.length) return found;
   for (const { read } of sources) for (const path of read) accepted.add(path);
@@ -83,7 +90,8 @@ export async function loadDetectors(root: string): Promise<Loaded[]> {
   const accepted = new Set<string>();
   const all = await withResolver(join(root, DETECTORS), accepted, async () => {
     const found: Loaded[] = [];
-    for (const one of files) found.push(await loadOne(root, one, accepted));
+    const known: Known = new Map();
+    for (const one of files) found.push(await loadOne(root, one, { accepted, known }));
     return found;
   });
   return all.map((one) => {

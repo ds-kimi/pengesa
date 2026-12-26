@@ -1,6 +1,8 @@
 import type { Io } from '../../output.ts';
 import type { Signed } from '../map/build.ts';
 import { plural } from '../map/output/words.ts';
+import { outdated } from './compare/compare.ts';
+import { callsShown } from './compare/shared.ts';
 import { signaturesOf } from './compare/signatures.ts';
 import { LOCK_FILE, type Lock, readLock, writeLock } from './lock.ts';
 import { changedJson, changedText, unlockedText } from './print.ts';
@@ -24,7 +26,7 @@ export async function takeAsBase(root: string, signed: readonly Signed[], io: Io
   const lock = readLock(root);
   const changes = lock ? (await changedWays(root, signed)).changes : [];
   const ways = signaturesOf(signed);
-  writeLock(root, withReasons(ways, lock, new Set(changes.map(({ id }) => id))));
+  writeLock(root, withReasons(ways, lock, outdated(changes)));
   io.out(`  ${plural(Object.keys(ways).length, 'way')} in written to ${LOCK_FILE}. Commit it.\n`);
   const open = changes.filter(({ detectors }) => !detectors.length);
   if (open.length)
@@ -52,7 +54,8 @@ export function recordNone(
     throw new Error(
       `no way in named ${JSON.stringify(id)} that needs an answer. Names are as pengesa forge map --changed prints them.`,
     );
-  writeLock(root, { ...lock.ways, [id]: { ...way, none: text } });
+  const calls = callsShown(id, way, lock, signed);
+  writeLock(root, { ...lock.ways, [id]: { ...way, calls, none: text } });
   io.out(`  ${id}: no detector needed, ${JSON.stringify(text)}\n  Written to ${LOCK_FILE}\n`);
   return 0;
 }
