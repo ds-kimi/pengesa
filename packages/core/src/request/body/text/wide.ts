@@ -1,4 +1,5 @@
 import { web } from '../../../web.ts';
+import { ends } from '../types.ts';
 
 function utf32(bytes: Uint8Array, bigEndian: boolean): string {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -23,4 +24,29 @@ export function wideText(bytes: Uint8Array, size: 2 | 4, order: string | undefin
   if (order) return [read(order)];
   const big = whole[0] === 0 || (whole[0] === 0xfe && whole[1] === 0xff);
   return (big ? ['be', 'le'] : ['le', 'be']).map(read);
+}
+
+/** A client can send a name of a megabyte. One like that is a charset nobody here knows. */
+const LONG_NAME = 64;
+
+/**
+ * The charsets to read a text in, UTF-8 left out. `utf-32` can be spelled in
+ * as many ways as there are places for a dash, and each would be read.
+ */
+export function charsetsToRead(charsets: readonly string[]): readonly string[] {
+  const names = charsets.map((name) => {
+    const plain = name.replace(/[^\da-z]/g, '');
+    const isWide = /^(?:utf16|ucs2|utf32)(?:le|be)?$|^utf7(?:imap)?$/.test(plain);
+    if (isWide) return plain;
+    return name.length < LONG_NAME ? name : 'unknown';
+  });
+  // Cut by place, repeats included: one named early and again at the end is at the end.
+  return [
+    ...new Set(
+      ends(
+        names.filter((name) => name && !/^utf-?8$/.test(name)),
+        12,
+      ),
+    ),
+  ];
 }

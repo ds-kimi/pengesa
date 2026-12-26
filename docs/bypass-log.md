@@ -728,3 +728,15 @@ What Windows does was tried on Windows 11 with Node 24, `cmd.exe` and Windows Po
 | the same file, `sqli-x-033` | `a%0Ab' OR 1=1 --` escaped as MySQL drivers do it, in SQLite, where a backslash escapes nothing. Without the line break it was found: the driver writes that one as `\n`, and the value was not looked for that way | Fixed. The same gap blocked ordinary text in MySQL: a value that starts with a quote and a line break |
 | `packages/core/test/nosql-json.test.ts`, `nosqli-x-039`, `nosqli-x-040` | `?filter=%20{"role":{"$ne":"x"}}`, for `find(JSON.parse(filter))`: with a blank before it the text was not taken for JSON. The same encoded twice, in base64 of percent escapes, and in base64 with a broken byte in one of its texts | Fixed |
 | `packages/core/test/past-values.test.ts` | past the 1,000 values kept: a lone backslash or `#`; a value with half of a surrogate pair, which `JSON.stringify` writes as an escape; a value with `U+0390`, which is three characters in capitals, in an application that writes it in capitals | Fixed: each was dropped before the check |
+## How a request is decoded, read again (2026-12-26)
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/decoder-gaps.test.ts` | `?q=x%EF%BB%BF' OR '1'='1`: a byte order mark in the middle of a value, which every application keeps and pengesa dropped, so the value it looked for was not the one in the query. In the query, the path, a cookie and a form, for every sink, in block mode. In 0.6.0 | Fixed |
+| the same file | the name of a file or of a field, `a%22%41' OR ...`, read by `formData()`, which resolves `%22`, `%0A` and `%0D` and leaves `%41` | Fixed |
+| `packages/core/test/body-growth.test.ts` | one part of a form whose head names 500 spellings of UTF-32 (`charset=u-tf32`, `charset=ut-f32`): each was decoded, 10 seconds for 300 kB, and 2,000 of them ended the process for want of memory. In 0.6.0 | Fixed |
+| the same file | 70 kB of XML that names one long entity 900 times: 50 MB of values, 1.5 seconds in the request rules | Fixed |
+| the same file | an entity behind 64 kB of text, or behind 65,000 short entities: it was never resolved, and what it held was not seen | Fixed |
+| `packages/node/test/hardening/padded-names.test.ts` | 100,000 names in the head of one part of a form: more values than a call takes as arguments, so reading the request threw, and a query with a value of another field ran in block mode. In 0.6.0 | Fixed |
+| `packages/node/test/hardening/as-sent.test.ts` | `/files/"'||1||'`, for a handler that cuts the segment out of `new URL(req.url).pathname` and does not decode it: there `"` is `%22`, and only the path as a whole was looked for so | Fixed |
+| `packages/core/test/request-readings.test.ts` | multipart, found by comparing 400,000 random bodies with undici and busboy: two parameters with no `;` between them, a blank after `filename*=`, a folded line that undici does not join; for busboy, a name or a last head with a delimiter in it, and a field that goes on behind a part it skips. The name of a file, or the value, was not looked for | Fixed |

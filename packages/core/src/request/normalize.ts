@@ -1,9 +1,11 @@
 import {
+  append,
   bodyValues,
   charsetForms,
   charsetsOf,
   decodeBody,
   graphqlValues,
+  isCrowded,
   isGraphqlField,
   isTextual,
   keepsAscii,
@@ -33,7 +35,7 @@ function readBody(
   const { body } = req;
   if (body === undefined) return { unread: false };
   if (typeof body === 'string')
-    return body === '' ? { unread: false } : { text: body, unread: false };
+    return body === '' ? { unread: false } : { text: body, unread: isCrowded(contentType) };
   if (!body.length) return { unread: false };
   const charsets = charsetsOf(contentType);
   // A parser told to take every type still decodes the charset it is given. An
@@ -44,7 +46,7 @@ function readBody(
   return {
     text,
     others: charsetForms(body, charsets).filter((form) => form !== text),
-    unread: text === undefined,
+    unread: text === undefined || isCrowded(contentType),
   };
 }
 
@@ -55,7 +57,7 @@ export function collectValues(req: Omit<NormalizedRequest, 'values'>): UserValue
     for (const name of nameParts(key)) out.push({ source: 'query', key, value: name, isKey: true });
     out.push({ source: 'query', key, value });
     // GraphQL over GET carries the document in `?query=`.
-    if (isGraphqlField(key, value)) out.push(...graphqlValues(value, 'query', MAX_HEAD_FIELDS));
+    if (isGraphqlField(key, value)) append(out, graphqlValues(value, 'query', MAX_HEAD_FIELDS));
   }
   for (const [key, value] of req.headers) {
     if (SKIP_HEADERS.has(key)) continue;
@@ -67,7 +69,7 @@ export function collectValues(req: Omit<NormalizedRequest, 'values'>): UserValue
     if (value !== undefined) out.push({ source: 'param', key, value });
   }
   for (const body of [req.body, ...req.bodyOthers])
-    if (body !== undefined) out.push(...bodyValues(body, req.contentType, req.bodyBytes));
+    if (body !== undefined) append(out, bodyValues(body, req.contentType, req.bodyBytes));
   return out;
 }
 

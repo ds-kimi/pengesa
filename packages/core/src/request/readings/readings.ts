@@ -48,14 +48,22 @@ function withPage(paths: readonly string[]): string[] {
   return [...out];
 }
 
+/** What was read last: each limit, `allow` and `restrict` ask in turn for the path of one request. */
+let last: { path: string; readings: readonly string[] } = { path: '/', readings: ['/'] };
+
 /** The readings of a path as it is written. */
-function readingsOf(rawPath: string): string[] {
+function readingsOf(rawPath: string): readonly string[] {
+  if (rawPath === last.path) return last.readings;
   const path = canonicalPath(rawPath);
-  if (!/[%\\;]|\/\.\.?(?:\/|$)/.test(rawPath)) return withPage([path]);
-  const cut = rawPath.split(';', 1)[0] as string;
-  const literal = [rawPath, cut, urlPath(rawPath)].map(literalPath);
-  // Resolved as well, for a proxy that resolves `..` in front of such a router.
-  return withPage([path, canonicalPath(cut), ...literal, ...literal.map(canonicalPath)]);
+  let readings = [path];
+  if (/[%\\;]|\/\.\.?(?:\/|$)/.test(rawPath)) {
+    const cut = rawPath.split(';', 1)[0] as string;
+    const literal = [rawPath, cut, urlPath(rawPath)].map(literalPath);
+    // Resolved as well, for a proxy that resolves `..` in front of such a router.
+    readings = [path, canonicalPath(cut), ...literal, ...literal.map(canonicalPath)];
+  }
+  last = { path: rawPath, readings: withPage(readings) };
+  return last.readings;
 }
 
 /**

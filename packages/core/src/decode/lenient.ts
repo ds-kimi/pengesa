@@ -1,7 +1,9 @@
 import { web } from '../web.ts';
+import { decodeWhole } from './percent.ts';
 
-const loose = new web.TextDecoder('utf-8', { fatal: false });
-const strict = new web.TextDecoder('utf-8', { fatal: true });
+// `ignoreBOM` keeps the mark: see `percentDecode`.
+const loose = new web.TextDecoder('utf-8', { fatal: false, ignoreBOM: true });
+const strict = new web.TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const RUN = /(?:%[0-9a-fA-F]{2})+/g;
 const STRAY = /%(?![0-9a-fA-F]{2})/;
 /** An escape that is not one ASCII character, the only kind decoders can disagree on. */
@@ -44,7 +46,7 @@ function asBytes(sent: string): string {
  * value every decoder agrees on. With `plus`, `+` is a space.
  */
 export function lenientForms(input: string, plus = false): string[] {
-  if (!DOUBTFUL.test(input)) return [];
+  if (!DOUBTFUL.test(input) || decodeWhole(input) !== undefined) return [];
   const sent = plus ? input.replace(/\+/g, ' ') : input;
   let broken = STRAY.test(sent);
   const partly = sent.replace(RUN, (run) => {

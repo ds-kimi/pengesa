@@ -18,6 +18,19 @@ describe('percentDecode', () => {
     expect(percentDecode('%E0%A4%A')).toBe('\ufffd%A');
   });
 
+  // A long text goes to the platform, a short one is read escape by escape.
+  it.each(['%C3%A9', '%EF%BB%BFx', '+%2B+', '\ud800%41', '%ff', '%C3', '%ED%A0%80', '%', '%zz'])(
+    'reads %j in a long text as in a short one',
+    (piece) => {
+      const filler = 'a'.repeat(300);
+      for (const plus of [false, true]) {
+        expect(percentDecode(filler + piece, plus)).toBe(filler + percentDecode(piece, plus));
+        const forms = lenientForms(piece, plus).map((form) => filler + form);
+        expect(lenientForms(filler + piece, plus)).toEqual(forms);
+      }
+    },
+  );
+
   it('turns + into a space only when asked', () => {
     expect(percentDecode('a+b')).toBe('a+b');
     expect(percentDecode('a+b%2B', true)).toBe('a b+');

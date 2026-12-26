@@ -2,7 +2,8 @@ import { web } from '../../../../web.ts';
 import { bytesOf, textsOf } from '../../text/bytes.ts';
 import { charsetForms } from '../../text/charset.ts';
 import { isReached, type Limit, MAX_FIELDS } from '../../types.ts';
-import { type PartHead, readHead } from './head.ts';
+import { headReader, type PartHead } from './head.ts';
+import { fileNames, unescapedName } from './names.ts';
 import { partsOf } from './parts.ts';
 
 type Pairs = Array<[string, string]>;
@@ -24,11 +25,6 @@ function contents(content: string, head: PartHead): string[] {
   return [textsOf(content)[0], ...encoded, ...(head.base64 ? base64(content) : [])];
 }
 
-/** A file name as sent and without its folders, which busboy and formidable cut off. */
-function fileNames(name: string): string[] {
-  return [name, name.replace(/^.*[/\\]/s, ''), name.replace(/^.*\\/s, '')];
-}
-
 /**
  * Minimal multipart reader: text fields become values, file parts
  * contribute their file name only. Never throws.
@@ -39,6 +35,7 @@ export function parseMultipart(
   limit: number = MAX_FIELDS,
 ): Pairs {
   const out: Pairs = [];
+  const readHead = headReader();
   for (const { head, content } of partsOf(body, contentType)) {
     if (out.length >= limit) break;
     const { names, files, field } = readHead(head);
@@ -60,10 +57,11 @@ export function multipartForms(
   limit: Limit = MAX_FIELDS,
 ): Pairs {
   const out: Pairs = [];
+  const readHead = headReader();
   for (const { head, content } of partsOf(body, contentType)) {
     if (isReached(limit, out.length)) break;
     const read = readHead(head);
-    const names = new Set(read.names.flatMap(textsOf));
+    const names = new Set(read.names.flatMap(unescapedName).flatMap(textsOf));
     const name = [...names][0] ?? '';
     const files = read.files.flatMap(fileNames).flatMap(textsOf);
     for (const other of [...names].slice(1)) out.push([other, '']);

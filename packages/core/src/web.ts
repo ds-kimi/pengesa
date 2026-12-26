@@ -6,7 +6,7 @@
 interface WebGlobals {
   TextDecoder: new (
     label?: string,
-    options?: { fatal?: boolean },
+    options?: { fatal?: boolean; ignoreBOM?: boolean },
   ) => { decode(input?: Uint8Array): string };
   TextEncoder: new () => { encode(input: string): Uint8Array };
   performance?: { now(): number };

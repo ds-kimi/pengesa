@@ -1,7 +1,8 @@
 import { web } from '../../../web.ts';
+import { listed } from '../listed.ts';
 import { binaryText } from './bytes.ts';
 import { utf7Decode } from './utf7.ts';
-import { wideText } from './wide.ts';
+import { charsetsToRead, wideText } from './wide.ts';
 
 const loose = new web.TextDecoder('utf-8', { fatal: false });
 const PARAM = /[;,]\s*charset\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;,\s]*))/gi;
@@ -9,14 +10,15 @@ const PARAM = /[;,]\s*charset\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;,\s]*))/gi;
 const ASCII_BASED = /^(?:utf-?8|us-ascii|ascii|iso-8859-\d+|latin-?1|binary|windows-125\d)$/;
 
 /**
- * Every charset a content type names. Of two, Express 4 takes the last and
- * Express 5 the first, and a name in quotes can be escaped.
+ * The charsets a content type names, the first and the last of many. Of two,
+ * Express 4 takes the last and Express 5 the first, and a name in quotes can
+ * be escaped.
  */
-export function charsetsOf(contentType: string): string[] {
-  const names = [...contentType.matchAll(PARAM)].map(([, quoted, token]) =>
+export function charsetsOf(contentType: string): readonly string[] {
+  const names = listed(contentType, 'charset', PARAM).map(([, quoted, token]) =>
     (quoted?.replace(/\\(.)/g, '$1') ?? token ?? '').trim().toLowerCase(),
   );
-  return [...new Set(names)].filter((name) => name && !/^utf-?8$/.test(name));
+  return charsetsToRead(names);
 }
 
 /** True when a reader that ignores `charset` still sees every ASCII character: `binary`, `latin1`. */
@@ -54,7 +56,7 @@ export function decodeBody(bytes: Uint8Array, contentType: string): string | und
  * Encoding standard means windows-1252, iconv and Node one character a byte.
  */
 export function charsetForms(bytes: Uint8Array, charsets: readonly string[]): string[] {
-  const named = charsets.filter((charset) => charset && !/^utf-?8$/.test(charset));
+  const named = charsetsToRead(charsets);
   if (!named.length) return [];
   const forms = [loose.decode(bytes), ...named.flatMap((charset) => decodeAs(bytes, charset))];
   if (named.some(keepsAscii)) forms.push(binaryText(bytes));

@@ -33,6 +33,19 @@ function byHopCount(chain: readonly string[], hops: number): string | undefined 
   return last;
 }
 
+const compiled = new WeakMap<readonly string[], { from: readonly string[]; list: IpList }>();
+
+/** The list of `entries`, parsed once: a CDN has twenty, and every request asks. */
+function listOf(entries: readonly string[]): IpList {
+  const known = compiled.get(entries);
+  // The array is the application's own, which may write in it later.
+  if (known?.from.length === entries.length && known.from.every((e, i) => e === entries[i]))
+    return known.list;
+  const list = new IpList(entries);
+  compiled.set(entries, { from: [...entries], list });
+  return list;
+}
+
 /** Walks left while the address belongs to a trusted proxy. */
 function byProxyList(chain: readonly string[], proxies: IpList): string | undefined {
   let last: string | undefined;
@@ -69,5 +82,5 @@ export function resolveClientIp(
   // The nearest proxy is the peer of the socket. Behind a Unix socket it has no
   // address and is not in the chain, but it is still one of the hops.
   if (typeof trust === 'number') return byHopCount(chain, socket ? trust : trust - 1);
-  return byProxyList(chain, new IpList(trust));
+  return byProxyList(chain, listOf(trust));
 }
