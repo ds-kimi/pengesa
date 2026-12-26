@@ -318,6 +318,10 @@ that forgets one `set_config`. Subqueries, CTEs and `UNION` are fine here, as th
 hold inside them. When the value cannot be told, the reason says `unsure`, and the query is
 never refused.
 
+Keep the `true` of `set_config`: the value then ends with the transaction. Behind a pooler
+that shares its connections, such as PgBouncer in transaction mode, one set for the session
+may reach the queries of another customer, and pengesa does not see it.
+
 **The policies hold the app.** Row-level security does nothing for a table where it is off,
 for a superuser, for a role with `BYPASSRLS`, and for the owner of a table without `FORCE`.
 pengesa asks the database for this, and reports each query on a table left open. It is the
