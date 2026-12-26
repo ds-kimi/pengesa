@@ -63,14 +63,20 @@ function inspect(context: RequestContext, path: string): Error | undefined {
   return blocked;
 }
 
-/** Runs the application's `file` detectors on one path. */
+/**
+ * Runs the application's `file` detectors on one path. Only an object is a URL
+ * to `fs`: the text `file:/../key` is a folder named `file:`, which Windows
+ * takes away with the `..` and then reads `key`.
+ */
 function detectFile(
   context: RequestContext | undefined,
+  given: unknown,
   text: string,
   op: 'read' | 'write',
 ): Error | undefined {
   if (!getRuntime()?.detectors) return undefined;
-  const path = resolve(text.startsWith('file:') ? fileURLToPath(text) : text);
+  const isUrl = typeof given === 'object' && !ArrayBuffer.isView(given);
+  const path = resolve(isUrl ? fileURLToPath(text) : text);
   return refuseCall(context, 'file', HOOK, () => ({ path, op }), `${op} ${path}`);
 }
 
@@ -92,7 +98,7 @@ export function checkPaths(args: unknown[], count: number, name: string): Error 
       const path = textOf(args[i]);
       if (path === undefined) continue;
       const blocked =
-        (context && inspect(context, path)) ?? detectFile(context, path, opOf(name, args, i));
+        (context && inspect(context, path)) ?? detectFile(context, args[i], path, opOf(name, args, i));
       if (blocked) return blocked;
     }
   } catch (error) {
