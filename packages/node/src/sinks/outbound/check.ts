@@ -17,6 +17,11 @@ const HOOK = 'net.connect';
 // Headers in which a browser or a proxy names the site it is talking to.
 const SITE_HEADERS = new Set(['host', 'x-forwarded-host', 'origin', 'referer']);
 
+/** True for the address of this server, or one that only this machine answers. */
+export function isHere({ local }: RequestContext, address: string): boolean {
+  return address === local?.address || classifyHost(address) === 'loopback';
+}
+
 /**
  * True when the connection is the application calling itself: it goes to
  * the port the request came in on, on this machine, and the only values
@@ -32,8 +37,7 @@ function isSelfCall(
 ): boolean {
   const local = context.local;
   if (!local || local.port === undefined || local.port !== target.port) return false;
-  const address = target.address ?? target.host;
-  if (address !== local.address && classifyHost(address) !== 'loopback') return false;
+  if (!isHere(context, target.address ?? target.host)) return false;
   const others = candidates.filter(
     (candidate) => candidate.source !== 'header' || !SITE_HEADERS.has(candidate.key),
   );

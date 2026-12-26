@@ -1,6 +1,7 @@
 import { type Candidate, namedBy, type OutboundTarget } from '@pengesa/core';
 import { candidatesOf } from '../../context/candidates.ts';
 import type { RequestContext } from '../../context/context.ts';
+import { refusedUser } from '../../user/deny.ts';
 import { passedFor } from '../memory/passed.ts';
 
 type Outbound = NonNullable<RequestContext['outbound']>;
@@ -60,6 +61,9 @@ export function lookUp(
   context: RequestContext,
   target: OutboundTarget,
 ): { refused: Error | undefined } | undefined {
+  // The user first, who may have been named since the last call.
+  const refused = refusedUser(context);
+  if (refused) return { refused };
   const outbound = outboundOf(context);
   const key = keyOf(target);
   if (outbound.checked.has(key)) return { refused: outbound.checked.get(key) };

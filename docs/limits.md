@@ -294,6 +294,10 @@ These rules look at the request alone. All of them are `preview`.
 - **Calls over the WebSocket of tRPC** (`wsLink`) are messages, not addresses: what is set on `/api/trpc/auth.login` does not see them.
 - **It is a request-layer check.** It does not replace authentication on the restricted routes.
 
+## Users on the deny list
+
+- **`setUser` throws, and that is the refusal.** A handler that catches the error goes on, and what it does without a hook is done: it can write to a cache or send a mail over a connection that is open. Its queries, commands, files and connections are refused, except a statement prepared before the user was named, a call on a model of Prisma or on a MongoDB collection without a filter that is checked (`insertOne`).
+
 ## User-agent deny list
 
 - **A user agent is whatever the client writes.** `deny.userAgents` stops crawlers that announce themselves; a crawler sending a browser's user agent passes. It is a list you opt into, not bot detection: no reputation, no fingerprinting.

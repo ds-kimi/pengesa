@@ -682,3 +682,5 @@ pengesa keeps 1,000 values of a body and reads a request with more of them again
 | `packages/node/test/detectors/file-paths.test.ts` | the text `file:/../key` as the path of a file, on Windows: `fs` reads `key`, and the `file` detectors of the application were not asked | Fixed |
 | `packages/node/test/fs.test.ts`, `packages/core/test/detect-web.test.ts` | `C:key`, a drive with no slash after it, on Windows: `resolve('D:/public', value)` is a file of the other drive | Fixed |
 | the same files | `.env::$DATA`, the name Windows has for the content of `.env` | Fixed |
+| `packages/node/test/user-calls.test.ts` | a user on `deny.users`, in a handler that catches what `setUser` throws: commands were refused, while queries, files and connections by name were made | Fixed, but for what `limits.md` names |
+| `packages/node/test/hardening/dns-answers.test.ts` | the application calls itself by the name in `Host`, and the DNS of the client answers with the address of the server and, behind it, one inside the network: only the first was looked at, and the socket dials the second when the first does not answer | Fixed |

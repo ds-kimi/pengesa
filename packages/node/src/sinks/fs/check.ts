@@ -8,6 +8,7 @@ import { refuseCall } from '../../detectors/call.ts';
 import { isQuiet } from '../../detectors/quiet.ts';
 import { markSeen } from '../../runtime/hooks.ts';
 import { getRuntime } from '../../runtime/runtime.ts';
+import { refusedUser } from '../../user/deny.ts';
 import { passedFor } from '../memory/passed.ts';
 import { reportSinkMatch } from '../report.ts';
 import { opOf } from './methods.ts';
@@ -97,6 +98,8 @@ export function checkPaths(args: unknown[], count: number, name: string): Error 
   if (isQuiet()) return undefined;
   const context = currentContext();
   if (!context && !getRuntime()?.detectors) return undefined;
+  const denied = context && refusedUser(context);
+  if (denied) return denied;
   try {
     for (let i = 0; i < count; i++) {
       const path = textOf(args[i]);

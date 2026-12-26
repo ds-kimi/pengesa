@@ -2,6 +2,7 @@ import net from 'node:net';
 import { currentContext } from '../../context/context.ts';
 import { detectOutbound } from '../../detectors/calls/outbound.ts';
 import { markSeen } from '../../runtime/hooks.ts';
+import { refusedUser } from '../../user/deny.ts';
 import { type AnyMethod, isPatched, standIn } from '../patched.ts';
 import { checkAllowedHost } from './allowed.ts';
 import { checkOutbound } from './check.ts';
@@ -62,7 +63,10 @@ function wrapConnect(original: AnyMethod): AnyMethod {
     const host = (typeof options.host === 'string' && options.host) || 'localhost';
     const port = Number(options.port) || undefined;
     noteDialled(this, host, port);
-    const denied = checkAllowedHost(context, host, port) ?? detectOutbound(context, host, port);
+    const denied =
+      (context && refusedUser(context)) ??
+      checkAllowedHost(context, host, port) ??
+      detectOutbound(context, host, port);
     if (denied) return failLater(this, denied);
     if (!context) return original.apply(this, args);
     if (!net.isIP(host)) {

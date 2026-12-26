@@ -16,6 +16,7 @@ import { countNoContext, markSeen } from '../runtime/hooks.ts';
 import { noteQuery } from '../runtime/routes/calls.ts';
 import { getRuntime, type Runtime } from '../runtime/runtime.ts';
 import { checkTenantQuery } from '../tenant/sql.ts';
+import { deniedUser } from '../user/deny.ts';
 import { wasHandedOn } from './memory/handed.ts';
 import type { PassedSql } from './memory/passed.ts';
 import { reportSinkMatch } from './report.ts';
@@ -56,6 +57,8 @@ function inspectSql(
   if (!runtime || runtime.config.mode === 'off') return undefined;
   const context = currentContext();
   if (!context) return void countNoContext();
+  const denied = deniedUser(runtime, context);
+  if (denied?.action === 'block') return denied;
   const dialect = options.dialect ?? 'postgres';
   const sent = options.sent ?? sql;
   const backslash = options.backslashEscapes ?? (dialect === 'mysql' ? true : undefined);
