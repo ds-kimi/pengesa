@@ -4,6 +4,7 @@ import {
   detectArgumentInjection,
   detectShellInjection,
   shellLineOf,
+  shellStartOf,
   tokenizeShell,
 } from '../src/index.ts';
 
@@ -241,6 +242,57 @@ describe('values that act together, and shells started another way', () => {
     expect(shellLineOf('bash', ['-oOc', 'pipefail', 'extglob', line])).toBe(line);
     expect(shellLineOf('bash', ['-rcfile', 'f', '-c', line])).toBe(line);
     expect(shellLineOf('bash', ['-norc', '-noprofile', '-login', '-ec', line])).toBe(line);
+  });
+
+  it('reads each argument once, however many shells a value names', () => {
+    const args = Array.from({ length: 60_000 }, (_, i) => (i % 2 ? 'sh' : '-o'));
+    const values = Array.from({ length: 4_000 }, (_, i) => `-o sh x${i}`);
+    const start = performance.now();
+    expect(shellStartOf('convert', args)).toBeUndefined();
+    const sent = values.map((text) => ({
+      text,
+      original: text,
+      source: 'body' as const,
+      key: 'v',
+    }));
+    // Past what is compared, a value counts as the arguments it resembles.
+    expect(detectArgumentInjection(args, sent)).toBeDefined();
+    expect(performance.now() - start).toBeLessThan(2_000);
+    expect(shellStartOf('env', [...args, 'sh', '-ec', 'id'])?.line).toBe('id');
+    expect(shellStartOf('env', ['sh', '-c', 'a', 'sh', '-c', 'b'])?.line).toBe('a');
+  });
+
+  it('reads the line of Windows PowerShell that no option announces', () => {
+    const line = 'Get-Service a; calc';
+    for (const before of [
+      [],
+      ['-NoProfile', '-NonInteractive'],
+      ['-ExecutionPolicy', 'Bypass'],
+      ['-ep', 'Bypass', '-w', 'Hidden', '-v', '5.1'],
+    ])
+      expect(shellStartOf('powershell.exe', [...before, line]), before.join()).toEqual({
+        line,
+        before: [...before, line],
+      });
+    expect(shellStartOf('powershell', ['Get-Service', 'a; calc'])?.line).toBe(line);
+    // Neither is where `-Command` of PowerShell stands.
+    expect(shellStartOf('powershell', ['find', 'a; calc', '-c', 'x'])?.line).toBe(
+      'find a; calc -c x',
+    );
+    expect(shellStartOf('powershell', ['-NoProfile', '-Command', line])).toEqual({
+      line,
+      before: ['-NoProfile', '-Command'],
+    });
+    // What only looks like an option belongs to the line.
+    for (const start of ['/a; calc', '-x; calc', '-w; calc']) {
+      expect(shellStartOf('powershell', ['-Command', start, 'x'])?.line).toBe(`${start} x`);
+      expect(shellStartOf('powershell', ['-NoProfile', start])?.line).toBe(start);
+    }
+    expect(shellStartOf('powershell', ['-File', 'a.ps1', 'a b'])).toBeUndefined();
+    expect(shellStartOf('powershell', ['-e', 'YQA='])).toBeUndefined();
+    expect(shellStartOf('powershell', ['-NoLogo'])).toBeUndefined();
+    expect(shellStartOf('pwsh', ['a.ps1', 'a b'])).toBeUndefined();
+    expect(shellStartOf('git', ['commit', '-m', 'powershell', 'a b'])).toBeUndefined();
   });
 
   it('reads what ssh sends to the other machine as a line', () => {

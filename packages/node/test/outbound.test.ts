@@ -52,6 +52,7 @@ const routes: Record<string, Handler> = {
   '/http': text((v) => httpGet(v)),
   '/agent': text((v) => httpGet({ ...urlOptions(v), agent })),
   '/own': text(async (v) => (await fetch(`${internalUrl}/item/${encodeURIComponent(v)}`)).text()),
+  '/port': text((v) => httpGet({ host: v, port, path: '/v6' })),
   '/rebind': text((v) => httpGet({ host: v, port, path: '/rebound', lookup: toLoopback })),
   '/own-name': text(() =>
     httpGet({ host: 'service.example', port, path: '/own', lookup: toLoopback }),
@@ -114,6 +115,15 @@ describe('outbound: a request names an internal host', () => {
     expect(res.status).toBe(403);
     expect(seen).toEqual([]);
   });
+
+  it.each(['::1', '::ffff:127.0.0.1'])(
+    'blocks the bare address %s given as a host',
+    async (host) => {
+      const res = await get('/port', host);
+      expect(res.status).toBe(403);
+      expect(seen).toEqual([]);
+    },
+  );
 
   it('blocks a request on a socket that is already open (node:http agent)', async () => {
     const before = connections;

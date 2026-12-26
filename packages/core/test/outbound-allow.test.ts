@@ -31,6 +31,13 @@ describe('outbound.allow', () => {
     expect(named('bcher.example', 80)).toBe(false);
   });
 
+  it('does not end a name where a URL would', () => {
+    // A resolver asks for all of it, which is a name of `evil.test`.
+    for (const sign of ['/', '\\', '?', '#', ':80/'])
+      expect(allow(`api.example.com${sign}é.evil.test`, 443), sign).toBe(false);
+    expect(allow('é@api.example.com', 443)).toBe(false);
+  });
+
   it('holds an entry with a port to that port', () => {
     expect(allow('db.internal', 5432)).toBe(true);
     expect(allow('db.internal', 5433)).toBe(false);

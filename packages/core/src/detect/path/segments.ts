@@ -1,3 +1,5 @@
+import { withoutDrive } from './reading/drive.ts';
+
 /** A path cut at `/` and `\`; Windows takes both, and so do many decoders. */
 const EITHER = /[\\/]/;
 
@@ -22,7 +24,7 @@ export function segmentsOf(path: string, separator: string | RegExp = EITHER): s
 export function escapedTail(value: string, separator?: string | RegExp): string[] | undefined {
   const kept: string[] = [];
   let escaped = false;
-  for (const segment of segmentsOf(value, separator)) {
+  for (const segment of segmentsOf(withoutDrive(value), separator)) {
     if (segment === '' || segment === '.') continue;
     if (segment !== '..') kept.push(segment);
     else if (kept.length) kept.pop();
@@ -52,7 +54,7 @@ export function normalForm(path: string, separator?: string | RegExp): string {
 export function levelsUp(value: string, separator: string | RegExp): number {
   let depth = 0;
   let lowest = 0;
-  for (const segment of segmentsOf(value, separator)) {
+  for (const segment of segmentsOf(withoutDrive(value), separator)) {
     if (segment === '' || segment === '.') continue;
     depth += segment === '..' ? -1 : 1;
     lowest = Math.min(lowest, depth);

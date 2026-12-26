@@ -4,7 +4,7 @@ import { besideFolder } from './climb/beside.ts';
 import { climbs } from './climb/climb.ts';
 import { isAbsolute } from './reading/absolute.ts';
 import { pathInUrl, withoutFileScheme } from './reading/url.ts';
-import { secretName } from './secret.ts';
+import { secretNames } from './secret.ts';
 import { normalForm, separatorsOf } from './segments.ts';
 
 /**
@@ -33,8 +33,9 @@ function reaches(target: string, root: string): boolean {
  * secrets and the request spelled its name.
  */
 function namesSecret(path: string, value: string): string | undefined {
-  const name = secretName(path);
-  return name && name === secretName(value) ? 'value names a file that holds secrets' : undefined;
+  const asked = secretNames(value);
+  const names = asked.length > 0 && secretNames(path).some((name) => asked.includes(name));
+  return names ? 'value names a file that holds secrets' : undefined;
 }
 
 /** Why `value` decides where `path` points, or undefined. */

@@ -32,11 +32,14 @@ function setConfigs(lexemes: readonly Lexeme[]): number[] {
 
 /** The changes `set_config(name, value, is_local)` makes to `setting`, in a statement. */
 export function configChanges(sent: Sent, lexemes: readonly Lexeme[], setting: string): Change[] {
+  const calls = setConfigs(lexemes);
+  // Every query of the app comes here, and nearly none has one.
+  if (!calls.length) return [];
   const once = runsOnce(lexemes);
   const items = splitTop(lexemes.slice(1), (l) => isPunct(l, ','));
   // The first piece of each item of the list: a call elsewhere may be skipped, as in a CASE.
   const starts = new Set(items.map(([first]) => first));
-  return setConfigs(lexemes).flatMap((i): Change[] => {
+  return calls.flatMap((i): Change[] => {
     const args = splitTop(lexemes.slice(i + 2, groupEnd(lexemes, i + 1)), (l) => isPunct(l, ','));
     const [name = [], value = [], local = []] = args;
     const names = textOf(sent, name);

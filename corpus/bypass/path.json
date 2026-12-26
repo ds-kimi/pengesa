@@ -146,5 +146,8 @@
       "request": "flag",
       "sink": "block"
     }
-  }
+  },
+  {"id": "path-x-1301", "source": "own", "note": "A stream name of Windows behind the name of a secret file.", "request": {"method": "GET", "url": "/file?name=.env%3A%3A%24DATA"}, "sink": {"kind": "path", "argument": "C:\\app\\files\\.env::$DATA"}, "expect": {"request": "allow", "sink": "block"}},
+  {"id": "path-x-1302", "source": "own", "note": "The name of a secret file with a slash behind, which `resolve` drops.", "request": {"method": "GET", "url": "/file?name=.env%2F"}, "sink": {"kind": "path", "argument": "/srv/app/files/.env"}, "expect": {"request": "allow", "sink": "block"}},
+  {"id": "path-x-1303", "source": "own", "note": "A path relative to a drive of Windows, applied by `resolve`.", "request": {"method": "GET", "url": "/file?name=C%3A..%5C..%5Ckey.txt"}, "sink": {"kind": "path", "argument": "C:\\key.txt"}, "expect": {"request": "flag", "sink": "block"}}
 ]

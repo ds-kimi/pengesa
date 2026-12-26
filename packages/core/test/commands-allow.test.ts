@@ -82,7 +82,23 @@ describe('the programs of a line', () => {
   });
 });
 
+it('does not read the typographic quotes of PowerShell as text', () => {
+  const line = 'ffmpeg "a\u201d ; calc ; \u201cb"';
+  for (const shell of ['powershell.exe', 'C:\\Program Files\\PowerShell\\7\\pwsh.exe'])
+    expect(programsIn(line, shell)).toBeUndefined();
+  expect(programsIn(line, 'sh')).toEqual(['ffmpeg']);
+});
+
 describe('the programs of a list of arguments', () => {
+  it('does not take a quote that Node escapes for one that `cmd` pairs', () => {
+    for (const args of [
+      ['/c', 'ffmpeg', 'a" & calc "b'],
+      ['/d', '/s', '/c', 'ffmpeg "a & calc"'],
+    ])
+      expect(programsOf('cmd.exe', args)).toBeUndefined();
+    expect(programsOf('cmd', ['/c', 'ffmpeg', '-i', 'a.mp4'])).toEqual(['cmd', 'ffmpeg']);
+  });
+
   it('names the program, and those of the line a shell is given', () => {
     expect(programsOf('git', ['-c', 'x'])).toEqual(['git']);
     expect(programsOf('sh', ['-c', 'ffmpeg a; id'])).toEqual(['sh', 'ffmpeg', 'id']);

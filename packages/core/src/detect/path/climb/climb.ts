@@ -55,6 +55,8 @@ function climbsCutAt(path: string, value: string, separator: string | RegExp): s
  * possibly followed by a name the application added.
  */
 export function climbs(path: string, value: string): string | undefined {
+  // Most values of a request, and each is asked about for every file.
+  if (!value.includes('..')) return undefined;
   for (const separator of separatorsOf(value)) {
     const reason = climbsCutAt(path, value, separator);
     if (reason) return reason;

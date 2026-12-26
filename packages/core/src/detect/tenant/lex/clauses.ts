@@ -22,14 +22,20 @@ interface Join {
 // Words that end a WHERE or ON clause at its own depth.
 const ENDS: ReadonlySet<string> = new Set(
   (
-    'where on group order limit returning having window offset for union intersect except ' +
+    'where on group order limit returning having window offset for into union intersect except ' +
     'join inner left right full cross natural using fetch set straight_join'
   ).split(' '),
 );
 
+/** `LOCK IN SHARE MODE`, which older MySQL has for `FOR SHARE`: `lock` alone may be a column. */
+function isShareLock(lexemes: readonly Lexeme[], i: number): boolean {
+  return ['lock', 'in', 'share', 'mode'].every((word, n) => isWord(lexemes[i + n], word));
+}
+
 /** The word that ends a clause at `i`: not `LEFT(name, 1)`, nor the column `i.offset`. */
 function endAt(lexemes: readonly Lexeme[], i: number): string | undefined {
   const lexeme = lexemes[i];
+  if (isWord(lexeme, 'lock') && isShareLock(lexemes, i)) return 'lock';
   if (lexeme?.kind !== 'word' || !ENDS.has(lexeme.text) || isPunct(lexemes[i - 1], '.'))
     return undefined;
   const call = (lexeme.text === 'left' || lexeme.text === 'right') && isPunct(lexemes[i + 1], '(');

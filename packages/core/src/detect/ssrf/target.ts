@@ -1,5 +1,5 @@
 import { stripped } from '../stripped.ts';
-import { asciiHost } from './host.ts';
+import { addressOf, asciiHost } from './host.ts';
 
 /** The parts of a URL the SSRF check needs. */
 export interface Target {
@@ -51,10 +51,23 @@ export function targetOf(input: string): Target | undefined {
   };
 }
 
+// Not with an `@` before the path: what is in front of one is no host.
+const BARE_V6 = /^([0-9a-f:.]+(?:%[^\]@/?#\\]*)?)(?:$|[/?#\\]|\][^@/?#\\]*(?:$|[/?#\\]))/i;
+
+/**
+ * An IPv6 address without its brackets, as `net.connect` and an application
+ * that writes `http://[${value}]/` take it. Read as `host:port`, `::1` names
+ * nothing and `fd00:ec2::254` the host `fd00`.
+ */
+function bareV6(text: string): Target | undefined {
+  const host = text.includes(':') ? BARE_V6.exec(text)?.[1]?.toLowerCase() : undefined;
+  return host?.includes(':') && addressOf(host) ? { scheme: '', host } : undefined;
+}
+
 /** What a request value names when it is read as a URL, or else as `host:port`. */
 export function namedIn(value: string): Target | undefined {
   const text = value.trim();
-  return targetOf(text) ?? targetOf(`//${text}`);
+  return targetOf(text) ?? bareV6(stripped(text)) ?? targetOf(`//${text}`);
 }
 
 /** The host a request value names: the host of a URL, or the value as a host. */

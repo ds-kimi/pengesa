@@ -167,6 +167,45 @@ describe('a path the application or its platform reads in its own way', () => {
   });
 });
 
+describe('a secret file under another spelling of its name', () => {
+  const found = (path: string, value: string) => detectPathTraversal(path, candidates(value));
+
+  it.each([
+    ['/srv/app/files/.env', '.env/'],
+    ['/srv/app/files/.env/', '.env/'],
+    ['/srv/app/files/.env', '.env/x/..'],
+    ['/srv/app/files/.env', `.env${'/.'.repeat(200)}`],
+    // Where `\` is a letter, one `..` takes all of `a\b` back.
+    ['/srv/app/files/.env', '.env/a\\b/..'],
+    ['/srv/app/files/.env', '.env/x\\id_rsa\\y/..'],
+    ['C:\\app\\files\\.env', 'C:.env'],
+    ['C:\\app\\.git\\config', 'c:.git/config'],
+    ['C:\\app\\files\\.env::$DATA', '.env::$DATA'],
+    ['C:\\app\\files\\.env::$data', '.env::$data'],
+    ['C:\\app\\.git::$INDEX_ALLOCATION\\config', '.git::$INDEX_ALLOCATION/config'],
+    ['C:\\app\\.git:$I30:$INDEX_ALLOCATION\\config', '.git:$I30:$INDEX_ALLOCATION/config'],
+  ])('%s, asked for as %s', (path, value) => {
+    expect(found(path, value)).toBeDefined();
+  });
+
+  it('leaves a name that only begins like one', () => {
+    for (const name of ['.env.example/', '.env/x', '.env::$DATA/x', '.gitignore', 'id_rsa.pub'])
+      expect(found(`/srv/app/files/${name}`, name), name).toBeUndefined();
+  });
+});
+
+describe('a relative path with a drive, on Windows', () => {
+  it('climbs where `resolve` applies it', () => {
+    const key = 'C:\\key.txt';
+    for (const value of ['C:..\\..\\key.txt', 'c:../../key.txt'])
+      expect(detectPathTraversal(key, candidates(value)), value).toBeDefined();
+    expect(detectPathTraversal('C:\\', candidates('C:..\\..'))).toBeDefined();
+    expect(detectPathTraversal('C:\\app\\a.txt', candidates('C:a.txt'))).toBeUndefined();
+    const beside = [...candidates('..'), ...candidates('C:report.pdf')];
+    expect(detectPathTraversal('C:\\srv\\report.pdf', beside)).toBeDefined();
+  });
+});
+
 describe('a single ".." and the name of the file, as two values', () => {
   const found = (path: string, ...values: UserValue[]) =>
     detectPathTraversal(path, buildCandidates(values))?.reason;
@@ -286,6 +325,32 @@ describe('SSRF targets', () => {
     expect(detectSsrf({ host: '127.0.0.1', port: 5432 }, peer as never)).toBeUndefined();
     const chosen = [{ ...peer[0], key: 'x-callback-host' }];
     expect(detectSsrf({ host: '127.0.0.1', port: 5432 }, chosen as never)).toBeDefined();
+  });
+});
+
+describe('an IPv6 address without its brackets', () => {
+  it.each([
+    ['::1', '::1'],
+    ['fd00:ec2::254', 'fd00:ec2::254'],
+    ['0:0:0:0:0:0:0:1', '::1'],
+    ['::ffff:10.0.0.5', '10.0.0.5'],
+    ['FE80::1%eth0', 'fe80::1%eth0'],
+    ['::1]/admin#', '::1'],
+    ['::1]:6379/x@y', '::1'],
+    ['::1%a:b', '::1%a:b'],
+    ['::\t1', '::1'],
+    // In front of an `@` it is the name of a user.
+    ['::1]@10.0.0.5', '10.0.0.5'],
+    ['::1%@10.0.0.5', '10.0.0.5'],
+  ])('%s names the host %s', (value, host) => {
+    expect(detectSsrf({ host, port: 6379 }, candidates(value))).toBeDefined();
+  });
+
+  it('is not seen in what only looks like one', () => {
+    const target = { host: '::1', port: 6379 };
+    for (const value of ['1', '10:30', '::2', 'a::1 b', 'x::1', '::1::'])
+      expect(detectSsrf(target, candidates(value)), value).toBeUndefined();
+    expect(detectSsrf({ host: '10.0.0.5', port: 6379 }, candidates('10.0.0.5:80'))).toBeUndefined();
   });
 });
 

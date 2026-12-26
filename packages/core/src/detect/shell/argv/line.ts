@@ -26,23 +26,31 @@ interface Line {
 }
 
 /**
- * The line of a POSIX shell, from its own options: `c` may stand anywhere
- * in a group (`-ceu`), and the line is the first word after all of them.
+ * Where the first POSIX shell that is given a line has it, from its own
+ * options: `c` may stand anywhere in a group (`-ceu`), and the line is the
+ * first word after all of them. Read from the end, so that each word is read
+ * once: a client whose value is split into arguments can send `sh -o` by the
+ * thousand, and each of them would read all that follow.
  */
-function afterOptions(words: readonly string[], shell: number): Line | undefined {
-  let at = shell + 1;
-  let runs = false;
-  for (; /^(?:[-+].|-$)/s.test(words[at] ?? ''); at++) {
-    const word = words[at] as string;
+function afterOptions(words: readonly string[]): number | undefined {
+  let line: number | undefined;
+  const last = words.length;
+  // For options that begin at a word: where they end, and whether one is `c`.
+  const stops = new Uint32Array(last + 1).fill(last);
+  const runs = new Uint8Array(last + 1);
+  for (let i = last - 1; i >= 0; i--) {
+    const word = words[i] as string;
+    const stop = stops[i + 1] as number;
+    if (runs[i + 1] && stop < last && SHELLS.test(word)) line = stop;
     // A dash alone ends the options as two do.
-    if (word === '--' || word === '-') {
-      at++;
-      break;
-    }
-    if (/^-[A-Za-z]*c/.test(word) && !LONG.test(word)) runs = true;
-    at += takes(word);
+    if (word === '--' || word === '-') stops[i] = i + 1;
+    else if (/^[-+]./s.test(word)) {
+      const next = Math.min(i + 1 + takes(word), last);
+      stops[i] = stops[next] as number;
+      runs[i] = /^-[A-Za-z]*c/.test(word) && !LONG.test(word) ? 1 : (runs[next] as number);
+    } else stops[i] = i;
   }
-  return runs && at < words.length ? { at, end: at + 1 } : undefined;
+  return line;
 }
 
 /** The line that a shell among the words is given, if any. */
@@ -50,10 +58,8 @@ export function lineIn(words: readonly string[]): Line | undefined {
   const first = words.findIndex((word) => SHELLS.test(word));
   if (first < 0) return undefined;
   const joins = JOINS_REST.test(words[first] as string);
-  for (let shell = first; shell < words.length && !joins; shell++) {
-    const line = SHELLS.test(words[shell] as string) ? afterOptions(words, shell) : undefined;
-    if (line) return line;
-  }
+  const line = joins ? undefined : afterOptions(words);
+  if (line !== undefined) return { at: line, end: line + 1 };
   // `su app -c line`, `cmd /d /s /c line`: the flag comes later.
   const flag = words.findIndex((word, i) => i > first && RUN_FLAG.test(word));
   if (flag < 0 || flag + 1 >= words.length) return undefined;
