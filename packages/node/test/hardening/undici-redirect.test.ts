@@ -1,6 +1,7 @@
 import { AsyncResource } from 'node:async_hooks';
 import { channel } from 'node:diagnostics_channel';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { quietStore } from '../../src/detectors/quiet.ts';
 import { param, startApp, type TestApp } from '../support/app.ts';
 
 // undici's redirect interceptor sends the next request from the callback of a
@@ -23,6 +24,11 @@ beforeAll(async () => {
         // As a `nextTick` of this request would run it, whoever's turn it is.
         if (later) later = AsyncResource.bind(create);
         else create();
+        res.end();
+      },
+      '/event': (req, res) => {
+        first = { origin: param(req.url, 'v') };
+        quietStore().run(true, () => publish('request:create', { request: first }));
         res.end();
       },
     },
@@ -72,4 +78,19 @@ it('follows a redirect answered through a forward proxy, which gets the whole UR
   publish('request:create', { request: second });
   publish('client:sendHeaders', { request: second, headers: '', socket });
   expect(app.events.map((event) => event.findings[0]?.ruleId)).toEqual(['ssrf.sink']);
+});
+
+it('checks a request written from the socket of an event, and no event written from another', async () => {
+  app.events.length = 0;
+  later = undefined;
+  await (await app.get('/?v=http%3A%2F%2Flocalhost')).text();
+  const send = (request: object) => publish('client:sendHeaders', { request, headers: '', socket });
+  const asked = first;
+  quietStore().run(true, () => send(asked));
+  expect(app.events.map((event) => event.findings[0]?.ruleId)).toEqual(['ssrf.sink']);
+
+  app.events.length = 0;
+  await (await app.get('/event?v=http%3A%2F%2Flocalhost')).text();
+  send(first);
+  expect(app.events).toEqual([]);
 });

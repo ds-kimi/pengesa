@@ -1,5 +1,6 @@
 import { subscribe } from 'node:diagnostics_channel';
 import { currentContext, type RequestContext } from '../../../context/context.ts';
+import { isQuiet } from '../../../detectors/quiet.ts';
 
 /** The incoming request each undici request is made for. */
 const contexts = new WeakMap<object, RequestContext>();
@@ -26,6 +27,8 @@ function onEnd({ request }: { request: object }): void {
  * request can run before `ending` is cleared: it has a context of its own.
  */
 function onCreate({ request }: { request: object }): void {
+  // An event on its way out is nobody's, wherever undici writes it from.
+  if (isQuiet()) return;
   const current = currentContext();
   const context = (ending?.during === current ? ending?.owner : undefined) ?? current;
   if (context) contexts.set(request, context);

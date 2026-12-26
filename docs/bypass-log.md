@@ -672,3 +672,10 @@ pengesa keeps 1,000 values of a body and reads a request with more of them again
 | Test | Attempt | Outcome |
 |---|---|---|
 | `packages/core/test/detect-shell.test.ts` | `spawn('sh', ['-c', '-', line])` and `spawn('bash', ['-oc', 'pipefail', line])`: the word before the line was read in its place, and `shell.sink` did not see the line. Run in `sh`, `dash`, `bash`, `zsh` and `ksh`; the second runs in bash only. In 0.4.0 | Fixed |
+
+## Files, programs and connections, read again (2026-12-26)
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/queued-requests.test.ts` | an agent of `node:http` with `maxSockets`, and a server that closes each connection: the request that waited gets a connection opened from the end of the one before it, which was checked for that one, or for nobody. An internal host the client named was reached | Fixed |
+| `packages/node/test/hardening/undici-redirect.test.ts` | a request that undici writes from the callback of a socket opened to send an event was taken for the event, and not checked. The other way round, an event written from the socket of a request could be refused | Fixed |
