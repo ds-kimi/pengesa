@@ -1,3 +1,4 @@
+import { isUnawaited } from '../../../unawaited.ts';
 import type { DetectorRequest } from '../../types.ts';
 import { refuse } from '../options.ts';
 import { oneSpelling } from './text/same.ts';
@@ -74,6 +75,7 @@ export function valuesAt(id: string, key: SequenceKey): (request: DetectorReques
   const read = reader(id, key);
   return (request) => {
     const found = read(request);
+    if (isUnawaited(found)) throw new Error('key gave a promise; it must be synchronous');
     // A list in a list with one value is that value to `==` and to a template.
     const values = [found].flat(NESTED).filter((value) => PLAIN.has(typeof value));
     return values.map((value) => oneSpelling(String(value)));

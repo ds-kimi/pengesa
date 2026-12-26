@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  blockedResponse,
   createEngine,
   type Detector,
   defineDetector,
@@ -31,6 +32,19 @@ function start(detector: Detector, onError?: (error: unknown) => void) {
       socketIp: '203.0.113.5',
     });
   return { send, events, errors };
+}
+
+/**
+ * What an async function gives when it is compiled for an old target: a
+ * promise, and no `AsyncFunction`. Notes whether somebody handles that it
+ * rejects: in Node a rejection nobody handles ends the process.
+ */
+function rejecting() {
+  const promise = { handled: false };
+  Reflect.set(promise, 'then', (_: unknown, no?: unknown) => {
+    promise.handled = typeof no === 'function';
+  });
+  return { promise, give: (() => promise) as never };
 }
 
 describe('a find whose value the client chose', () => {
@@ -73,5 +87,41 @@ describe('sequence', () => {
     await send(JSON.stringify({ [`coupon${'[]'.repeat(100_000)}x`]: 1 }));
     // 55 seconds before; the rest of the request takes a part of one.
     expect(performance.now() - started).toBeLessThan(3_000);
+  });
+
+  it('says that an async key counts nothing', async () => {
+    const options = { id: 'app.s', routes: ['/x'], limit: 1, window: '1m' } as const;
+    const { promise, give } = rejecting();
+    const { send, errors } = start(sequence({ ...options, key: give }));
+    await send('{}');
+    expect(promise.handled).toBe(true);
+    expect(errors).toEqual([expect.stringContaining('key gave a promise')]);
+  });
+});
+
+describe('an async function where nothing waits', () => {
+  it('does not end the process as a check, nor as onError', async () => {
+    const check = rejecting();
+    const report = rejecting();
+    const detector = { id: 'app.a', on: 'request', why: 'test', check: check.give } as Detector;
+    const { send, errors } = start(detector);
+    await send('{}');
+    expect(check.promise.handled).toBe(true);
+    expect(errors).toEqual([expect.stringContaining('returned a promise')]);
+    await start(detector, report.give).send('{}');
+    expect(report.promise.handled).toBe(true);
+  });
+
+  it('does not end the process as blockResponse, and is told once', () => {
+    const said: unknown[] = [];
+    const { error } = console;
+    console.error = (text) => void said.push(text);
+    const { promise, give } = rejecting();
+    const request = { path: '/', headers: new Map<string, string>(), ruleId: 'x' };
+    const answers = [blockedResponse(request, give), blockedResponse(request, give)];
+    console.error = error;
+    expect(answers.map(({ status }) => status)).toEqual([403, 403]);
+    expect(promise.handled).toBe(true);
+    expect(said).toEqual([expect.stringContaining('blockResponse gave a promise')]);
   });
 });

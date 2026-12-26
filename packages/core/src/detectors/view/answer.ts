@@ -1,3 +1,4 @@
+import { isUnawaited } from '../../unawaited.ts';
 import type { DetectorMatch } from '../types.ts';
 
 /**
@@ -18,7 +19,7 @@ export function answerOf(
   raw: unknown,
 ): { reason: string; value: string | undefined; unsure: boolean } | undefined {
   if (raw === undefined || raw === null) return undefined;
-  if (typeof (raw as { then?: unknown }).then === 'function') throw new Error('check returned a promise; it must be synchronous');
+  if (isUnawaited(raw)) throw new Error('check returned a promise; it must be synchronous');
   const { reason, value, unsure } = raw as Partial<DetectorMatch>;
   if (typeof reason !== 'string' || !reason)
     throw new Error('check must return nothing or { reason }');
