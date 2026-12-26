@@ -244,6 +244,24 @@ describe('values that act together, and shells started another way', () => {
     expect(shellLineOf('bash', ['-norc', '-noprofile', '-login', '-ec', line])).toBe(line);
   });
 
+  it('reads each argument once, however many shells a value names', () => {
+    const args = Array.from({ length: 60_000 }, (_, i) => (i % 2 ? 'sh' : '-o'));
+    const values = Array.from({ length: 4_000 }, (_, i) => `-o sh x${i}`);
+    const start = performance.now();
+    expect(shellStartOf('convert', args)).toBeUndefined();
+    const sent = values.map((text) => ({
+      text,
+      original: text,
+      source: 'body' as const,
+      key: 'v',
+    }));
+    // Past what is compared, a value counts as the arguments it resembles.
+    expect(detectArgumentInjection(args, sent)).toBeDefined();
+    expect(performance.now() - start).toBeLessThan(2_000);
+    expect(shellStartOf('env', [...args, 'sh', '-ec', 'id'])?.line).toBe('id');
+    expect(shellStartOf('env', ['sh', '-c', 'a', 'sh', '-c', 'b'])?.line).toBe('a');
+  });
+
   it('reads the line of Windows PowerShell that no option announces', () => {
     const line = 'Get-Service a; calc';
     for (const before of [
