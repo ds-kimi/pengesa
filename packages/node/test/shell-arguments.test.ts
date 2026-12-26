@@ -16,6 +16,13 @@ const start = guardJob('start', (option: string) =>
   childProcess.spawn('echo', ['a', nested, untrusted(option)]),
 );
 
+it('refuses a second command in the line of PowerShell, before it starts', () => {
+  const service = guardJob('service', (name: string) =>
+    childProcess.spawn('powershell.exe', ['-NoProfile', `Get-Service ${untrusted(name)}`]),
+  );
+  expect(() => service('a; calc')).toThrow(/shell/);
+});
+
 describe.skipIf(process.platform === 'win32')('an argument that has no text', () => {
   it('starts the program all the same, as Node does', async () => {
     const [code] = await once(start('b'), 'close');

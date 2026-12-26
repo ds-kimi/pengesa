@@ -1,6 +1,7 @@
 import type { Candidate } from '../../candidates.ts';
 import type { SinkMatch } from '../../match.ts';
 import { lineIn } from './line.ts';
+import { powershellLine } from './powershell.ts';
 import { remoteLine } from './remote.ts';
 
 /** `-5` and `-0.5` are numbers to every common tool, not options. */
@@ -32,13 +33,19 @@ export function shellStartOf(file: string, args: readonly string[]): ShellStart 
   // `ssh` joins all its words, so each is an argument as well.
   if (remote !== undefined) return { line: remote, before: [...args] };
   const found = lineIn(words);
+  const unnamed = powershellLine(words);
+  // First, or a `-c` further on in that line would be taken for its beginning.
+  if (unnamed !== undefined && (!found || unnamed < found.at))
+    return { line: words.slice(unnamed).join(' '), before: [...args] };
   if (!found) return undefined;
   return { line: words.slice(found.at, found.end).join(' '), before: words.slice(1, found.at) };
 }
 
-/** The command line alone. */
+/** The command line alone, where an option says that there is one. */
 export function shellLineOf(file: string, args: readonly string[]): string | undefined {
-  return shellStartOf(file, args)?.line;
+  const words = [file, ...args];
+  const found = lineIn(words);
+  return remoteLine(words) ?? (found && words.slice(found.at, found.end).join(' '));
 }
 
 /**
