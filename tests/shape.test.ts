@@ -30,6 +30,7 @@ const PLAIN = new Map([
   ['sqli-x-028', "SELECT * FROM users WHERE name='11' AND pass='1'"],
   ['sqli-x-029', "UPDATE notes SET body='1' WHERE id='1'"],
   ['sqli-x-030', "SELECT * FROM users WHERE name='11' AND pass='1'"],
+  ['sqli-x-032', "UPDATE notes SET body='1', seen=1 WHERE id='1'"],
 ]);
 
 /** The attack's query, and the same query with `1` where the attack stood. */

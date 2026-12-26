@@ -199,6 +199,25 @@ describe('detectSqlInjection: values that move the quotes for each other', () =>
     expect(found(update(double(body), double(id)), body, id)).toBeUndefined();
   });
 
+  // Run on `node:sqlite` for the first two: every row is written.
+  it.each([
+    ['another column', "UPDATE notes SET body='x'', seen=1 WHERE id=''7'"],
+    ['a text put together', "UPDATE notes SET body='x'' WHERE key=prefix||''7'"],
+    ['a cast', "UPDATE notes SET body='x''::text WHERE id=''7'"],
+    ['a typed literal', "UPDATE notes SET body='x'' WHERE day = date ''7'"],
+    ['a national string', "UPDATE notes SET body='x'' WHERE id=N''7'"],
+  ])('finds a clause turned into text with %s in it', (_, sql) => {
+    expect(found(sql, "x'", "'7")).toBeDefined();
+  });
+
+  it('leaves values with quotes that the application joins in one text', () => {
+    expect(
+      found("SELECT * FROM t WHERE a='The ''X'' - ''Round Midnight'", "The 'X'", "'Round Midnight"),
+    ).toBeUndefined();
+    expect(found("SELECT * FROM t WHERE a='size=5'', color='", "5'", 'x')).toBeUndefined();
+    expect(found("SELECT * FROM t WHERE a='5'' = tall'", "5'", 'tall')).toBeUndefined();
+  });
+
   it('leaves the two characters of a CSV setting, and an operator next to a quote', () => {
     expect(found("INSERT INTO csv (quote, comma) VALUES ('''',',')", "'", ',')).toBeUndefined();
     expect(found("SELECT 'a'||'|'||'b' FROM t WHERE q=''''", "'", '|')).toBeUndefined();
