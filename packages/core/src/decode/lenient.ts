@@ -1,7 +1,8 @@
 import { web } from '../web.ts';
 
-const loose = new web.TextDecoder('utf-8', { fatal: false });
-const strict = new web.TextDecoder('utf-8', { fatal: true });
+// `ignoreBOM` keeps the mark: see `percentDecode`.
+const loose = new web.TextDecoder('utf-8', { fatal: false, ignoreBOM: true });
+const strict = new web.TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const RUN = /(?:%[0-9a-fA-F]{2})+/g;
 const STRAY = /%(?![0-9a-fA-F]{2})/;
 /** An escape that is not one ASCII character, the only kind decoders can disagree on. */

@@ -672,3 +672,10 @@ pengesa keeps 1,000 values of a body and reads a request with more of them again
 | Test | Attempt | Outcome |
 |---|---|---|
 | `packages/core/test/detect-shell.test.ts` | `spawn('sh', ['-c', '-', line])` and `spawn('bash', ['-oc', 'pipefail', line])`: the word before the line was read in its place, and `shell.sink` did not see the line. Run in `sh`, `dash`, `bash`, `zsh` and `ksh`; the second runs in bash only. In 0.4.0 | Fixed |
+
+## How a request is decoded, read again (2026-12-26)
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/decoder-gaps.test.ts` | `?q=x%EF%BB%BF' OR '1'='1`: a byte order mark in the middle of a value, which every application keeps and pengesa dropped, so the value it looked for was not the one in the query. In the query, the path, a cookie and a form, for every sink, in block mode. In 0.6.0 | Fixed |
+| the same file | the name of a file or of a field, `a%22%41' OR ...`, read by `formData()`, which resolves `%22`, `%0A` and `%0D` and leaves `%41` | Fixed |

@@ -1,6 +1,8 @@
 import { web } from '../web.ts';
 
-const utf8 = new web.TextDecoder('utf-8', { fatal: false });
+// Told to ignore the byte order mark, a decoder keeps it. It would drop the one
+// that starts any run of escapes, where `decodeURIComponent` gives a character.
+const utf8 = new web.TextDecoder('utf-8', { fatal: false, ignoreBOM: true });
 
 function hexValue(code: number): number {
   if (code >= 48 && code <= 57) return code - 48; // 0-9
