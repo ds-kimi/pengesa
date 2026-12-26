@@ -667,6 +667,20 @@ pengesa keeps 1,000 values of a body and reads a request with more of them again
 | the same file | `{ query, signal }`, an app that gives its own signal beside what the model sent: taken for the state of the MCP SDK, and nothing was looked for | Fixed |
 | none | a tool that returns a `ReadableStream`, a `Response` or an iterator of its own, whose code runs when it is read | Open: see `limits.md` |
 
+## The other detectors, read again on Windows (2026-12-26)
+
+What Windows does was tried on Windows 11 with Node 24, `cmd.exe` and Windows PowerShell 5.1.
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/node/test/outbound.test.ts`, `packages/core/test/detect-web.test.ts` | an IPv6 address without brackets as the host, `?host=::1` or `fd00:ec2::254`: `::1` named no host, and the other one the host `fd00` | Fixed |
+| `packages/core/test/outbound-allow.test.ts` | `api.example.com/é.evil.test` as a host, under `outbound.allow` with `api.example.com`: the name was cut at the `/`, and a resolver asks for all of it | Fixed |
+| `packages/node/test/hardening/hook-ways.test.ts`, `packages/core/test/detect-web.test.ts` | `.env/` and `.env/x/..`, which `resolve` turns into `.env`; on Windows also `.env/` as it stands, `.env::$DATA`, `.git::$INDEX_ALLOCATION/config` and `C:.env` | Fixed |
+| `packages/core/test/detect-web.test.ts` | `C:..\..\key.txt` in `resolve(base, value)` on Windows: `C:..` was read as the name of a folder, which one `..` took back | Fixed |
+| `packages/node/test/shell-arguments.test.ts`, `packages/core/test/detect-shell.test.ts` | `spawn('powershell', ['-NoProfile', line])`: without `-Command` Windows PowerShell runs the line all the same, and it was not read as one | Fixed |
+| `packages/core/test/commands-allow.test.ts` | `commands.allow` with `cmd` on the list, `['/c', 'ffmpeg', 'a" & calc "b']`: Node escapes the quote with a backslash, which `cmd.exe` does not know, and `calc` runs | Not let through any more |
+| the same file | `commands.allow` with `powershell` on the list, `ffmpeg "a” ; calc ; “b"`: PowerShell takes typographic quotes for plain ones | Not let through any more |
+
 ## A shell started by hand, read again (2026-12-23)
 
 | Test | Attempt | Outcome |

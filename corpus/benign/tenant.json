@@ -54,5 +54,6 @@
       "request": "allow",
       "sink": "allow"
     }
-  }
+  },
+  {"id": "tenant-b-035", "source": "own", "note": "rows read under a shared lock, as Sequelize writes it for MySQL", "request": {"method": "GET", "url": "/invoices/2"}, "sink": {"kind": "tenant", "dialect": "mysql", "argument": "SELECT id FROM invoices WHERE tenant_id = ? LOCK IN SHARE MODE", "tenant": "t1", "column": "tenant_id", "values": ["t1"]}, "expect": {"request": "allow", "sink": "allow"}}
 ]
