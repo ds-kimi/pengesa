@@ -34,14 +34,15 @@ export function unknownIds(
   return [...set, ...allowed];
 }
 
-/** Warnings for detectors that `rules` switches on and that were not passed at startup. */
+/** Warnings for detectors that `rules` switches on, or `allow` skips, and that were not passed at startup. */
 export function missingDetectors(
-  config: Pick<ResolvedConfig, 'rules'>,
+  { rules, allow = [] }: Pick<ResolvedConfig, 'rules'> & Partial<Pick<ResolvedConfig, 'allow'>>,
   detectors: readonly { id: string }[],
 ): string[] {
   const ids = detectors.map(({ id }) => id);
-  return Object.entries(config.rules)
-    .filter(([id, to]) => id.startsWith('app.') && to !== 'off' && !ids.includes(id))
+  const isMissing = (id: string) => id.startsWith('app.') && !ids.includes(id);
+  const set = Object.entries(rules)
+    .filter(([id, to]) => to !== 'off' && isMissing(id))
     .map(([id, to]) => {
       const close = nearest(id, ids);
       const hint = close
@@ -49,4 +50,10 @@ export function missingDetectors(
         : ' Pass it in `detectors`, in the second argument.';
       return `rules["${id}"] is set to '${to}', but no detector with that id was passed, so it does not run.${hint}`;
     });
+  const skipped = allow.flatMap((entry, i) =>
+    (entry.rules ?? [])
+      .filter((id) => isMissing(id) && rules[id] !== 'off')
+      .map((id) => `allow[${i}] skips "${id}", but no detector with that id was passed.`),
+  );
+  return [...set, ...skipped];
 }

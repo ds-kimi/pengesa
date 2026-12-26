@@ -9,6 +9,7 @@ import { settingKeyWarnings } from './network/keys.ts';
 import { readAllow, readDeny, readTrustProxy } from './network/lists.ts';
 import { ipWarnings, readRestrict } from './network/restrict.ts';
 import { unknownKeys } from './network/unknown.ts';
+import { noEffectWarnings } from './no-effect.ts';
 import { readRateLimits } from './ratelimits.ts';
 import {
   DEFAULT_MAX_BODY_BYTES,
@@ -95,6 +96,11 @@ export function resolveConfig(input: PengesaConfig = {}, env?: Env): ResolvedCon
       `Invalid pengesa config:\n  - ${problems.join('\n  - ')}`,
     );
   }
-  const warnings = [...ipWarnings(config), ...settingKeyWarnings(raw), ...halfSetWarnings(config)];
+  const warnings = [
+    ...ipWarnings(config),
+    ...settingKeyWarnings(raw),
+    ...halfSetWarnings(config),
+    ...noEffectWarnings(config),
+  ];
   return { ...applyEnvMode(mode, env, warnings), ...config, warnings };
 }

@@ -2,6 +2,7 @@ import type { AllowEntry, ResolvedConfig } from '../types.ts';
 import { isObject } from '../values.ts';
 
 const EVERY_PATH = /^\/?\*\*$/;
+const EVERY_ADDRESS = /\/0+$/;
 const ALLOW_KEYS = ['path', 'ip', 'rules'];
 
 /**
@@ -31,7 +32,7 @@ export function allowAllWarnings({
   rules,
 }: Pick<ResolvedConfig, 'allow' | 'rules'>): string[] {
   return allow.flatMap((entry, i) => {
-    if (entry.ip !== undefined || !EVERY_PATH.test(entry.path ?? '**')) return [];
+    if (!EVERY_ADDRESS.test(entry.ip ?? '/0') || !EVERY_PATH.test(entry.path ?? '**')) return [];
     if (!entry.rules)
       return [
         `allow[${i}] skips every rule on every path: pengesa checks nothing. Name its rules.`,
