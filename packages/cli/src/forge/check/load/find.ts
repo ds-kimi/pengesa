@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { detectorsBelow } from './index/below.ts';
 import { madeElsewhere } from './index/elsewhere.ts';
 import { isIndex, type Listed, listed } from './index/listed.ts';
 
@@ -52,7 +53,8 @@ function untried(root: string, index: Listed, found: readonly Files[]): Files[] 
 /**
  * Every detector in `pengesa/detectors/`: each file but the index, the cases
  * and the types. One that the index makes itself, or takes from
- * somewhere else, is in use too: left out, the command would say that all is proved.
+ * somewhere else, is in use too, and so is one in a folder below when there
+ * is no index: left out, the command would say that all is proved.
  */
 export function findDetectors(root: string): Files[] {
   const folder = join(root, DETECTORS);
@@ -61,7 +63,9 @@ export function findDetectors(root: string): Files[] {
   const index = listed(folder, names);
   const isFile = (name: string) =>
     statSync(join(folder, name), { throwIfNoEntry: false })?.isFile();
-  const below = [...(index?.below ?? [])].filter((name) => CODE.test(name) && isFile(name));
+  const below = [...(index?.below ?? detectorsBelow(folder))].filter(
+    (name) => CODE.test(name) && isFile(name),
+  );
   const found = [...names, ...below]
     .filter((name) => (CODE.test(name) || BUNDLED.test(name)) && !isIndex(name))
     .filter((name) => !/\.(cases|d|test)\.\w+$/.test(name))

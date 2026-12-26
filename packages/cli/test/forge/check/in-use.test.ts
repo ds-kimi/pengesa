@@ -57,6 +57,24 @@ export default [a, trap({ id: 'app.trap', paths: ['/x'] })];`;
     expect(found).toMatchObject({ code: 0, verdicts: { 'app.other': 'proved' } });
   });
 
+  it('one in a folder below when there is no index', async () => {
+    const files = { 'bills/a.ts': OWNER, 'bills/a.cases.ts': cases('a') };
+    expect(await check(files)).toMatchObject({
+      code: 0,
+      verdicts: { 'app.invoice-owner': 'proved' },
+    });
+    const made = `import { trap } from 'pengesa';\nexport default trap({ id: 'app.trap', paths: ['/x'] });`;
+    const found = await check({ ...GOOD, 'more/deep/trap.ts': made });
+    expect(found).toMatchObject({ code: 1, verdicts: { 'app.trap': 'rejected' } });
+    expect(found.reasons).toContain('no cases');
+  });
+
+  it('but a helper there is none', async () => {
+    const helper = `import { trap } from 'pengesa';\nexport default (path: string) => trap({ id: 'app.trap', paths: [path] });`;
+    const found = await check({ ...GOOD, 'lib/trap.ts': helper, 'lib/on.ts': 'export default 1;' });
+    expect(found).toMatchObject({ code: 0, verdicts: { 'app.invoice-owner': 'proved' } });
+  });
+
   it('one with an ending that Node does not run', async () => {
     const index = "import a from './a';\nimport b from './b';\nexport default [a, b];";
     const found = await check({ ...GOOD, 'index.ts': index, 'b.tsx': OTHER });

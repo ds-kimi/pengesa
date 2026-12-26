@@ -338,7 +338,8 @@ and no query is made: the detector is shown the calls the cases describe. It is
 It is **redundant** when only the third is missing: delete it. Otherwise it is
 **rejected**, with the reason. The exit code is 1 when a detector in use is not
 proved, so the command can run in CI. With a `pengesa/detectors/index.ts`, "in
-use" means that this file imports it and does something with it; without one, every detector is. Give each
+use" means that this file imports it and does something with it; without one, every detector is,
+those in folders below included. Give each
 detector a file of its own: one written inside the index, or in a file the index
 takes it from by name, has no cases next to it, and is rejected.
 

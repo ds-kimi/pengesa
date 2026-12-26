@@ -3,7 +3,8 @@ import { readSource, type Source } from '../../../map/read/lex/tokens.ts';
 import { fileNamed } from '../../source/files.ts';
 import { modulesNamed } from '../../source/modules.ts';
 
-const MAKERS = /^(defineDetector|neverFromClient|only(Files|Hosts|Queries)|ownedBy|sequence|trap)$/;
+export const MAKERS: RegExp =
+  /^(defineDetector|neverFromClient|only(Files|Hosts|Queries)|ownedBy|sequence|trap)$/;
 
 /** The function of pengesa with which a file makes a detector. */
 export const makerIn = ({ toks }: Source): string | undefined =>
