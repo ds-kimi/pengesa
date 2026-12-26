@@ -3,6 +3,7 @@ import { bytesOf, textsOf } from '../../text/bytes.ts';
 import { charsetForms } from '../../text/charset.ts';
 import { isReached, type Limit, MAX_FIELDS } from '../../types.ts';
 import { type PartHead, readHead } from './head.ts';
+import { fileNames, unescapedName } from './names.ts';
 import { partsOf } from './parts.ts';
 
 type Pairs = Array<[string, string]>;
@@ -22,11 +23,6 @@ function base64(content: string): string[] {
 function contents(content: string, head: PartHead): string[] {
   const encoded = charsetForms(bytesOf(content), head.charsets);
   return [textsOf(content)[0], ...encoded, ...(head.base64 ? base64(content) : [])];
-}
-
-/** A file name as sent and without its folders, which busboy and formidable cut off. */
-function fileNames(name: string): string[] {
-  return [name, name.replace(/^.*[/\\]/s, ''), name.replace(/^.*\\/s, '')];
 }
 
 /**
@@ -63,7 +59,7 @@ export function multipartForms(
   for (const { head, content } of partsOf(body, contentType)) {
     if (isReached(limit, out.length)) break;
     const read = readHead(head);
-    const names = new Set(read.names.flatMap(textsOf));
+    const names = new Set(read.names.flatMap(unescapedName).flatMap(textsOf));
     const name = [...names][0] ?? '';
     const files = read.files.flatMap(fileNames).flatMap(textsOf);
     for (const other of [...names].slice(1)) out.push([other, '']);
