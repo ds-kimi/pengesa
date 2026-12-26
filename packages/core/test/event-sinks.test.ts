@@ -59,6 +59,28 @@ describe('batchSink', () => {
     expect(batches).toEqual([[1, 2], [3, 4], [5]]);
   });
 
+  it.each([0, 1, 2, 3])(
+    'sends an event written %s steps after the last send ended',
+    async (steps) => {
+      const sent: string[] = [];
+      const send = async (events: SecurityEvent[]) =>
+        void sent.push(...events.map((e) => e.engine));
+      const sink = batchSink('test', send, { maxBatch: 1, flushMs: 60_000 });
+      sink.write(event({ engine: 'first' }));
+      for (let i = 0; i < steps; i++) await undefined;
+      sink.write(event({ engine: 'second' }));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(sent).toEqual(['first', 'second']);
+    },
+  );
+
+  it('is bounded when maxQueue is no number', () => {
+    const waits = () => new Promise<void>(() => {});
+    const sink = batchSink('test', waits, { maxQueue: Number.NaN, onError: () => {} });
+    for (let i = 0; i < 2_000; i++) sink.write(event());
+    expect(sink.dropped).toBeGreaterThan(900);
+  });
+
   it('never makes the writer wait for a slow send', async () => {
     let release = () => {};
     const sink = batchSink('slow', () => new Promise<void>((done) => (release = done)), {
