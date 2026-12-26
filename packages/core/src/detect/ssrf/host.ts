@@ -65,6 +65,9 @@ export function addressOf(host: string): ParsedIp | null {
  */
 export function asciiHost(host: string): string {
   const name = host.toLowerCase();
+  // The parser would end the host there, and a resolver does not:
+  // `api.example.com/é.evil.test` is a name of `evil.test`.
+  if (/[/\\?#@:]/.test(name)) return name;
   // A space is refused by the parser, and is what tells prose from a host.
   if (!/[^\0-\x7f]/.test(name) || name.includes(' ')) return name;
   try {

@@ -289,6 +289,32 @@ describe('SSRF targets', () => {
   });
 });
 
+describe('an IPv6 address without its brackets', () => {
+  it.each([
+    ['::1', '::1'],
+    ['fd00:ec2::254', 'fd00:ec2::254'],
+    ['0:0:0:0:0:0:0:1', '::1'],
+    ['::ffff:10.0.0.5', '10.0.0.5'],
+    ['FE80::1%eth0', 'fe80::1%eth0'],
+    ['::1]/admin#', '::1'],
+    ['::1]:6379/x@y', '::1'],
+    ['::1%a:b', '::1%a:b'],
+    ['::\t1', '::1'],
+    // In front of an `@` it is the name of a user.
+    ['::1]@10.0.0.5', '10.0.0.5'],
+    ['::1%@10.0.0.5', '10.0.0.5'],
+  ])('%s names the host %s', (value, host) => {
+    expect(detectSsrf({ host, port: 6379 }, candidates(value))).toBeDefined();
+  });
+
+  it('is not seen in what only looks like one', () => {
+    const target = { host: '::1', port: 6379 };
+    for (const value of ['1', '10:30', '::2', 'a::1 b', 'x::1', '::1::'])
+      expect(detectSsrf(target, candidates(value)), value).toBeUndefined();
+    expect(detectSsrf({ host: '10.0.0.5', port: 6379 }, candidates('10.0.0.5:80'))).toBeUndefined();
+  });
+});
+
 describe('reflected XSS', () => {
   it('covers the document end to end', () => {
     const html = '<!doctype html><a href=x title="y" z>t</a><!-- c --><script>1<2</script><b';
