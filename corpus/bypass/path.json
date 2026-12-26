@@ -146,5 +146,39 @@
       "request": "flag",
       "sink": "block"
     }
+  },
+  {
+    "id": "path-x-1301",
+    "source": "own",
+    "note": "On Windows, resolve('D:/public', 'C:key') is a file of C:.",
+    "request": {
+      "method": "GET",
+      "url": "/file?name=C%3Aapp%2Fkey.txt"
+    },
+    "sink": {
+      "kind": "path",
+      "argument": "C:\\app\\key.txt"
+    },
+    "expect": {
+      "request": "allow",
+      "sink": "block"
+    }
+  },
+{
+    "id": "path-x-1302",
+    "source": "own",
+    "note": "On Windows, .env::$DATA is the content of .env.",
+    "request": {
+      "method": "GET",
+      "url": "/file?name=.env%3A%3A%24DATA"
+    },
+    "sink": {
+      "kind": "path",
+      "argument": "D:\\public\\.env::$DATA"
+    },
+    "expect": {
+      "request": "allow",
+      "sink": "block"
+    }
   }
 ]

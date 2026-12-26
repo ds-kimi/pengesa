@@ -127,6 +127,16 @@ describe('a path the application or its platform reads in its own way', () => {
     expect(found('/srv/app/files/a.txt', 'a.txt?x=../..')).toBeUndefined();
   });
 
+  it('reads a drive without a slash after it, and the other name of a content, as Windows does', () => {
+    expect(found('C:\\Windows\\win.ini', 'C:Windows/win.ini')).toBeDefined();
+    expect(found('C:\\work\\key.txt', 'C:key.txt')).toBeDefined();
+    expect(found('D:\\app\\public\\.env::$DATA', '.env::$DATA')).toBeDefined();
+    // Elsewhere these are names of files like others.
+    expect(found('/srv/cache/a:12', 'a:12')).toBeUndefined();
+    expect(found('a:12', 'a:12')).toBeUndefined();
+    expect(found('D:\\app\\public\\key.txt', 'C:key.txt')).toBeUndefined();
+  });
+
   it('takes a backslash for a letter too, as every system but Windows does', () => {
     const value = 'x\\x\\x\\x/../../../etc/key';
     expect(found('/srv/etc/key', value)).toBeDefined();

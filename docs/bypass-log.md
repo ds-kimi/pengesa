@@ -679,3 +679,6 @@ pengesa keeps 1,000 values of a body and reads a request with more of them again
 |---|---|---|
 | `packages/node/test/hardening/queued-requests.test.ts` | an agent of `node:http` with `maxSockets`, and a server that closes each connection: the request that waited gets a connection opened from the end of the one before it, which was checked for that one, or for nobody. An internal host the client named was reached | Fixed |
 | `packages/node/test/hardening/undici-redirect.test.ts` | a request that undici writes from the callback of a socket opened to send an event was taken for the event, and not checked. The other way round, an event written from the socket of a request could be refused | Fixed |
+| `packages/node/test/detectors/file-paths.test.ts` | the text `file:/../key` as the path of a file, on Windows: `fs` reads `key`, and the `file` detectors of the application were not asked | Fixed |
+| `packages/node/test/fs.test.ts`, `packages/core/test/detect-web.test.ts` | `C:key`, a drive with no slash after it, on Windows: `resolve('D:/public', value)` is a file of the other drive | Fixed |
+| the same files | `.env::$DATA`, the name Windows has for the content of `.env` | Fixed |

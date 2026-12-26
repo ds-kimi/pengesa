@@ -1,11 +1,11 @@
-import { type Candidate, isAbsolute, isStep, pathInUrl, secretName } from '@pengesa/core';
+import { type Candidate, isAbsolute, isStep, onDrive, pathInUrl, secretName } from '@pengesa/core';
 import type { RequestContext } from '../../context/context.ts';
 
 const byCandidates = new WeakMap<readonly Candidate[], readonly Candidate[]>();
 
 /**
  * True for a request value that could move a file path: it holds `..`, it
- * names a file of secrets, or it is absolute. The path of the request URL is always absolute and is not
+ * names a file of secrets or of a drive (`C:key`), or it is absolute. The path of the request URL is always absolute and is not
  * counted for that alone, or every request would qualify. One segment of it
  * is: `/files/%2Fetc%2Fpasswd` gives a route parameter `/etc/passwd`.
  */
@@ -15,7 +15,7 @@ function couldMovePath(candidate: Candidate): boolean {
 }
 
 function moves(text: string, candidate: Candidate): boolean {
-  if (text.includes('..') || secretName(text)) return true;
+  if (text.includes('..') || secretName(text) || onDrive(text)) return true;
   return !isWholePath(candidate) && isAbsolute(text);
 }
 
