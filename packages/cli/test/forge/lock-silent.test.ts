@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cli, json, project } from '../support/project.ts';
@@ -66,10 +66,33 @@ describe('a call of one way in that many others now make', () => {
     // Seven make it, and the new one is asked about itself.
     const { changes, answered } = await changed(
       { 'a.js': routes(7, WIPE) },
-      { 'a.js': routes(8, WIPE) },
+      { 'a.js': `${routes(7, WIPE)}app.get('/r7', (q, r) => { ${WIPE} });` },
     );
-    expect(changes).toMatchObject([{ id: 'GET /r7' }]);
+    expect(changes).toMatchObject([{ id: 'GET /r7', what: ['call: sql db.query'] }]);
     expect(answered).toEqual([]);
+  });
+
+  it('ends what was said of a way in that makes it now', async () => {
+    const root = project({
+      'package.json': json({ name: 'shop', dependencies: { express: '5', pg: '8' } }),
+      'a.js': server(admin + routes(12)),
+    });
+    const forge = (...args: string[]) => cli(root, 'forge', 'map', ...args);
+    const reasons = () =>
+      readFileSync(join(root, 'pengesa/map.lock.json'), 'utf8').match(/"none": ".*"/g);
+    await forge('--lock');
+    for (const id of ['GET /r0', 'POST /admin'])
+      await forge('--none', id, '--reason', `known ${id}`);
+    writeFileSync(join(root, 'a.js'), server(admin + routes(12, WIPE)));
+    // An answer for one route is none for the call that nobody was shown there.
+    await forge('--none', 'GET /r1', '--reason', 'known GET /r1');
+    const { stdout } = await forge('--changed');
+    expect(stdout).toContain('now also in: GET /r0, GET /r1, GET /r10 and 9 more');
+    await cli(root, 'forge', 'report');
+    const page = readFileSync(join(root, '.pengesa/forge/report.md'), 'utf8');
+    expect(page).toContain('| Answered: needs no detector | 1 |');
+    await forge('--lock');
+    expect(reasons()).toEqual(['"none": "known POST /admin"']);
   });
 });
 

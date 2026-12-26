@@ -1,5 +1,5 @@
 import type { Detector } from '@pengesa/core';
-import { changesSince } from '../../lock/compare/compare.ts';
+import { changesSince, outdated } from '../../lock/compare/compare.ts';
 import { readLock } from '../../lock/lock.ts';
 import { watches } from '../../lock/watched.ts';
 import type { Signed } from '../../map/build.ts';
@@ -26,7 +26,7 @@ export interface Covered {
 function answered(root: string, signed: readonly Signed[]): Set<string> {
   const lock = readLock(root);
   if (!lock) return new Set();
-  const changed = new Set(changesSince(lock, signed).map(({ id }) => id));
+  const changed = outdated(changesSince(lock, signed));
   const given = Object.entries(lock.ways).filter(([id, { none }]) => none && !changed.has(id));
   return new Set(given.map(([id]) => id));
 }

@@ -1,5 +1,5 @@
 import type { Signed } from '../../map/build.ts';
-import type { Lock } from '../lock.ts';
+import type { Lock, LockedWay } from '../lock.ts';
 import { COMMON, counts } from './signatures.ts';
 
 const NAMED = 3;
@@ -24,8 +24,33 @@ export function spreadSince(lock: Lock, signed: readonly Signed[]): Map<string, 
 }
 
 /** `now also in: GET /a, GET /b and 4 more`. */
-export function spreadText(ids: ReadonlySet<string>): string {
-  const names = [...ids].sort();
-  const rest = names.length - NAMED;
-  return `now also in: ${names.slice(0, NAMED).join(', ')}${rest > 0 ? ` and ${rest} more` : ''}`;
+export function spreadText(ids: readonly string[]): string {
+  const rest = ids.length - NAMED;
+  return `now also in: ${ids.slice(0, NAMED).join(', ')}${rest > 0 ? ` and ${rest} more` : ''}`;
+}
+
+/** Every call the ways in named `id` make, shared or not, but those in `known`. */
+export function callsOf(id: string, signed: readonly Signed[], known: readonly string[]): string[] {
+  const made = signed.flatMap(({ way, signature }) =>
+    way.id === id && counts(way) ? signature : [],
+  );
+  return [...new Set(made)].filter((call) => !known.includes(call)).sort();
+}
+
+/**
+ * The calls an answer for `id` is about, `way` being what it is now. Those
+ * that are shared by now and not in the lock are kept with it, or they would
+ * be asked about again. One that spread to it is not: that is asked about as
+ * shared code, and whoever answers here was not shown it.
+ */
+export function callsShown(
+  id: string,
+  way: LockedWay,
+  lock: Lock,
+  signed: readonly Signed[],
+): string[] {
+  if (id === COMMON) return way.calls;
+  const spread = spreadSince(lock, signed);
+  const made = callsOf(id, signed, lock.ways[COMMON]?.calls ?? []);
+  return made.filter((call) => way.calls.includes(call) || !spread.get(call)?.has(id));
 }
