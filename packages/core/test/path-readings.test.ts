@@ -43,6 +43,14 @@ describe('the readings of a path', () => {
     expect(readings(url)).toContain(path);
   });
 
+  it('a path is read the same after another one', () => {
+    const first = readings('/a\\b;c');
+    expect(first).toEqual(expect.arrayContaining(['/a/b;c', '/a\ue000b;c', '/a/b']));
+    expect(readings('/other')).toEqual(['/other']);
+    expect(readings('/a\\b;c')).toEqual(first);
+    expect(readings('/a\\b')).toEqual(expect.arrayContaining(['/a/b', '/a\ue000b']));
+  });
+
   it('`*admin/x` is `/admin/x` to Fastify 4', () => {
     expect(readings('*admin/x')).toEqual(expect.arrayContaining(['/*admin/x', '/admin/x']));
     expect(readings('*')).toEqual(['/*']);
