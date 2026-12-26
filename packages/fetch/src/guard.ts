@@ -77,8 +77,10 @@ export function pengesa(config: PengesaConfig = {}, options: FetchOptions = {}):
         decision.blockedBy?.retry,
       );
     },
-    fetch: (request, fetcher = platformFetch) =>
-      guardFetch(fetcher, () => normalized(request), report, outboundAllow, onError),
+    fetch: (request, fetcher = platformFetch) => {
+      if (engine.config.mode === 'off') return fetcher;
+      return guardFetch(fetcher, () => normalized(request), report, outboundAllow, onError);
+    },
     read,
   };
 }

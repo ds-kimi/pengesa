@@ -672,3 +672,14 @@ pengesa keeps 1,000 values of a body and reads a request with more of them again
 | Test | Attempt | Outcome |
 |---|---|---|
 | `packages/core/test/detect-shell.test.ts` | `spawn('sh', ['-c', '-', line])` and `spawn('bash', ['-oc', 'pipefail', line])`: the word before the line was read in its place, and `shell.sink` did not see the line. Run in `sh`, `dash`, `bash`, `zsh` and `ksh`; the second runs in bash only. In 0.4.0 | Fixed |
+
+## The adapters, read again (2026-12-26)
+
+The Fetch entry and `safeFetch` on Edge, in block mode with `ssrf.sink` set to `block`. All of them passed in 0.6.0.
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/fetch/test/outbound-ways.test.ts` | 2,100 numbers in a JSON body in front of the metadata address: only the first 1,000 values were compared with the call, and nothing was reported | Fixed: all of them are compared, as on Node |
+| the same file | the address after 1.1 MB of text, past the part of the body that is read: the call went out and nothing was reported | Reported under `input.untracked`, as on Node |
+| the same file | `//169.254.169.254/x` given to a fetcher that takes relative addresses, such as `event.fetch` of SvelteKit: taken for no address, with `outbound.allow` as well | Fixed |
+| the same file | `file:///etc/passwd`, which `fetch` of Bun and Deno opens. Not run there: the test looks at what is handed to `fetch` | Fixed |
