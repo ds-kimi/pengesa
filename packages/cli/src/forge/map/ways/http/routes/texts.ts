@@ -25,15 +25,20 @@ export function memberTexts(module: Module, { from, to }: Span): string[] {
   return textsOf(module, { from: from === to ? from : from + 2, to });
 }
 
+/** A list in a list in a list is no list of paths. */
+const MAX_DEPTH = 5;
+
 /** The paths an argument gives: a text, a list of texts, a pattern, or a name in parentheses. */
-export function textsOf(module: Module, span: Span, names = true): string[] {
+export function textsOf(module: Module, span: Span, names = true, depth = 0): string[] {
   const { source } = module;
   const { toks, match } = source;
   const { from, to } = span;
   const first = toks[from];
   if (first?.k === 'r') return [`/${first.v}/`];
   if (first?.v === '[' && match[from] === to)
-    return argumentsOf(source, from).flatMap((item) => textsOf(module, item, names));
+    return depth > MAX_DEPTH
+      ? []
+      : argumentsOf(source, from).flatMap((item) => textsOf(module, item, names, depth + 1));
   if (first?.k === 'p' && first.v === '`')
     return [
       toks

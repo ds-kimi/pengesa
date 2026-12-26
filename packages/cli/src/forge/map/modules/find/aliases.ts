@@ -48,17 +48,25 @@ function cleaned({ baseUrl, paths }: { baseUrl?: unknown; paths?: unknown }): Op
   };
 }
 
-/** The options of `path`, or of the file next to it that it extends. */
-function optionsOf(root: string, path: string, depth = 0): Options & { at: string } {
+/** The options of `path`, or of the file next to it that it extends. `asked` holds those read on the way: each can name all of them. */
+function optionsOf(
+  root: string,
+  path: string,
+  asked = new Set<string>(),
+  depth = 0,
+): Options & { at: string } {
   const at = posix.dirname(path);
+  asked.add(path);
   const config = parseConfig(root, path);
   const own = cleaned(config?.compilerOptions ?? {});
   if (own.paths || depth > 3) return { ...own, at };
   // Of a list, the last one wins.
   for (const parent of [config?.extends].flat().reverse()) {
     if (typeof parent !== 'string' || !parent.startsWith('.')) continue;
-    const file = posix.normalize(posix.join(at, parent));
-    const given = optionsOf(root, file.endsWith('.json') ? file : `${file}.json`, depth + 1);
+    const bare = posix.normalize(posix.join(at, parent));
+    const file = bare.endsWith('.json') ? bare : `${bare}.json`;
+    if (asked.has(file)) continue;
+    const given = optionsOf(root, file, asked, depth + 1);
     if (given.paths || given.baseUrl) return given;
   }
   return { ...own, at };

@@ -1,4 +1,5 @@
-import { type App, chainsIn, type Module } from '../../modules/load.ts';
+import type { App, Module } from '../../modules/load.ts';
+import { firstIn } from '../../modules/within.ts';
 import { placeOf } from '../../reach/follow.ts';
 import { startOf } from '../../reach/inside/field.ts';
 import { argumentsOf, type Span } from '../../read/expression.ts';
@@ -12,11 +13,15 @@ export function isInline({ source: { toks } }: Module, { from }: Span): boolean 
   return (toks[from]?.v === '(' && !isAwaited) || /^(async|function)$/.test(toks[from]?.v ?? '');
 }
 
+/** Names that only stand for another name; `var auth = auth` has no end. */
+const MAX_NAMES = 8;
+
 /** The router, or the plugin function taking one, that the argument `span` names. */
-export function childAt(app: App, module: Module, span: Span): string | undefined {
+export function childAt(app: App, module: Module, span: Span, names = 0): string | undefined {
+  if (names > MAX_NAMES) return undefined;
   const { source } = module;
   if (isInline(module, span)) return parameterKey(module, span);
-  const chain = chainsIn(module, span)[0];
+  const chain = firstIn(module, span);
   if (!chain || chain.at > Math.max(span.from + 1, startOf(module, span))) return undefined;
   const key = routerKey(app, module, chain);
   if (key && chain.to >= span.to) return key;
@@ -38,7 +43,7 @@ export function childAt(app: App, module: Module, span: Span): string | undefine
   return (
     (init &&
       !isInline(place.module, init) &&
-      childAt(app, place.module, { from: init.from, to: init.to })) ||
+      childAt(app, place.module, { from: init.from, to: init.to }, names + 1)) ||
     parameterKey(place.module, place.span)
   );
 }

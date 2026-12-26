@@ -10,6 +10,8 @@ export interface Decl extends Span {
   kind: 'function' | 'class' | 'value';
   /** First token of the value; absent for functions and classes. */
   init?: number;
+  /** Its `const`, `let` or `var`; absent for functions and classes. */
+  said?: number;
   /** For `const { a: b } = init`: `a`. */
   member?: string;
   members: ReadonlyMap<string, Span>;
@@ -27,9 +29,8 @@ const ENDS_NAME = new Set(['=', ';', ')', 'of', 'in']);
 
 const NO_MEMBERS: ReadonlyMap<string, Span> = new Map();
 
-function scopeAt({ toks, match, parent }: Source, i: number): { scope?: Span } {
-  let open = parent[i] as number;
-  while (open >= 0 && toks[open]?.v !== '{') open = parent[open] as number;
+function scopeAt({ match, block }: Source, i: number): { scope?: Span } {
+  const open = block[i] as number;
   return open >= 0 ? { scope: { from: open, to: match[open] as number } } : {};
 }
 
@@ -86,6 +87,8 @@ function values(source: Source, i: number): Decl[] {
   while (at < toks.length) {
     // `let limit, orderBy = []`: the first has no value.
     while (toks[at + 1]?.v === ',') at += 2;
+    // `const a = f(b, g(c` in broken code: what comes after that comma is no name.
+    if (toks[at]?.k === 'w' && !/^[=:!]$/.test(toks[at + 1]?.v ?? '')) break;
     const pattern = toks[at]?.v === '{' ? destructured(source, at) : undefined;
     let eq = pattern ? (match[at] as number) + 1 : at + 1;
     // `let user: User` has no value: the next line, or the `;`, ends it.
@@ -96,7 +99,7 @@ function values(source: Source, i: number): Decl[] {
     const init = pastAssigned(source, eq + 1);
     const to = expressionEnd(source, init);
     const members = toks[init]?.v === '{' ? membersOf(source, init) : NO_MEMBERS;
-    const base = { kind: 'value' as const, from: init, to, init, members };
+    const base = { kind: 'value' as const, from: init, to, init, said: i, members };
     for (const [name, member] of pattern ?? []) found.push({ ...base, name, member });
     if (!pattern) found.push({ ...base, name: toks[at]?.v as string });
     if (toks[to + 1]?.v !== ',') break;

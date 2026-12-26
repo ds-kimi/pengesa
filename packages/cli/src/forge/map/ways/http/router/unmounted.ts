@@ -1,4 +1,5 @@
-import { type App, chainsIn, type Module } from '../../../modules/load.ts';
+import type { App, Module } from '../../../modules/load.ts';
+import { firstIn } from '../../../modules/within.ts';
 
 /** True for the key `parameterKey` gives. */
 const isParameter = (key: string): boolean => /:p\d+:\d+$/.test(key);
@@ -9,7 +10,7 @@ function needsMount(app: App, key: string): boolean {
   const colon = key.lastIndexOf(':');
   const module = app.modules.get(key.slice(0, colon));
   const at = Number(key.slice(colon + 1));
-  const [made] = module ? chainsIn(module, { from: at, to: at }) : [];
+  const made = module ? firstIn(module, { from: at, to: at }) : undefined;
   return made !== undefined && [made.root, ...made.steps].some(({ name }) => /router$/i.test(name));
 }
 

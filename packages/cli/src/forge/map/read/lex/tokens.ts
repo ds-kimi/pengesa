@@ -21,6 +21,8 @@ export interface Source {
   match: Int32Array;
   /** The index of the bracket each token is directly inside; -1 at the top. */
   parent: Int32Array;
+  /** The index of the `{` around each token, whatever else is between them; -1 at the top. */
+  block: Int32Array;
   /** A bracket has no partner: part of the file was not understood. */
   unbalanced: boolean;
 }
@@ -84,6 +86,5 @@ function read(path: string, original: string, text: string): Source {
     add(KINDS[kind], joined || text.slice(start, end), start);
     if (joined) i += joined.length - 1;
   }
-  const { match, parent, unbalanced } = link(toks);
-  return { path, text: original, toks, match, parent, unbalanced };
+  return { path, text: original, toks, ...link(toks) };
 }

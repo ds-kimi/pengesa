@@ -1,5 +1,6 @@
 import { accessChecks } from '../../calls/auth.ts';
-import { type App, chainsIn, type Module } from '../../modules/load.ts';
+import type { App, Module } from '../../modules/load.ts';
+import { chainsIn, firstIn } from '../../modules/within.ts';
 import { placeOf } from '../../reach/follow.ts';
 import type { Chain, Step } from '../../read/chains.ts';
 import { argumentsOf, type Span } from '../../read/expression.ts';
@@ -97,7 +98,7 @@ export function handedOver(app: App, module: Module, chain: Chain): Mount[] {
   const args = argumentsOf(module.source, call);
   // `app` or `this.router`, not a value made on the spot.
   const given = args.flatMap((arg) => {
-    const [named] = chainsIn(module, arg);
+    const named = firstIn(module, arg);
     const isName =
       named?.at === arg.from &&
       named.to >= arg.to &&

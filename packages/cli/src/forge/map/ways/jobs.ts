@@ -1,4 +1,5 @@
 import type { App, Module } from '../modules/load.ts';
+import { firstIn } from '../modules/within.ts';
 import { placeOf } from '../reach/follow.ts';
 import type { Chain, Step } from '../read/chains.ts';
 import { argumentsOf } from '../read/expression.ts';
@@ -30,7 +31,7 @@ function starter(app: App, module: Module, chain: Chain): Step | undefined {
   if (place && !('package' in place) && place.decl.init !== undefined) {
     // `const queue = new Queue('mail')`, then `queue.process(…)`.
     const { init } = place.decl;
-    const made = place.module.chains.find(({ at }) => at === init || at === init + 1);
+    const made = firstIn(place.module, { from: init, to: init + 1 });
     const origin = made && placeOf(app, place.module, { ...made, steps: [] });
     from = origin && 'package' in origin ? origin.package : undefined;
   }

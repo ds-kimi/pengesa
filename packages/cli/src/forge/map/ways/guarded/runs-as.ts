@@ -1,5 +1,7 @@
-import { type App, chainsIn, type Module } from '../../modules/load.ts';
+import type { App, Module } from '../../modules/load.ts';
+import { chainsIn } from '../../modules/within.ts';
 import { type Place, placeOf } from '../../reach/follow.ts';
+import { once } from '../../reach/inside/nearest.ts';
 import type { Node } from '../../reach/signature.ts';
 import type { Chain } from '../../read/chains.ts';
 import { argumentsOf, type Span } from '../../read/expression.ts';
@@ -12,6 +14,24 @@ function guardAt(chain: Chain, place: Place | undefined): number | undefined {
   return (chain.steps.at(-1) ?? chain.root).call;
 }
 
+/** A guard in some code, by the name it has there if that can be read, or what the code names. */
+type Held = { guard: string | undefined } | { place: Place };
+
+const held = new WeakMap<Span, Held[]>();
+
+/** Asked again for every tool that names the same code, and for each time it does. */
+function heldIn(app: App, module: Module, span: Span): Held[] {
+  return once(held, span, () =>
+    chainsIn(module, span).flatMap((chain): Held[] => {
+      const place = placeOf(app, module, chain);
+      const call = guardAt(chain, place);
+      if (call !== undefined)
+        return [{ guard: textAt(app, module, argumentsOf(module.source, call)[0]) }];
+      return place ? [{ place }] : [];
+    }),
+  );
+}
+
 /**
  * The names under which pengesa runs the code of a tool or a job: `JOB /name`
  * in a detector is one of these, and never the name a server or a queue knows
@@ -22,18 +42,16 @@ function guardAt(chain: Chain, place: Place | undefined): number | undefined {
  */
 export function runsAs(app: App, starts: readonly Node[], name: string): string[] {
   const names = new Set<string>();
-  const look = (module: Module, span: Span, named?: (place: Place) => void) => {
-    for (const chain of chainsIn(module, span)) {
-      const place = placeOf(app, module, chain);
-      const call = guardAt(chain, place);
-      if (call !== undefined)
-        names.add(textAt(app, module, argumentsOf(module.source, call)[0]) ?? name);
-      else if (place) named?.(place);
-    }
-  };
+  const seen = new Set<Span>();
   for (const start of starts)
-    look(start.module, start, (place) => {
-      if (!('package' in place)) look(place.module, place.span);
-    });
+    for (const one of heldIn(app, start.module, start)) {
+      if ('guard' in one) names.add(one.guard ?? name);
+      else if (!('package' in one.place) && !seen.has(one.place.span)) {
+        const { module, span } = one.place;
+        seen.add(span);
+        for (const inner of heldIn(app, module, span))
+          if ('guard' in inner) names.add(inner.guard ?? name);
+      }
+    }
   return [...names];
 }

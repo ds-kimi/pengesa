@@ -32,18 +32,32 @@ export function startsStatement({ toks }: Source, i: number): boolean {
 
 const AFTER_TYPES = ['(', '`', '=>', '{', ';'];
 
+/** Where a longer expression ends is kept for each step of it: thousands in a row may run to one end. */
+const LONG = 64;
+const ends = new WeakMap<Source, Map<number, number>>();
+
 /** The last token of the expression that starts at `from`: before its `,`, its `;` or its line end. */
 export function expressionEnd(source: Source, from: number): number {
   const { toks, match } = source;
+  const known = ends.get(source) ?? new Map<number, number>();
+  const passed: number[] = [];
   let i = from;
   while (i < toks.length) {
     const { k, v } = toks[i] as Source['toks'][number];
-    if (i > from && startsStatement(source, i)) break;
+    // Only what comes after the first token is the same for every start.
+    const end = i > from ? known.get(i) : undefined;
+    if (end !== undefined) i = end;
+    if (end !== undefined || (i > from && startsStatement(source, i))) break;
+    if (i > from) passed.push(i);
     if (k === 'p' && (v === ',' || v === ';')) break;
     const partner = match[i] as number;
     if (partner >= 0 && partner < i) break;
     // The `,` of `new Map<string, Pool>()` and of `<A, B>(a: A) => …` ends nothing.
     i = partner > i ? partner + 1 : Math.max(i + 1, afterTypeArguments(source, i, AFTER_TYPES));
+  }
+  if (passed.length > LONG) {
+    ends.set(source, known);
+    for (const at of passed) known.set(at, i);
   }
   return Math.max(from, i - 1);
 }

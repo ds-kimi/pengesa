@@ -1,5 +1,7 @@
-import { type App, chainsIn, type Module } from '../../modules/load.ts';
+import type { App, Module } from '../../modules/load.ts';
+import { firstIn } from '../../modules/within.ts';
 import { placeOf } from '../../reach/follow.ts';
+import { once } from '../../reach/inside/nearest.ts';
 import type { Chain } from '../../read/chains.ts';
 import { argumentsOf, type Span } from '../../read/expression.ts';
 import type { Tool } from './tools.ts';
@@ -20,7 +22,7 @@ function hasExecute({ source: { toks, match } }: Module, { from, to }: Span): bo
  */
 function runs(app: App, module: Module, span: Span): boolean {
   if (module.source.toks[span.from]?.v === '{') return hasExecute(module, span);
-  const [chain] = chainsIn(module, { from: span.from, to: span.from });
+  const chain = firstIn(module, { from: span.from, to: span.from });
   const place = chain && chain.to === span.to ? placeOf(app, module, chain) : undefined;
   if (!place || 'package' in place || place.rest.length) return true;
   const { module: there, decl, value } = place;
@@ -29,11 +31,22 @@ function runs(app: App, module: Module, span: Span): boolean {
   return !isObject || hasExecute(there, init);
 }
 
+const names = new WeakMap<Module, Map<number, string>>();
+
+/** The name that each value of the file is given, by the token it starts with. */
+function namesIn({ decls }: Module): Map<number, string> {
+  const found = new Map<number, string>();
+  for (const { init, name } of [...decls.values()].flat())
+    if (init !== undefined && !found.has(init)) found.set(init, name);
+  return found;
+}
+
 /** The name before `tool(…)`: `weather: tool(…)` or `const weather = tool(…)`. */
-function nameBefore({ source: { toks }, decls }: Module, at: number): string | undefined {
+function nameBefore(module: Module, at: number): string | undefined {
+  const { toks } = module.source;
   const key = toks[at - 2];
   if (toks[at - 1]?.v === ':' && (key?.k === 'w' || key?.k === 's')) return key.v;
-  const name = [...decls.values()].flat().find(({ init }) => init === at)?.name;
+  const name = once(names, module, () => namesIn(module)).get(at);
   // The reader's own names for `exports.weather =` and for a default export, which has none.
   return (
     name?.replace(/^exports\.(?!default$)/, '').replace(/^export(?:s\.| )default$/, '') || undefined

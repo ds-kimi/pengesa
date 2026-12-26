@@ -1,7 +1,6 @@
 import { readSettings } from '../../settings.ts';
 import { type Chain, chainsOf } from '../read/chains.ts';
 import { type Decl, declarationsOf } from '../read/declare.ts';
-import type { Span } from '../read/expression.ts';
 import { readSource, type Source } from '../read/lex/tokens.ts';
 import { addExportedValues } from './exported.ts';
 import { aliasesOf } from './find/aliases.ts';
@@ -97,19 +96,4 @@ function importedFrom(module: Module, read: Locator, aside: Locator): Set<string
   const from = source.path;
   const missing = [...specs].filter((spec) => spec && locate(read, spec, from) === undefined);
   return new Set(missing.flatMap((spec) => locate(aside, spec, from) ?? []));
-}
-
-/** The chains that start inside `span`, found without going through the whole file. */
-export function chainsIn({ chains }: Module, { from, to }: Span): Chain[] {
-  let low = 0;
-  let high = chains.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if ((chains[middle] as Chain).at < from) low = middle + 1;
-    else high = middle;
-  }
-  const found: Chain[] = [];
-  for (let i = low; i < chains.length && (chains[i] as Chain).at <= to; i++)
-    found.push(chains[i] as Chain);
-  return found;
 }

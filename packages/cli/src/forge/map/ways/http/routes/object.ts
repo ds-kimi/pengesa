@@ -1,4 +1,5 @@
-import { type App, chainsIn, type Module } from '../../../modules/load.ts';
+import type { App, Module } from '../../../modules/load.ts';
+import { firstIn } from '../../../modules/within.ts';
 import { placeOf } from '../../../reach/follow.ts';
 import type { Step } from '../../../read/chains.ts';
 import type { Span } from '../../../read/expression.ts';
@@ -15,7 +16,7 @@ export function objectAt(
 ): { module: Module; first: Span } | undefined {
   const isObject = (there: Module, { from }: Span) => there.source.toks[from]?.v === '{';
   if (!given || isObject(module, given)) return given && { module, first: given };
-  const [chain] = chainsIn(module, given);
+  const chain = firstIn(module, given);
   const place =
     chain && chain.at === given.from && chain.to >= given.to && placeOf(app, module, chain);
   if (!place || 'package' in place) return undefined;

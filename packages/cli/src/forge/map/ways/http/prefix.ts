@@ -1,4 +1,5 @@
-import { type App, chainsIn, type Module } from '../../modules/load.ts';
+import type { App, Module } from '../../modules/load.ts';
+import { firstIn } from '../../modules/within.ts';
 import { placeOf } from '../../reach/follow.ts';
 import type { Step } from '../../read/chains.ts';
 import { argumentsOf, type Span } from '../../read/expression.ts';
@@ -15,7 +16,7 @@ export function prefixIn(app: App, from: Module, options: Span | undefined): str
 
 /** The text a name such as `API` or `config.prefix` stands for: `use(API, users)`. */
 function namedText(app: App, from: Module, span: Span): string[] {
-  const [chain] = chainsIn(from, { from: span.from, to: span.from });
+  const chain = firstIn(from, { from: span.from, to: span.from });
   const isName = chain && chain.to === span.to && from.source.match[chain.to] === -1;
   const place = isName ? placeOf(app, from, chain) : undefined;
   if (!place || 'package' in place) return [];
@@ -39,7 +40,7 @@ export function mountedBy(
   module: Module,
   arg: Span,
 ): { router: Span; prefix: string } | undefined {
-  const [chain] = chainsIn(module, { from: arg.from, to: arg.from });
+  const chain = firstIn(module, { from: arg.from, to: arg.from });
   if (chain?.root.call === undefined) return undefined;
   const place = placeOf(app, module, { ...chain, steps: [] });
   if (!place || !('package' in place) || place.package !== 'koa-mount') return undefined;
