@@ -16,9 +16,18 @@ describe('secrets in JSON that an event repeats', () => {
     expect(clean).toContain('page');
   });
 
+  it('are masked whole when they hold a quote or end with a backslash', () => {
+    for (const password of ['hunt"er2', 'hunter2\\', 'a\\"er2', 'x\ny"er2']) {
+      const clean = scrub(inner({ password, page: 2 }));
+      expect(clean).not.toContain('er2');
+      expect(clean).toContain('page');
+    }
+    expect(scrub('{"pwd": 12345678, "code": 500}')).toBe('{"pwd": [redacted], "code": 500}');
+  });
+
   it('take a time that grows with the text, not faster', () => {
     const start = performance.now();
-    for (const part of ['\\"a\\":\\"', '\\"a\\":1', '\\"key\\":\\"\\\\', '"key":1.'])
+    for (const part of ['\\"a\\":\\"', '\\"a\\":1', '\\"key\\":\\"\\\\', '"key":1.', '\\'])
       scrub(part.repeat(40_000));
     expect(performance.now() - start).toBeLessThan(3000);
   });
