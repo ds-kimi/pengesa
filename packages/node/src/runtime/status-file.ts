@@ -16,7 +16,9 @@ const { closeSync, mkdirSync, openSync, renameSync, unlinkSync, writeSync } = fs
  * under a name both the app and the CLI derive from the same folder.
  */
 export function statusFileFor(root: string): string {
-  const hash = createHash('sha256').update(resolve(root)).digest('hex').slice(0, 16);
+  // Windows keeps the case somebody typed: an editor opens `e:`, a terminal `E:`.
+  const folder = process.platform === 'win32' ? resolve(root).toLowerCase() : resolve(root);
+  const hash = createHash('sha256').update(folder).digest('hex').slice(0, 16);
   return join(tmpdir(), `pengesa-status-${hash}.json`);
 }
 
