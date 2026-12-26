@@ -1,6 +1,6 @@
 // Entry for Node (`@hono/node-server`). Installing hooks the HTTP server and
 // the sinks, as for Express; the middleware covers what dispatch did not.
-import type { PengesaConfig } from '@pengesa/core';
+import { type PengesaConfig, sharedState, VERSION } from '@pengesa/core';
 import { pengesa as createGuard, type Fetch } from '@pengesa/fetch';
 import { currentContext, type InstallOptions, install } from '@pengesa/node';
 import { serverRules } from '@pengesa/rules';
@@ -41,11 +41,12 @@ export type HonoNodeOptions = HonoOptions & Omit<InstallOptions, keyof HonoOptio
  */
 export function pengesa(config: PengesaConfig = {}, options: HonoNodeOptions = {}): Middleware {
   const rules = options.rules ?? serverRules;
-  install(config, { ...options, rules });
+  const { mode } = install(config, { ...options, rules }).config;
   // On Node the detectors run with the hooks `install` put in place.
   const { detectors: _, ...rest } = options;
-  // The answers are seen at dispatch, and a limit on failures counts them there.
-  const countsFailures = options.hooks?.dispatch !== false;
+  // A limit on failures counts the answers at dispatch. Asked of the hook, not of
+  // `options`: a preload may have left it out. Switched off, nothing is hooked.
+  const countsFailures = mode === 'off' || sharedState(VERSION).hooks.has('http.dispatch');
   const guard = createGuard(config, { countsFailures, ...rest, rules });
   return createMiddleware(guard, options, {
     inspected: () => currentContext() !== undefined,

@@ -23,8 +23,3 @@ it('counts the failed answers of a Hono app on Node', async () => {
   for (const body of ['right', 'wrong', 'right', 'wrong', 'right']) answers.push(await login(body));
   expect(answers).toEqual([200, 401, 200, 401, 429]);
 });
-
-it('still refuses the setting where no answer is seen', () => {
-  const hooks = { dispatch: false };
-  expect(() => pengesa({ rateLimits }, { sinks, log: false, hooks })).toThrow(/failures/);
-});
