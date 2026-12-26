@@ -19,8 +19,10 @@ beforeAll(async () => {
         setTenant('t1');
         const [inside, beside] = param(req.url, 'v').split(',');
         const method = param(req.url, 'm') as 'execute' | 'query';
-        const made = connection[method]({ sql: text, values: [inside] }, [beside], () => {});
-        values = (made as { values?: unknown }).values;
+        // The types of `query` do not know this form; the driver does.
+        const send = connection[method] as (...args: unknown[]) => { values?: unknown };
+        const made = send.call(connection, { sql: text, values: [inside] }, [beside], () => {});
+        values = made.values;
         if (!res.headersSent) res.end();
       },
     },

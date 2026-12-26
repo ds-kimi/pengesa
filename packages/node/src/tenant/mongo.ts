@@ -57,7 +57,9 @@ export function checkTenantFilter(
   if (!(config.tables?.includes(name) ?? true)) return undefined;
   if (config.ignore.includes(name)) return undefined;
   const { column } = config;
-  const tests = filtersOf(call.method, call.filter).flatMap((filter) => conditionsOf(filter, column));
+  const tests = filtersOf(call.method, call.filter).flatMap((filter) =>
+    conditionsOf(filter, column),
+  );
   if (tests.some((test) => isTenant(test, tenant))) return undefined;
   const what = tests.length ? 'compared with another tenant' : 'not in the filter';
   const reason = `tenant isolation (${call.hook}): ${call.collection}.${column} is ${what} of ${call.method}`;
