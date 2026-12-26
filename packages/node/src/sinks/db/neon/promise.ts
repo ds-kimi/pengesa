@@ -9,9 +9,14 @@ interface Pending {
 /** The text and values of a query of `neon()`: a template or `sql.query(text, params)`. */
 function queryOf(pending: Pending): { query: string; params: QueryValues } | undefined {
   const data = pending.queryData;
-  const flat = (
-    typeof data?.toParameterizedQuery === 'function' ? data.toParameterizedQuery() : data
-  ) as { query?: unknown; params?: unknown } | undefined;
+  let flat = data as { query?: unknown; params?: unknown } | undefined;
+  try {
+    if (typeof data?.toParameterizedQuery === 'function')
+      flat = data.toParameterizedQuery() as typeof flat;
+  } catch {
+    // It fails the same way in the driver, which rejects the promise with it.
+    return undefined;
+  }
   if (typeof flat?.query !== 'string') return undefined;
   return { query: flat.query, params: Array.isArray(flat.params) ? flat.params : undefined };
 }

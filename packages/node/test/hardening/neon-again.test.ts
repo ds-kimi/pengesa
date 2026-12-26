@@ -77,3 +77,9 @@ it('does not refuse one everywhere because one request had no right to it', asyn
   expect(await statuses('/admin?tenant=t1', '/admin', '/admin?tenant=t1')).toEqual([403, 200, 403]);
   expect(sent).toBe(1);
 });
+
+it('leaves the error of a query that cannot be built to the driver', async () => {
+  const nested = sql`${ALL} WHERE id = ${sql.query('SELECT $1', [1])}`;
+  const told = nested.catch((error: Error) => error.message);
+  await expect(told).resolves.toContain('not composable');
+});
