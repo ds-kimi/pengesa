@@ -79,6 +79,18 @@ describe('fileSink', () => {
     }
   });
 
+  it('moves old files only as far as the first free number', async () => {
+    const path = join(folder(), 'events.jsonl');
+    const old = { '': 'new', '.1': 'one', '.3': 'three' };
+    for (const [end, text] of Object.entries(old)) writeFileSync(path + end, text);
+    const sink = fileSink({ path, maxBytes: 1, keep: 5 });
+    sink.write(event);
+    await sink.flush();
+    const texts = [1, 2, 3].map((i) => readFileSync(`${path}.${i}`, 'utf8'));
+    expect(texts).toEqual(['new', 'one', 'three']);
+    expect(existsSync(`${path}.4`)).toBe(false);
+  });
+
   it('starts the file again with keep 0', async () => {
     const path = join(folder(), 'events.jsonl');
     const line = `${JSON.stringify({ pengesa: event })}\n`.length;

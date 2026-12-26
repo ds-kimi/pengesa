@@ -1,5 +1,6 @@
-import { rename, stat, unlink } from 'node:fs/promises';
+import { stat, unlink } from 'node:fs/promises';
 import { lock } from './lock.ts';
+import { shift } from './shift.ts';
 
 async function size(path: string): Promise<number> {
   try {
@@ -7,20 +8,6 @@ async function size(path: string): Promise<number> {
   } catch {
     return 0;
   }
-}
-
-async function move(from: string, to: string): Promise<void> {
-  try {
-    await rename(from, to);
-  } catch (error) {
-    if ((error as { code?: string }).code !== 'ENOENT') throw error;
-  }
-}
-
-async function shift(path: string, keep: number): Promise<void> {
-  if (keep === 0) return unlink(path);
-  for (let i = keep - 1; i >= 1; i--) await move(`${path}.${i}`, `${path}.${i + 1}`);
-  await move(path, `${path}.1`);
 }
 
 /**
