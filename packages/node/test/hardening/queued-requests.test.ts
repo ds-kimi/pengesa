@@ -15,13 +15,17 @@ const internal = http.createServer((req, res) => {
   res.setHeader('connection', 'close');
   // The first is answered once another waits for its connection.
   const answer = () => {
-    if (seen.length === 1 && !Object.keys(agent.requests).length) setTimeout(answer, 5);
+    if (seen.length === 1 && isHeld && !Object.keys(agent.requests).length) setTimeout(answer, 5);
     else res.end('INTERNAL');
   };
   answer();
 });
 let agent: http.Agent;
+let isHeld = true;
 let port: number;
+/** The connection for `/ask` is being opened: its name is looked up. */
+let dialled: Promise<void>;
+let nowDialled = () => {};
 let app: TestApp;
 
 const reached = async (count: number) => {
@@ -42,8 +46,14 @@ beforeAll(async () => {
   port = (internal.address() as AddressInfo).port;
   app = await startApp(BLOCK, {
     '/own': async (_req, res) => void res.end(await ask('localhost', '/own')),
+    '/late': async (_req, res) => {
+      await dialled;
+      res.end(await ask('localhost', '/own'));
+    },
     '/ask': async (req, res) => {
-      const answer = await ask(param(req.url, 'host'), '/asked');
+      const asked = ask(param(req.url, 'host'), '/asked');
+      nowDialled();
+      const answer = await asked;
       if (!res.writableEnded) res.end(answer);
     },
   });
@@ -55,6 +65,10 @@ afterAll(async () => {
 });
 beforeEach(() => {
   agent = new http.Agent({ maxSockets: 1 });
+  dialled = new Promise((resolve) => {
+    nowDialled = resolve;
+  });
+  isHeld = true;
   seen.length = 0;
   app.events.length = 0;
 });
@@ -79,4 +93,16 @@ it('lets through one that waited for a host the application chose', async () => 
   await before;
   expect(seen).toEqual(['/own', '/own']);
   expect(app.events).toEqual([]);
+});
+
+it.each([
+  ['of another client', async () => (await app.get('/late')).text()],
+  ['of no request', () => dialled.then(() => ask('localhost', '/own'))],
+])('a refused one does not take along one %s that waits for its connection', async (_name, own) => {
+  isHeld = false;
+  const behind = own();
+  expect((await app.get('/ask?host=localhost')).status).toBe(403);
+  expect(await behind).toBe('answered');
+  expect(seen).toEqual(['/own']);
+  expect(app.events).toHaveLength(1);
 });

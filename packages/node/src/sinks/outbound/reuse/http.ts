@@ -3,6 +3,7 @@ import type { ClientRequest, IncomingMessage } from 'node:http';
 import { currentContext, type RequestContext } from '../../../context/context.ts';
 import { isQuiet } from '../../../detectors/quiet.ts';
 import { noteRedirect } from '../redirect.ts';
+import { noteMade, openWhereMade } from './agent/queued.ts';
 import { checkAsked, originOf, portOf } from './asked.ts';
 import { proxyOf } from './dialled.ts';
 
@@ -12,6 +13,7 @@ const contexts = new WeakMap<ClientRequest, RequestContext>();
 const ownerHere = () => (isQuiet() ? undefined : currentContext());
 
 function onCreated({ request }: { request: ClientRequest }): void {
+  noteMade(request);
   const context = ownerHere();
   if (!context) return;
   contexts.set(request, context);
@@ -47,6 +49,7 @@ function onResponse(message: { request: ClientRequest; response: IncomingMessage
  * sees it, and a redirect is only visible in the response.
  */
 export function watchHttpClient(): void {
+  openWhereMade();
   subscribe('http.client.request.created', onCreated as (message: unknown) => void);
   subscribe('http.client.request.start', onStart as (message: unknown) => void);
   subscribe('http.client.response.finish', onResponse as (message: unknown) => void);

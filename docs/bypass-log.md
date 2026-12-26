@@ -773,3 +773,4 @@ The Fetch entry and `safeFetch` on Edge, in block mode with `ssrf.sink` set to `
 | Test | Attempt | Outcome |
 |---|---|---|
 | `packages/core/test/detectors-hostile.test.ts` | `a=1&` 3,000 times in front of `role=admin` in a form, or as many parts in front of it: `neverFromClient`, `trap` and `sequence` were given the first 1,000 fields only, and nothing was reported. In 0.6.0 | Fixed |
+| `packages/node/test/hardening/queued-requests.test.ts` | not a bypass, but a way to harm others: a request names an internal host that the application calls itself, through an agent with `maxSockets`. It was refused, and so were the calls of everybody who waited for its connection. In 0.6.0 | Fixed: the connection of one that waited is opened, and checked, as its own |
