@@ -20,9 +20,11 @@ const withoutBrackets = (host: string) => host.replace(/^\[|\]$/g, '');
 export function targetOf(input: string | URL | Request): Target | undefined {
   // Not `instanceof`: a `Request` of undici or of a polyfill is another class.
   const text = typeof input === 'object' && 'url' in input ? input.url : String(input);
-  if (!URL.canParse(text, OWN_SITE)) return undefined;
-  const url = new URL(text, OWN_SITE);
-  if (url.origin === OWN_SITE) return undefined;
+  // Without the base first, as `fetch` does: with it, `https:10.0.0.5/` is a path.
+  const absolute = URL.canParse(text);
+  if (!absolute && !URL.canParse(text, OWN_SITE)) return undefined;
+  const url = absolute ? new URL(text) : new URL(text, OWN_SITE);
+  if (!absolute && url.origin === OWN_SITE) return undefined;
   if (url.protocol === 'file:') return { host: url.hostname, port: 0, file: url.href };
   const port = Number(url.port) || (url.protocol === 'https:' ? 443 : 80);
   // `URL` keeps the brackets of an IPv6 host; the classifier wants the address.

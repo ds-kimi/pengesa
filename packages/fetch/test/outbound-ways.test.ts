@@ -77,6 +77,19 @@ describe('an address that is no http: URL', () => {
     },
   );
 
+  // With a base of the same scheme these are paths; `fetch` has no base.
+  it.each(['https:10.0.0.5/x', 'https:/10.0.0.5/x', 'http:10.0.0.5/x'])(
+    'reads %j as fetch does, for the rule and for the list of hosts',
+    async (url) => {
+      const steered = await calling(steeredBy(url));
+      expect(await steered.refused(url)).toBe(true);
+      const config = { mode: 'block' as const, outbound: { allow: ['api.example'] } };
+      const listed = await calling(steeredBy('x'), config);
+      expect(await listed.refused(url)).toBe(true);
+      expect([...steered.remote.calls, ...listed.remote.calls]).toEqual([]);
+    },
+  );
+
   it('leaves a path on the site alone, with a list of hosts too', async () => {
     const config = { mode: 'block' as const, outbound: { allow: ['api.example'] } };
     const { ids, refused } = await calling(steeredBy('/api/data'), config);
