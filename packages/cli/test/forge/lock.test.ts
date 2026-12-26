@@ -265,6 +265,12 @@ export async function GET(r: Request) { await requireUser(r); return fetch('http
     expect(await changed(root)).toEqual([]);
   });
 
+  it('reads a lock that an editor saved with a mark in front', async () => {
+    const root = await locked();
+    edit(root, LOCK, String.fromCharCode(0xfeff) + readFileSync(join(root, LOCK), 'utf8'));
+    expect(await changed(root)).toEqual([]);
+  });
+
   it('says how to repair a lock it cannot read', async () => {
     const root = await locked();
     for (const broken of ['<<<<<<< HEAD', '{}', '{"schema":1,"ways":{"a":{}}}', 'null']) {

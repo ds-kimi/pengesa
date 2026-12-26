@@ -33,7 +33,8 @@ export function readLock(root: string): Lock | undefined {
   const wrong = `${LOCK_FILE} cannot be read. Restore it from git, or delete it and run pengesa forge map --lock.`;
   let lock: Partial<Lock> | null;
   try {
-    lock = JSON.parse(readFileSync(file, 'utf8')) as Partial<Lock> | null;
+    // Some editors on Windows put a mark in front of the file.
+    lock = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) as Partial<Lock> | null;
   } catch {
     throw new Error(wrong);
   }
