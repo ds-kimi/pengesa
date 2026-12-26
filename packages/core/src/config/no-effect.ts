@@ -1,3 +1,6 @@
+import { halfSetWarnings } from './network/idle.ts';
+import { settingKeyWarnings } from './network/keys.ts';
+import { ipWarnings } from './network/restrict.ts';
 import type { ResolvedConfig } from './types.ts';
 
 type Settled = Pick<
@@ -39,9 +42,22 @@ function limitWarnings({ rateLimits }: Settled): string[] {
 }
 
 /** Warnings for settings that are valid and change nothing. */
-export function noEffectWarnings(config: Settled): string[] {
+function noEffectWarnings(config: Settled): string[] {
   const allow = config.allow.flatMap(({ rules }, i) =>
     rules?.length === 0 ? [`allow[${i}].rules is an empty list: the entry skips nothing.`] : [],
   );
   return [...emptyListWarnings(config), ...limitWarnings(config), ...allow];
+}
+
+/** Everything to tell about a configuration that is valid. */
+export function warningsOf(
+  raw: Record<string, unknown>,
+  config: Settled & Parameters<typeof ipWarnings>[0] & Parameters<typeof halfSetWarnings>[0],
+): string[] {
+  return [
+    ...ipWarnings(config),
+    ...settingKeyWarnings(raw),
+    ...halfSetWarnings(config),
+    ...noEffectWarnings(config),
+  ];
 }
