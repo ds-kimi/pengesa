@@ -131,6 +131,13 @@ describe('a path the application or its platform reads in its own way', () => {
     expect(found('C:\\Windows\\win.ini', 'C:Windows/win.ini')).toBeDefined();
     expect(found('C:\\work\\key.txt', 'C:key.txt')).toBeDefined();
     expect(found('D:\\app\\public\\.env::$DATA', '.env::$DATA')).toBeDefined();
+    expect(found('C:\\work\\key.txt.json', 'C:key.txt')).toBeDefined();
+    expect(found('C:\\work\\key', 'C:key/')).toBeDefined();
+    expect(found('C:\\', 'C:..')).toBeDefined();
+    expect(found('C:\\work\\key', 'file:///C:key')).toBeDefined();
+    expect(
+      found('D:\\a\\.git::$INDEX_ALLOCATION\\config', '.git::$INDEX_ALLOCATION/config'),
+    ).toBeDefined();
     // Elsewhere these are names of files like others.
     expect(found('/srv/cache/a:12', 'a:12')).toBeUndefined();
     expect(found('a:12', 'a:12')).toBeUndefined();

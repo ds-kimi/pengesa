@@ -39,5 +39,5 @@ export function withoutFileScheme(value: string): string {
   } catch {
     // A stray `%`: `fs` refuses such a URL, so the path as written will do.
   }
-  return /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path;
+  return /^\/[A-Za-z]:/.test(path) ? path.slice(1) : path;
 }

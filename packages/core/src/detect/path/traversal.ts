@@ -2,7 +2,8 @@ import type { Candidate } from '../candidates.ts';
 import type { SinkMatch } from '../match.ts';
 import { besideFolder } from './climb/beside.ts';
 import { climbs } from './climb/climb.ts';
-import { isAbsolute, onDrive } from './reading/absolute.ts';
+import { isAbsolute } from './reading/absolute.ts';
+import { namesDrive } from './reading/drive.ts';
 import { pathInUrl, withoutFileScheme } from './reading/url.ts';
 import { secretName } from './secret.ts';
 import { normalForm, separatorsOf } from './segments.ts';
@@ -18,15 +19,6 @@ function replacesRoot(path: string, value: string): string | undefined {
   const target = normalForm(path);
   const names = separatorsOf(value).some((cut) => reaches(target, normalForm(value, cut)));
   return names ? 'value is an absolute path that names the file' : undefined;
-}
-
-/** `C:key` is no path from the root, and still leaves any folder of another drive. */
-function namesDrive(path: string, value: string): string | undefined {
-  const [drive, rest] = onDrive(value) ?? [];
-  if (!rest) return undefined;
-  const target = normalForm(path);
-  const names = target.startsWith(`/${drive}/`) && target.endsWith(normalForm(rest));
-  return names ? 'value names a file of a drive' : undefined;
 }
 
 /** True when `root` is `target`, or all of it but the end of its last name. */
