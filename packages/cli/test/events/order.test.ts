@@ -7,7 +7,7 @@ import { renderMain } from '../../src/dashboard/view/page.ts';
 import { endOf } from '../../src/events/read/cursor.ts';
 import { readEvents } from '../../src/events/read/files.ts';
 import { follow } from '../../src/events/read/follow.ts';
-import { asEvent } from '../../src/events/read/parse.ts';
+import { asEvent, parseEvents } from '../../src/events/read/parse.ts';
 import { renderReport } from '../../src/report/report.ts';
 import { line, sample, until } from '../support/events.ts';
 import { cli, project } from '../support/project.ts';
@@ -17,6 +17,13 @@ const at = (hour: number, path: string) =>
     time: new Date(Date.now() - hour * 3_600_000).toISOString(),
     request: { method: 'GET', path },
   });
+
+it('events are found among the other lines of a log, however they are written', () => {
+  const event = at(1, '/x');
+  const spaced = JSON.stringify({ pengesa: event }).replaceAll('":', '": ');
+  const lines = ['{"level":30,"msg":"a"}', `web | ${line(event).trim()}`, spaced, '{', 'text'];
+  expect(parseEvents([...lines, JSON.stringify(event)].join('\n'))).toHaveLength(3);
+});
 
 describe('events of several files, and of a file that grows', () => {
   it('come oldest first, whichever file is named last', async () => {
