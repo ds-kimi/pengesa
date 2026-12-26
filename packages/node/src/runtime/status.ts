@@ -27,8 +27,9 @@ function startStatus(runtime: Runtime, fixed: Fixed, file: string): void {
     try {
       const current = JSON.stringify(live());
       if (current === last) return;
-      const body = JSON.stringify({ ...fixed, updatedAt: new Date().toISOString(), ...live() });
-      replaceFile(file, body);
+      const head = JSON.stringify({ ...fixed, updatedAt: new Date().toISOString() });
+      // The two objects as one: the inventory can be a megabyte, and is written out once.
+      replaceFile(file, `${head.slice(0, -1)},${current.slice(1)}`);
       last = current;
       held = 0;
     } catch (error) {
