@@ -78,6 +78,8 @@ export function partsOf(
     const token = tokens[i] as Token;
     if (!token.closed) return undefined;
     const text = sql.slice(token.start, token.end);
+    // SQLite stops there, so what stands after the comment is not in the query.
+    if (token.kind === 'comment' && text.includes('\0')) return undefined;
     const named = marks ? beforeNamed(sql, tokens, i, dialect === 'sqlite') : undefined;
     if (named !== undefined) {
       pushOperator(parts, named);

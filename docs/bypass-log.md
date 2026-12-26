@@ -672,3 +672,9 @@ pengesa keeps 1,000 values of a body and reads a request with more of them again
 | Test | Attempt | Outcome |
 |---|---|---|
 | `packages/core/test/detect-shell.test.ts` | `spawn('sh', ['-c', '-', line])` and `spawn('bash', ['-oc', 'pipefail', line])`: the word before the line was read in its place, and `shell.sink` did not see the line. Run in `sh`, `dash`, `bash`, `zsh` and `ksh`; the second runs in bash only. In 0.4.0 | Fixed |
+
+## Third review: SQL, MongoDB and values past those kept (2026-12-26)
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/core/test/sql-inject.test.ts`, `sqli-x-031` | `ann%00` in a comment of an SQLite query (`-- by ${name}` above the `WHERE`): SQLite stops at the NUL, inside the comment, and the rest of the query is gone. Run on `node:sqlite` and `better-sqlite3`. `onlyQueries` saw the shape it knew | Fixed: reported, and such a query has no shape |

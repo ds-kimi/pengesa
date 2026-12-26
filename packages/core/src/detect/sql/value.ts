@@ -2,7 +2,7 @@ import { type Finder, finderOf } from '../occurrences/finder.ts';
 import { type Budget, newBudget, offsetsOf } from '../occurrences/offsets.ts';
 import { structureChange, tokenAt } from './structure/occurrence.ts';
 import { skipper } from './structure/skip.ts';
-import type { Token } from './token.ts';
+import type { Token, TokenKind } from './token.ts';
 
 interface Occurrence {
   start: number;
@@ -20,6 +20,13 @@ function blanksOf(text: string): [number, number] {
   return [start, text.length - end];
 }
 
+/**
+ * SQLite reads a query as a C string, and a comment may run to its end: with a
+ * NUL in `-- by ${name}`, the `WHERE` on the next line is gone. In a string or
+ * a name the end only makes the query fail.
+ */
+const HOLDS_NUL: ReadonlySet<TokenKind> = new Set(['string', 'quoted']);
+
 function occurrences(
   sql: string,
   tokens: readonly Token[],
@@ -28,10 +35,13 @@ function occurrences(
   find: Finder,
 ): Occurrence[] {
   const [before, after] = blanksOf(text);
+  const hasNul = text.includes('\0');
   return offsetsOf(sql, text, budget, { find, after: skipper(tokens, text.length) }).map((from) => {
     const start = from + before;
     const end = from + text.length - after;
-    return { start, end, reason: structureChange(sql, tokens, start, end) };
+    const kind = hasNul ? tokens[tokenAt(tokens, start)]?.kind : undefined;
+    const cut = kind && !HOLDS_NUL.has(kind) ? 'value ends the SQL query' : undefined;
+    return { start, end, reason: structureChange(sql, tokens, start, end) ?? cut };
   });
 }
 

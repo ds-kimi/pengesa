@@ -220,3 +220,16 @@ describe('detectSqlInjection: a value sent to two places', () => {
     expect(detectSqlInjection(sql, buildCandidates(values(sent)), { dialect })).toBeDefined();
   });
 });
+});
+
+// SQLite reads a query up to a NUL, and a comment may run to the end of it:
+// run on `node:sqlite` and `better-sqlite3`, both give the rows of every owner.
+describe('detectSqlInjection: a NUL in a comment', () => {
+  const find = (sql: string, sent: string) =>
+    detectSqlInjection(sql, buildCandidates(values(sent)), { dialect: 'sqlite' });
+  it.each(['a\0', '\0', 'a\0b'])('is found: %j', (sent) => {
+    expect(find(`SELECT * FROM t -- by ${sent}\n WHERE owner = 1`, sent)).toBeDefined();
+    expect(find(`SELECT * FROM t /* ${sent} */ WHERE owner = 1`, sent)).toBeDefined();
+    expect(find(`SELECT * FROM t WHERE name = '${sent}' AND owner = 1`, sent)).toBeUndefined();
+  });
+});
