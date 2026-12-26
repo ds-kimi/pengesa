@@ -679,3 +679,6 @@ pengesa keeps 1,000 values of a body and reads a request with more of them again
 |---|---|---|
 | `packages/node/test/hardening/decoder-gaps.test.ts` | `?q=x%EF%BB%BF' OR '1'='1`: a byte order mark in the middle of a value, which every application keeps and pengesa dropped, so the value it looked for was not the one in the query. In the query, the path, a cookie and a form, for every sink, in block mode. In 0.6.0 | Fixed |
 | the same file | the name of a file or of a field, `a%22%41' OR ...`, read by `formData()`, which resolves `%22`, `%0A` and `%0D` and leaves `%41` | Fixed |
+| `packages/core/test/body-growth.test.ts` | one part of a form whose head names 500 spellings of UTF-32 (`charset=u-tf32`, `charset=ut-f32`): each was decoded, 10 seconds for 300 kB, and 2,000 of them ended the process for want of memory. In 0.6.0 | Fixed |
+| the same file | 70 kB of XML that names one long entity 900 times: 50 MB of values, 1.5 seconds in the request rules | Fixed |
+| the same file | an entity behind 64 kB of text, or behind 65,000 short entities: it was never resolved, and what it held was not seen | Fixed |

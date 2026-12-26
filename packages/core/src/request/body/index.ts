@@ -1,20 +1,22 @@
 import { web } from '../../web.ts';
 import { isMultipart, mediaTypes, startsJson } from './content-type.ts';
+import { nameParts } from './parse/field-name.ts';
 import { graphqlValues, isGraphqlField } from './parse/graphql.ts';
 import { flattenJson } from './parse/json.ts';
 import { multipartForms } from './parse/multipart/index.ts';
 import { documentsIn } from './parse/packets.ts';
-import { nameParts, parseUrlEncoded } from './parse/urlencoded.ts';
+import { parseUrlEncoded } from './parse/urlencoded.ts';
 import { xmlValues } from './parse/xml/index.ts';
 import { byteText } from './text/bytes.ts';
 import { charsetsOf } from './text/charset.ts';
 import { append, isReached, type Limit, MAX_FIELDS, type UserValue } from './types.ts';
 
 export { isMultipart, isTextual, mediaType, mediaTypes } from './content-type.ts';
+export { nameParts } from './parse/field-name.ts';
 export { graphqlValues, isGraphqlField } from './parse/graphql.ts';
 export { flattenJson } from './parse/json.ts';
 export { parseMultipart } from './parse/multipart/index.ts';
-export { nameParts, parseUrlEncoded } from './parse/urlencoded.ts';
+export { parseUrlEncoded } from './parse/urlencoded.ts';
 export { xmlValues } from './parse/xml/index.ts';
 export { charsetForms, charsetsOf, decodeBody, keepsAscii } from './text/charset.ts';
 export { sniffText } from './text/sniff.ts';

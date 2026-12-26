@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { bodyValues, normalizeRequest } from '../src/index.ts';
+
+// A client writes how a body is to be read, and can ask for it to be read a
+// thousand times. The times are far above what is needed, for a busy machine,
+// and far below what each took before: ten seconds to minutes.
+
+const bytes = (text: string) => new TextEncoder().encode(text);
+
+/** `count` spellings of one charset, all of which a decoder takes for UTF-32. */
+function spellings(count: number): string {
+  const dashed = (n: number) =>
+    [...'utf32'.padEnd(12, '-')].map((c, bit) => ((n >> bit) & 1 ? `${c}-` : c)).join('');
+  return Array.from({ length: count }, (_, n) => `;charset=${dashed(n)}`).join('');
+}
+
+function took(contentType: string, body: string): { ms: number; values: readonly string[] } {
+  const start = performance.now();
+  const headers = { 'content-type': contentType };
+  const request = normalizeRequest({ method: 'POST', url: '/', headers, body: bytes(body) });
+  const values = request.values.map(({ value }) => value);
+  return { ms: performance.now() - start, values };
+}
+
+describe('the work a body asks for', () => {
+  it('does not grow with the charsets a part names', () => {
+    const type = `Content-Type: text/plain${spellings(2_000)}`;
+    const head = `--b\r\nContent-Disposition: form-data; name=a\r\n${type}`;
+    const body = `${head}\r\n\r\n${'a'.repeat(300_000)}\r\n--b--`;
+    expect(took('multipart/form-data; boundary=b', body).ms).toBeLessThan(2_000);
+  });
+
+  it('does not grow with the charsets of the content type', () => {
+    const { ms } = took(`text/plain${spellings(400)}`, 'a'.repeat(900_000));
+    expect(ms).toBeLessThan(3_000);
+  });
+
+  it('reads the first and the last charset of many, which are those a parser takes', () => {
+    const wide = [..."x' OR 1=1 --"].map((c) => `${c}\0`).join('');
+    const others = Array.from({ length: 40 }, (_, n) => `;charset=none${n}`).join('');
+    const last = `${others};charset=utf-16le`;
+    for (const type of [`;charset=utf-16le${others}`, last, others.slice(0, 80) + last + last])
+      expect(took(`text/plain${type}`, wide).values).toContain("x' OR 1=1 --");
+  });
+});
+
+describe('a field cut at one of many boundaries', () => {
+  const others = Array.from({ length: 60 }, (_, n) => `; boundary=no${n}`).join('');
+  const body = `--b
+Content-Disposition: form-data; name="a"
+
+x' OR 1=1 --
+--b--`;
+  const last = `${others}; boundary=b`;
+  it.each([`; boundary=b${others}`, last, `${others.slice(0, 65)}${last}${last}`])(
+    'is read: %s',
+    (listed) => {
+      expect(took(`multipart/form-data${listed}`, body).values).toContain("x' OR 1=1 --");
+    },
+  );
+});
+
+describe('entities of an XML body', () => {
+  const document = (entities: string, content: string) =>
+    `<!DOCTYPE a [${entities}]><a>${content}</a>`;
+
+  it('do not make more text than a body may hold', () => {
+    const big = `<!ENTITY x "${'y'.repeat(60_000)}">`;
+    const values = bodyValues(document(big, '<b>&x;</b>'.repeat(900)), 'application/xml');
+    expect(values.reduce((sum, { value }) => sum + value.length, 0)).toBeLessThan(1_000_000);
+  });
+
+  it('are resolved behind a long text, or behind many short ones', () => {
+    const payload = `<!ENTITY p "x&#39; OR 1=1 --"><!ENTITY s "s">`;
+    for (const front of ['y'.repeat(70_000), '&s;'.repeat(70_000)]) {
+      const [text] = bodyValues(document(payload, `${front}&p;`), 'text/xml').filter(
+        ({ key }) => key === 'a',
+      );
+      expect(text?.value.endsWith("x' OR 1=1 --")).toBe(true);
+    }
+  });
+
+  it('are values of their own once no more is written out', () => {
+    const big = `<!ENTITY x "${'y'.repeat(60_000)}"><!ENTITY p "x&#39; OR 1=1 --">`;
+    const body = document(big, `${'<b>&x;</b>'.repeat(50)}<b>&p;</b>`);
+    const values = bodyValues(body, 'application/xml').map(({ value }) => value);
+    expect(values).toContain("x' OR 1=1 --");
+  });
+
+  it('are still put together in a short text behind that', () => {
+    const big = `<!ENTITY x "${'y'.repeat(60_000)}"><!ENTITY p "x&#39; OR"><!ENTITY q " 1=1 --">`;
+    const values = bodyValues(document(big, `${'<b>&x;</b>'.repeat(50)}<b>&p;&q;</b>`), 'text/xml');
+    expect(values.map(({ value }) => value)).toContain("x' OR 1=1 --");
+  });
+});

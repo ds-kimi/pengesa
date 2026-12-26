@@ -35,6 +35,15 @@ export function append<T>(out: T[], more: readonly T[]): void {
 }
 
 /**
+ * The first and the last of a list the client writes: a parser that is given
+ * several boundaries or charsets takes one end, and each costs a reading of
+ * the whole body.
+ */
+export function ends<T>(list: readonly T[], most = 8): readonly T[] {
+  return list.length <= most ? list : [...list.slice(0, most / 2), ...list.slice(-most / 2)];
+}
+
+/**
  * The same for the query and the cookies, which cost nothing to pad: the
  * most that fit in the 16 kB Node takes for the head of a request, so none
  * can be pushed out there.

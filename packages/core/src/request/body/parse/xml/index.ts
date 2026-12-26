@@ -1,3 +1,4 @@
+import { htmlEntityDecode } from '../../../../decode/entities.ts';
 import { isReached, type Limit, MAX_FIELDS, type UserValue } from '../../types.ts';
 import { declaredEntities, type Entities, resolveEntities } from './entities.ts';
 
@@ -70,5 +71,9 @@ export function xmlValues(body: string, limit: Limit = MAX_FIELDS): UserValue[] 
     at = open === -1 ? end : (readInside(body, open, reader) ?? readTag(body, open, reader));
   }
   flush(reader);
+  // What stands in one of them is still found where the application writes it out.
+  if (reader.entities.cut)
+    for (const [key, value] of reader.entities.declared)
+      reader.out.push({ source: 'body', key, value: htmlEntityDecode(value) });
   return reader.out;
 }

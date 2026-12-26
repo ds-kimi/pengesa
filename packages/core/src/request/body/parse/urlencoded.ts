@@ -4,9 +4,6 @@ import { bytesOf } from '../text/bytes.ts';
 import { charsetForms } from '../text/charset.ts';
 import { isReached, type Limit, MAX_FIELDS } from '../types.ts';
 
-/** Names in brackets read from one field name: no application looks deeper. */
-const MAX_DEPTH = 8;
-
 /** The forms of a broken escape; `qs` decodes the brackets before it gives up on the rest. */
 function broken(text: string): string[] {
   if (!text.includes('%')) return [];
@@ -22,21 +19,6 @@ function inCharset(value: string, charsets: readonly string[]): string[] {
     .replace(/\+/g, ' ')
     .replace(/%([\da-f]{2})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
   return charsetForms(bytesOf(binary), charsets);
-}
-
-/**
- * A field name and the names in it: `sort[price]=asc` is `{ sort: { price } }`
- * to `qs`, and the application gets `price` alone as a key. So is `sort.price`
- * to Hono (`dot`) and to `qs` (`allowDots`).
- */
-export function nameParts(name: string): string[] {
-  if (!/[.[]/.test(name)) return [name];
-  const inner = [...name.matchAll(/\[([^[\]]+)\]/g)].map((m) => m[1] as string).slice(0, MAX_DEPTH);
-  const words = name.split(/[.[\]]+/, MAX_DEPTH);
-  // What `qs` makes of brackets that do not close, or nest deeper than it goes, is one name.
-  const rest = [...name.matchAll(/\[/g)].slice(0, MAX_DEPTH).map((m) => name.slice(m.index));
-  const head = name.split('[', 1)[0] as string;
-  return [...new Set([name, head, ...rest, ...inner, ...words])].filter(Boolean);
 }
 
 /** Name and value of `a=1`, cut at `at`. */
