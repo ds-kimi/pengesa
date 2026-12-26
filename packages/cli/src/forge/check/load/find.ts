@@ -63,9 +63,9 @@ export function findDetectors(root: string): Files[] {
   const index = listed(folder, names);
   const isFile = (name: string) =>
     statSync(join(folder, name), { throwIfNoEntry: false })?.isFile();
-  const below = [...(index?.below ?? detectorsBelow(folder))].filter(
-    (name) => CODE.test(name) && isFile(name),
-  );
+  const below = index
+    ? [...index.below].filter((name) => CODE.test(name) && isFile(name))
+    : detectorsBelow(folder);
   const found = [...names, ...below]
     .filter((name) => (CODE.test(name) || BUNDLED.test(name)) && !isIndex(name))
     .filter((name) => !/\.(cases|d|test)\.\w+$/.test(name))

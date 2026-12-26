@@ -67,6 +67,10 @@ export default [a, trap({ id: 'app.trap', paths: ['/x'] })];`;
     const found = await check({ ...GOOD, 'more/deep/trap.ts': made });
     expect(found).toMatchObject({ code: 1, verdicts: { 'app.trap': 'rejected' } });
     expect(found.reasons).toContain('no cases');
+    const named = `${made.replace('export default', 'const a =')}\nexport default a;`;
+    expect(await check({ ...GOOD, 'more/trap.ts': named })).toMatchObject({ code: 1 });
+    const bundled = await check({ ...GOOD, 'more/trap.tsx': made });
+    expect(bundled.reasons).toContain('name it .ts, .mts, .js or .mjs');
   });
 
   it('but a helper there is none', async () => {
