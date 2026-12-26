@@ -53,6 +53,19 @@ describe('status file for pengesa doctor', () => {
     expect(status.requests).toEqual({ seen: 1, forwarded: 1 });
   }, 10_000);
 
+  it('is written again after another process had it open', async () => {
+    const server = await startServer((_req, res) => void res.end('ok'));
+    const before = read().requests.seen;
+    // Windows replaces no file that is open.
+    const reader = fs.openSync(file, 'r');
+    await fetch(server.url);
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    fs.closeSync(reader);
+    await server.close();
+    await until(() => read().requests.seen > before);
+    expect(read().requests.seen).toBe(before + 1);
+  }, 15_000);
+
   it('is off by default under a test runner and in production', () => {
     expect(statusTarget(undefined, dir)).toBeUndefined();
     expect(statusTarget(false, dir)).toBeUndefined();

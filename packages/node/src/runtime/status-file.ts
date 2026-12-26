@@ -52,3 +52,15 @@ export function replaceFile(file: string, body: string): void {
     throw error;
   }
 }
+
+const HELD = new Set(['EPERM', 'EACCES', 'EBUSY']);
+
+/**
+ * True when Windows did not let the file be replaced, as it does while
+ * another process has it open: `pengesa doctor`, the dashboard, a virus
+ * scanner, or another worker that writes it too.
+ */
+export function isHeld(error: unknown): boolean {
+  const { code = '', syscall } = error as NodeJS.ErrnoException;
+  return syscall === 'rename' && HELD.has(code);
+}
