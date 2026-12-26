@@ -152,7 +152,8 @@ carry `user: { id }`, only the id. A user on `deny.users` is refused there
 (it throws `PENGESA_BLOCKED` and the 403 is already sent) and at every
 sink after it. Rate limits with `key: 'user'` are counted when `setUser`
 runs, since the request layer runs before your auth code; await it so a
-429 can still replace your answer. Outside a request it does nothing.
+429 can still replace your answer. A request counts once for a user, however
+often it names them. Outside a request `setUser` does nothing.
 
 ## Counting failures only
 

@@ -15,7 +15,10 @@ beforeAll(async () => {
       mode: 'block',
       rules: { 'shell.sink': 'block' },
       deny: { users: ['banned'] },
-      rateLimits: [{ id: 'per-user', path: '/limited', limit: 1, window: '1m', key: 'user' }],
+      rateLimits: [
+        { id: 'per-user', path: '/limited', limit: 1, window: '1m', key: 'user' },
+        { id: 'twice', path: '/twice', limit: 2, window: '1m', key: 'user' },
+      ],
     },
     {
       '/login': async (req, res) => {
@@ -27,6 +30,11 @@ beforeAll(async () => {
         }
       },
       '/limited': async (req, res) => {
+        await setUser({ id: param(req.url, 'u') });
+        res.end('ok');
+      },
+      '/twice': async (req, res) => {
+        void setUser({ id: param(req.url, 'u') });
         await setUser({ id: param(req.url, 'u') });
         res.end('ok');
       },
@@ -83,6 +91,12 @@ describe('setUser', () => {
     expect(res.headers.get('ratelimit-policy')).toBe('1;w=60');
     expect(app.events.at(-1)).toMatchObject({ user: { id: 'bob' } });
     expect((await app.get('/limited?u=carol')).status).toBe(200);
+  });
+
+  it('counts a request once, however often it names its user', async () => {
+    expect((await app.get('/twice?u=dan')).status).toBe(200);
+    expect((await app.get('/twice?u=dan')).status).toBe(200);
+    expect((await app.get('/twice?u=dan')).status).toBe(429);
   });
 
   it('counts nothing at the request layer for a user key', async () => {
