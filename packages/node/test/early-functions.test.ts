@@ -38,6 +38,20 @@ it('names the files that took a function of Node before pengesa started', async 
   expect(said).toContain('fs calls 0');
 });
 
+it.each(['.', `${root}/`, root.replaceAll('\\', '/')])('finds them under root: %s', async (given) => {
+  const install = INSTALL.replace('status: false', `status: false, root: ${JSON.stringify(given)}`);
+  const said = await started({ 'app.cjs': `const { readFileSync } = require('fs');\n${install}` });
+  expect(said).toContain('is not checked: app.cjs (readFileSync).');
+});
+
+it('and next to a file that is gone', async () => {
+  const said = await started({
+    'app.cjs': `const { rmSync } = require('fs');\nrequire('./gone.cjs');\nrmSync(__dirname + '/gone.cjs');\n${INSTALL}`,
+    'gone.cjs': '',
+  });
+  expect(said).toContain('is not checked: app.cjs (rmSync).');
+});
+
 it('says nothing when pengesa came first, or when functions are read at the call', async () => {
   const said = await started({
     'app.cjs': `const fs = require('fs');\nconst { join } = require('path');\nrequire('./set-up.cjs');\nconst { readFile } = require('fs');\n`,

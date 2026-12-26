@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import Module from 'node:module';
-import { basename, relative, sep } from 'node:path';
+import { basename, relative, resolve, sep } from 'node:path';
 import { ONE_PATH, PROMISE_ONLY, TWO_PATHS } from '../sinks/fs/methods.ts';
 
 // Taken before `fs` is hooked: a read of pengesa's own must not make that hook active.
@@ -70,6 +70,17 @@ export function takenEarly(text: string, withFork = false): string[] {
   return [...new Set(names)].filter((name) => HOOKED.has(name) || (withFork && name === 'fork'));
 }
 
+/** The functions a loaded file kept. One that is gone or was never on the disk says nothing, and the others do. */
+function namesIn(file: Loaded, withFork: boolean): string[] {
+  const path = file.filename as string;
+  try {
+    if (!/\.c?js$/.test(path) || statSync(path).size > MAX_FILE_BYTES) return [];
+    return takenEarly(ranSoFar(file, readFileSync(path, 'utf8')), withFork);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * A warning when a CommonJS file of the application kept a function of `fs`,
  * `child_process` or `vm` before pengesa replaced it: what the file calls is
@@ -78,16 +89,15 @@ export function takenEarly(text: string, withFork = false): string[] {
  */
 export function earlyWarnings(root: string, withFork: boolean): string[] {
   const cache = (Module as unknown as { _cache?: Record<string, Loaded> })._cache ?? {};
+  // `root` may be given as `.`, with a slash at its end, or with `/` on Windows.
+  const folder = resolve(root, '_').slice(0, -1);
   const own = Object.values(cache).filter(
-    ({ filename }) => filename?.startsWith(root + sep) && !filename.includes('node_modules'),
+    ({ filename }) => filename?.startsWith(folder) && !filename.includes('node_modules'),
   );
   const found = own.slice(0, MAX_FILES).flatMap((file) => {
-    const path = file.filename as string;
-    if (!/\.c?js$/.test(path) || statSync(path).size > MAX_FILE_BYTES) return [];
-    const names = takenEarly(ranSoFar(file, readFileSync(path, 'utf8')), withFork);
-    return names.length
-      ? [`${relative(root, path).split(sep).join('/')} (${names.join(', ')})`]
-      : [];
+    const names = namesIn(file, withFork);
+    const path = relative(folder, file.filename as string);
+    return names.length ? [`${path.split(sep).join('/')} (${names.join(', ')})`] : [];
   });
   if (!found.length) return [];
   const more = found.length > SHOWN ? ` and ${found.length - SHOWN} more` : '';
