@@ -62,6 +62,9 @@ const refused: [string, RegExp][] = [
   ['const a = <a href="javascript:x()">x</a>;', /has an address/],
   ["const a = { background: 'url(https://example.com)' };", /has an address/],
   ['const a = `url(${b})`;', /has an address/],
+  ['const a = { background: \'image-set("https://example.com/a.png" 1x)\' };', /has an address/],
+  ['const a = <a href="https://example.com">x</a>;', /has an address/],
+  ["const a = '//example.com/a.png';", /has an address/],
   ['const a = ;', /cannot be read/],
 ];
 
@@ -87,6 +90,27 @@ test('the files beside a post are looked at too', () => {
     /run\.sh is not a kind/,
   ])
     assert.match(problems, reason);
+});
+
+const styles: [string, RegExp][] = [
+  ['a { background: url(https://example.com) }', /has url\(/],
+  ['a { background: image-set("https://example.com/a.png" 1x) }', /has image-set\(/],
+  ['a { background: -webkit-image-set("https://example.com/a.png" 1x) }', /has image-set\(/],
+  ['a { background: \\75 rl(https://example.com) }', /has url\(/],
+  ['@\\69mport "https://example.com/a.css";', /has @import/],
+];
+
+for (const [css, reason] of styles) {
+  test(`refused in a style: ${css}`, () => {
+    const files = { 'post/index.mdx': postText(), 'post/scene.module.css': css };
+    assert.match(checkPosts(blogWith(files)).join(), reason);
+  });
+}
+
+test('a style can write a sign by its number', () => {
+  const css = ".a::before { content: '\\2014'; }";
+  const files = { 'post/index.mdx': postText(), 'post/scene.module.css': css };
+  assert.deepEqual(checkPosts(blogWith(files)), []);
 });
 
 test('an image is a real one, and its size is read', () => {

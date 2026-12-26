@@ -62,6 +62,11 @@ const texts: [string, string, RegExp][] = [
   ['a getter in an object', '<Note title={{ get a() { return 1; } }}>x</Note>', /has to be data/],
   ['an export', 'export const now = Date.now();', /only import/],
   ['a remote image', '![A cat](https://example.com/cat.png)', /has to be \.\/name\.png/],
+  [
+    'a remote image whose address is written below',
+    '![A cat][cat]\n\n[cat]: https://example.com/cat.png',
+    /\[cat\] has to have its address beside it/,
+  ],
   ['an image that is not there', '![A cat](./cat.png)', /cat\.png is not in the folder/],
   ['a script address', '[go](javascript:alert(1))', /has to start with https/],
   ['an address without https', '[go](http://example.com)', /has to start with https/],

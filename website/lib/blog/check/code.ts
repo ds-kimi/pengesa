@@ -18,6 +18,9 @@ const TAGS = new Set(
 const IMPORTS =
   /^(?:react|\.\/[\w-]+(?:\.tsx?|\.json|\.module\.css)|\.\.\/\.\.\/\.\.\/(?:components\/(?:blog|check|ui)|lib\/check)\/[\w/-]+\.tsx?)$/;
 
+// `image-set()` takes a bare address: it loads one without the word `url`.
+const ADDRESS = /(?:url|image-set)\(|^\s*(?:(?:javascript|data|https?):|\/\/\w)/i;
+
 function importProblem(node: Script): string | undefined {
   const source = node.source as Script | null | undefined;
   if (!source) return undefined;
@@ -29,7 +32,7 @@ function importProblem(node: Script): string | undefined {
 
 function textProblem(text: string): string | undefined {
   if (NAMES.has(text)) return `has the text '${text}'`;
-  return /url\(|^\s*(?:javascript|data):/i.test(text) ? `has an address in '${text}'` : undefined;
+  return ADDRESS.test(text) ? `has an address in '${text}'` : undefined;
 }
 
 function nodeProblem(node: Script): string | undefined {
