@@ -135,6 +135,7 @@ describe('a path the application or its platform reads in its own way', () => {
     expect(found('C:\\work\\key', 'C:key/')).toBeDefined();
     expect(found('C:\\', 'C:..')).toBeDefined();
     expect(found('C:\\work\\key', 'file:///C:key')).toBeDefined();
+    expect(found('file:///C:key', 'file:///C:key')).toBeDefined();
     expect(
       found('D:\\a\\.git::$INDEX_ALLOCATION\\config', '.git::$INDEX_ALLOCATION/config'),
     ).toBeDefined();

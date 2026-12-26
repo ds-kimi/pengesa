@@ -18,7 +18,8 @@ export function onDrive(value: string): [drive: string, rest: string] | undefine
  * may have added to the last name.
  */
 export function namesDrive(path: string, value: string): string | undefined {
-  const [drive, rest] = onDrive(value) ?? [];
+  // `fileURLToPath('file:///C:key')` is `C:key`.
+  const [drive, rest] = onDrive(value.replace(/^\//, '')) ?? [];
   if (!rest) return undefined;
   const target = normalForm(path).replace(/\/$/, '');
   // Nothing is left of `C:..`, which is a folder above.
