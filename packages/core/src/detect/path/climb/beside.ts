@@ -1,4 +1,5 @@
 import type { Candidate } from '../../candidates.ts';
+import { withoutDrive } from '../reading/drive.ts';
 import { escapedTail, segmentsOf } from '../segments.ts';
 
 /** True for `..`, `../` and `./..`: one step up and nothing else. */
@@ -32,6 +33,8 @@ export function besideFolder(
   const inPath = steps.some(({ source }) => source === 'path' || source === 'param');
   return candidates.find(
     ({ source, text }) =>
-      source !== 'header' && (source !== 'path' || inPath) && endsWith(segments, text),
+      source !== 'header' &&
+      (source !== 'path' || inPath) &&
+      (endsWith(segments, text) || endsWith(segments, withoutDrive(text))),
   );
 }

@@ -175,6 +175,11 @@ describe('a secret file under another spelling of its name', () => {
     ['/srv/app/files/.env/', '.env/'],
     ['/srv/app/files/.env', '.env/x/..'],
     ['/srv/app/files/.env', `.env${'/.'.repeat(200)}`],
+    // Where `\` is a letter, one `..` takes all of `a\b` back.
+    ['/srv/app/files/.env', '.env/a\\b/..'],
+    ['/srv/app/files/.env', '.env/x\\id_rsa\\y/..'],
+    ['C:\\app\\files\\.env', 'C:.env'],
+    ['C:\\app\\.git\\config', 'c:.git/config'],
     ['C:\\app\\files\\.env::$DATA', '.env::$DATA'],
     ['C:\\app\\files\\.env::$data', '.env::$data'],
     ['C:\\app\\.git::$INDEX_ALLOCATION\\config', '.git::$INDEX_ALLOCATION/config'],
@@ -196,6 +201,8 @@ describe('a relative path with a drive, on Windows', () => {
       expect(detectPathTraversal(key, candidates(value)), value).toBeDefined();
     expect(detectPathTraversal('C:\\', candidates('C:..\\..'))).toBeDefined();
     expect(detectPathTraversal('C:\\app\\a.txt', candidates('C:a.txt'))).toBeUndefined();
+    const beside = [...candidates('..'), ...candidates('C:report.pdf')];
+    expect(detectPathTraversal('C:\\srv\\report.pdf', beside)).toBeDefined();
   });
 });
 

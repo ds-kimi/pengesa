@@ -1,3 +1,5 @@
+import { withoutDrive } from './reading/drive.ts';
+
 /** A path cut at `/` and `\`; Windows takes both, and so do many decoders. */
 const EITHER = /[\\/]/;
 
@@ -12,14 +14,6 @@ export function separatorsOf(value: string): ReadonlyArray<string | RegExp> {
 
 export function segmentsOf(path: string, separator: string | RegExp = EITHER): string[] {
   return path.split(separator);
-}
-
-/**
- * `C:..\key` is a relative path of Windows, which `resolve(base, value)` applies
- * to `base` when that is on the same drive. As a name, `C:..` would pay for a `..`.
- */
-function withoutDrive(value: string): string {
-  return value.replace(/^[a-z]:(?![\\/])/i, '');
 }
 
 /**
