@@ -132,6 +132,23 @@ it('survives an error reporter that throws', async () => {
   await expect(engine.countFailure(request)).resolves.toBeUndefined();
 });
 
+it('does not count a failure that allow takes out of the rate limits', async () => {
+  const failures = [{ ...LIMIT, limit: 3, count: 'failures' as const }];
+  const engine = createEngine(
+    {
+      mode: 'block',
+      rateLimits: failures,
+      allow: [{ path: '/assets/**', rules: ['ratelimit'] }],
+    },
+    { ...quiet, countsFailures: true },
+  );
+  const get = (url: string) => ({ method: 'GET', url, socketIp: '203.0.113.5' });
+  for (let i = 0; i < 5; i++) await engine.countFailure(get('/assets/gone.png'));
+  expect((await engine.inspect(get('/login'))).action).toBe('allow');
+  for (let i = 0; i < 3; i++) await engine.countFailure(get('/login'));
+  expect((await engine.inspect(get('/login'))).action).toBe('block');
+});
+
 it('masks a credential inside a body logged as one value', () => {
   expect(redactValue('body', '', '{"user":"ann","password":"hunt \\"er2","q":"<x>"}')).toBe(
     '{"user":"ann","password":[redacted],"q":"<x>"}',
