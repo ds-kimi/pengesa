@@ -644,6 +644,12 @@ tRPC runs several calls sent as one, `/api/trpc/user.me,auth.login?batch=1`, and
 | bash, zsh | `$'a\'; id; \''`, `${x:-$(id)}`, `PATH=/tmp ffmpeg`, a here-document, a function named `ffmpeg` | Not let through: the line is not claimed to be read |
 | cmd.exe | `ffmpeg 'a & calc'`, `ffmpeg # & calc`: quotes and comments for `sh`, not for it | Not let through. By its documentation, not tried on Windows |
 
+## Database drivers and tenants, read again (2026-12-26)
+
+| Test | Attempt | Outcome |
+|---|---|---|
+| `packages/node/test/hardening/neon-again.test.ts` | a query of `neon()` kept in a constant and awaited by each request: it is sent each time, and was checked the first time only. After a request with no tenant, `SELECT * FROM invoices` ran for every tenant; one refused once was refused to an admin page too. In 0.4.0 and later | Fixed |
+
 ## Values past those kept, a second look (2026-12-23)
 
 pengesa keeps 1,000 values of a body and reads a request with more of them again when a call is made. Tried against that second reading, before it was in a published version.

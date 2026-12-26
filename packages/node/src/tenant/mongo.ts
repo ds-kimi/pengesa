@@ -2,6 +2,7 @@ import { type Finding, SINK_RULES } from '@pengesa/core';
 import type { RequestContext } from '../context/context.ts';
 import type { Runtime } from '../runtime/runtime.ts';
 import { reportSinkMatch } from '../sinks/report.ts';
+import { filtersOf } from './pipeline.ts';
 import { tenantOf } from './set-tenant.ts';
 
 export interface TenantFilter {
@@ -38,13 +39,6 @@ function isTenant(test: unknown, tenant: string): boolean {
   return idText(equal) === tenant;
 }
 
-/** The filter the call matches documents with: a pipeline's first `$match`. */
-function filterOf(call: TenantFilter): unknown {
-  if (call.method !== 'aggregate') return call.filter;
-  const first = Array.isArray(call.filter) ? call.filter[0] : undefined;
-  return (first as { $match?: unknown } | undefined)?.$match;
-}
-
 /**
  * Checks that a MongoDB call keeps to the request's tenant: its filter must
  * hold `{ [column]: tenant }` at the top level or in a top-level `$and`.
@@ -62,9 +56,12 @@ export function checkTenantFilter(
   if (!config?.column || tenant === undefined) return undefined;
   if (!(config.tables?.includes(name) ?? true)) return undefined;
   if (config.ignore.includes(name)) return undefined;
-  const tests = conditionsOf(filterOf(call), config.column);
+  const { column } = config;
+  const tests = filtersOf(call.method, call.filter).flatMap((filter) =>
+    conditionsOf(filter, column),
+  );
   if (tests.some((test) => isTenant(test, tenant))) return undefined;
   const what = tests.length ? 'compared with another tenant' : 'not in the filter';
-  const reason = `tenant isolation (${call.hook}): ${call.collection}.${config.column} is ${what} of ${call.method}`;
+  const reason = `tenant isolation (${call.hook}): ${call.collection}.${column} is ${what} of ${call.method}`;
   return reportSinkMatch(runtime, context, SINK_RULES.tenant, { reason, value: tenant });
 }

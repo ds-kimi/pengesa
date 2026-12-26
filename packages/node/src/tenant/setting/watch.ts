@@ -3,7 +3,6 @@ import {
   checkSetting,
   type QueryValues,
   type Ran,
-  readSetting,
   run,
   type Statement,
 } from '@pengesa/core';
@@ -14,6 +13,7 @@ import { checkProtection, noteText } from '../protection/tell/check.ts';
 import { tenantOf } from '../set-tenant.ts';
 import { reportTenant } from '../sql.ts';
 import { follow } from './follow.ts';
+import { readText } from './texts.ts';
 import { noteSent, settle, type Track, trackOf } from './track.ts';
 
 /** A query about to be sent on a connection; no `sql` when it cannot be read. */
@@ -91,7 +91,7 @@ export function watchSetting(client: unknown, query: ConnectionQuery): Watched |
   let ran = run(track.expected, statements);
   try {
     if (sql !== undefined) {
-      const read = readSetting({ sql, setting, initial: track.initial, ...rest });
+      const read = readText({ sql, setting, initial: track.initial, ...rest });
       const next = run(track.expected, read);
       [statements, ran] = [read, next];
       noteText(client, statements, rest.values);

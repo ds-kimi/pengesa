@@ -1,5 +1,5 @@
 import { isListed, type ResolvedTenant, type TableRef, type TenantProblem } from '@pengesa/core';
-import type { TableFacts } from '../ask/catalog.ts';
+import type { Facts, TableFacts } from '../ask/catalog.ts';
 import type { Database } from '../note/database.ts';
 
 export interface Problem extends TenantProblem {
@@ -10,12 +10,29 @@ export interface Problem extends TenantProblem {
 /** Views that read views, to this depth. */
 const DEPTH = 10;
 
+// A catalog can hold thousands of tables, and each query looks for its own.
+const byName = new WeakMap<Facts, Map<string, TableFacts[]>>();
+
+function tablesNamed(facts: Facts, name: string): readonly TableFacts[] {
+  let names = byName.get(facts);
+  if (!names) {
+    names = new Map();
+    for (const table of facts.tables) {
+      const same = names.get(table.name);
+      if (same) same.push(table);
+      else names.set(table.name, [table]);
+    }
+    byName.set(facts, names);
+  }
+  return names.get(name) ?? [];
+}
+
 /** The table or view a query names. Undefined when it is not there, or could be one of several. */
 export function factsOf(
   { facts, switchesPath }: Database,
   { name, path }: TableRef,
 ): TableFacts | undefined {
-  const named = facts?.tables.filter((table) => table.name === name) ?? [];
+  const named = facts ? tablesNamed(facts, name) : [];
   const found =
     path === name
       ? named.filter(({ visible }) => visible || switchesPath)
