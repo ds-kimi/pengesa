@@ -22,9 +22,11 @@ export function inspectorOf(
       return undefined;
     }
   };
+  const { maxBodyBytes: max, mode } = engine.config;
   return async (request) => {
+    // Switched off, it must not hold the request until its body is there.
+    if (mode === 'off') return undefined;
     try {
-      const max = engine.config.maxBodyBytes;
       return await engine.inspect(await requestLikeOf(request, max, addressOf(request), onError));
     } catch (error) {
       onError(error);

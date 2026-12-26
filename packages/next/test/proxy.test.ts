@@ -159,3 +159,10 @@ describe('withPengesa on the Edge runtime', () => {
     expect(() => withPengesa(undefined, { mode: 'nope' as never })).toThrow(/mode/);
   });
 });
+
+it('hands a request on at once when it is switched off, its body still on the way', async () => {
+  const never = new ReadableStream({ pull: () => new Promise<never>(() => {}) });
+  const init = { method: 'POST', body: never, duplex: 'half' };
+  const proxy = withPengesa(() => 'handler', { mode: 'off' }, { sinks: [] });
+  expect(await proxy(new Request('http://app.test/', init as RequestInit))).toBe('handler');
+});

@@ -72,8 +72,17 @@ async function check(spec: Spec, session: GuardSession): Promise<RateLimitRetry 
   return stops ? retry : undefined;
 }
 
-/** Runs the call; counts a failure for a failures limit. */
-async function watch<T>(spec: Spec, session: GuardSession, run: () => Promise<T>): Promise<T> {
+/**
+ * Runs the call; counts a failure for a failures limit. `reached` says whether
+ * the call came as far as the limit: one from another site did not, and a page
+ * there could lock its visitors out of the sign-in.
+ */
+async function watch<T>(
+  spec: Spec,
+  session: GuardSession,
+  run: () => Promise<T>,
+  reached: () => boolean,
+): Promise<T> {
   if (!spec.failures || session.ip === undefined) return run();
   const key = `guard:${spec.id}|${clientKey(session.ip)}`;
   let failed = false;
@@ -85,7 +94,8 @@ async function watch<T>(spec: Spec, session: GuardSession, run: () => Promise<T>
     failed = isFailure(error);
     throw error;
   } finally {
-    if (failed) await tolerant(session, () => spec.store.hit(key, spec.windowMs, Date.now()));
+    if (failed && reached())
+      await tolerant(session, () => spec.store.hit(key, spec.windowMs, Date.now()));
   }
 }
 
@@ -98,12 +108,8 @@ export function rateLimiter(
   const windowMs = parseDuration(options.window);
   const id = options.id ?? fallbackId;
   const { limit, count } = options;
-  if (
-    !windowMs ||
-    !Number.isInteger(limit) ||
-    limit < 1 ||
-    (count && count !== 'all' && count !== 'failures')
-  )
+  const known = !count || count === 'all' || count === 'failures';
+  if (!windowMs || !Number.isInteger(limit) || limit < 1 || !known)
     throw new PengesaError('PENGESA_CONFIG', `Invalid rate limit for ${id}`);
   const spec = {
     id,
@@ -112,8 +118,12 @@ export function rateLimiter(
     store: options.store ? patientStore(options.store) : new MemoryStore(),
     failures: count === 'failures',
   };
+  const reached = new WeakSet<GuardSession>();
   return {
-    check: (session) => tolerant(session, () => check(spec, session)),
-    watch: (session, run) => watch(spec, session, run),
+    check: (session) => {
+      reached.add(session);
+      return tolerant(session, () => check(spec, session));
+    },
+    watch: (session, run) => watch(spec, session, run, () => reached.has(session)),
   };
 }

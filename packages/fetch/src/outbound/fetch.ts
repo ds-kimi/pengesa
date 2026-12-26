@@ -1,70 +1,34 @@
 import {
   blockedError,
-  buildCandidates,
-  type Candidate,
-  detectSsrf,
-  ENGINE_RULES,
   type NormalizedRequest,
   type OutboundAllow,
-  pathSegments,
-  type RuleMatch,
   SINK_RULES,
 } from '@pengesa/core';
+import { comparedOf } from './compare/compared.ts';
 import type { SinkReporter } from './report.ts';
+import { targetOf } from './target.ts';
+import { verdictOf } from './verdict.ts';
 
 /** The shape of `fetch`, without the extras some runtimes add to it. */
 export type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
-// Headers in which a browser or a proxy names the site it is talking to.
-// They name the application itself on every request, so a call back to the
-// same origin is not the client's choice because of them.
-const SITE_HEADERS = new Set(['host', 'x-forwarded-host', 'origin', 'referer']);
+type Refused = { ruleId: string; reason: string } | undefined;
 
-interface Target {
-  host: string;
-  port: number;
-}
-
-/** Undefined for what is no address: `fetcher` raises its own error for it. */
-function targetOf(input: string | URL | Request): Target | undefined {
-  // Not `instanceof`: a `Request` of undici or of a polyfill is another class.
-  const text = typeof input === 'object' && 'url' in input ? input.url : String(input);
-  if (!URL.canParse(text)) return undefined;
-  const url = new URL(text);
-  const port = Number(url.port) || (url.protocol === 'https:' ? 443 : 80);
-  // `URL` keeps the brackets of an IPv6 host; the classifier wants the address.
-  return { host: url.hostname.replace(/^\[|\]$/g, ''), port };
-}
-
-/** Whether `target` is the site the request was sent to. */
-function isSelf(request: NormalizedRequest, target: Target): boolean {
-  const site = `http://${request.headers.get('host') ?? 'localhost'}`;
-  // The client writes this header: one that is no host names no site, and
-  // must not end the check.
-  if (!URL.canParse(site)) return false;
-  const own = new URL(site);
-  const ports = own.port ? [Number(own.port)] : [80, 443];
-  return own.hostname.replace(/^\[|\]$/g, '') === target.host && ports.includes(target.port);
-}
-
-function candidatesFor(request: NormalizedRequest, target: Target) {
-  const all = buildCandidates([...request.values, ...pathSegments(request.rawPath)]);
-  return isSelf(request, target)
-    ? all.filter((c: Candidate) => c.source !== 'header' || !SITE_HEADERS.has(c.key))
-    : all;
-}
-
-/** What the call is refused or reported for: a request-chosen host, else an unlisted one. */
-function verdictOf(
+/** Reports the call when there is a reason to, and returns the finding that refuses it. */
+function check(
   request: NormalizedRequest,
-  target: Target,
+  input: string | URL | Request,
+  report: SinkReporter,
   allow: OutboundAllow | undefined,
-): { rule: { id: string; level: 'stable' | 'preview' }; match: RuleMatch } | undefined {
-  const ssrf = detectSsrf(target, candidatesFor(request, target));
-  if (ssrf) return { rule: SINK_RULES.ssrf, match: ssrf };
-  if (!allow || allow(target.host, target.port)) return undefined;
-  const reason = `connection to ${target.host}:${target.port}, which is not on outbound.allow (fetch)`;
-  return { rule: ENGINE_RULES.outboundDeny, match: { reason } };
+): Refused {
+  const target = targetOf(input);
+  const compared = comparedOf(request);
+  const found = target && verdictOf(compared, target, allow);
+  if (!found) return undefined;
+  if (found.rule !== SINK_RULES.untracked) return report(request, found.rule, found.match);
+  // Said once for a request; a refusal is given again, or a second try would go through.
+  compared.untracked ??= report(request, found.rule, found.match) ?? false;
+  return compared.untracked || undefined;
 }
 
 /**
@@ -81,22 +45,25 @@ function verdictOf(
  */
 export function guardFetch(
   fetcher: Fetch,
-  request: () => Promise<NormalizedRequest>,
+  request: () => NormalizedRequest | Promise<NormalizedRequest>,
   report: SinkReporter,
   allow: OutboundAllow | undefined,
   onError: (error: unknown) => void,
 ): Fetch {
   return async (input, init) => {
-    let blocked: { ruleId: string; reason: string } | undefined;
+    // `fetch` reads its arguments when it is called. An application that sets the
+    // next page on one `URL` for each call must not get the last page every time.
+    const asked = input instanceof URL ? new URL(input) : input;
+    let blocked: Refused;
     try {
-      const normalized = await request();
-      const target = targetOf(input);
-      const found = target && verdictOf(normalized, target, allow);
-      blocked = found && report(normalized, found.rule, found.match);
+      const known = request();
+      // Nor may `init` change meanwhile: no wait when the request has been read.
+      const normalized = known instanceof Promise ? await known : known;
+      blocked = check(normalized, asked, report, allow);
     } catch (error) {
       onError(error);
     }
     if (blocked) throw blockedError(blocked.ruleId, blocked.reason);
-    return fetcher(input, init);
+    return fetcher(asked, init);
   };
 }

@@ -62,23 +62,21 @@ export function pengesa(config: PengesaConfig = {}, options: FetchOptions = {}):
   tellWarnings(engine.config, rules);
   const report = createReporter(engine.config, sinks, onError);
   const { inspect, normalized, read } = createInspection(engine, onError);
-  const list = engine.config.outboundAllow;
-  const outboundAllow = list && compileOutboundAllow(list);
+  const { mode, outboundAllow: list } = engine.config;
+  const allow = list && compileOutboundAllow(list);
   return {
     config: engine.config,
     inspect,
     async check(request, address) {
-      const decision = await inspect(request, address);
-      if (decision.action !== 'block') return undefined;
-      return blockedFetchResponse(
-        request,
-        decision.blockedBy?.ruleId,
-        options.blockResponse,
-        decision.blockedBy?.retry,
-      );
+      const { action, blockedBy } = await inspect(request, address);
+      if (action !== 'block') return undefined;
+      const { blockResponse } = options;
+      return blockedFetchResponse(request, blockedBy?.ruleId, blockResponse, blockedBy?.retry);
     },
     fetch: (request, fetcher = platformFetch) =>
-      guardFetch(fetcher, () => normalized(request), report, outboundAllow, onError),
+      mode === 'off'
+        ? fetcher
+        : guardFetch(fetcher, () => normalized(request), report, allow, onError),
     read,
   };
 }

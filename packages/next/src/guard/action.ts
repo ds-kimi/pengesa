@@ -41,7 +41,8 @@ function readCall(parts: unknown[]): {
   action: Action<unknown, unknown>;
   options: ActionOptions<unknown>;
 } {
-  if (typeof parts[0] === 'function')
+  // A schema can be called too: arktype makes them so.
+  if (typeof parts[0] === 'function' && !('~standard' in parts[0]))
     return { schema: undefined, action: parts[0] as never, options: (parts[1] ?? {}) as never };
   return {
     schema: parts[0] as never,

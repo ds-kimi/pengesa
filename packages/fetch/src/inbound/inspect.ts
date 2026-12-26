@@ -1,10 +1,11 @@
 import {
+  ALLOW,
   type Decision,
   type Engine,
   type NormalizedRequest,
-  normalizeRequest,
   type RequestLike,
 } from '@pengesa/core';
+import { createParsed } from './parsed.ts';
 import { requestLikeOf } from './read.ts';
 
 /**
@@ -16,8 +17,8 @@ export type ClientAddress = string | { platformIp?: string; socketIp?: string };
 
 export interface Inspection {
   inspect(request: Request, address?: ClientAddress): Promise<Decision>;
-  /** The request as last inspected, or read again (head and body) if it never was. */
-  normalized(request: Request): Promise<NormalizedRequest>;
+  /** The request as last inspected, at once; or read now (head and body) if it never was. */
+  normalized(request: Request): NormalizedRequest | Promise<NormalizedRequest>;
   /** What `inspect` read of `request`: head, address and body up to the cap. */
   read(request: Request): RequestLike | undefined;
 }
@@ -29,9 +30,12 @@ export interface Inspection {
  */
 export function createInspection(engine: Engine, onError: (error: unknown) => void): Inspection {
   const seen = new WeakMap<Request, RequestLike>();
-  const max = engine.config.maxBodyBytes;
+  const { maxBodyBytes: max, mode } = engine.config;
+  const parsed = createParsed((request) => requestLikeOf(request, max, undefined, onError));
   return {
     async inspect(request, address) {
+      // Switched off, it must not hold the request until its body is there.
+      if (mode === 'off') return ALLOW;
       try {
         const where = typeof address === 'string' ? { platformIp: address } : (address ?? {});
         const head = await requestLikeOf(request, max, where.platformIp, onError);
@@ -43,11 +47,7 @@ export function createInspection(engine: Engine, onError: (error: unknown) => vo
         return { action: 'allow', findings: [], error: String((error as Error)?.message ?? error) };
       }
     },
-    async normalized(request) {
-      return normalizeRequest(
-        seen.get(request) ?? (await requestLikeOf(request, max, undefined, onError)),
-      );
-    },
+    normalized: (request) => parsed(request, seen.get(request)),
     read: (request) => seen.get(request),
   };
 }

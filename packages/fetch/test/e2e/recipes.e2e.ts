@@ -83,4 +83,14 @@ describe.each(recipes)('the $name recipe', ({ name, start }) => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(output).toMatch(/"type":"block".*"ruleId":"probe\.dotenv"/);
   });
+
+  // h3 hands a body out once, and the guard reads it before the route does.
+  it.runIf(name === 'nuxt')('leaves the body to the route behind it', async () => {
+    const init = { method: 'POST', body: '{"a":1}', signal: AbortSignal.timeout(5_000) };
+    const res = await fetch(`${url}/api/echo`, {
+      ...init,
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(await res.json()).toEqual({ a: 1 });
+  });
 });
