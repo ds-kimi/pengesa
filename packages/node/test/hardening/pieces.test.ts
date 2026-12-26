@@ -13,6 +13,8 @@ import { ATTACK, BLOCK, settle, type Users, users } from './support.ts';
 let app: TestApp;
 let db: Users;
 let readings = 0;
+/** Called when the application was given a piece. */
+let arrived = () => {};
 
 const part = (name: string, value: string) =>
   `--XbX\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`;
@@ -30,6 +32,7 @@ beforeAll(async () => {
         if (context) read.add(candidatesOf(context));
         const early = nameIn(chunk.toString());
         if (early) guardJob('early', () => db.attempt(early))();
+        arrived();
       });
       req.on('end', () => {
         readings = read.size;
@@ -47,14 +50,26 @@ beforeEach(() => {
   db.ran.length = 0;
 });
 
-/** Sends each piece as a chunk of its own, all in one go. */
+/**
+ * Sends each piece as a chunk of its own, once the application has the one
+ * before: later versions of Node 26 give those that arrive together as one.
+ */
 async function send(url: string, pieces: string[]): Promise<void> {
-  const socket = net.connect(Number(new URL(app.server.url).port), '127.0.0.1');
-  const head = `POST ${url} HTTP/1.1\r\nhost: x\r\ntransfer-encoding: chunked\r\nconnection: close\r\ncontent-type: multipart/form-data; boundary=XbX\r\n\r\n`;
-  const chunks = pieces.map((piece) => `${piece.length.toString(16)}\r\n${piece}\r\n`);
-  socket.write(`${head}${chunks.join('')}0\r\n\r\n`);
+  const socket = net.connect(Number(new URL(app.server.url).port), '127.0.0.1').setNoDelay();
+  const closed = once(socket, 'close');
   socket.resume();
-  await once(socket, 'close');
+  socket.write(
+    `POST ${url} HTTP/1.1\r\nhost: x\r\ntransfer-encoding: chunked\r\nconnection: close\r\ncontent-type: multipart/form-data; boundary=XbX\r\n\r\n`,
+  );
+  for (const piece of pieces) {
+    const given = new Promise<void>((resolve) => {
+      arrived = resolve;
+    });
+    socket.write(`${piece.length.toString(16)}\r\n${piece}\r\n`);
+    await Promise.race([given, closed]);
+  }
+  socket.write('0\r\n\r\n');
+  await closed;
   await settle();
 }
 

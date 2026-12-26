@@ -9,9 +9,9 @@ beforeAll(async () => {
   db = users();
   app = await startApp(BLOCK, {
     '/form': async (req, res) => {
-      const headers = { 'content-type': req.headers['content-type'] ?? '' };
-      const form = await new Response(await readBody(req), { headers }).formData();
-      db.attempt(String(form.get('q')));
+      // By hand, as a lenient parser would: `formData()` of Node 22 refuses this form.
+      const form = String(await readBody(req));
+      db.attempt(/name="q"\r\n\r\n(.*)\r\n/.exec(form)?.[1] ?? '');
       res.end();
     },
   });
