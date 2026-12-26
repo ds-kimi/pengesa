@@ -131,7 +131,7 @@ The second argument. On Node adapters (`pengesa/next` `register`,
 | `rules` | the default pack in every adapter; **none** in `install` from `pengesa/node` | The list of request rules. Rarely needed. With `install` alone, deny lists, rate limits, your detectors and the sink layer run, and no request rule (`probe.*`, `sqli.request`, ...). See [with a preload file](express.md#or-with-a-preload-file). |
 | `detectors` | none | Your own checks on requests and dangerous calls. They report until `rules` sets their id to `block`. See [detectors](detectors.md). |
 | `hooks` | all on but `eval` | `{ dispatch, childProcess, outbound, fs, code }`, each `false` to leave that part of Node alone. `code` checks what `Function` and `vm` compile (rule `code.sink`). `eval: true` also replaces `globalThis.eval`, which turns every direct `eval` into an indirect one ([limits](../limits.md#javascript-code)). |
-| `blockResponse` | JSON or HTML 403 (429 on a rate limit) | Chooses the answer to a blocked request. It receives the `status` and `responseHeaders` pengesa would use; return `undefined` to keep them. |
+| `blockResponse` | JSON or HTML 403 (429 on a rate limit) | Chooses the answer to a blocked request. It receives the `status` and `responseHeaders` pengesa would use; return `undefined` to keep them. It cannot wait: for an async function, one that throws or an answer no server can send, the default is used and the console says so once. |
 | `log` | `console.log` | Where the start-up line goes; `false` for none. |
 | `status` | dev only | File `pengesa doctor` reads. In production set `PENGESA_STATUS_FILE` to opt in. |
 | `onError` | `console.error` | Internal errors (pengesa failed open) and sink failures. |
