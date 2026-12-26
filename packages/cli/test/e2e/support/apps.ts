@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 
 const repo = join(import.meta.dirname, '..', '..', '..', '..', '..');
 const shell = process.platform === 'win32';
@@ -75,7 +75,7 @@ export function sources(root: string, dir: string = root): Record<string, string
     if (name === 'node_modules' || name === '.next') continue;
     const path = join(dir, name);
     if (statSync(path).isDirectory()) Object.assign(files, sources(root, path));
-    else files[relative(root, path)] = readFileSync(path, 'utf8');
+    else files[relative(root, path).replaceAll(sep, '/')] = readFileSync(path, 'utf8');
   }
   return files;
 }

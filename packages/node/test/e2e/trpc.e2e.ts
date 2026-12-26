@@ -33,6 +33,8 @@ const OWN = {
   'fetch 10': TEXTS,
 };
 
+// `npm` is a `.cmd` file on Windows, which only a shell starts.
+const shell = process.platform === 'win32';
 const root = mkdtempSync(join(tmpdir(), 'pengesa-trpc-'));
 /** Procedures that ran since it was last emptied. */
 const ran: string[] = [];
@@ -50,7 +52,7 @@ function prepare(): void {
   const old = ['trpc10@npm:@trpc/server@10.45.4', 'express4@npm:express@4'];
   const names = ['@trpc/server@11.37.2', 'express@5', ...old];
   const flags = ['--no-audit', '--no-fund', '--prefer-offline', '--ignore-scripts'];
-  execFileSync('npm', ['install', ...flags, ...names], { cwd: root });
+  execFileSync('npm', ['install', ...flags, ...names], { cwd: root, shell });
   const load: Loaded = createRequire(join(root, 'package.json'));
   serve(load, '@trpc/server', 'express', '');
   serve(load, 'trpc10', 'express4', ' 10');
