@@ -54,6 +54,7 @@ it.each([
   ['another tenant', [{ $geoNear: { near, distanceField: 'd', query: { tenant_id: 't2' } } }]],
   ['a $match with another', [search, { $match: { tenant_id: 't2' } }]],
   ['a $match with none', [search, { $match: { open: true } }]],
+  ['the counts of a search', [search, mine, { $limit: 1 }, { $set: { n: '$$SEARCH_META.count' } }]],
   ['a $match that comes late', [search, { $group: { _id: '$tenant_id' } }, mine]],
   ['a $match after rows were mixed', [{ $group: { _id: '$tenant_id' } }, mine]],
 ])('refuses one that does not: %s', async (_name, stages) => {
