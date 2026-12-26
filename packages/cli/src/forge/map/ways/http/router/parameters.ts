@@ -8,6 +8,9 @@ export function parameterKey(module: Module, span: Span, index = 0): string | un
   return params && `${module.source.path}:p${params.from}:${index}`;
 }
 
+/** True for a key that `parameterKey` gives. */
+export const isParameter = (key: string): boolean => /:p\d+:\d+$/.test(key);
+
 /** The function around `at` that has a parameter `name`, as the key of that parameter. */
 export function asParameter(module: Module, name: string, at: number): string | undefined {
   let inner: Around | undefined = functionsAround(module, at);

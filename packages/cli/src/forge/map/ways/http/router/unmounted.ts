@@ -1,8 +1,7 @@
 import type { App, Module } from '../../../modules/load.ts';
 import { firstIn } from '../../../modules/within.ts';
-
-/** True for the key `parameterKey` gives. */
-const isParameter = (key: string): boolean => /:p\d+:\d+$/.test(key);
+import { originOf } from './given/copies.ts';
+import { isParameter } from './parameters.ts';
 
 /** True for a router that answers nothing by itself: `Router()`, or the parameter of a plugin. */
 function needsMount(app: App, key: string): boolean {
@@ -29,7 +28,7 @@ export function untold(
   const known = new Set([...mounted, ...routes.map(({ router }) => router)]);
   const alone = new Map<string, string>();
   for (const { router, from, line } of routes)
-    if (!mounted.has(router) && !alone.has(router) && needsMount(app, router))
+    if (!mounted.has(router) && !alone.has(router) && needsMount(app, originOf(app, router)))
       alone.set(router, `${from.source.path}:${line}`);
   // Any parameter could be a router: one is when it is used as one elsewhere.
   const isRouter = (key: string) => !isParameter(key) || known.has(key);

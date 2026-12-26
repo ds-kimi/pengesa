@@ -14,26 +14,6 @@ export function prefixIn(app: App, from: Module, options: Span | undefined): str
   return (span && memberTexts(module, span)[0]) ?? '';
 }
 
-/** The text a name such as `API` or `config.prefix` stands for: `use(API, users)`. */
-function namedText(app: App, from: Module, span: Span): string[] {
-  const chain = firstIn(from, { from: span.from, to: span.from });
-  const isName = chain && chain.to === span.to && from.source.match[chain.to] === -1;
-  const place = isName ? placeOf(app, from, chain) : undefined;
-  if (!place || 'package' in place) return [];
-  const { module, decl, value } = place;
-  return value || decl.init !== undefined ? textsOf(module, value ?? decl, false) : [];
-}
-
-/** The paths `step` places its arguments under, at least one: `use(['/v1', '/v2'], users)`. */
-export function prefixesOf(app: App, module: Module, step: Step, args: readonly Span[]): string[] {
-  if (step.name === 'register') return [prefixIn(app, module, args[1])];
-  const [first] = args;
-  // The first text of `addHook` names a moment, not a path.
-  const given = first && step.name !== 'addHook' ? textsOf(module, first, false) : [];
-  const texts = given.length || !first || args.length < 2 ? given : namedText(app, module, first);
-  return (texts.length ? texts : ['']).map((text) => text.replace(/\/?\*$/, ''));
-}
-
 /** `mount('/v1', users)` of `koa-mount`. */
 export function mountedBy(
   app: App,

@@ -19,7 +19,7 @@ const MAY = /^(?:can|may)[A-Z]/;
 
 // Names that hold such a word and check nothing: they build or send something.
 const NOT_A_CHECK =
-  /^(?:create|delete|destroy|sign|generate|clear|remove|new|reset|revoke|send|parse|format|log|render|use|set|add|update|save|find|list|build|make)[A-Z]|(?:headers?|url|uri|client|provider|config|options|error|callback|state|code|secret|key|page|form|link|label|name|response|result|data|decode)$/i;
+  /^(?:create|delete|destroy|sign|generate|clear|remove|new|reset|revoke|send|parse|format|log|render|use|set|add|update|save|find|list|build|make)[A-Z]|(?:headers?|url|uri|client|provider|config|options|error|callback|state|code|secret|key|page|form|link|label|name|response|result|data|decode|routes|router|limiter|schema)$/i;
 
 function wordsOf(name: string): string[] {
   const words = name.split(/[_$-]|(?<=[a-z\d])(?=[A-Z])|(?=[A-Z][a-z])/);

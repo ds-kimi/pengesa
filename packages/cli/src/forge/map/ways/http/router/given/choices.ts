@@ -1,5 +1,5 @@
-import { expressionEnd, type Span } from '../../../read/expression.ts';
-import type { Source } from '../../../read/lex/tokens.ts';
+import { expressionEnd, type Span } from '../../../../read/expression.ts';
+import type { Source } from '../../../../read/lex/tokens.ts';
 
 /** A choice between more is data, not a router. */
 const MAX_CHOICES = 8;

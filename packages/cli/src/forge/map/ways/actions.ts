@@ -34,7 +34,8 @@ export function actionWays(app: App, module: Module): Way[] {
   if (module.directive === 'use server') {
     const found: Way[] = [];
     for (const [name, link] of module.exports) {
-      const own = 'local' in link ? module.decls.get(link.local)?.[0] : undefined;
+      const own =
+        'local' in link ? module.decls.get(link.local)?.find(({ scope }) => !scope) : undefined;
       const target = own ? { module, decl: own } : exported(app, module, name);
       if (!target || 'package' in target || !target.decl) continue;
       // Handed on from a file that is one of actions too: listed there.

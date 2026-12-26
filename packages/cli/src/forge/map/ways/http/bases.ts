@@ -3,8 +3,7 @@ import type { Chain, Step } from '../../read/chains.ts';
 import { argumentsOf } from '../../read/expression.ts';
 import type { Mount } from './mounts.ts';
 import { prefixIn } from './prefix.ts';
-import { isBased } from './router/made.ts';
-import { routerKey } from './router/router.ts';
+import { isBased, routerKey } from './router/router.ts';
 import { textsOf } from './routes/texts.ts';
 
 const ownKey = ({ source }: Module, { at }: Chain) => `${source.path}:${at}`;

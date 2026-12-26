@@ -7,8 +7,9 @@ import { argumentsOf, type Span } from '../../read/expression.ts';
 import { joinPath } from '../way.ts';
 import { keyIn } from './bases.ts';
 import { childAt, isInline } from './child.ts';
-import { mountedBy, prefixesOf, takenBy } from './prefix.ts';
-import { parameterKey } from './router/parameters.ts';
+import { prefixesOf } from './places/prefixes.ts';
+import { mountedBy, takenBy } from './prefix.ts';
+import { isParameter, parameterKey } from './router/parameters.ts';
 import { routerKey } from './router/router.ts';
 
 /** One router placed under another, or handed to a function that fills it. */
@@ -19,6 +20,8 @@ export interface Mount {
   /** Where the parent takes it, to know which checks come before. */
   file: string;
   at: number;
+  /** As in `Given`. */
+  given?: number;
 }
 
 /** A check of the caller put on a router, for what is added after it. */
@@ -29,6 +32,10 @@ export interface Guard {
   names: string[];
   /** It only runs for the paths under this one. */
   prefix: string;
+  /** It only runs for that path itself: `use('/admin', check)` of Hono, without a `*`. */
+  isExact: boolean;
+  /** As in `Given`. */
+  given?: number;
 }
 
 // Take code that may answer a request on a path the map cannot name.
@@ -49,16 +56,18 @@ function fromStep(app: App, module: Module, router: string, step: Step, at: numb
   for (const arg of isRegister ? args.slice(0, 1) : args) {
     const inner = isRegister ? undefined : mountedBy(app, module, arg);
     const child = childAt(app, module, inner?.router ?? arg);
-    for (const own of prefixes) {
-      const prefix = joinPath(own, inner?.prefix ?? '').replace(/^\/$/, '');
+    for (const { path } of prefixes) {
+      const prefix = joinPath(path, inner?.prefix ?? '').replace(/^\/$/, '');
       if (child && child !== router) mounts.push({ parent: router, child, prefix, file, at });
     }
     if (ANSWERS.test(step.name)) middleware.push(arg);
-    for (const chain of checks ? chainsIn(module, arg) : [])
+    // `use('/auth', authRoutes)`: a router is no check, whatever its name.
+    const isRouter = child !== undefined && !isParameter(child);
+    for (const chain of checks && !isRouter ? chainsIn(module, arg) : [])
       names.push(...accessChecks(app, module, chain, true));
   }
   const guards = names.length
-    ? prefixes.map((prefix) => ({ router, file, at, names, prefix }))
+    ? prefixes.map(({ path: prefix, isExact }) => ({ router, file, at, names, prefix, isExact }))
     : [];
   return { mounts, middleware, guards };
 }
