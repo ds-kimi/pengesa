@@ -69,7 +69,7 @@ describe('a route', () => {
   it('may have a method that few use, and is then no query', () => {
     const map = mapOf('express', {
       'a.ts': express(`app.search('/s', () => ${CALL}); app.query('/q', () => ${CALL});
-function save(db) { db.query('SELECT 1', () => ${CALL}); }`),
+function save(db, mutex) { mutex.lock(); app.search(); db.query('SELECT 1', () => ${CALL}); }`),
     });
     expect(idsOf(map)).toEqual(['QUERY /q', 'SEARCH /s']);
   });

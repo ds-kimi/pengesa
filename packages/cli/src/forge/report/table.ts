@@ -1,9 +1,6 @@
-import { cell } from '../map/output/markdown.ts';
+import { plain } from '../map/output/markdown.ts';
 
-/** Text of the app as Markdown shows it: no tag, link or picture comes out of a name. */
-export const plain = (text: string): string =>
-  // The backslashes first: one of the name would undo the one put before a `<`.
-  cell(text.replaceAll('\\', '\\\\')).replace(/[<[\]]/g, '\\$&');
+export { plain };
 
 /** A Markdown table. A name in a cell cannot leave it. */
 export function table(

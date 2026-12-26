@@ -57,8 +57,9 @@ function asCall(
   isFixed: boolean,
 ): OwnRoute | undefined {
   const isOn = step.name === 'on' && args.length > 2;
-  const isRare =
-    RARE.test(step.name) && textsOf(module, args[0] as Span, false)[0]?.startsWith('/');
+  const [first] = args;
+  // `mutex.lock()` takes nothing.
+  const isRare = first && RARE.test(step.name) && textsOf(module, first, false)[0]?.startsWith('/');
   const verb = isRare ? step.name : Object.hasOwn(VERBS, step.name) ? VERBS[step.name] : undefined;
   const last = args.at(-1);
   if ((!verb && !isOn) || !last || !runs(module, last)) return undefined;

@@ -4,16 +4,26 @@ import { byInterest, namedText, plural, told } from './words.ts';
 
 /** Text from the app's own code, kept from ending its table cell or its code span. */
 export const cell = (text: string): string =>
-  text.replaceAll('|', '\\|').replaceAll('`', "'").replace(/\s+/g, ' ');
+  text
+    // A backslash before a `|` would undo the one that is put there.
+    .replace(/\\(?=\|)/g, '\\ ')
+    .replaceAll('|', '\\|')
+    .replaceAll('`', "'")
+    .replace(/\s+/g, ' ');
 
-function row(way: MapWay): string {
-  const what = way.answeredBy ? `answered by ${way.answeredBy}` : told(way);
-  const checks = way.checks.map((name) => `\`${cell(name)}\``).join(', ');
-  return `| \`${cell(way.id)}\` | ${cell(what)} | ${checks} | \`${cell(way.file)}:${way.line}\` |`;
+/** Text of the app as Markdown shows it: no tag, link or picture comes out of a name. */
+export const plain = (text: string): string =>
+  // The backslashes first: one of the name would undo the one put before a `<`.
+  cell(text.replaceAll('\\', '\\\\')).replace(/[<[\]]/g, '\\$&');
+
+function table(ways: readonly MapWay[]): string {
+  const rows = ways.map((way) => {
+    const what = way.answeredBy ? `answered by ${way.answeredBy}` : told(way);
+    const checks = way.checks.map((name) => `\`${cell(name)}\``).join(', ');
+    return `| \`${cell(way.id)}\` | ${plain(what)} | ${checks} | \`${cell(way.file)}:${way.line}\` |`;
+  });
+  return ['| Way in | May reach | Checks seen | Code |', '|---|---|---|---|', ...rows].join('\n');
 }
-
-const table = (ways: readonly MapWay[]) =>
-  ['| Way in | May reach | Checks seen | Code |', '|---|---|---|---|', ...ways.map(row)].join('\n');
 
 function unitLines(units: ForgeMap['units']): string[] {
   if (!units.length) return [];
@@ -31,18 +41,18 @@ export function markdown(map: ForgeMap): string {
   const size = `${plural(read.files, 'file')}, ${plural(read.lines, 'line')}`;
   const before = proxies.map(
     ({ file, matcher }) =>
-      `- \`${file}\` runs before ${matcher.map((m) => `\`${cell(m)}\``).join(', ') || 'every path'}`,
+      `- \`${cell(file)}\` runs before ${matcher.map((m) => `\`${cell(m)}\``).join(', ') || 'every path'}`,
   );
   return `${[
-    `# Map of ${cell(app.name)}`,
+    `# Map of ${plain(app.name)}`,
     `${[...app.frameworks, size].join(' · ')}. ${plural(ways.length, 'way')} in, ${ways.filter(({ calls }) => calls.length).length} of them may reach a dangerous call. "May" is meant: the map follows names in the code and runs nothing.`,
     ...(first.length ? [`## No check of the caller in sight`, table(first)] : []),
-    ...(named ? [`Checks named in \`${SETTINGS_FILE}\`: ${cell(namedText(named))}.`] : []),
+    ...(named ? [`Checks named in \`${SETTINGS_FILE}\`: ${plain(namedText(named))}.`] : []),
     `## Every way in`,
     table(ways),
     ...(before.length ? [before.join('\n')] : []),
     `## Not seen`,
-    blind.map((line) => `- ${line}`).join('\n'),
+    blind.map((line) => `- ${plain(line)}`).join('\n'),
     ...unitLines(units),
   ].join('\n\n')}\n`;
 }
